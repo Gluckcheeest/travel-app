@@ -5,4 +5,6 @@
 - `Sources/App/Store`: хранение на телефоне, отмена, напоминания, поездка-пример.
 - `Sources/App/Views`: экраны.
 
+TestFlight: Actions → TestFlight → Run workflow. Нужны секреты `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_PRIVATE_KEY` (роль Admin) и `APPLE_TEAM_ID`.
+
 Проект Xcode собирает XcodeGen из `project.yml`. GitHub Actions собирает приложение, гоняет тесты и кладёт снимки экранов в ветки `shots-*`.

@@ -52,7 +52,6 @@ struct DocsView: View {
             if phase == .active { vault.cameBack() }
         }
         .onChange(of: vault.state) { if vault.state == .locked { editing = nil } }
-        .onDisappear { vault.lock() }
         .sheet(item: $editing) { DocEditor(doc: $0).presentationCornerRadius(36).presentationBackground(.white).environment(\.colorScheme, .light).interactiveDismissDisabled() }
     }
 
@@ -116,12 +115,13 @@ private struct DocCard: View {
                 Image(systemName: doc.kind.icon).font(.title2)
             }
             if !doc.number.isEmpty { Text(doc.number).font(.system(.body, design: .monospaced).weight(.medium)).privacySensitive() }
-            HStack(spacing: 6) {
+            let w = trip.flatMap { doc.warning(tripEnd: $0.dateText(ofDay: $0.days.count - 1), today: today) }
+            if !doc.files.isEmpty || w != nil { HStack(spacing: 6) {
                 if !doc.files.isEmpty { Tag(text: Fmt.plural(doc.files.count, "файл", "файла", "файлов"), icon: "paperclip", bg: .white.opacity(0.2), fg: .white) }
-                if let w = trip.flatMap({ doc.warning(tripEnd: $0.dateText(ofDay: $0.days.count - 1), today: today) }) {
+                if let w {
                     Tag(text: w == .expired ? "Срок вышел" : w == .beforeTripEnds ? "Кончится до конца поездки" : "Меньше 3 месяцев после поездки", icon: "exclamationmark.triangle.fill", bg: DS.badBG, fg: DS.bad)
                 }
-            }
+            } }
         }
         .foregroundStyle(.white).padding(18).frame(maxWidth: .infinity, alignment: .leading)
         .background(LinearGradient(colors: doc.kind.colors, startPoint: .topLeading, endPoint: .bottomTrailing), in: .rect(cornerRadius: 26))

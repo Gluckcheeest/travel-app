@@ -4,6 +4,7 @@ import SwiftUI
 struct RootView: View {
     @Environment(Store.self) private var store
     @Environment(UIState.self) private var ui
+    @Environment(Vault.self) private var vault
     @Environment(\.accessibilityReduceMotion) private var calm
 
     var body: some View {
@@ -81,6 +82,7 @@ struct RootView: View {
         .onAppear { resetDay() }
         .onChange(of: store.trip?.id) { resetDay() }
         .onChange(of: store.trip?.days.count) { if let t = store.trip { ui.day = min(ui.day, t.days.count - 1) } }
+        .onChange(of: ui.page) { if ui.page != .docs { vault.lock() } }
         .sensoryFeedback(.selection, trigger: ui.tab)
     }
 

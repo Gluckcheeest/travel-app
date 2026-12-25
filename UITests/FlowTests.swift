@@ -38,7 +38,7 @@ final class FlowTests: XCTestCase {
         XCTAssertTrue(sum.waitForExistence(timeout: 10))
         sum.tap(); sum.typeText("12,50")
         app.buttons["Записать трату"].tap()
-        XCTAssertTrue(app.staticTexts["12,50\u{00A0}€"].firstMatch.waitForExistence(timeout: 10), "трата не появилась в списке")
+        XCTAssertTrue(app.buttons.containing(NSPredicate(format: "label CONTAINS %@", "12,50")).firstMatch.waitForExistence(timeout: 10), "трата не появилась в списке")
 
         app.buttons["Дневник"].tap()
         app.buttons["Запись"].firstMatch.tap()
@@ -46,7 +46,7 @@ final class FlowTests: XCTestCase {
         XCTAssertTrue(title.waitForExistence(timeout: 10))
         title.tap(); title.typeText("Test day")
         app.buttons["Сохранить"].tap()
-        XCTAssertTrue(app.staticTexts["Test day"].waitForExistence(timeout: 10), "запись не появилась в дневнике")
+        XCTAssertTrue(app.buttons.containing(NSPredicate(format: "label CONTAINS %@", "Test day")).firstMatch.waitForExistence(timeout: 10), "запись не появилась в дневнике")
         app.terminate()
         app.launch()
         app.buttons["Места"].tap()

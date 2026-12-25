@@ -52,6 +52,11 @@ jobs:
             [ $s = late ] && sleep 4 || sleep 10
             xcrun simctl io "$UDID" screenshot out/$s.png
           done
+      - name: Release for device
+        if: success()
+        run: |
+          set -o pipefail
+          xcodebuild archive -project Travel.xcodeproj -scheme Travel -destination "generic/platform=iOS" -archivePath build/Travel.xcarchive CODE_SIGNING_ALLOWED=NO > archive.log 2>&1 && echo "ARCHIVE OK" >> out/log.txt || { grep -E "error:|FAILED" archive.log | sort -u | tee -a out/log.txt; exit 1; }
       - name: Publish shots
         if: always()
         run: |
