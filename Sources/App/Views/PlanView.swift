@@ -9,10 +9,14 @@ struct PlanView: View {
     var body: some View {
         let items = trip.items(ui.day)
         VStack(alignment: .leading, spacing: 14) {
+            HStack(spacing: 8) {
+                Button { withAnimation(DS.quick) { ui.whole = true } } label: {
+                    Image(systemName: "map.fill").font(.callout.weight(.semibold)).foregroundStyle(ui.whole ? .white : DS.ink).frame(width: 48, height: 44).background(ui.whole ? Color(hex: 0x2B2D31) : DS.fill, in: .capsule)
+                }
+                .buttonStyle(Press()).accessibilityLabel(L("Обзор")).accessibilityAddTraits(ui.whole ? .isSelected : [])
             ScrollViewReader { r in
                 ScrollView(.horizontal) {
                     HStack(spacing: 8) {
-                        Chip(title: L("Обзор"), icon: "map.fill", on: ui.whole) { withAnimation(DS.quick) { ui.whole = true } }.id(-1)
                         ForEach(trip.days.indices, id: \.self) { i in
                             Chip(title: RuDate.short(trip.date(ofDay: i), trip.timeZone), dot: DS.day(i), sky: weather.sky(trip, day: i), on: !ui.whole && ui.day == i) {
                                 withAnimation(DS.quick) { ui.whole = false; ui.day = i }
@@ -20,10 +24,11 @@ struct PlanView: View {
                             .id(i)
                         }
                     }
-                    .padding(.horizontal, 18)
+                    .padding(.trailing, 18)
                 }
-                .scrollIndicators(.hidden).padding(.horizontal, -18)
+                .scrollIndicators(.hidden).padding(.trailing, -18)
                 .onAppear { r.scrollTo(ui.day, anchor: .center) }
+            }
             }
             if ui.whole { Overview(trip: trip) } else {
                 WeatherCard(trip: trip, day: ui.day)
