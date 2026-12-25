@@ -265,6 +265,7 @@ struct TopBar: View {
                 .accessibilityLabel("Документы")
                 Button {
                     ui.focus = nil
+                    if ui.tab == .world { withAnimation(.easeInOut(duration: 0.8)) { ui.globe = .init(lat: 25, lon: t.center.lon, zoom: 1) }; return }
                     let day = t.items(ui.day).map(\.place)
                     ui.fit(ui.tab == .places || day.isEmpty ? t.places : day)
                 } label: {
@@ -272,7 +273,7 @@ struct TopBar: View {
                         .frame(width: 48, height: 48).contentShape(.circle)
                 }
                 .buttonStyle(.plain).glass(.circle)
-                .accessibilityLabel("Показать все места на карте")
+                .accessibilityLabel(ui.tab == .world ? "Показать весь мир" : "Показать все места на карте")
             }
             .padding(.horizontal, 14).padding(.top, 6)
         }

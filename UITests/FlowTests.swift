@@ -2,6 +2,37 @@ import XCTest
 
 /// Проходит приложение как человек: пример, поиск, добавление, правка, отмена, перезапуск.
 final class FlowTests: XCTestCase {
+    /// Каждый инструмент открывается, а План Б правда меняет день.
+    func testTools() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["-AppleLanguages", "(ru)", "-shot", "nowfull"]
+        app.launch()
+        for (button, title) in [("SOS", "SOS, Испания"), ("Меню", "Меню и вывески"), ("Въезд", "Въезд: Испания"), ("Чемодан", "Собрано 0 из"), ("Голосование", "Голосование"), ("Блогер", "Режим блогера"), ("Питомец", "С питомцем"), ("Поделиться", "Поездка на всех"), ("Гид", "Куда идём дальше?")] {
+            let b = app.buttons[button].firstMatch
+            XCTAssertTrue(b.waitForExistence(timeout: 10), button)
+            b.tap()
+            XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label BEGINSWITH %@", title)).firstMatch.waitForExistence(timeout: 10), title)
+            if button == "Гид" {
+                app.buttons["Что дальше?"].tap()
+                XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "Музей Пикассо")).firstMatch.waitForExistence(timeout: 5))
+            }
+            close(app)
+        }
+        app.buttons["План Б"].firstMatch.tap()
+        app.buttons["Дождь"].firstMatch.tap()
+        let apply = app.buttons["Перестроить день"]
+        XCTAssertTrue(apply.waitForExistence(timeout: 40), "замены не нашлись")
+        let shot = XCTAttachment(screenshot: app.screenshot()); shot.lifetime = .keepAlways; add(shot)
+        if let d = ProcessInfo.processInfo.environment["SHOTS_DIR"] { try? app.screenshot().pngRepresentation.write(to: URL(fileURLWithPath: d + "/planBrain.png")) }
+        apply.tap()
+        XCTAssertTrue(app.staticTexts["День перестроен"].waitForExistence(timeout: 10))
+    }
+
+    private func close(_ app: XCUIApplication) {
+        app.coordinate(withNormalizedOffset: .init(dx: 0.5, dy: 0.085)).press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: .init(dx: 0.5, dy: 0.95)))
+    }
+
     func testMainFlow() {
         continueAfterFailure = false
         let app = XCUIApplication()

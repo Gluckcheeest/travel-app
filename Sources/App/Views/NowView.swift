@@ -24,6 +24,7 @@ struct NowView: View {
         let sun = Sun(trip.center, day: trip.date(ofDay: d), tz: trip.timeZone)
         if let sun { SunRibbon(sun: sun, stops: items.map(\.stop.start), real: real) }
         NowCard(day: d, items: items, minute: minute, sun: sun)
+        ToolsGrid()
         let rest = items.filter { $0.stop.start > minute }.dropFirst()
         if !rest.isEmpty {
             Text("Потом").font(.headline).padding(.top, 6)
@@ -42,7 +43,6 @@ struct NowView: View {
             }
         }
         WeatherCard(trip: trip, day: d, after: minute)
-        ToolsGrid()
         if let b = Money.today(trip, day: d) { DayBudgetCard(budget: b, currency: trip.currency) }
         remindersToggle
         LiveToggle(trip: trip)

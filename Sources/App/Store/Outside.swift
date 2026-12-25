@@ -63,6 +63,6 @@ final class Outside: NSObject, WCSessionDelegate {
     private func refresh(_ g: Glance, now: Date) async {
         let running = Activity<TripActivity>.activities.first
         guard Self.liveOn, let c = content(g, now: now) else { for a in Activity<TripActivity>.activities { await a.end(nil, dismissalPolicy: .immediate) }; return }
-        if let running { if running.content.state != c.state { await running.update(c) } } else if ActivityAuthorizationInfo().areActivitiesEnabled { _ = try? Activity.request(attributes: .init(trip: g.trip), content: c) }
+        if let running { if running.content.state != c.state { await running.update(c) } } else if ActivityAuthorizationInfo().areActivitiesEnabled { _ = try? Activity<TripActivity>.request(attributes: TripActivity(trip: g.trip), content: c) }
     }
 }
