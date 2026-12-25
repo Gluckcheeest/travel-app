@@ -60,6 +60,24 @@ enum ClipLink {
         return nil
     }
 
+    /// Общий заголовок площадки вида «Смотрите видео полностью! TikTok · Имя» подписью не считаем, берём из него автора.
+    static func heading(_ t: String) -> (title: String, author: String) {
+        if ["TikTok", "Instagram", "TikTok - Make Your Day"].contains(t) { return ("", "") }
+        if let r = t.range(of: "TikTok · ") { return ("", String(t[r.upperBound...]).trimmingCharacters(in: .whitespaces)) }
+        return (t, "")
+    }
+
+    /// Подпись и автор из данных страницы TikTok.
+    static func item(html: String) -> (title: String, author: String)? {
+        func value(_ k: String) -> String? {
+            guard let re = try? NSRegularExpression(pattern: "\"" + k + #"":("(?:[^"\\]|\\.)*")"#),
+                  let m = re.firstMatch(in: html, range: NSRange(html.startIndex..., in: html)), let r = Range(m.range(at: 1), in: html) else { return nil }
+            return try? JSONDecoder().decode(String.self, from: Data(html[r].utf8))
+        }
+        guard let d = value("desc")?.trimmingCharacters(in: .whitespacesAndNewlines), !d.isEmpty else { return nil }
+        return (d, value("nickname") ?? "")
+    }
+
     static func links(in s: String) -> [URL] {
         guard let d = try? NSDataDetector(types: NSTextCheckingResult.CheckingType.link.rawValue) else { return [] }
         return d.matches(in: s, range: NSRange(s.startIndex..., in: s)).compactMap(\.url)

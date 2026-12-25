@@ -18,6 +18,14 @@ enum PhotoMatch {
         return Double(a.intersection(b).count) / Double(min(a.count, b.count))
     }
 
+    /// Таблички, схемы, гербы и архивные снимки: место по ним не узнать.
+    static func weak(_ file: String) -> Bool {
+        let f = file.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: Locale(identifier: "en_US")).lowercased()
+        if f.range(of: #"(?<!\d)1[6-9]\d\d(?!\d)"#, options: .regularExpression) != nil, f.range(of: #"(?<!\d)199\d(?!\d)"#, options: .regularExpression) == nil { return true }
+        let bad: Set<String> = ["placa", "plaque", "logo", "map", "mapa", "karte", "plan", "plano", "escut", "escudo", "coat", "flag", "aeria", "aerea", "схема", "карта", "герб", "логотип"]
+        return !bad.isDisjoint(with: f.split { !$0.isLetter }.map(String.init))
+    }
+
     /// Убирает разметку из подписи автора.
     static func plain(_ html: String) -> String {
         html.replacingOccurrences(of: "<[^>]+>", with: "", options: .regularExpression)

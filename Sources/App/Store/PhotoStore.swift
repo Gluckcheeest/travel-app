@@ -66,7 +66,9 @@ final class PhotoStore {
         c.queryItems = q.merging(["format": "json", "formatversion": "2", "action": "query"]) { a, _ in a }.map { URLQueryItem(name: $0.key, value: $0.value) }
         var r = URLRequest(url: c.url!, timeoutInterval: 15)
         r.setValue(agent, forHTTPHeaderField: "User-Agent")
-        let (d, _) = try await URLSession.shared.data(for: r)
+        let (d, a) = try await URLSession.shared.data(for: r)
+        // Отказ сервера это не «фото нет»: спросим снова позже.
+        if let h = a as? HTTPURLResponse, h.statusCode != 200 { throw URLError(.badServerResponse) }
         return (try? JSONSerialization.jsonObject(with: d)) as? [String: Any] ?? [:]
     }
     private static let agent = "TravelApp/0.4 (https://github.com/Gluckcheeest/travel-app)"
@@ -76,7 +78,7 @@ final class PhotoStore {
     private static func article(_ p: Place, _ lang: String) async throws -> String? {
         let j = try await json("\(lang).wikipedia.org", ["generator": "geosearch", "ggscoord": "\(p.coord.lat)|\(p.coord.lon)", "ggsradius": "900", "ggslimit": "40", "prop": "pageimages", "piprop": "name", "pilimit": "40", "pilicense": "free"])
         return pages(j).compactMap { x -> (Double, String)? in
-            guard let t = x["title"] as? String, let i = x["pageimage"] as? String else { return nil }
+            guard let t = x["title"] as? String, let i = x["pageimage"] as? String, !PhotoMatch.weak(i) else { return nil }
             let s = PhotoMatch.score(p.name, t)
             return s >= 0.6 ? (s, i) : nil
         }.max { $0.0 < $1.0 }?.1
@@ -85,7 +87,7 @@ final class PhotoStore {
     private static func search(_ p: Place) async throws -> String? {
         let name = PhotoMatch.words(p.name).sorted().joined(separator: " ")
         let j = try await json("commons.wikimedia.org", ["generator": "search", "gsrsearch": "\(name) filetype:bitmap nearcoord:700m,\(p.coord.lat),\(p.coord.lon)", "gsrnamespace": "6", "gsrlimit": "10", "prop": "info"])
-        return pages(j).sorted { ($0["index"] as? Int ?? 99) < ($1["index"] as? Int ?? 99) }.compactMap { $0["title"] as? String }.first { PhotoMatch.score(p.name, $0) >= 0.6 }.map { String($0.drop { $0 != ":" }.dropFirst()) }
+        return pages(j).sorted { ($0["index"] as? Int ?? 99) < ($1["index"] as? Int ?? 99) }.compactMap { $0["title"] as? String }.first { PhotoMatch.score(p.name, $0) >= 0.6 && !PhotoMatch.weak($0) }.map { String($0.drop { $0 != ":" }.dropFirst()) }
     }
 
     private static func commons(_ file: String) async throws -> Rec? {
@@ -98,7 +100,8 @@ final class PhotoStore {
         guard !license.isEmpty else { return nil }
         var r = URLRequest(url: u, timeoutInterval: 20)
         r.setValue(agent, forHTTPHeaderField: "User-Agent")
-        let (d, _) = try await URLSession.shared.data(for: r)
+        let (d, a) = try await URLSession.shared.data(for: r)
+        if let h = a as? HTTPURLResponse, h.statusCode != 200 { throw URLError(.badServerResponse) }
         guard let f = save(d) else { return nil }
         let author = meta("Artist")
         return Rec(file: f, credit: author.isEmpty ? "Автор указан на странице" : String(author.prefix(80)), license: license, page: page, date: Date())

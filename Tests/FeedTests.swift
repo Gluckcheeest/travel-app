@@ -25,6 +25,19 @@ final class FeedTests: XCTestCase {
         XCTAssertLessThan(PhotoMatch.score("Музей Пикассо", "Музей истории Барселоны"), 0.6)
         XCTAssertEqual(PhotoMatch.plain("<a href=\"x\">Anna &amp; Co</a>  2"), "Anna & Co 2")
     }
+    func testWeakPhotos() {
+        XCTAssertTrue(PhotoMatch.weak("Vista_aèria_Ciutadella_1960.jpg"))
+        XCTAssertTrue(PhotoMatch.weak("Placa Museu Picasso.jpg"))
+        XCTAssertFalse(PhotoMatch.weak("SF_maig_2_cropped.jpg"))
+        XCTAssertFalse(PhotoMatch.weak("Palau_DSCF2611_52502512616_cc1e7db845_k.jpg"))
+    }
+    func testTikTokPage() {
+        let r = ClipLink.item(html: #"{"id":"1","desc":"Топ 📍 Casa Vicens \"да\" #bcn","nickname":"Anna"}"#)
+        XCTAssertEqual(r?.title, "Топ 📍 Casa Vicens \"да\" #bcn"); XCTAssertEqual(r?.author, "Anna")
+        XCTAssertNil(ClipLink.item(html: "<html></html>"))
+        let h = ClipLink.heading("Смотрите видео полностью! TikTok · Scout, Suki & Stella")
+        XCTAssertEqual(h.title, ""); XCTAssertEqual(h.author, "Scout, Suki & Stella")
+    }
     func testMergeKeepsMyPhoto() {
         var a = Sample.trip(start: "2027-01-14"); a.places[0].photo = "mine.jpg"
         let f = Merger.outgoing(a, name: "С")

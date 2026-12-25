@@ -26,8 +26,22 @@ enum ClipLoader {
                 c.thumb = j["thumbnail_url"] as? String
             }
         }
-        if c.title.isEmpty, let p = s == .tiktok ? URL(string: u.absoluteString.components(separatedBy: "?")[0]) : c.page { c.title = await caption(p) }
+        if c.title.isEmpty, let p = s == .tiktok ? URL(string: u.absoluteString.components(separatedBy: "?")[0]) : c.page {
+            if s == .tiktok, let w = await tiktok(p) { c.title = w.title; if c.author.isEmpty { c.author = w.author } }
+            if c.title.isEmpty {
+                let t = ClipLink.heading(await caption(p))
+                c.title = t.title; if c.author.isEmpty { c.author = t.author }
+            }
+        }
         return c
+    }
+
+    /// Подпись ролика со страницы TikTok, если она там есть.
+    static func tiktok(_ u: URL) async -> (title: String, author: String)? {
+        var q = URLRequest(url: u, timeoutInterval: 12)
+        q.setValue("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15", forHTTPHeaderField: "User-Agent")
+        guard let (d, _) = try? await URLSession.shared.data(for: q) else { return nil }
+        return ClipLink.item(html: String(decoding: d, as: UTF8.self))
     }
 
     /// Заголовок страницы из системного превью ссылки, если площадка не отдала подпись.
@@ -35,7 +49,7 @@ enum ClipLoader {
     private static func caption(_ u: URL) async -> String {
         let m = LPMetadataProvider(); m.timeout = 10
         let t = (try? await m.startFetchingMetadata(for: u))?.title ?? ""
-        return ["TikTok", "Instagram", "TikTok - Make Your Day"].contains(t) ? "" : t
+        return t
     }
 
     /// Ищет места из подписи ролика на карте.

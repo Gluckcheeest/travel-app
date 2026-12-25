@@ -302,6 +302,12 @@ struct ClipPlaces: View {
                     .contextMenu { Button(role: .destructive) { store.changeClip(clipID) { $0.places.removeAll { $0.id == p.id } } } label: { Label("Убрать", systemImage: "trash") } }
                 }
                 HStack { TextField("Добавить место из видео", text: $text).submitLabel(.search).onSubmit(find); Button(action: find) { Image(systemName: "arrow.right.circle.fill").font(.title2).foregroundStyle(DS.blue).frame(width: 44, height: 44) }.accessibilityLabel("Найти место") }.padding(.leading, 16).frame(minHeight: 52).background(DS.fill, in: .rect(cornerRadius: 18))
+                if (clip?.places ?? []).isEmpty, !busy {
+                    HStack(spacing: 12) {
+                        Text("Скопируй подпись ролика, места найдутся сами.").font(.footnote).foregroundStyle(DS.mut).frame(maxWidth: .infinity, alignment: .leading)
+                        PasteButton(payloadType: String.self) { s in Task { @MainActor in if let t = s.first { read(t) } } }.buttonBorderShape(.capsule).tint(DS.ink)
+                    }
+                }
                 if !chosen.isEmpty, let c = clip {
                     let list = c.places.filter { chosen.contains($0.id) }
                     Button("В «Места» поездки: \(list.count)") { store.savePlaces(list); dismiss() }.buttonStyle(Pill(look: .dark, wide: true))
@@ -318,6 +324,18 @@ struct ClipPlaces: View {
             guard !ClipLink.names(in: c.title).isEmpty else { note = c.source == .own ? "Отметь, где снято." : "В подписи названий не видно. Впиши место, которое показали в ролике."; return }
             busy = true
             let r = await ClipLoader.places(c.title, near: trip.center)
+            busy = false
+            if r.isEmpty { note = "Названия из подписи на карте не нашлись. Впиши место сам." } else { store.changeClip(clipID) { $0.places = r }; chosen = Set(r.map(\.id)) }
+        }
+    }
+
+    /// Места из вставленной подписи. Заодно подпись остаётся у ролика.
+    private func read(_ t: String) {
+        guard !ClipLink.names(in: t).isEmpty else { note = "В этом тексте названий не видно. Впиши место сам."; return }
+        busy = true; note = nil
+        store.changeClip(clipID) { if $0.title.isEmpty { $0.title = t.trimmingCharacters(in: .whitespacesAndNewlines) } }
+        Task { @MainActor in
+            let r = await ClipLoader.places(t, near: trip.center)
             busy = false
             if r.isEmpty { note = "Названия из подписи на карте не нашлись. Впиши место сам." } else { store.changeClip(clipID) { $0.places = r }; chosen = Set(r.map(\.id)) }
         }
