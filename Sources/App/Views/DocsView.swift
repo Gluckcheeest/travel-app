@@ -1,0 +1,265 @@
+import PDFKit
+import PhotosUI
+import SwiftUI
+import UniformTypeIdentifiers
+
+extension DocKind {
+    var icon: String {
+        switch self {
+        case .passport: "person.text.rectangle.fill"
+        case .visa: "checkmark.seal.fill"
+        case .insurance: "cross.case.fill"
+        case .flight: "airplane"
+        case .train: "tram.fill"
+        case .stay: "bed.double.fill"
+        case .ticket: "ticket.fill"
+        case .other: "doc.fill"
+        }
+    }
+    var colors: [Color] {
+        let c: (UInt32, UInt32) = switch self {
+        case .passport: (0x7A1F3D, 0xA83258)
+        case .visa: (0x7A4A0C, 0xA86A1C)
+        case .insurance: (0x0A5F48, 0x0C7D5E)
+        case .flight: (0x155FB3, 0x1F75CC)
+        case .train: (0x0F6170, 0x147C8E)
+        case .stay: (0x4C2FA3, 0x6A45C8)
+        case .ticket: (0x9C2454, 0xC02E6A)
+        case .other: (0x39404C, 0x545D6B)
+        }
+        return [Color(hex: c.0), Color(hex: c.1)]
+    }
+}
+
+struct DocsView: View {
+    @Environment(Store.self) private var store
+    @Environment(Vault.self) private var vault
+    @Environment(\.scenePhase) private var phase
+    @State private var editing: Doc?
+
+    var body: some View {
+        ScrollView {
+            switch vault.state {
+            case .locked: locked
+            case .unreadable: unreadable
+            case .open: list
+            }
+        }
+        .overlay { if vault.state == .open, phase != .active { Cover() } }
+        .task { if vault.state == .locked, UserDefaults.standard.string(forKey: "shot") == nil { await vault.unlock() } }
+        .onChange(of: phase) {
+            if phase == .background { vault.wentAway() }
+            if phase == .active { vault.cameBack() }
+        }
+        .onChange(of: vault.state) { if vault.state == .locked { editing = nil } }
+        .onDisappear { vault.lock() }
+        .sheet(item: $editing) { DocEditor(doc: $0).presentationCornerRadius(36).presentationBackground(.white).environment(\.colorScheme, .light).interactiveDismissDisabled() }
+    }
+
+    private var locked: some View {
+        VStack(spacing: 14) {
+            Image(systemName: "faceid").font(.system(size: 64, weight: .light)).foregroundStyle(DS.blue).padding(.top, 90)
+            Text("Документы под Face ID").title()
+            Text("Паспорт, страховка, билеты и брони. Хранятся зашифрованными только на этом телефоне и открываются без интернета.").foregroundStyle(DS.mut).multilineTextAlignment(.center)
+            if let m = vault.message { Text(m).font(.subheadline).foregroundStyle(DS.bad).multilineTextAlignment(.center) }
+            Button("Открыть") { Task { await vault.unlock() } }.buttonStyle(Pill(look: .dark, wide: true)).padding(.top, 8)
+        }
+        .padding(.horizontal, 28)
+    }
+
+    private var unreadable: some View {
+        VStack(spacing: 14) {
+            Image(systemName: "lock.trianglebadge.exclamationmark.fill").font(.system(size: 54)).foregroundStyle(DS.bad).padding(.top, 90)
+            Text("Документы не открываются").title()
+            Text("Они зашифрованы ключом, которого на этом телефоне нет. Можно начать заново, старые файлы тогда удалятся.").foregroundStyle(DS.mut).multilineTextAlignment(.center)
+            Button("Начать заново") { vault.reset() }.buttonStyle(Pill(wide: true))
+        }
+        .padding(.horizontal, 28)
+    }
+
+    private var list: some View {
+        let trip = store.trip
+        let known = Set(store.trips.map(\.id))
+        let docs = vault.docs.filter { d in d.tripID == nil || d.tripID == trip?.id || !known.contains(d.tripID!) }
+            .sorted { ($0.kind.personal ? "0" : $0.date ?? "9") < ($1.kind.personal ? "0" : $1.date ?? "9") }
+        return VStack(alignment: .leading, spacing: 12) {
+            Text("Документы").title()
+            Label("Доступны без интернета", systemImage: "wifi.slash").font(.subheadline).foregroundStyle(DS.mut)
+            ForEach(docs) { d in Button { editing = d } label: { DocCard(doc: d, trip: trip, today: DayText.text(store.now, tz: trip?.timeZone ?? .current)) }.buttonStyle(Press()) }
+            if docs.isEmpty { Text("Добавь паспорт, страховку, билеты и брони. Приложение подскажет, если срок выходит раньше, чем закончится поездка.").foregroundStyle(DS.mut) }
+            Menu {
+                ForEach(DocKind.allCases) { k in Button { editing = Doc(kind: k, tripID: k.personal ? nil : trip?.id) } label: { Label(k.title, systemImage: k.icon) } }
+            } label: { Label("Добавить документ", systemImage: "plus") }
+                .menuStyle(.button).buttonStyle(Pill(look: .dark, wide: true)).padding(.top, 6)
+            Text("На новый телефон документы не переносятся: ключ к ним есть только на этом.").font(.footnote).foregroundStyle(DS.mut)
+        }
+        .padding(.horizontal, 18).padding(.top, 30).padding(.bottom, 30)
+    }
+}
+
+/// Закрывает экран в переключателе приложений.
+private struct Cover: View { var body: some View { ZStack { Color.white; Image(systemName: "lock.fill").font(.largeTitle).foregroundStyle(DS.mut) }.ignoresSafeArea() } }
+
+private struct DocCard: View {
+    var doc: Doc
+    var trip: Trip?
+    var today: String
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(alignment: .top) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(doc.name).font(.title3.bold()).multilineTextAlignment(.leading)
+                    if let d = doc.date { Text(doc.kind.expires ? "Действует до \(day(d))" : day(d)).font(.subheadline) }
+                }
+                Spacer()
+                Image(systemName: doc.kind.icon).font(.title2)
+            }
+            if !doc.number.isEmpty { Text(doc.number).font(.system(.body, design: .monospaced).weight(.medium)).privacySensitive() }
+            HStack(spacing: 6) {
+                if !doc.files.isEmpty { Tag(text: Fmt.plural(doc.files.count, "файл", "файла", "файлов"), icon: "paperclip", bg: .white.opacity(0.2), fg: .white) }
+                if let w = trip.flatMap({ doc.warning(tripEnd: $0.dateText(ofDay: $0.days.count - 1), today: today) }) {
+                    Tag(text: w == .expired ? "Срок вышел" : w == .beforeTripEnds ? "Кончится до конца поездки" : "Меньше 3 месяцев после поездки", icon: "exclamationmark.triangle.fill", bg: DS.badBG, fg: DS.bad)
+                }
+            }
+        }
+        .foregroundStyle(.white).padding(18).frame(maxWidth: .infinity, alignment: .leading)
+        .background(LinearGradient(colors: doc.kind.colors, startPoint: .topLeading, endPoint: .bottomTrailing), in: .rect(cornerRadius: 26))
+        .contentShape(.rect)
+    }
+    private func day(_ s: String) -> String { DocDate.text(s) }
+}
+
+enum DocDate {
+    static func text(_ s: String) -> String {
+        let (y, m, d) = DayText.parts(s)
+        let months = ["января", "февраля", "марта", "апреля", "мая", "июня", "июля", "августа", "сентября", "октября", "ноября", "декабря"]
+        return "\(d) \(months[max(0, min(11, m - 1))]) \(y)"
+    }
+}
+
+struct DocEditor: View {
+    @State var doc: Doc
+    @Environment(Store.self) private var store
+    @Environment(Vault.self) private var vault
+    @Environment(\.scenePhase) private var phase
+    @Environment(\.dismiss) private var dismiss
+    @State private var new: [UUID: Data] = [:]
+    @State private var scanning = false
+    @State private var picking = false
+    @State private var importing = false
+    @State private var picked: [PhotosPickerItem] = []
+    @State private var viewing: DocFile?
+    @State private var asking = false
+    @State private var problem: String?
+    private static let utc = TimeZone(secondsFromGMT: 0)!
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
+                HStack {
+                    Button("Отмена") { dismiss() }.frame(minHeight: 44)
+                    Spacer()
+                    Text(doc.kind.title).font(.headline)
+                    Spacer()
+                    Button("Готово") { save() }.fontWeight(.bold).frame(minHeight: 44)
+                }
+                VStack(spacing: 0) {
+                    TextField(doc.kind.title, text: $doc.title).frame(minHeight: 52)
+                    Divider()
+                    HStack {
+                        TextField(doc.kind.numberTitle, text: $doc.number).autocorrectionDisabled().textInputAutocapitalization(.characters).font(.system(.body, design: .monospaced))
+                        if !doc.number.isEmpty { Button { UIPasteboard.general.setItems([[UTType.plainText.identifier: doc.number]], options: [.expirationDate: Date().addingTimeInterval(120), .localOnly: true]) } label: { Image(systemName: "doc.on.doc").frame(width: 44, height: 44) }.accessibilityLabel("Скопировать номер на 2 минуты") }
+                    }
+                    .frame(minHeight: 52)
+                    Divider()
+                    Toggle(doc.kind.expires ? "Срок действия" : "Дата", isOn: Binding(get: { doc.date != nil }, set: { on in
+                        withAnimation(DS.quick) { doc.date = on ? (doc.kind.expires ? DayText.text(store.now, tz: Self.utc) : store.trip?.start ?? DayText.text(store.now, tz: Self.utc)) : nil }
+                    })).tint(Color(hex: 0x16A35F)).frame(minHeight: 52)
+                    if let d = doc.date {
+                        DatePicker(doc.kind.expires ? "До" : "День", selection: Binding(get: { DayText.date(d, tz: Self.utc) }, set: { doc.date = DayText.text($0, tz: Self.utc) }), displayedComponents: .date).environment(\.timeZone, Self.utc).frame(minHeight: 52)
+                    }
+                    Divider()
+                    Toggle("Для всех поездок", isOn: Binding(get: { doc.tripID == nil }, set: { doc.tripID = $0 ? nil : store.trip?.id })).tint(Color(hex: 0x16A35F)).frame(minHeight: 52)
+                }
+                .padding(.horizontal, 16).card()
+                TextField("Заметка: место, выход, код двери", text: $doc.note, axis: .vertical).lineLimit(2...8).padding(16).background(DS.fill, in: .rect(cornerRadius: 20))
+                ForEach(doc.files) { f in
+                    HStack(spacing: 12) {
+                        Button { viewing = f } label: {
+                            HStack(spacing: 12) {
+                                Image(systemName: f.pdf ? "doc.richtext.fill" : "photo.fill").foregroundStyle(DS.blue).frame(width: 46, height: 46).background(Color(hex: 0xE6F1FC), in: .rect(cornerRadius: 15))
+                                Text(f.pdf ? "PDF" : "Снимок").font(.callout.weight(.semibold)).foregroundStyle(DS.ink)
+                                Spacer()
+                            }
+                            .contentShape(.rect)
+                        }
+                        .buttonStyle(Press())
+                        Button { withAnimation(DS.quick) { doc.files.removeAll { $0 == f }; new[f.id] = nil } } label: { Image(systemName: "minus.circle.fill").foregroundStyle(DS.bad).frame(width: 44, height: 44) }.accessibilityLabel("Убрать файл")
+                    }
+                }
+                Menu {
+                    if Scanner.available { Button { scanning = true } label: { Label("Сканировать", systemImage: "doc.viewfinder") } }
+                    Button { picking = true } label: { Label("Из фото", systemImage: "photo") }
+                    Button { importing = true } label: { Label("Файл или PDF", systemImage: "folder") }
+                } label: { Label("Прикрепить", systemImage: "paperclip") }.menuStyle(.button).buttonStyle(Pill(wide: true))
+                if let problem { Text(problem).font(.subheadline).foregroundStyle(DS.bad) }
+                if vault.docs.contains(where: { $0.id == doc.id }) {
+                    Button { asking = true } label: { Text("Удалить документ").font(.callout.weight(.semibold)).foregroundStyle(DS.bad).frame(maxWidth: .infinity, minHeight: 44) }
+                        .confirmationDialog("Удалить «\(doc.name)»?", isPresented: $asking, titleVisibility: .visible) {
+                            Button("Удалить", role: .destructive) { if vault.delete(doc) { dismiss() } else { problem = "Не удалось удалить. Попробуй ещё раз." } }
+                        } message: { Text("Вернуть документ будет нельзя.") }
+                }
+            }
+            .padding(.horizontal, 18).padding(.top, 16).padding(.bottom, 30)
+        }
+        .scrollDismissesKeyboard(.interactively)
+        .overlay { if phase != .active { Cover() } }
+        .fullScreenCover(isPresented: $scanning) { Scanner { $0.forEach { add($0.jpegData(compressionQuality: 0.85), pdf: false) } }.ignoresSafeArea() }
+        .photosPicker(isPresented: $picking, selection: $picked, maxSelectionCount: 10, matching: .images)
+        .onChange(of: picked) {
+            let items = picked
+            guard !items.isEmpty else { return }
+            picked = []
+            Task { @MainActor in for p in items { add((try? await p.loadTransferable(type: Data.self)).flatMap { Media.shrink($0, to: 2600)?.jpegData(compressionQuality: 0.85) }, pdf: false) } }
+        }
+        .fileImporter(isPresented: $importing, allowedContentTypes: [.pdf, .image], allowsMultipleSelection: true) { r in
+            for u in (try? r.get()) ?? [] {
+                let ok = u.startAccessingSecurityScopedResource()
+                defer { if ok { u.stopAccessingSecurityScopedResource() } }
+                guard let d = try? Data(contentsOf: u) else { add(nil, pdf: false); continue }
+                if PDFDocument(data: d) != nil { add(d, pdf: true) } else { add(Media.shrink(d, to: 2600)?.jpegData(compressionQuality: 0.85), pdf: false) }
+            }
+        }
+        .fullScreenCover(item: $viewing) { f in DocViewer(data: new[f.id] ?? vault.data(f), pdf: f.pdf) }
+    }
+
+    private func add(_ d: Data?, pdf: Bool) {
+        guard let d else { problem = "Файл не открылся. Попробуй другой."; return }
+        let f = DocFile(pdf: pdf)
+        problem = nil
+        new[f.id] = d
+        withAnimation(DS.quick) { doc.files.append(f) }
+    }
+    private func save() {
+        if vault.save(doc, adding: new) { dismiss() } else { problem = "Не удалось сохранить. Проверь свободное место на телефоне." }
+    }
+}
+
+private struct DocViewer: View {
+    var data: Data?
+    var pdf: Bool
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.scenePhase) private var phase
+    var body: some View {
+        ZStack {
+            Color.black
+            if let data, pdf { PDFPages(data: data) } else if let i = data.flatMap(UIImage.init(data:)) { ZoomImage(image: i) } else { Text("Файл не открывается").foregroundStyle(.white) }
+        }
+        .ignoresSafeArea()
+        .overlay(alignment: .topTrailing) {
+            Button { dismiss() } label: { Image(systemName: "xmark").font(.body.bold()).foregroundStyle(.white).frame(width: 48, height: 48).background(.black.opacity(0.6), in: .circle) }.padding(16).accessibilityLabel("Закрыть")
+        }
+        .overlay { if phase != .active { Cover() } }
+    }
+}

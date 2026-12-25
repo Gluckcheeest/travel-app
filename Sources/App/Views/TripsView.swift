@@ -51,7 +51,7 @@ struct TripsView: View {
                     }
                     .confirmationDialog("Удалить «\(t.title)»?", isPresented: $asking, titleVisibility: .visible) {
                         Button("Удалить поездку", role: .destructive) { store.deleteTrip(t.id); dismiss() }
-                    } message: { Text("План и места этой поездки исчезнут с телефона.") }
+                    } message: { Text("План, места, траты и дневник этой поездки исчезнут с телефона. Документы останутся.") }
                 }
             }
             .padding(.horizontal, 18).padding(.top, 30).padding(.bottom, 30)
@@ -176,8 +176,10 @@ struct NewTripForm: View {
             let a = DayText.text(start, tz: .current), b = DayText.text(end, tz: .current)
             let n = max(1, min(60, DayText.days(from: a, to: b) + 1))
             withAnimation(DS.move) {
-                store.add(Trip(title: c.name, country: c.country, center: c.coord, timeZoneID: tz, start: a, days: Array(repeating: TripDay(), count: n)))
-                ui.tab = .plan; ui.detent = .mid; ui.page = nil
+                var t = Trip(title: c.name, country: c.country, center: c.coord, timeZoneID: tz, start: a, days: Array(repeating: TripDay(), count: n))
+                t.currency = c.currency
+                store.add(t)
+                ui.segment = .plan; ui.tab = .plan; ui.detent = .mid; ui.page = nil
             }
         }
     }

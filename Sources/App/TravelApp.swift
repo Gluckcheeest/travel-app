@@ -4,6 +4,7 @@ import SwiftUI
 struct TravelApp: App {
     @State private var store: Store
     @State private var ui = UIState()
+    @State private var vault = Vault()
 
     init() {
         #if DEBUG
@@ -19,11 +20,12 @@ struct TravelApp: App {
             RootView()
                 .environment(store)
                 .environment(ui)
+                .environment(vault)
                 .environment(\.locale, Locale(identifier: "ru_RU"))
                 .tint(DS.blue)
                 .onAppear {
                     #if DEBUG
-                    if let s = UserDefaults.standard.string(forKey: "shot") { Shots.prepare(s, store, ui) }
+                    if let s = UserDefaults.standard.string(forKey: "shot") { Shots.prepare(s, store, ui, vault) }
                     #endif
                 }
         }
@@ -33,7 +35,7 @@ struct TravelApp: App {
 #if DEBUG
 /// Готовит экран для автоматического снимка в GitHub Actions.
 enum Shots {
-    static func prepare(_ s: String, _ store: Store, _ ui: UIState) {
+    static func prepare(_ s: String, _ store: Store, _ ui: UIState, _ vault: Vault) {
         guard s != "first" else { return }
         let tz = TimeZone(identifier: "Europe/Madrid")!
         let minute = s == "night" ? 1175 : s == "late" || s == "now" ? 970 : 700
@@ -56,6 +58,13 @@ enum Shots {
         case "place": let e = t.items(1)[1]; ui.tab = .plan; ui.page = .place(e.place.id, day: 1, stop: e.id)
         case "add": ui.tab = .plan; ui.searchText = "Кофе"; ui.page = .add
         case "find": ui.tab = .plan; ui.searchText = "Casa Vicens"; ui.page = .add
+        case "money": ui.tab = .plan; ui.segment = .money; ui.detent = .full
+        case "diary": ui.tab = .plan; ui.segment = .diary; ui.detent = .full
+        case "expense": ui.tab = .plan; ui.segment = .money; ui.page = .expense(t.expenses[3].id, scan: false)
+        case "budget": ui.tab = .plan; ui.segment = .money; ui.page = .budget
+        case "entry": ui.tab = .plan; ui.segment = .diary; ui.page = .entry(t.entries[0].id)
+        case "locked": ui.page = .docs
+        case "docs": vault.openDemo(t); ui.page = .docs
         case "trips": ui.page = .trips
         case "new": ui.searchText = "Лиссабон"; ui.page = .newTrip
         default: break

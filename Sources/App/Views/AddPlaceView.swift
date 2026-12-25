@@ -120,7 +120,7 @@ struct AddPlaceView: View {
     }
 }
 
-struct City: Identifiable, Hashable { let id = UUID(); var name: String; var country: String; var region: String; var coord: Coord; var tz: String }
+struct City: Identifiable, Hashable { let id = UUID(); var name: String; var country: String; var region: String; var coord: Coord; var tz: String; var currency = "EUR" }
 
 @MainActor
 enum PlaceSearch {
@@ -171,7 +171,8 @@ enum PlaceSearch {
             let p = m.placemark
             guard let name = p.locality ?? p.administrativeArea ?? m.name, seen.insert(name + (p.country ?? "") + (p.administrativeArea ?? "")).inserted else { return nil }
             return City(name: name, country: p.country ?? "", region: p.administrativeArea ?? "", coord: Coord(lat: p.coordinate.latitude, lon: p.coordinate.longitude),
-                        tz: (m.timeZone ?? p.timeZone)?.identifier ?? "")
+                        tz: (m.timeZone ?? p.timeZone)?.identifier ?? "",
+                        currency: p.isoCountryCode.flatMap { Locale(identifier: "und_\($0)").currency?.identifier } ?? "EUR")
         }
     }
 

@@ -26,12 +26,14 @@ targets:
         CFBundleDisplayName: Поездки
         CFBundleDevelopmentRegion: ru
         CFBundleLocalizations: [ru]
-        CFBundleShortVersionString: "0.1.0"
+        CFBundleShortVersionString: "0.2.0"
         CFBundleVersion: "1"
         UILaunchScreen: {}
         UIUserInterfaceStyle: Light
         ITSAppUsesNonExemptEncryption: false
         NSLocationWhenInUseUsageDescription: Чтобы показать тебя на карте поездки
+        NSFaceIDUsageDescription: Чтобы открывать документы только тебе
+        NSCameraUsageDescription: Чтобы сканировать чеки и документы
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
   TravelTests:
     type: bundle.unit-test

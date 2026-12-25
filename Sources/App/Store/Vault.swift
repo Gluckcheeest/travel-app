@@ -1,0 +1,133 @@
+import CryptoKit
+import Foundation
+import LocalAuthentication
+import Observation
+import Security
+
+/// Файлы, зашифрованные AES-GCM.
+struct VaultFiles {
+    var dir: URL
+    var key: SymmetricKey
+
+    func write(_ data: Data, _ name: String) throws {
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        // Ключ живёт только на этом телефоне, поэтому копия в iCloud была бы бесполезной.
+        var d = dir, v = URLResourceValues()
+        v.isExcludedFromBackup = true
+        try? d.setResourceValues(v)
+        guard let box = try AES.GCM.seal(data, using: key).combined else { throw CocoaError(.fileWriteUnknown) }
+        try box.write(to: dir.appending(path: name + ".bin"), options: [.atomic, .completeFileProtection])
+    }
+    func read(_ name: String) throws -> Data {
+        try AES.GCM.open(AES.GCM.SealedBox(combined: Data(contentsOf: dir.appending(path: name + ".bin"))), using: key)
+    }
+    func exists(_ name: String) -> Bool { FileManager.default.fileExists(atPath: dir.appending(path: name + ".bin").path) }
+    func delete(_ name: String) { try? FileManager.default.removeItem(at: dir.appending(path: name + ".bin")) }
+}
+
+enum VaultKey {
+    struct Failure: Error { var code: OSStatus }
+    private static let base: [CFString: Any] = [kSecClass: kSecClassGenericPassword, kSecAttrService: "com.stanislav.travelapp.vault", kSecAttrAccount: "key"]
+
+    /// Берёт ключ из связки ключей или создаёт новый. Новый создаётся, только если его точно нет.
+    static func load() throws -> SymmetricKey {
+        var out: CFTypeRef?
+        let s = SecItemCopyMatching(base.merging([kSecReturnData: true]) { $1 } as CFDictionary, &out)
+        if s == errSecSuccess, let d = out as? Data { return SymmetricKey(data: d) }
+        guard s == errSecItemNotFound else { throw Failure(code: s) }
+        let key = SymmetricKey(size: .bits256)
+        let data = key.withUnsafeBytes { Data($0) }
+        let a = SecItemAdd(base.merging([kSecValueData: data, kSecAttrAccessible: kSecAttrAccessibleWhenUnlockedThisDeviceOnly]) { $1 } as CFDictionary, nil)
+        guard a == errSecSuccess else { throw Failure(code: a) }
+        return key
+    }
+}
+
+@Observable
+final class Vault {
+    enum State: Equatable { case locked, open, unreadable }
+    private(set) var state: State = .locked
+    private(set) var docs: [Doc] = []
+    var message: String?
+    @ObservationIgnored private var files: VaultFiles?
+    @ObservationIgnored private var leftAt: Date?
+    @ObservationIgnored private var demo = false
+
+    private static var dir: URL { URL.applicationSupportDirectory.appending(path: "Vault") }
+
+    @MainActor
+    func unlock() async {
+        message = nil
+        let c = LAContext()
+        c.localizedCancelTitle = "Отмена"
+        var e: NSError?
+        guard c.canEvaluatePolicy(.deviceOwnerAuthentication, error: &e) else {
+            message = "Сначала включи код-пароль в Настройках iPhone. Без него документы не защитить."
+            return
+        }
+        guard (try? await c.evaluatePolicy(.deviceOwnerAuthentication, localizedReason: "Открыть документы")) == true else { return }
+        do {
+            let f = VaultFiles(dir: Self.dir, key: try VaultKey.load())
+            files = f
+            guard f.exists("index") else { docs = []; state = .open; return }
+            docs = try JSONDecoder().decode([Doc].self, from: f.read("index"))
+            state = .open
+        } catch is VaultKey.Failure {
+            message = "Телефон не отдал ключ к документам. Попробуй ещё раз."
+        } catch { state = .unreadable }
+    }
+
+    func lock() {
+        guard !demo else { return }
+        docs = []; files = nil; state = .locked; message = nil
+    }
+
+    /// Старые документы не открываются (другой телефон): убираем их и начинаем заново.
+    func reset() {
+        try? FileManager.default.removeItem(at: Self.dir)
+        docs = []; state = .open
+    }
+
+    func wentAway() { leftAt = Date() }
+    func cameBack() {
+        if let l = leftAt, Date().timeIntervalSince(l) > 60 { lock() }
+        leftAt = nil
+    }
+
+    /// Сохраняет документ вместе с новыми файлами. false: записать не удалось, прежнее на месте.
+    func save(_ doc: Doc, adding new: [UUID: Data]) -> Bool {
+        guard let files else { return demo }
+        var list = docs
+        let old = list.first { $0.id == doc.id }
+        if let i = list.firstIndex(where: { $0.id == doc.id }) { list[i] = doc } else { list.append(doc) }
+        do {
+            for f in doc.files { if let d = new[f.id] { try files.write(d, f.id.uuidString) } }
+            try files.write(JSONEncoder().encode(list), "index")
+        } catch { return false }
+        docs = list
+        for f in old?.files ?? [] where !doc.files.contains(f) { files.delete(f.id.uuidString) }
+        return true
+    }
+
+    func delete(_ doc: Doc) -> Bool {
+        guard let files else { return demo }
+        let list = docs.filter { $0.id != doc.id }
+        do { try files.write(JSONEncoder().encode(list), "index") } catch { return false }
+        docs = list
+        for f in doc.files { files.delete(f.id.uuidString) }
+        return true
+    }
+
+    func data(_ f: DocFile) -> Data? { try? files?.read(f.id.uuidString) }
+
+    #if DEBUG
+    func openDemo(_ t: Trip) {
+        demo = true
+        docs = [Doc(kind: .passport, title: "Паспорт", number: "ПРИМЕР 0000", date: "2027-03-30"),
+                Doc(kind: .insurance, number: "ПРИМЕР-01", date: "2027-01-18", tripID: t.id),
+                Doc(kind: .flight, title: "Барселона — Бухарест", number: "XX 0000", date: "2027-01-18", note: "Место 14A", tripID: t.id),
+                Doc(kind: .stay, title: "Отель", number: "ПРИМЕР-02", date: "2027-01-14", tripID: t.id)]
+        state = .open
+    }
+    #endif
+}

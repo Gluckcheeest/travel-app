@@ -1,0 +1,212 @@
+import PhotosUI
+import SwiftUI
+
+struct DiaryView: View {
+    var trip: Trip
+    @Environment(Store.self) private var store
+    @Environment(UIState.self) private var ui
+    @State private var picked: [PhotosPickerItem] = []
+    @State private var progress: Double?
+
+    var body: some View {
+        let groups = Dictionary(grouping: trip.entries, by: \.date).sorted { $0.key > $1.key }
+        VStack(alignment: .leading, spacing: 14) {
+            HStack(spacing: 8) {
+                Button { ui.page = .entry(nil) } label: { Label("Запись", systemImage: "square.and.pencil") }.buttonStyle(Pill(look: .dark, wide: true))
+                PhotosPicker(selection: $picked, maxSelectionCount: 100, matching: .images) { Label("Из фото", systemImage: "photo.stack") }.buttonStyle(Pill(wide: true))
+            }
+            if let progress { ProgressView(value: progress) { Text("Раскладываю фото по дням").font(.subheadline) } }
+            if trip.entries.isEmpty, progress == nil {
+                VStack(spacing: 10) {
+                    Image(systemName: "book.pages.fill").font(.system(size: 40)).foregroundStyle(DS.blue).padding(.top, 18)
+                    Text("Дневник пока пустой").font(.title3.bold())
+                    Text("Выбери фото из поездки, и они сами разложатся по дням и местам. Останется дописать пару слов.").foregroundStyle(DS.mut).multilineTextAlignment(.center)
+                }
+                .frame(maxWidth: .infinity)
+            }
+            ForEach(groups, id: \.key) { date, list in
+                let day = trip.dayIndex(ofDate: date)
+                HStack(spacing: 8) {
+                    if let day { Circle().fill(DS.day(day)).frame(width: 10, height: 10) }
+                    Text(RuDate.long(DayText.date(date, tz: trip.timeZone), trip.timeZone)).font(.headline)
+                    if let day { Text("день \(day + 1)").foregroundStyle(DS.mut) }
+                }
+                .padding(.top, 8)
+                ForEach(list.sorted { ($0.minute ?? 0) < ($1.minute ?? 0) }) { e in
+                    Button { ui.page = .entry(e.id) } label: { EntryCard(entry: e, place: e.placeID.flatMap(trip.place)) }.buttonStyle(Press())
+                }
+            }
+        }
+        .onChange(of: picked) { if !picked.isEmpty { load() } }
+    }
+
+    private func load() {
+        let items = picked
+        picked = []
+        let trip = trip
+        progress = 0
+        Task { @MainActor in
+            var infos: [PhotoInfo] = [], failed = 0
+            for (i, p) in items.enumerated() {
+                if let d = try? await p.loadTransferable(type: Data.self) {
+                    let info = await Task.detached { Media.save(d).map { Media.info(d, file: $0) } }.value
+                    if let info { infos.append(info) } else { failed += 1 }
+                } else { failed += 1 }
+                withAnimation { progress = Double(i + 1) / Double(items.count) }
+            }
+            progress = nil
+            guard store.trip?.id == trip.id else { return }
+            let r = DiarySorter.sort(infos, trip: trip)
+            let placed = infos.count - r.rest.count
+            if r.entries.isEmpty {
+                store.toast = Toast(text: failed > 0 ? "Не удалось открыть фото" : "Эти фото сняты не в дни поездки. Добавь их в запись вручную", undo: false)
+            } else {
+                var m = "Разложено \(placed) фото"
+                if !r.rest.isEmpty { m += ", \(r.rest.count) не из этих дней" }
+                if failed > 0 { m += ", \(failed) не открылось" }
+                withAnimation(DS.move) { store.addEntries(r.entries, message: m) }
+            }
+        }
+    }
+}
+
+struct EntryCard: View {
+    var entry: Entry
+    var place: Place?
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            pictures
+            VStack(alignment: .leading, spacing: 5) {
+                HStack(spacing: 6) {
+                    if let m = entry.minute { Text(Fmt.time(m)).monospacedDigit() }
+                    if let place { Label(place.name, systemImage: "mappin").lineLimit(1) }
+                }
+                .font(.footnote.weight(.semibold)).foregroundStyle(DS.mut)
+                if !entry.title.isEmpty, entry.title != place?.name { Text(entry.title).font(.title3.bold()).tracking(-0.3) }
+                if !entry.text.isEmpty { Text(entry.text).lineLimit(5) }
+            }
+            .foregroundStyle(DS.ink).multilineTextAlignment(.leading).padding(.horizontal, 14).padding(.bottom, 14).padding(.top, entry.photos.isEmpty && entry.art == nil ? 14 : 0)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading).card(26).clipShape(.rect(cornerRadius: 26)).contentShape(.rect)
+    }
+
+    @ViewBuilder private var pictures: some View {
+        let p = entry.photos
+        if p.isEmpty {
+            if let a = entry.art { Color.clear.frame(height: 170).overlay { Image("art-" + a).resizable().scaledToFill() }.clipped() }
+        } else if p.count == 1 {
+            MediaPicture(name: p[0], size: 1200).frame(height: 230)
+        } else {
+            HStack(spacing: 3) {
+                MediaPicture(name: p[0], size: 1000)
+                VStack(spacing: 3) {
+                    MediaPicture(name: p[1])
+                    if p.count > 2 { MediaPicture(name: p[2]).overlay { if p.count > 3 { Color.black.opacity(0.45); Text("+\(p.count - 3)").font(.title2.bold()).foregroundStyle(.white) } } }
+                }
+                .frame(width: 122)
+            }
+            .frame(height: 230)
+        }
+    }
+}
+
+struct EntryView: View {
+    var id: UUID?
+    @Environment(Store.self) private var store
+    @Environment(UIState.self) private var ui
+    @Environment(\.dismiss) private var dismiss
+    @State private var draft: Entry?
+    @State private var picked: [PhotosPickerItem] = []
+    @State private var loading = false
+    @State private var viewing: Shown?
+    private struct Shown: Identifiable { var id: String }
+
+    var body: some View {
+        ScrollView { if let t = store.trip, let d = draft { form(t, d) } }
+            .scrollDismissesKeyboard(.interactively)
+            .safeAreaInset(edge: .bottom) {
+                Button("Сохранить") { if let d = draft { store.saveEntry(d); dismiss() } }.buttonStyle(Pill(look: .dark, wide: true)).disabled(empty || loading).opacity(empty || loading ? 0.4 : 1)
+                    .padding(.horizontal, 18).padding(.vertical, 8).background(.white)
+            }
+            .onAppear {
+                guard draft == nil, let t = store.trip else { return }
+                if let e = t.entries.first(where: { $0.id == id }) { draft = e; return }
+                let now = DayText.text(store.now, tz: t.timeZone), minute = DayText.minute(store.now, tz: t.timeZone)
+                let live = t.dayIndex(ofDate: now)
+                // Подставляем место, где ты сейчас по плану.
+                draft = Entry(date: live == nil ? t.dateText(ofDay: min(ui.day, t.days.count - 1)) : now, minute: live == nil ? nil : minute,
+                              placeID: live.flatMap { Moment(t.items($0), minute: minute).current?.place.id })
+            }
+            .onChange(of: picked) { if !picked.isEmpty { load() } }
+            .fullScreenCover(item: $viewing) { PhotoViewer(names: draft?.photos ?? [], start: $0.id) }
+    }
+
+    private var empty: Bool {
+        guard let d = draft else { return true }
+        return d.photos.isEmpty && d.art == nil && (d.title + d.text).trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+
+    private func load() {
+        let items = picked
+        picked = []; loading = true
+        Task { @MainActor in
+            for p in items {
+                if let d = try? await p.loadTransferable(type: Data.self), let n = await Task.detached(operation: { Media.save(d) }).value { withAnimation(DS.quick) { draft?.photos.append(n) } }
+            }
+            loading = false
+        }
+    }
+
+    private func form(_ t: Trip, _ d: Entry) -> some View {
+        VStack(alignment: .leading, spacing: 16) {
+            TextField("Заголовок", text: Binding(get: { d.title }, set: { draft?.title = $0 }), axis: .vertical).font(.title.bold()).tracking(-0.6)
+            TextField("Что запомнилось? Можно надиктовать: микрофон внизу клавиатуры", text: Binding(get: { d.text }, set: { draft?.text = $0 }), axis: .vertical).lineLimit(5...30).font(.body)
+                .padding(16).background(DS.fill, in: .rect(cornerRadius: 22))
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 3), spacing: 8) {
+                ForEach(d.photos, id: \.self) { n in
+                    Button { viewing = Shown(id: n) } label: { MediaPicture(name: n).aspectRatio(1, contentMode: .fit).clipShape(.rect(cornerRadius: 18)) }
+                        .buttonStyle(Press())
+                        .overlay(alignment: .topTrailing) {
+                            Button { withAnimation(DS.quick) { draft?.photos.removeAll { $0 == n } } } label: { Image(systemName: "xmark.circle.fill").font(.title3).symbolRenderingMode(.palette).foregroundStyle(.white, .black.opacity(0.6)).frame(width: 44, height: 44) }.accessibilityLabel("Убрать фото")
+                        }
+                }
+                PhotosPicker(selection: $picked, maxSelectionCount: 30, matching: .images) {
+                    VStack(spacing: 6) { if loading { ProgressView() } else { Image(systemName: "photo.badge.plus").font(.title2); Text("Фото").font(.footnote.weight(.semibold)) } }
+                        .foregroundStyle(DS.blue).frame(maxWidth: .infinity, maxHeight: .infinity).aspectRatio(1, contentMode: .fit).background(Color(hex: 0xE6F1FC), in: .rect(cornerRadius: 18))
+                }
+            }
+            VStack(spacing: 0) {
+                DatePicker("День", selection: Binding(get: { DayText.date(d.date, tz: t.timeZone) }, set: { draft?.date = DayText.text($0, tz: t.timeZone) }), displayedComponents: .date).environment(\.timeZone, t.timeZone).frame(minHeight: 52)
+                Divider()
+                FormRow(title: "Место") {
+                    Picker("Место", selection: Binding(get: { d.placeID }, set: { draft?.placeID = $0 })) {
+                        Text("не указано").tag(UUID?.none)
+                        ForEach(t.places) { Text($0.name).tag(UUID?.some($0.id)) }
+                    }
+                    .labelsHidden()
+                }
+            }
+            .padding(.horizontal, 16).card()
+            if let id { Button { store.deleteEntry(id); dismiss() } label: { Text("Удалить запись").font(.callout.weight(.semibold)).foregroundStyle(DS.bad).frame(maxWidth: .infinity, minHeight: 44) } }
+        }
+        .padding(.horizontal, 18).padding(.top, 34).padding(.bottom, 20)
+    }
+}
+
+struct PhotoViewer: View {
+    var names: [String]
+    @State var start: String
+    @Environment(\.dismiss) private var dismiss
+    var body: some View {
+        TabView(selection: $start) { ForEach(names, id: \.self) { Big(name: $0).tag($0) } }
+            .tabViewStyle(.page).background(.black).ignoresSafeArea()
+            .overlay(alignment: .topTrailing) {
+                Button { dismiss() } label: { Image(systemName: "xmark").font(.body.bold()).foregroundStyle(.white).frame(width: 48, height: 48).background(.black.opacity(0.5), in: .circle) }.padding(16).accessibilityLabel("Закрыть")
+            }
+    }
+    private struct Big: View {
+        var name: String
+        @State private var image: UIImage?
+        var body: some View { ZStack { Color.black; if let image { ZoomImage(image: image) } else { ProgressView().tint(.white) } }.task { image = await Media.image(name, size: 2400) } }
+    }
+}

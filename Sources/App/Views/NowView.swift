@@ -41,6 +41,7 @@ struct NowView: View {
                 .buttonStyle(Press())
             }
         }
+        if let b = Money.today(trip, day: d) { DayBudgetCard(budget: b, currency: trip.currency) }
         remindersToggle
     }
 
@@ -54,7 +55,7 @@ struct NowView: View {
                     Text("\(RuDate.long(trip.date(ofDay: f), trip.timeZone)), \(Fmt.time(e.stop.start))")
                 }
                 Button(first == nil ? "Найти место" : "Открыть план") {
-                    if let first { ui.day = first; withAnimation(DS.quick) { ui.tab = .plan } } else { ui.page = .add }
+                    if let first { ui.day = first; withAnimation(DS.quick) { ui.segment = .plan; ui.tab = .plan } } else { ui.page = .add }
                 }
                 .buttonStyle(Pill(look: .white, wide: true)).padding(.top, 10)
             }
@@ -207,7 +208,7 @@ struct NowCard: View {
                 Button(items.isEmpty ? "Добавить место" : "Посмотреть завтра") {
                     if items.isEmpty { ui.page = .add } else {
                         ui.day = min(day + 1, (store.trip?.days.count ?? 1) - 1)
-                        withAnimation(DS.quick) { ui.tab = .plan }
+                        withAnimation(DS.quick) { ui.segment = .plan; ui.tab = .plan }
                     }
                 }
                 .buttonStyle(Pill(look: .white, wide: true)).padding(.top, 14)

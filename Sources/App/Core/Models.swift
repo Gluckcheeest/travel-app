@@ -72,6 +72,13 @@ struct Trip: Codable, Identifiable, Hashable {
     var places: [Place] = []
     var reminders = false
     var isSample = false
+    var currency = "EUR"
+    /// Бюджет на всех, в валюте поездки.
+    var budget: Double?
+    var people: [Person] = [Person(name: "Я")]
+    var expenses: [Expense] = []
+    var transfers: [Transfer] = []
+    var entries: [Entry] = []
 
     var timeZone: TimeZone { TimeZone(identifier: timeZoneID) ?? .current }
     func place(_ id: UUID) -> Place? { places.first { $0.id == id } }
@@ -88,6 +95,34 @@ struct Trip: Codable, Identifiable, Hashable {
         if d < 0 { return .before(-d) }
         return d < days.count ? .during(d) : .after
     }
+}
+
+extension Trip {
+    /// Новых полей в старом файле может не быть: берём значения по умолчанию, а не теряем поездку.
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        self.init(title: try c.decode(String.self, forKey: .title), center: try c.decode(Coord.self, forKey: .center),
+                  timeZoneID: try c.decode(String.self, forKey: .timeZoneID), start: try c.decode(String.self, forKey: .start),
+                  days: try c.decode([TripDay].self, forKey: .days))
+        id = try c.decode(UUID.self, forKey: .id)
+        country = try c.decodeIfPresent(String.self, forKey: .country) ?? ""
+        places = try c.decodeIfPresent([Place].self, forKey: .places) ?? []
+        reminders = try c.decodeIfPresent(Bool.self, forKey: .reminders) ?? false
+        isSample = try c.decodeIfPresent(Bool.self, forKey: .isSample) ?? false
+        currency = try c.decodeIfPresent(String.self, forKey: .currency) ?? "EUR"
+        budget = try c.decodeIfPresent(Double.self, forKey: .budget)
+        people = try c.decodeIfPresent([Person].self, forKey: .people) ?? [Person(name: "Я")]
+        expenses = try c.decodeIfPresent([Expense].self, forKey: .expenses) ?? []
+        transfers = try c.decodeIfPresent([Transfer].self, forKey: .transfers) ?? []
+        entries = try c.decodeIfPresent([Entry].self, forKey: .entries) ?? []
+    }
+
+    /// Номер дня поездки для даты ГГГГ-ММ-ДД, если она внутри поездки.
+    func dayIndex(ofDate s: String) -> Int? {
+        let d = DayText.days(from: start, to: s)
+        return days.indices.contains(d) ? d : nil
+    }
+    func dateText(ofDay i: Int) -> String { DayText.text(date(ofDay: i), tz: timeZone) }
 }
 
 enum TripPhase: Equatable { case before(Int), during(Int), after }

@@ -26,6 +26,7 @@ final class Store {
         if let s = try? JSONDecoder().decode(Saved.self, from: data) {
             trips = s.trips
             currentID = s.current
+            Media.clean(keeping: Set(trips.flatMap(\.entries).flatMap(\.photos)))
         } else {
             // Файл не читается: откладываем копию, чтобы новая запись его не стёрла.
             let copy = Self.file.deletingLastPathComponent().appending(path: "trips-\(Int(Date().timeIntervalSince1970)).json")
@@ -157,6 +158,44 @@ final class Store {
             while t.days.count < count { t.days.append(TripDay()) }
         }
     }
+
+    // MARK: бюджет
+
+    func saveExpense(_ e: Expense) {
+        change(trip?.expenses.contains { $0.id == e.id } == true ? "Трата изменена" : "Записано: \(Money.text(e.amount, e.currency))") { t in
+            if let i = t.expenses.firstIndex(where: { $0.id == e.id }) { t.expenses[i] = e } else { t.expenses.append(e) }
+        }
+    }
+
+    func deleteExpense(_ id: UUID) { change("Трата удалена") { $0.expenses.removeAll { $0.id == id } } }
+
+    /// factor: сколько новой валюты стоит единица прежней. Старые траты пересчитываются.
+    func setBudget(_ budget: Double?, currency: String, factor: Double) {
+        change("Бюджет сохранён") { t in
+            t.budget = budget
+            guard currency != t.currency, factor > 0 else { return }
+            t.currency = currency
+            for i in t.expenses.indices { t.expenses[i].rate = t.expenses[i].currency == currency ? 1 : t.expenses[i].rate * factor }
+            for i in t.transfers.indices { t.transfers[i].amount *= factor }
+        }
+    }
+
+    func setPeople(_ p: [Person]) { change(nil) { $0.people = p } }
+
+    func settle(from: UUID, to: UUID, amount: Double) {
+        change("Долг закрыт") { t in t.transfers.append(Transfer(from: from, to: to, amount: amount, date: DayText.text(now, tz: t.timeZone))) }
+    }
+
+    // MARK: дневник
+
+    func saveEntry(_ e: Entry) {
+        change("Запись сохранена") { t in
+            if let i = t.entries.firstIndex(where: { $0.id == e.id }) { t.entries[i] = e } else { t.entries.append(e) }
+        }
+    }
+
+    func addEntries(_ list: [Entry], message: String) { change(message) { $0.entries.append(contentsOf: list) } }
+    func deleteEntry(_ id: UUID) { change("Запись удалена") { $0.entries.removeAll { $0.id == id } } }
 
     func setReminders(_ on: Bool) { change(nil) { $0.reminders = on } }
 }

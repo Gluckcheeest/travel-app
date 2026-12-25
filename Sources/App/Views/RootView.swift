@@ -26,7 +26,12 @@ struct RootView: View {
                         } content: {
                             switch ui.tab {
                             case .now: NowView(trip: trip)
-                            case .plan: PlanView(trip: trip)
+                            case .plan:
+                                switch ui.segment {
+                                case .plan: PlanView(trip: trip)
+                                case .diary: DiaryView(trip: trip)
+                                case .money: MoneyView(trip: trip)
+                                }
                             case .places: PlacesView(trip: trip)
                             }
                         }
@@ -54,6 +59,10 @@ struct RootView: View {
                 case .add: AddPlaceView()
                 case .trips: TripsView()
                 case .newTrip: NewTripPage()
+                case .docs: DocsView()
+                case .budget: BudgetSettings()
+                case .expense(let id, let scan): ExpenseView(id: id, scan: scan)
+                case .entry(let id): EntryView(id: id)
                 case .place(let id, let day, let stop): PlaceView(placeID: id, day: day, stopID: stop)
                 }
             }
@@ -146,7 +155,7 @@ struct SheetHeader: View {
                 Text(nowTitle).title().contentTransition(.numericText())
                 Text(trip.isSample ? (isLive ? "Поездка-пример. Подвинь солнце по шкале" : "Поездка-пример") : trip.country.isEmpty ? trip.title : "\(trip.title), \(trip.country)")
                     .font(.subheadline).foregroundStyle(DS.mut)
-            case .plan: Text("План").title()
+            case .plan: SegmentBar()
             case .places: Text(trip.places.isEmpty ? "Места" : Fmt.plural(trip.places.count, "место", "места", "мест")).title()
             }
         }
@@ -162,6 +171,26 @@ struct SheetHeader: View {
         case .during(let d): "\(RuDate.weekday(trip.date(ofDay: d), trip.timeZone)), день \(d + 1) из \(trip.days.count)"
         case .after: "Поездка завершена"
         }
+    }
+}
+
+struct SegmentBar: View {
+    @Environment(UIState.self) private var ui
+    @Namespace private var ns
+    var body: some View {
+        HStack(spacing: 0) {
+            ForEach(Segment.allCases) { s in
+                Button { withAnimation(DS.quick) { ui.segment = s } } label: {
+                    Text(s.rawValue).font(.callout.weight(.semibold)).foregroundStyle(ui.segment == s ? DS.ink : DS.mut)
+                        .frame(maxWidth: .infinity, minHeight: 44)
+                        .background { if ui.segment == s { Capsule().fill(.white).shadow(color: .black.opacity(0.1), radius: 4, y: 2).matchedGeometryEffect(id: "s", in: ns) } }
+                        .contentShape(.rect)
+                }
+                .buttonStyle(.plain).accessibilityAddTraits(ui.segment == s ? .isSelected : [])
+            }
+        }
+        .padding(4).background(Color(hex: 0xECEEF1), in: .capsule)
+        .sensoryFeedback(.selection, trigger: ui.segment)
     }
 }
 
@@ -204,6 +233,12 @@ struct TopBar: View {
                 .buttonStyle(.plain).glass(.capsule)
                 .accessibilityHint("Все поездки и даты")
                 Spacer()
+                Button { ui.page = .docs } label: {
+                    Image(systemName: "lock.doc.fill").font(.body.weight(.semibold)).foregroundStyle(ui.night ? .white : DS.ink)
+                        .frame(width: 48, height: 48).contentShape(.circle)
+                }
+                .buttonStyle(.plain).glass(.circle)
+                .accessibilityLabel("Документы")
                 Button {
                     ui.focus = nil
                     let day = t.items(ui.day).map(\.place)
@@ -245,11 +280,16 @@ struct NavBar: View {
                 }
             }
             .padding(5).glass(.capsule)
-            Button { ui.page = .add } label: {
+            Menu {
+                Button { ui.page = .entry(nil) } label: { Label("Запись в дневник", systemImage: "book.fill") }
+                Button { ui.page = .expense(nil, scan: true) } label: { Label("Трата по чеку", systemImage: "doc.text.viewfinder") }
+                Button { ui.page = .expense(nil, scan: false) } label: { Label("Трата", systemImage: "creditcard.fill") }
+                Button { ui.page = .add } label: { Label("Место", systemImage: "mappin.and.ellipse") }
+            } label: {
                 Image(systemName: "plus").font(.title2.weight(.semibold)).foregroundStyle(.white)
                     .frame(width: 62, height: 62).background(DS.ink, in: .circle)
             }
-            .buttonStyle(Press()).accessibilityLabel("Добавить место")
+            .buttonStyle(Press()).accessibilityLabel("Добавить")
         }
         .dynamicTypeSize(...DynamicTypeSize.xLarge)
         .padding(.horizontal, 18).padding(.bottom, 4)

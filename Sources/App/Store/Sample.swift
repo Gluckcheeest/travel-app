@@ -31,7 +31,21 @@ enum Sample {
             TripDay(stops: [s("cafe", 540, 40), s("gothic", 610, 90), s("hotel", 735, 30), s("air", 850, 120, true)]),
         ]
         let order = ["sagrada", "bunkers", "guell", "batllo", "picasso", "market", "park", "tapas", "mnac", "beach", "gothic", "music", "cafe", "hotel", "air"]
-        return Trip(title: "Барселона", country: "Испания", center: Coord(lat: 41.3950, lon: 2.1700), timeZoneID: "Europe/Madrid",
+        let me = Person(name: "Я"), anya = Person(name: "Аня"), max = Person(name: "Макс")
+        let all = [me.id, anya.id, max.id]
+        let tz = TimeZone(identifier: "Europe/Madrid")!
+        func date(_ i: Int) -> String { DayText.text(DayText.date(start, tz: tz, plus: i), tz: tz) }
+        func e(_ n: String, _ a: Double, _ k: Spend, _ day: Int, _ who: Person, _ big: Bool = false) -> Expense {
+            Expense(title: n, amount: a, currency: "EUR", kind: k, date: date(day), payer: who.id, split: all, oneOff: big)
+        }
+        var trip = Trip(title: "Барселона", country: "Испания", center: Coord(lat: 41.3950, lon: 2.1700), timeZoneID: "Europe/Madrid",
                     start: start, days: days, places: order.map { places[$0]! }, isSample: true)
+        trip.budget = 1200
+        trip.people = [me, anya, max]
+        trip.expenses = [e("Отель, 4 ночи", 420, .stay, 0, me, true), e("Билеты в Саграду", 78, .tickets, 0, anya, true), e("Аэробус", 21.75, .transport, 0, max),
+                         e("Рынок Бокерия", 34.5, .food, 0, me), e("Кофе у отеля", 11.4, .food, 1, anya), e("Билеты на метро", 24.3, .transport, 1, me)]
+        trip.entries = [Entry(date: date(0), minute: 1090, title: "Первый вечер", text: "Гуляли по Готическому кварталу и случайно вышли к маленькой площади с апельсиновыми деревьями.", placeID: places["gothic"]!.id, art: "gothic"),
+                        Entry(date: date(1), minute: 640, title: "Свет в Саграде", text: "Утром витражи синие и зелёные, к обеду всё становится красным.", placeID: places["sagrada"]!.id, art: "sagrada")]
+        return trip
     }
 }

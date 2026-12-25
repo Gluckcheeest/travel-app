@@ -5,17 +5,26 @@ import SwiftUI
 enum Tab: String, CaseIterable, Identifiable {
     case now, plan, places
     var id: String { rawValue }
-    var title: String { switch self { case .now: "Сейчас"; case .plan: "План"; case .places: "Места" } }
+    var title: String { switch self { case .now: "Сейчас"; case .plan: "Поездка"; case .places: "Места" } }
     var icon: String { switch self { case .now: "safari.fill"; case .plan: "point.topleft.down.to.point.bottomright.curvepath.fill"; case .places: "mappin.and.ellipse" } }
 }
 
+enum Segment: String, CaseIterable, Identifiable {
+    case plan = "План", diary = "Дневник", money = "Бюджет"
+    var id: String { rawValue }
+}
+
 enum Page: Identifiable, Equatable {
-    case add, trips, newTrip, place(UUID, day: Int?, stop: UUID?)
+    case add, trips, newTrip, docs, budget, place(UUID, day: Int?, stop: UUID?), expense(UUID?, scan: Bool), entry(UUID?)
     var id: String {
         switch self {
         case .add: "add"
         case .trips: "trips"
         case .newTrip: "new"
+        case .docs: "docs"
+        case .budget: "budget"
+        case .expense(let e, let s): "e\(e?.uuidString ?? "")\(s)"
+        case .entry(let e): "d\(e?.uuidString ?? "")"
         case .place(let p, _, let s): "p\(p)\(s?.uuidString ?? "")"
         }
     }
@@ -26,6 +35,7 @@ enum Detent { case low, mid, full }
 @Observable
 final class UIState {
     var tab: Tab = .now
+    var segment: Segment = .plan
     var day = 0
     var detent: Detent = .mid
     var page: Page?

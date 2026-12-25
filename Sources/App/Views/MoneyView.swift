@@ -1,0 +1,425 @@
+import PhotosUI
+import SwiftUI
+
+extension Spend {
+    var icon: String {
+        switch self {
+        case .food: "fork.knife"
+        case .transport: "tram.fill"
+        case .stay: "bed.double.fill"
+        case .tickets: "ticket.fill"
+        case .shopping: "bag.fill"
+        case .health: "cross.fill"
+        case .other: "circle.grid.2x2.fill"
+        }
+    }
+    var tint: Color {
+        let h: UInt32 = switch self {
+        case .food: 0xC25A06
+        case .transport: 0x1669C0
+        case .stay: 0x6A45C8
+        case .tickets: 0xC02860
+        case .shopping: 0x9A2C8F
+        case .health: 0x16834F
+        case .other: 0x5B626D
+        }
+        return Color(hex: h)
+    }
+}
+
+struct Bar: View {
+    var part: Double
+    var color: Color
+    var body: some View {
+        GeometryReader { g in
+            Capsule().fill(Color(hex: 0xE9EBEE))
+            Capsule().fill(color).frame(width: max(8, g.size.width * min(1, max(0, part))))
+        }
+        .frame(height: 8).accessibilityHidden(true)
+    }
+}
+
+struct DayBudgetCard: View {
+    var budget: DayBudget
+    var currency: String
+    @Environment(UIState.self) private var ui
+    var body: some View {
+        let over = budget.left < 0
+        Button { withAnimation(DS.quick) { ui.segment = .money; ui.tab = .plan } } label: {
+            VStack(alignment: .leading, spacing: 10) {
+                HStack(spacing: 12) {
+                    Image(systemName: "creditcard.fill").foregroundStyle(over ? DS.bad : Color(hex: 0x16834F)).frame(width: 46, height: 46)
+                        .background(over ? DS.badBG : Color(hex: 0xDCF5E6), in: .rect(cornerRadius: 15))
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(over ? "Перерасход \(Money.text(-budget.left, currency))" : "Осталось \(Money.text(budget.left, currency))").font(.headline).foregroundStyle(DS.ink)
+                        Text("на сегодня, лимит \(Money.text(budget.limit.rounded(), currency))").font(.footnote).foregroundStyle(DS.mut)
+                    }
+                    Spacer(minLength: 0)
+                }
+                Bar(part: budget.limit > 0 ? budget.spent / budget.limit : 1, color: over ? DS.bad : Color(hex: 0x16A35F))
+            }
+            .padding(14).card().contentShape(.rect)
+        }
+        .buttonStyle(Press())
+    }
+}
+
+struct MoneyView: View {
+    var trip: Trip
+    @Environment(Store.self) private var store
+    @Environment(UIState.self) private var ui
+
+    var body: some View {
+        let total = Money.total(trip)
+        VStack(alignment: .leading, spacing: 14) {
+            Button { ui.page = .budget } label: {
+                HStack(spacing: 16) {
+                    if let b = trip.budget {
+                        Ring(part: total / b)
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text(b >= total ? "Осталось" : "Перерасход").font(.subheadline).foregroundStyle(DS.mut)
+                            Text(Money.text(abs(b - total), trip.currency)).font(.title.bold()).tracking(-0.6).contentTransition(.numericText()).foregroundStyle(b >= total ? DS.ink : DS.bad)
+                            Text("из \(Money.text(b, trip.currency))\(trip.people.count > 1 ? " на всех" : "")").font(.subheadline).foregroundStyle(DS.mut)
+                        }
+                    } else {
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text("Потрачено").font(.subheadline).foregroundStyle(DS.mut)
+                            Text(Money.text(total, trip.currency)).font(.title.bold()).tracking(-0.6)
+                            Text("Задать бюджет").font(.subheadline.weight(.semibold)).foregroundStyle(DS.blue)
+                        }
+                    }
+                    Spacer(minLength: 0)
+                    Image(systemName: "slider.horizontal.3").foregroundStyle(DS.mut)
+                }
+                .lineLimit(1).minimumScaleFactor(0.7).padding(16).card().contentShape(.rect)
+            }
+            .buttonStyle(Press()).accessibilityHint("Настроить бюджет, валюту и участников")
+            HStack(spacing: 8) {
+                Button { ui.page = .expense(nil, scan: false) } label: { Label("Трата", systemImage: "plus") }.buttonStyle(Pill(look: .dark, wide: true))
+                Button { ui.page = .expense(nil, scan: true) } label: { Label("По чеку", systemImage: "doc.text.viewfinder") }.buttonStyle(Pill(wide: true))
+            }
+            if case .during(let d) = trip.phase(at: store.now), let b = Money.today(trip, day: d) { DayBudgetCard(budget: b, currency: trip.currency) }
+            if trip.expenses.isEmpty {
+                Text("Записывай траты в любой валюте. Приложение посчитает остаток, лимит на день и кто кому должен.").foregroundStyle(DS.mut)
+            } else {
+                kinds
+                if trip.people.count > 1 { debts }
+                list
+            }
+        }
+    }
+
+    @ViewBuilder private var kinds: some View {
+        let k = Money.byKind(trip)
+        Text("Куда ушло").font(.headline).padding(.top, 8)
+        ForEach(k, id: \.0) { kind, v in
+            VStack(spacing: 6) {
+                HStack { Label(kind.title, systemImage: kind.icon).labelStyle(Tinted(color: kind.tint)); Spacer(); Text(Money.text(v, trip.currency)).fontWeight(.semibold).monospacedDigit() }.font(.callout)
+                Bar(part: v / (k.first?.1 ?? 1), color: kind.tint)
+            }
+        }
+    }
+
+    @ViewBuilder private var debts: some View {
+        let d = Money.debts(trip)
+        Text("Кто кому должен").font(.headline).padding(.top, 8)
+        if d.isEmpty {
+            Label("Все рассчитались", systemImage: "checkmark.circle.fill").font(.callout.weight(.semibold)).foregroundStyle(Color(hex: 0x16834F))
+        } else {
+            VStack(spacing: 0) {
+                ForEach(Array(d.enumerated()), id: \.offset) { i, x in
+                    if i > 0 { Divider() }
+                    HStack {
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text("\(x.from.name) → \(x.to.name)").font(.callout.weight(.semibold))
+                            Text(Money.text(x.amount, trip.currency)).font(.subheadline).foregroundStyle(DS.mut).monospacedDigit()
+                        }
+                        Spacer()
+                        Button("Отдано") { withAnimation(DS.move) { store.settle(from: x.from.id, to: x.to.id, amount: x.amount) } }
+                            .font(.subheadline.weight(.semibold)).padding(.horizontal, 14).frame(minHeight: 44).background(DS.fill, in: .capsule).buttonStyle(Press())
+                    }
+                    .padding(.vertical, 10)
+                }
+            }
+            .padding(.horizontal, 16).card()
+        }
+    }
+
+    @ViewBuilder private var list: some View {
+        let groups = Dictionary(grouping: trip.expenses, by: \.date).sorted { $0.key > $1.key }
+        ForEach(groups, id: \.key) { date, items in
+            let day = DayText.date(date, tz: trip.timeZone)
+            HStack {
+                Text(RuDate.long(day, trip.timeZone)).font(.headline)
+                Spacer()
+                Text(Money.text(items.reduce(0) { $0 + $1.value }, trip.currency)).foregroundStyle(DS.mut).monospacedDigit()
+            }
+            .padding(.top, 8)
+            ForEach(items.reversed()) { e in
+                Button { ui.page = .expense(e.id, scan: false) } label: {
+                    HStack(spacing: 12) {
+                        Image(systemName: e.kind.icon).foregroundStyle(e.kind.tint).frame(width: 46, height: 46).background(e.kind.tint.opacity(0.12), in: .rect(cornerRadius: 15))
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text(e.title.isEmpty ? e.kind.title : e.title).font(.callout.weight(.semibold)).multilineTextAlignment(.leading)
+                            if trip.people.count > 1 { Text("Платит: \(trip.people.first { $0.id == e.payer }?.name ?? "—")").font(.footnote).foregroundStyle(DS.mut) }
+                        }
+                        Spacer()
+                        VStack(alignment: .trailing, spacing: 1) {
+                            Text(Money.text(e.amount, e.currency)).font(.callout.weight(.semibold))
+                            if e.currency != trip.currency { Text(Money.text(e.value, trip.currency)).font(.footnote).foregroundStyle(DS.mut) }
+                        }
+                        .monospacedDigit()
+                    }
+                    .foregroundStyle(DS.ink).contentShape(.rect)
+                }
+                .buttonStyle(Press())
+            }
+        }
+    }
+
+    private struct Tinted: LabelStyle {
+        var color: Color
+        func makeBody(configuration: Configuration) -> some View { HStack(spacing: 8) { configuration.icon.foregroundStyle(color).frame(width: 24); configuration.title } }
+    }
+}
+
+private struct Ring: View {
+    var part: Double
+    @State private var shown = 0.0
+    @Environment(\.accessibilityReduceMotion) private var calm
+    var body: some View {
+        ZStack {
+            Circle().stroke(Color(hex: 0xE9EBEE), lineWidth: 11)
+            Circle().trim(from: 0, to: min(1, shown)).stroke(part > 1 ? DS.bad : part > 0.8 ? Color(hex: 0xE07A10) : Color(hex: 0x16A35F), style: StrokeStyle(lineWidth: 11, lineCap: .round)).rotationEffect(.degrees(-90))
+            Text("\(Int((part * 100).rounded()))%").font(.headline).monospacedDigit().foregroundStyle(DS.ink)
+        }
+        .frame(width: 88, height: 88).padding(5)
+        .onAppear { withAnimation(calm ? nil : .spring(duration: 0.8, bounce: 0.15)) { shown = part } }
+        .onChange(of: part) { withAnimation(calm ? nil : .spring(duration: 0.6, bounce: 0.15)) { shown = part } }
+        .accessibilityLabel("Потрачено \(Int((part * 100).rounded())) процентов")
+    }
+}
+
+struct ExpenseView: View {
+    var id: UUID?
+    var scan: Bool
+    @Environment(Store.self) private var store
+    @Environment(\.dismiss) private var dismiss
+    @State private var draft: Expense?
+    @State private var amount = ""
+    @State private var rate = ""
+    @State private var reading = false
+    @State private var hint: String?
+    @State private var choosing = false
+    @State private var scanning = false
+    @State private var picking = false
+    @State private var photo: PhotosPickerItem?
+    @FocusState private var typing: Bool
+
+    var body: some View {
+        ScrollView { if let trip = store.trip, draft != nil { form(trip) } }
+            .scrollDismissesKeyboard(.interactively)
+            .safeAreaInset(edge: .bottom) {
+                Button(id == nil ? "Записать трату" : "Сохранить") { save() }.buttonStyle(Pill(look: .dark, wide: true)).disabled(value == nil).opacity(value == nil ? 0.4 : 1)
+                    .padding(.horizontal, 18).padding(.vertical, 8).background(.white)
+            }
+            .onAppear(perform: start)
+            .task { await Rates.refresh(); if rate.isEmpty { fillRate() } }
+            .confirmationDialog("Чек", isPresented: $choosing) {
+                if Scanner.available { Button("Снять чек") { scanning = true } }
+                Button("Выбрать фото") { picking = true }
+            }
+            .fullScreenCover(isPresented: $scanning) { Scanner { if let i = $0.first { read(i) } }.ignoresSafeArea() }
+            .photosPicker(isPresented: $picking, selection: $photo, matching: .images)
+            .onChange(of: photo) {
+                guard let photo else { return }
+                Task { @MainActor in
+                    if let d = try? await photo.loadTransferable(type: Data.self), let i = Media.shrink(d, to: 2600) { read(i) } else { hint = "Не удалось открыть фото. Попробуй другое." }
+                    self.photo = nil
+                }
+            }
+    }
+
+    private var value: Double? {
+        guard let a = Money.parse(amount), let t = store.trip, let d = draft else { return nil }
+        guard d.currency != t.currency else { return a }
+        return Money.parse(rate).map { a * $0 }
+    }
+
+    private func start() {
+        guard draft == nil, let t = store.trip else { return }
+        if let e = t.expenses.first(where: { $0.id == id }) {
+            draft = e; amount = Money.input(e.amount)
+            rate = e.currency == t.currency ? "" : String(format: "%.5g", e.rate).replacingOccurrences(of: ".", with: ",")
+        } else {
+            let today = DayText.text(store.now, tz: t.timeZone)
+            draft = Expense(title: "", amount: 0, currency: t.expenses.last?.currency ?? t.currency, kind: .food, date: today, payer: t.expenses.last?.payer ?? t.people[0].id, split: t.people.map(\.id))
+            fillRate()
+            if scan { choosing = true } else { typing = true }
+        }
+    }
+
+    private func fillRate() {
+        guard let t = store.trip, let d = draft else { return }
+        rate = d.currency == t.currency ? "" : Rates.rate(d.currency, t.currency).map { String(format: "%.5g", $0).replacingOccurrences(of: ".", with: ",") } ?? ""
+    }
+
+    private func read(_ i: UIImage) {
+        reading = true; hint = nil
+        Task { @MainActor in
+            let r = Receipt.parse(await TextReader.rows(i))
+            reading = false
+            if let c = r.currency { draft?.currency = c == "RON" && store.trip?.currency == "MDL" ? "MDL" : c; fillRate() }
+            if let t = r.title, draft?.title.isEmpty == true { draft?.title = t }
+            if let v = r.total { withAnimation(DS.move) { amount = Money.input(v) }; hint = "Сумма с чека. Проверь её перед записью." } else { hint = "Сумму на чеке разобрать не вышло. Впиши её сам."; typing = true }
+        }
+    }
+
+    private func save() {
+        guard var e = draft, let a = Money.parse(amount), let t = store.trip, value != nil else { return }
+        e.amount = a
+        e.rate = e.currency == t.currency ? 1 : Money.parse(rate) ?? 1
+        e.title = e.title.trimmingCharacters(in: .whitespaces)
+        if e.split.isEmpty { e.split = t.people.map(\.id) }
+        store.saveExpense(e); dismiss()
+    }
+
+    private func bind<T>(_ k: WritableKeyPath<Expense, T>, _ or: T) -> Binding<T> { Binding(get: { draft?[keyPath: k] ?? or }, set: { draft?[keyPath: k] = $0 }) }
+
+    @ViewBuilder private func form(_ t: Trip) -> some View {
+        let d = draft!
+        VStack(alignment: .leading, spacing: 16) {
+            HStack {
+                Text(id == nil ? "Новая трата" : "Трата").title()
+                Spacer()
+                Button { choosing = true } label: { Label("Чек", systemImage: "doc.text.viewfinder").font(.subheadline.weight(.semibold)).padding(.horizontal, 14).frame(minHeight: 44).background(DS.fill, in: .capsule) }.buttonStyle(Press()).foregroundStyle(DS.ink)
+            }
+            VStack(spacing: 6) {
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    TextField("0", text: $amount).keyboardType(.decimalPad).focused($typing).font(.system(size: 54, weight: .bold, design: .rounded)).monospacedDigit().multilineTextAlignment(.trailing).minimumScaleFactor(0.5)
+                        .accessibilityLabel("Сумма")
+                    Menu {
+                        ForEach(codes(t), id: \.self) { c in Button(Money.sign(c) == c ? c : "\(c)  \(Money.sign(c))") { draft?.currency = c; fillRate() } }
+                    } label: { HStack(spacing: 4) { Text(Money.sign(d.currency)); Image(systemName: "chevron.up.chevron.down").font(.caption.bold()) }.font(.title2.bold()).foregroundStyle(DS.blue).frame(minWidth: 64, minHeight: 54, alignment: .leading) }
+                        .accessibilityLabel("Валюта \(d.currency)")
+                }
+                if reading { ProgressView("Читаю чек") }
+                if let hint { Text(hint).font(.footnote).foregroundStyle(DS.mut) }
+                if d.currency != t.currency {
+                    HStack {
+                        Text("1 \(d.currency) =")
+                        TextField("курс", text: $rate).keyboardType(.decimalPad).multilineTextAlignment(.center).frame(width: 90, height: 40).background(.white, in: .rect(cornerRadius: 12))
+                        Text(t.currency)
+                        Spacer()
+                        if let value { Text("≈ \(Money.text(value, t.currency))").fontWeight(.semibold) }
+                    }
+                    .font(.subheadline).monospacedDigit()
+                    if rate.isEmpty { Text("Курса нет в телефоне. Подключись к интернету или впиши его сам.").font(.footnote).foregroundStyle(DS.bad) } else {
+                        Link("Rates By Exchange Rate API", destination: URL(string: "https://www.exchangerate-api.com")!).font(.caption2).foregroundStyle(DS.mut)
+                    }
+                }
+            }
+            .padding(16).frame(maxWidth: .infinity).background(DS.fill, in: .rect(cornerRadius: 26))
+            ScrollView(.horizontal) {
+                HStack(spacing: 8) { ForEach(Spend.allCases) { k in Chip(title: k.title, icon: k.icon, on: d.kind == k) { draft?.kind = k; if id == nil { draft?.oneOff = k == .stay } } } }.padding(.horizontal, 18)
+            }
+            .scrollIndicators(.hidden).padding(.horizontal, -18)
+            VStack(spacing: 0) {
+                TextField("На что", text: bind(\.title, "")).frame(minHeight: 52)
+                Divider()
+                DatePicker("День", selection: Binding(get: { DayText.date(d.date, tz: t.timeZone) }, set: { draft?.date = DayText.text($0, tz: t.timeZone) }), displayedComponents: .date).environment(\.timeZone, t.timeZone).frame(minHeight: 52)
+                if t.people.count > 1 {
+                    Divider()
+                    FormRow(title: "Кто заплатил") { Picker("Кто заплатил", selection: bind(\.payer, t.people[0].id)) { ForEach(t.people) { Text($0.name).tag($0.id) } }.labelsHidden() }
+                }
+                Divider()
+                Toggle(isOn: bind(\.oneOff, false)) { VStack(alignment: .leading, spacing: 1) { Text("Разовая трата"); Text("Не съедает лимит на день").font(.footnote).foregroundStyle(DS.mut) } }.tint(Color(hex: 0x16A35F)).frame(minHeight: 60)
+            }
+            .padding(.horizontal, 16).card()
+            if t.people.count > 1 {
+                Text("За кого").font(.headline)
+                HStack(spacing: 8) {
+                    ForEach(t.people) { p in
+                        let on = d.split.contains(p.id)
+                        Chip(title: p.name, icon: on ? "checkmark" : nil, on: on) {
+                            if on { if d.split.count > 1 { draft?.split.removeAll { $0 == p.id } } } else { draft?.split.append(p.id) }
+                        }
+                    }
+                }
+            }
+            if let id { Button { store.deleteExpense(id); dismiss() } label: { Text("Удалить трату").font(.callout.weight(.semibold)).foregroundStyle(DS.bad).frame(maxWidth: .infinity, minHeight: 44) } }
+        }
+        .padding(.horizontal, 18).padding(.top, 30).padding(.bottom, 20)
+    }
+
+    private func codes(_ t: Trip) -> [String] { ([t.currency] + Set(t.expenses.map(\.currency)).sorted() + Money.popular).reduce(into: []) { if !$0.contains($1) { $0.append($1) } } }
+}
+
+struct BudgetSettings: View {
+    @Environment(Store.self) private var store
+    @Environment(\.dismiss) private var dismiss
+    @State private var budget = ""
+    @State private var currency = "EUR"
+    @State private var name = ""
+    @State private var problem: String?
+
+    var body: some View {
+        ScrollView {
+            if let t = store.trip {
+                VStack(alignment: .leading, spacing: 16) {
+                    Text("Бюджет").title()
+                    VStack(spacing: 0) {
+                        FormRow(title: t.people.count > 1 ? "На всех" : "На поездку") { TextField("не задан", text: $budget).keyboardType(.decimalPad).multilineTextAlignment(.trailing).font(.title3.bold()).monospacedDigit() }
+                        Divider()
+                        FormRow(title: "Валюта") { Picker("Валюта", selection: $currency) { ForEach(([t.currency] + Money.popular).reduce(into: [String]()) { if !$0.contains($1) { $0.append($1) } }, id: \.self) { Text($0).tag($0) } }.labelsHidden() }
+                    }
+                    .padding(.horizontal, 16).card()
+                    if currency != t.currency, !t.expenses.isEmpty { Text("Записанные траты пересчитаются в \(currency) по сегодняшнему курсу.").font(.footnote).foregroundStyle(DS.mut) }
+                    if let problem { Text(problem).font(.footnote).foregroundStyle(DS.bad) }
+                    Button("Сохранить") { save(t) }.buttonStyle(Pill(look: .dark, wide: true))
+                    Text("Кто едет").font(.headline).padding(.top, 8)
+                    VStack(spacing: 0) {
+                        ForEach(t.people) { p in
+                            HStack {
+                                TextField("Имя", text: Binding(get: { p.name }, set: { n in store.setPeople(t.people.map { $0.id == p.id ? Person(id: p.id, name: n) : $0 }) }))
+                                let busy = t.expenses.contains { $0.payer == p.id || $0.split.contains(p.id) } || t.transfers.contains { $0.from == p.id || $0.to == p.id }
+                                if t.people.count > 1, !busy {
+                                    Button { store.setPeople(t.people.filter { $0.id != p.id }) } label: { Image(systemName: "minus.circle.fill").foregroundStyle(DS.bad).frame(width: 44, height: 44) }.accessibilityLabel("Убрать: \(p.name)")
+                                }
+                            }
+                            .frame(minHeight: 52)
+                            Divider()
+                        }
+                        HStack {
+                            TextField("Добавить человека", text: $name).submitLabel(.done).onSubmit { addPerson(t) }
+                            Button { addPerson(t) } label: { Image(systemName: "plus.circle.fill").font(.title2).foregroundStyle(DS.blue).frame(width: 44, height: 44) }.disabled(name.trimmingCharacters(in: .whitespaces).isEmpty).accessibilityLabel("Добавить человека")
+                        }
+                        .frame(minHeight: 52)
+                    }
+                    .padding(.horizontal, 16).card()
+                    Text("Траты делятся поровну. Кто участвует в каждой, выбирается в самой трате.").font(.footnote).foregroundStyle(DS.mut)
+                    Link("Курсы: Rates By Exchange Rate API", destination: URL(string: "https://www.exchangerate-api.com")!).font(.caption).foregroundStyle(DS.mut)
+                }
+                .padding(.horizontal, 18).padding(.top, 30).padding(.bottom, 30)
+            }
+        }
+        .scrollDismissesKeyboard(.interactively)
+        .onAppear { if let t = store.trip { budget = t.budget.map(Money.input) ?? ""; currency = t.currency } }
+        .task { await Rates.refresh() }
+    }
+
+    private func addPerson(_ t: Trip) {
+        let n = name.trimmingCharacters(in: .whitespaces)
+        guard !n.isEmpty else { return }
+        store.setPeople(t.people + [Person(name: n)]); name = ""
+    }
+
+    private func save(_ t: Trip) {
+        let b = Money.parse(budget)
+        if !budget.trimmingCharacters(in: .whitespaces).isEmpty, b == nil { problem = "Впиши сумму цифрами, например 1200."; return }
+        guard let f = currency == t.currency || (t.expenses.isEmpty && t.transfers.isEmpty) ? 1 : Rates.rate(t.currency, currency) else {
+            problem = "Нет курса, чтобы пересчитать траты. Подключись к интернету и попробуй ещё раз."; return
+        }
+        store.setBudget(b, currency: currency, factor: f); dismiss()
+    }
+}
