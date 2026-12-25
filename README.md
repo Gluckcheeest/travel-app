@@ -5,4 +5,4 @@
 - `Sources/App/Store`: хранение на телефоне, отмена, напоминания, поездка-пример.
 - `Sources/App/Views`: экраны.
 
-Проект Xcode собирает XcodeGen из `project.yml`. GitHub Actions собирает приложение, гоняет тесты и кладёт снимки экранов в ветку `shots`.
+Проект Xcode собирает XcodeGen из `project.yml`. GitHub Actions собирает приложение, гоняет тесты и кладёт снимки экранов в ветки `shots-*`.

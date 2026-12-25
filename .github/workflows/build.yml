@@ -10,8 +10,13 @@ permissions:
   contents: write
 jobs:
   build:
-    runs-on: macos-26
-    timeout-minutes: 40
+    # Свободных Mac у GitHub бывает мало, поэтому просим три типа и берём первый освободившийся.
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-26, macos-15, macos-15-intel]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
       - name: Tools
@@ -20,10 +25,11 @@ jobs:
           xcodebuild -version
           brew install xcodegen
           xcodegen generate
+          xcrun simctl list devices available | grep iPhone | tail -12
           mkdir -p out
       - name: Simulator
         run: |
-          UDID=$(xcrun simctl list devices available | grep -E "iPhone 1[5-9] Pro \(" | tail -1 | grep -oE '[0-9A-F]{8}-[0-9A-F-]{27}')
+          UDID=$(xcrun simctl list devices available | grep -E "iPhone 1[5-9] Pro \(|iPhone 1[5-9] \(" | tail -1 | grep -oE '[0-9A-F]{8}-[0-9A-F-]{27}')
           echo "UDID=$UDID" >> $GITHUB_ENV
           xcrun simctl boot "$UDID" && xcrun simctl bootstatus "$UDID" -b
       - name: Build and test
@@ -48,7 +54,7 @@ jobs:
       - name: Publish shots
         if: always()
         run: |
-          cd out && git init -q -b shots
+          cd out && git init -q -b shots-${{ matrix.os }}
           git config user.name ci && git config user.email ci@example.com
           git add . && git commit -q -m "${{ github.sha }}"
-          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" shots
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" shots-${{ matrix.os }}
