@@ -12,6 +12,8 @@ final class Roads {
     }
     static let shared = Roads()
     private(set) var book: [String: Road] = [:]
+    /// До этого времени дороги уступают поиску.
+    static var quiet = Date.distantPast
     @ObservationIgnored private var busy = false
     @ObservationIgnored private var failed = Set<String>()
     private static var file: URL { URL.cachesDirectory.appending(path: "roads.json") }
@@ -61,8 +63,9 @@ final class Roads {
                 if c == .loadingThrottled || c == .serverFailure || error is URLError { break }
                 failed.insert(x.3)
             }
-            // Apple пускает около 50 запросов в минуту.
-            if n >= 20 { try? await Task.sleep(for: .milliseconds(1300)) }
+            // Лимит Apple, около 50 запросов в минуту, общий с поиском мест: дороги грузим вполсилы.
+            if n >= 8 { try? await Task.sleep(for: .milliseconds(2500)) }
+            while Self.quiet > Date(), !Task.isCancelled { try? await Task.sleep(for: .seconds(1)) }
         }
         if !fresh.isEmpty { book.merge(fresh) { $1 } }
         save()

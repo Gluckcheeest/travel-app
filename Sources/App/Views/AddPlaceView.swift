@@ -124,6 +124,16 @@ struct City: Identifiable, Hashable { let id = UUID(); var name: String; var cou
 
 @MainActor
 enum PlaceSearch {
+    /// Поиск главнее фоновой загрузки дорог. При лимите Apple один раз ждём и повторяем.
+    static func run(_ s: MKLocalSearch) async throws -> [MKMapItem] {
+        Roads.quiet = Date().addingTimeInterval(8)
+        do { return try await s.start().mapItems } catch let e as MKError where e.code == .loadingThrottled || e.code == .serverFailure {
+            try await Task.sleep(for: .seconds(4))
+            Roads.quiet = Date().addingTimeInterval(8)
+            return try await s.start().mapItems
+        }
+    }
+
     /// Слова с плиток ищем по типу места: обычный поиск на «Кофе» отвечает посёлком Кофе в США.
     private static func category(_ q: String) -> [MKPointOfInterestCategory]? {
         switch q.lowercased() {
@@ -143,13 +153,13 @@ enum PlaceSearch {
         if let cats = category(q) {
             let r = MKLocalPointsOfInterestRequest(center: c.cl, radius: 5000)
             r.pointOfInterestFilter = MKPointOfInterestFilter(including: cats)
-            items = try await MKLocalSearch(request: r).start().mapItems
+            items = try await run(MKLocalSearch(request: r))
         } else {
             let r = MKLocalSearch.Request()
             r.naturalLanguageQuery = q.lowercased() == "смотровая площадка" ? "viewpoint" : q
             r.region = MKCoordinateRegion(center: c.cl, latitudinalMeters: 30000, longitudinalMeters: 30000)
             r.resultTypes = [.pointOfInterest, .address]
-            items = try await MKLocalSearch(request: r).start().mapItems
+            items = try await run(MKLocalSearch(request: r))
         }
         return convert(items, q)
         // Дальше 150 км от города поездки: почти всегда случайное совпадение имени.
@@ -171,7 +181,7 @@ enum PlaceSearch {
         r.naturalLanguageQuery = q
         r.region = MKCoordinateRegion(center: c.cl, latitudinalMeters: 900_000, longitudinalMeters: 900_000)
         r.resultTypes = .pointOfInterest
-        return try await MKLocalSearch(request: r).start().mapItems.map { m in
+        return try await run(MKLocalSearch(request: r)).map { m in
             Place(name: m.name ?? q, kind: .other, coord: Coord(lat: m.placemark.coordinate.latitude, lon: m.placemark.coordinate.longitude), address: m.placemark.title ?? "", phone: m.phoneNumber, url: m.url?.absoluteString)
         }
     }
@@ -181,7 +191,7 @@ enum PlaceSearch {
         r.naturalLanguageQuery = q
         r.region = MKCoordinateRegion(.world)
         r.resultTypes = .pointOfInterest
-        return try await MKLocalSearch(request: r).start().mapItems.map { m in
+        return try await run(MKLocalSearch(request: r)).map { m in
             Place(name: m.name ?? q, kind: kind(m.pointOfInterestCategory), coord: Coord(lat: m.placemark.coordinate.latitude, lon: m.placemark.coordinate.longitude), address: m.placemark.title ?? "", phone: m.phoneNumber, url: m.url?.absoluteString)
         }
     }
@@ -192,7 +202,7 @@ enum PlaceSearch {
         r.resultTypes = .address
         r.region = MKCoordinateRegion(.world)
         var seen = Set<String>()
-        return try await MKLocalSearch(request: r).start().mapItems.compactMap { m in
+        return try await run(MKLocalSearch(request: r)).compactMap { m in
             let p = m.placemark
             guard let name = p.locality ?? p.administrativeArea ?? m.name, seen.insert(name + (p.country ?? "") + (p.administrativeArea ?? "")).inserted else { return nil }
             return City(name: name, country: p.country ?? "", region: p.administrativeArea ?? "", coord: Coord(lat: p.coordinate.latitude, lon: p.coordinate.longitude),

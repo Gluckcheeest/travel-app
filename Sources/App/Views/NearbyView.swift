@@ -123,7 +123,7 @@ struct NearbyView: View {
         let r = MKLocalPointsOfInterestRequest(center: c.cl, radius: 3000)
         r.pointOfInterestFilter = MKPointOfInterestFilter(including: Self.groups[group].2)
         do {
-            let list = PlaceSearch.convert(try await MKLocalSearch(request: r).start().mapItems).sorted { Planner.distance($0.coord, c) < Planner.distance($1.coord, c) }
+            let list = PlaceSearch.convert(try await PlaceSearch.run(MKLocalSearch(request: r))).sorted { Planner.distance($0.coord, c) < Planner.distance($1.coord, c) }
             guard !Task.isCancelled else { return }
             found = Array(list.prefix(20)); state = 2; ui.near = found
         } catch {
