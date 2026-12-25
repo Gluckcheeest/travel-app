@@ -1,0 +1,21 @@
+	 Executed 1 test, with 1 failure (0 unexpected) in 402.766 (402.771) seconds
+	 Executed 1 test, with 1 failure (0 unexpected) in 402.766 (402.774) seconds
+	 Executed 1 test, with 1 failure (0 unexpected) in 402.766 (402.777) seconds
+	 Executed 11 tests, with 0 failures (0 unexpected) in 0.069 (0.287) seconds
+	 Executed 11 tests, with 0 failures (0 unexpected) in 0.069 (0.288) seconds
+	 Executed 11 tests, with 0 failures (0 unexpected) in 0.069 (0.295) seconds
+    builtin-copyPlist --validate --convert xml1 --macro-expansion WRAPPEDPRODUCTNAME TravelUITests-Runner --macro-expansion WRAPPEDPRODUCTBUNDLEIDENTIFIER com.stanislav.travelapp.uitests.xctrunner --macro-expansion TESTPRODUCTNAME TravelUITests --macro-expansion TESTPRODUCTBUNDLEIDENTIFIER com.stanislav.travelapp.uitests --copy-value UIDeviceFamily /Users/runner/work/travel-app/travel-app/build/Build/Products/Debug-iphonesimulator/TravelUITests-Runner.app/PlugIns/TravelUITests.xctest/Info.plist --outdir /Users/runner/work/travel-app/travel-app/build/Build/Products/Debug-iphonesimulator/TravelUITests-Runner.app -- /Applications/Xcode_26.3.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/Library/Xcode/Agents/XCTRunner.app/Info.plist
+** TEST FAILED **
+/Users/runner/work/travel-app/travel-app/UITests/FlowTests.swift:25: error: -[TravelUITests.FlowTests testMainFlow] : Failed to get matching snapshots: Timed out while evaluating UI query.
+Test Case '-[TravelTests.PlannerTests testConflicts]' passed (0.026 seconds).
+Test Case '-[TravelTests.PlannerTests testDistance]' passed (0.003 seconds).
+Test Case '-[TravelTests.PlannerTests testLateKeepsLocked]' passed (0.006 seconds).
+Test Case '-[TravelTests.PlannerTests testMoment]' passed (0.004 seconds).
+Test Case '-[TravelTests.PlannerTests testPlural]' passed (0.003 seconds).
+Test Case '-[TravelTests.PlannerTests testSampleHasNoConflicts]' passed (0.005 seconds).
+Test Case '-[TravelTests.PlannerTests testSettleFixesOverlap]' passed (0.003 seconds).
+Test Case '-[TravelTests.PlannerTests testSlot]' passed (0.003 seconds).
+Test Case '-[TravelTests.PlannerTests testStoreEditAndUndo]' passed (0.008 seconds).
+Test Case '-[TravelTests.PlannerTests testSunBarcelona]' passed (0.005 seconds).
+Test Case '-[TravelTests.PlannerTests testTripPhaseUsesTripTimeZone]' passed (0.004 seconds).
+Test Case '-[TravelUITests.FlowTests testMainFlow]' failed (402.766 seconds).
