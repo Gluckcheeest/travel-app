@@ -36,7 +36,7 @@ final class Store {
             currentID = s.current
             world = s.world ?? World()
             clips = s.clips ?? []
-            Media.clean(keeping: Set(trips.flatMap(\.entries).flatMap(\.photos) + trips.flatMap(\.places).compactMap(\.photo) + trips.compactMap(\.cover) + clips.filter { $0.source == .own }.map(\.ref) + world.files))
+            Media.clean(keeping: Set(mediaNames))
         } else {
             // Файл не читается: откладываем копию, чтобы новая запись его не стёрла.
             let copy = Self.file.deletingLastPathComponent().appending(path: "trips-\(Int(Date().timeIntervalSince1970)).json")
@@ -238,10 +238,25 @@ final class Store {
     // MARK: резервная копия
 
     struct Pack { var head: Backup.Head; var main: Data; var files: [(String, URL)] }
-    private var mediaFiles: [String] {
-        Array(Set(trips.flatMap(\.entries).flatMap(\.photos) + trips.flatMap(\.places).compactMap(\.photo) + trips.compactMap(\.cover) + clips.filter { $0.source == .own }.map(\.ref) + world.files)).filter { FileManager.default.fileExists(atPath: Media.dir.appending(path: $0).path) }
+    /// Все свои фото и видео, на которые есть ссылки. Остальное при запуске удаляется.
+    private var mediaNames: [String] {
+        var r: [String] = world.files
+        for t in trips {
+            for e in t.entries { r += e.photos }
+            for p in t.places { if let f = p.photo { r.append(f) } }
+            if let c = t.cover { r.append(c) }
+        }
+        for c in clips where c.source == .own { r.append(c.ref) }
+        return r
     }
-    var backupSize: Int64 { mediaFiles.reduce(200_000) { $0 + Int64((try? Media.dir.appending(path: $1).resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0) } }
+    private var mediaFiles: [String] {
+        Array(Set(mediaNames)).filter { (n: String) -> Bool in FileManager.default.fileExists(atPath: Media.dir.appending(path: n).path) }
+    }
+    var backupSize: Int64 {
+        var n: Int64 = 200_000
+        for f in mediaFiles { let v = try? Media.dir.appending(path: f).resourceValues(forKeys: [.fileSizeKey]); n += Int64(v?.fileSize ?? 0) }
+        return n
+    }
     func pack() throws -> Pack {
         let m = mediaFiles
         return Pack(head: Backup.Head(date: Date(), trips: trips.count, places: trips.reduce(0) { $0 + $1.places.count } + world.shelf.spots.count, files: m.count, docs: 0),

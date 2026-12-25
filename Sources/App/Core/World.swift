@@ -133,7 +133,14 @@ struct World: Codable, Hashable {
     }
 
     /// Файлы фото, которые нельзя удалять при уборке.
-    var files: [String] { [photo].compactMap { $0 } + visits.flatMap(\.photos) + shelf.spots.compactMap(\.place.photo) + shelf.lists.compactMap(\.cover) }
+    var files: [String] {
+        var r: [String] = []
+        if let photo { r.append(photo) }
+        for v in visits { r += v.photos }
+        for x in shelf.spots { if let f = x.place.photo { r.append(f) } }
+        for l in shelf.lists { if let c = l.cover { r.append(c) } }
+        return r
+    }
     func regions(of code: String) -> Set<String> { visits.filter { $0.code == code }.reduce(regions) { $0.union($1.regions) } }
 
     /// Отметки руками, прошлые поездки и поездки из приложения вместе.
