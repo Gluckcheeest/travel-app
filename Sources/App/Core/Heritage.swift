@@ -60,7 +60,7 @@ enum Regions {
 
 /// Готовый маршрут по городу.
 struct CityGuide: Decodable, Identifiable, Hashable {
-    struct Stop: Decodable, Hashable { var n: String; var e: String; var k: PlaceKind; var m: Int; var a: Double; var o: Double }
+    struct Halt: Decodable, Hashable { var n: String; var e: String; var k: PlaceKind; var m: Int; var a: Double; var o: Double }
     var city: String
     var en: String
     var country: String
@@ -69,7 +69,7 @@ struct CityGuide: Decodable, Identifiable, Hashable {
     var cur: String
     var a: Double
     var o: Double
-    var days: [[Stop]]
+    var days: [[Halt]]
     var id: String { en }
     var coord: Coord { Coord(lat: a, lon: o) }
 
@@ -77,7 +77,7 @@ struct CityGuide: Decodable, Identifiable, Hashable {
         guard let u = Bundle.main.url(forResource: "guides", withExtension: "json"), let d = try? Data(contentsOf: u) else { return [] }
         return (try? JSONDecoder().decode([CityGuide].self, from: d)) ?? []
     }()
-    func place(_ s: Stop) -> Place { Place(name: s.n, kind: s.k, coord: Coord(lat: s.a, lon: s.o), address: city) }
+    func place(_ s: Halt) -> Place { Place(name: s.n, kind: s.k, coord: Coord(lat: s.a, lon: s.o), address: city) }
 
     /// Поездка с местами по дням: первый выход в 9:30, дальше с учётом дороги.
     func trip(start: String) -> Trip {
