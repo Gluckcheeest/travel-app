@@ -13,6 +13,13 @@ final class WatchModel: NSObject, WCSessionDelegate {
     override init() {
         super.init()
         glance = UserDefaults.standard.data(forKey: "glance").flatMap { try? JSONDecoder().decode(Glance.self, from: $0) }
+        #if DEBUG
+        if UserDefaults.standard.bool(forKey: "demo") {
+            func s(_ n: String, _ i: String, _ m: Double) -> Glance.Stop { .init(id: UUID(), name: n, icon: i, start: .now + (m + 26) * 60, end: .now + (m + 90) * 60, leave: .now + m * 60, leg: "26 мин") }
+            glance = Glance(trip: "Барселона", day: "День 2", tz: TimeZone.current.identifier, stops: [s("Бункеры Кармель", "binoculars.fill", 24), s("Ужин в Грасии", "fork.knife", 150)], money: "Осталось 126 €", sos: "112", firstDay: .now)
+            return
+        }
+        #endif
         WCSession.default.delegate = self
         WCSession.default.activate()
     }

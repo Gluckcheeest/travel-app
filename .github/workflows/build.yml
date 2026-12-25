@@ -53,6 +53,16 @@ jobs:
             [ $s = late ] && sleep 4 || sleep 7
             xcrun simctl io "$UDID" screenshot out/$s.png
           done
+      - name: Watch
+        if: success()
+        run: |
+          W=$(xcrun simctl list devices available | grep -E "Apple Watch.*\(4[0-9]mm\)|Apple Watch" | tail -1 | grep -oE '[0-9A-F]{8}-[0-9A-F-]{27}' || true)
+          [ -n "$W" ] || { echo "NO WATCH SIM" >> out/log.txt; exit 0; }
+          xcodebuild build -project Travel.xcodeproj -target TravelWatch -sdk watchsimulator CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO SYMROOT="$PWD/build/watch" > watch.log 2>&1 || { grep error: watch.log | sort -u >> out/log.txt; exit 0; }
+          xcrun simctl boot "$W" && xcrun simctl bootstatus "$W" -b
+          xcrun simctl install "$W" "$(find build/watch -name TravelWatch.app | head -1)"
+          xcrun simctl launch "$W" com.stanislav.travelapp.watchkitapp -demo 1 && sleep 8 && xcrun simctl io "$W" screenshot out/watch.png && echo "WATCH OK" >> out/log.txt
+        continue-on-error: true
       - name: Release for device
         if: success()
         run: |
