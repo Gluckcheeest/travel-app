@@ -11,16 +11,8 @@ struct Stats: Equatable {
     var furthest: Best?
     var longest: Best?
 
-    private struct Journey { var name: String; var code: String?; var from: String; var to: String; var coord: Coord? }
-
     static func make(_ trips: [Trip], _ w: World, today: String, center: (String) -> Coord?, continent: (String) -> String?) -> Stats {
-        var j: [Journey] = trips.filter { !$0.isSample && $0.start <= today }.map { t in
-            Journey(name: t.title, code: t.code, from: t.start, to: min(today, t.dateText(ofDay: t.days.count - 1)), coord: t.center)
-        }
-        // Одна поездка могла попасть и из фото, и вручную: пересечение по датам в той же стране считаем один раз.
-        func add(_ x: Journey) { if !j.contains(where: { $0.code == x.code && $0.from <= x.to && x.from <= $0.to }) { j.append(x) } }
-        for v in w.visits { add(Journey(name: v.title.isEmpty ? Atlas.name(v.code) : v.title, code: v.code, from: v.from, to: v.to, coord: center(v.code))) }
-        for p in w.past { add(Journey(name: Atlas.name(p.code), code: p.code, from: p.from, to: p.to, coord: center(p.code))) }
+        let j = Journey.all(trips, w, today: today, center: center)
         var r = Stats()
         let been = w.all(trips, today: today).filter { $0.value == .been }.keys
         r.countries = been.filter { Atlas.un.contains($0) }.count

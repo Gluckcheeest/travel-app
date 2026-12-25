@@ -1,0 +1,270 @@
+import PhotosUI
+import SwiftUI
+
+/// Из чего собрать поездку: список, ролик или часть коллекции.
+struct Draft: Equatable { var title: String; var places: [Place] }
+
+struct BuildPage: View {
+    @Environment(Store.self) private var store
+    @Environment(UIState.self) private var ui
+    @State private var title = ""
+    @State private var code: String?
+    @State private var off = Set<UUID>()
+    @State private var days = 1
+    @State private var dated = false
+    @State private var start = Date()
+    @State private var busy = false
+    @State private var codes: [UUID: String] = [:]
+
+    var body: some View {
+        let all = (ui.draft?.places ?? []).filter { $0.kind != .stay && $0.kind != .move }
+        let pool = all.filter { code == nil || codes[$0.id] == code }, use = pool.filter { !off.contains($0.id) }
+        let plan = TripBuilder.split(use, days: days)
+        ScrollView {
+            VStack(alignment: .leading, spacing: 14) {
+                Text(L("Собрать план")).title()
+                TextField(L("Название"), text: $title).padding(16).background(DS.fill, in: .rect(cornerRadius: 18))
+                let list = Dictionary(grouping: codes.values) { $0 }.mapValues(\.count).sorted { ($0.value, $1.key) > ($1.value, $0.key) }
+                if list.count > 1 {
+                    ScrollView(.horizontal) { HStack(spacing: 8) { ForEach(list, id: \.key) { c, n in Chip(title: "\(Atlas.flag(c)) \(Atlas.name(c)) \(n)", on: code == c) { withAnimation(DS.quick) { code = code == c ? nil : c; fit(all) } } } }.padding(.horizontal, 18) }.scrollIndicators(.hidden).padding(.horizontal, -18)
+                }
+                VStack(spacing: 0) {
+                    Stepper(value: $days, in: TripBuilder.least(use.count)...max(TripBuilder.least(use.count), min(60, max(1, use.count)))) { Text(Fmt.plural(days, L("день"), L("дня"), L("дней"))).font(.headline).contentTransition(.numericText()) }.frame(minHeight: 54)
+                    Divider()
+                    Toggle(L("Знаю даты"), isOn: $dated.animation(DS.quick)).tint(Color(hex: 0x16A35F)).frame(minHeight: 54)
+                    if dated { Divider(); DatePicker(L("Первый день"), selection: $start, displayedComponents: .date).frame(minHeight: 54) }
+                }
+                .padding(.horizontal, 16).card()
+                if far(use) { Note(text: L("Места далеко друг от друга. Выбери одну страну или убери лишние."), icon: "exclamationmark.triangle.fill", bad: true) }
+                Button { create(plan) } label: { if busy { ProgressView().tint(.white) } else { Text(L("Создать поездку")) } }.buttonStyle(Pill(look: .dark, wide: true)).disabled(use.isEmpty || busy).opacity(use.isEmpty ? 0.4 : 1)
+                if let t = store.trip, let f = use.first, Planner.distance(t.center, f.coord) < 150 { Button(L("Разложить по дням в «\(t.title)»")) { spread(plan, t) }.buttonStyle(Pill(wide: true)).disabled(use.isEmpty) }
+                ForEach(plan.indices, id: \.self) { d in
+                    let day = TripBuilder.day(plan[d])
+                    HStack { Text(L("День \(d + 1)")).font(.footnote.bold()).foregroundStyle(.white).padding(.horizontal, 10).padding(.vertical, 5).background(DS.day(d), in: .rect(cornerRadius: 9)); Text(Fmt.plural(plan[d].count, L("место"), L("места"), L("мест"))).font(.footnote).foregroundStyle(DS.mut) }.padding(.top, 6)
+                    ForEach(Array(plan[d].enumerated()), id: \.element.id) { i, p in row(p, Fmt.time(day.stops[i].start)) }
+                }
+                let out = pool.filter { off.contains($0.id) }
+                if !out.isEmpty { Text(L("Не берём")).font(.headline).padding(.top, 6); ForEach(out) { row($0, nil) } }
+            }
+            .foregroundStyle(DS.ink).padding(.horizontal, 18).padding(.top, 30).padding(.bottom, 30).animation(DS.move, value: plan)
+        }
+        .scrollDismissesKeyboard(.interactively)
+        .onAppear {
+            guard title.isEmpty else { return }
+            title = ui.draft?.title ?? ""
+            for p in all { if let c = Atlas.country(at: p.coord) { codes[p.id] = c } }
+            let n = Dictionary(grouping: codes.values) { $0 }
+            if n.count > 1 { code = n.max { $0.value.count < $1.value.count }?.key }
+            fit(all)
+        }
+        .onChange(of: off) { days = min(max(days, TripBuilder.least(use.count)), max(1, use.count)) }
+    }
+
+    private func fit(_ all: [Place]) { days = TripBuilder.usual(all.filter { (code == nil || codes[$0.id] == code) && !off.contains($0.id) }.count) }
+    private func far(_ p: [Place]) -> Bool { let c = TripBuilder.center(p); return p.contains { Planner.distance($0.coord, c) > 300 } }
+
+    private func row(_ p: Place, _ time: String?) -> some View {
+        Button { if off.remove(p.id) == nil { off.insert(p.id) } } label: {
+            HStack(spacing: 12) {
+                if let time { Text(time).font(.footnote.bold()).monospacedDigit().foregroundStyle(DS.mut).frame(width: 44, alignment: .leading) }
+                PlacePicture(place: p).frame(width: 48, height: 48).clipShape(.rect(cornerRadius: 15))
+                Text(p.name).font(.callout.weight(.semibold)).multilineTextAlignment(.leading)
+                Spacer(minLength: 0)
+                Image(systemName: time == nil ? "plus.circle" : "checkmark.circle.fill").font(.title3).foregroundStyle(time == nil ? DS.mut : DS.blue)
+            }
+            .contentShape(.rect)
+        }
+        .buttonStyle(Press()).accessibilityAddTraits(time == nil ? [] : .isSelected)
+    }
+
+    /// Свои номера: то же место может лежать в коллекции и в других поездках.
+    private func fresh(_ plan: [[Place]]) -> [[Place]] { plan.map { $0.map { var p = $0; p.id = UUID(); p.list = nil; return p } } }
+
+    private func create(_ plan: [[Place]]) {
+        busy = true
+        let days = fresh(plan), all = days.flatMap { $0 }, c = TripBuilder.center(all)
+        Task { @MainActor in
+            let city = await PlaceSearch.about(c)
+            let name = title.trimmingCharacters(in: .whitespaces)
+            var t = Trip(title: name.isEmpty ? city?.name ?? L("Новая поездка") : name, country: city?.country ?? "", center: c, timeZoneID: city?.tz ?? TimeZone.current.identifier,
+                         start: dated ? DayText.text(start, tz: .current) : Trip.someday, days: days.map(TripBuilder.day))
+            t.places = all
+            t.currency = city?.currency ?? "EUR"
+            t.code = city?.code ?? Atlas.country(at: c)
+            busy = false
+            store.add(t); ui.page = nil; ui.segment = .plan; ui.tab = .plan; ui.whole = true; ui.detent = .mid
+        }
+    }
+    private func spread(_ plan: [[Place]], _ t: Trip) {
+        let days = fresh(plan)
+        store.spread(days, from: min(ui.day, t.days.count - 1))
+        ui.page = nil; ui.segment = .plan; ui.tab = .plan; ui.whole = true
+    }
+}
+
+/// Своя картинка по имени файла в Media.
+struct StoredImage: View {
+    var file: String
+    var size = 420
+    @State private var image: UIImage?
+    var body: some View {
+        Color.clear.overlay { if let image { Image(uiImage: image).resizable().scaledToFill() } else { DS.fill } }.clipped()
+            .task(id: file) { image = await Media.image(file, size: size) }.accessibilityHidden(true)
+    }
+}
+
+/// Выбор обложки. Для меню и строк настроек.
+struct CoverRow: View {
+    var file: String?
+    var set: (String?) -> Void
+    @State private var pick: PhotosPickerItem?
+    var body: some View {
+        HStack(spacing: 12) {
+            if let file { StoredImage(file: file).frame(width: 64, height: 64).clipShape(.rect(cornerRadius: 18)) }
+            PhotosPicker(selection: $pick, matching: .images) { Label(file == nil ? L("Выбрать обложку") : L("Другая обложка"), systemImage: "photo") }.buttonStyle(Pill(wide: true))
+            if file != nil { Button { set(nil) } label: { Image(systemName: "xmark").font(.body.bold()).frame(width: 46, height: 46).background(DS.fill, in: .circle) }.buttonStyle(Press()).accessibilityLabel(L("Убрать обложку")) }
+        }
+        .onChange(of: pick) {
+            guard let p = pick else { return }
+            pick = nil
+            Task { @MainActor in if let d = try? await p.loadTransferable(type: Data.self), let n = await Task.detached(operation: { Media.save(d) }).value { set(n) } }
+        }
+    }
+}
+
+/// Свой порядок списков.
+struct ArrangePage: View {
+    @Environment(Store.self) private var store
+    @Environment(\.dismiss) private var dismiss
+    @AppStorage("shelfSort") private var sort = Shelf.Sort.recent.rawValue
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack { Text(L("Порядок списков")).title(); Spacer(); Button(L("Готово")) { dismiss() }.font(.callout.bold()).frame(minHeight: 44) }.padding(.horizontal, 18).padding(.top, 30)
+            Text(L("Потяни список за полоски справа.")).font(.subheadline).foregroundStyle(DS.mut).padding(.horizontal, 18)
+            List {
+                ForEach(store.world.shelf.lists) { l in
+                    HStack { Text(l.title).font(.callout.weight(.semibold)); Spacer(); if let f = l.folder { Text(f).font(.footnote).foregroundStyle(DS.mut) } }.frame(minHeight: 44)
+                }
+                .onMove { a, b in store.changeWorld(nil) { $0.shelf.lists.move(fromOffsets: a, toOffset: b) } }
+            }
+            .listStyle(.plain).environment(\.editMode, .constant(.active))
+        }
+        .foregroundStyle(DS.ink)
+        .onAppear {
+            // Начинаем с того порядка, который сейчас на экране.
+            if let s = Shelf.Sort(rawValue: sort), s != .manual { let l = store.world.shelf.sorted(s); store.changeWorld(nil) { $0.shelf.lists = l }; sort = Shelf.Sort.manual.rawValue }
+        }
+    }
+}
+
+struct TimelinePage: View {
+    @Environment(Store.self) private var store
+    @Environment(UIState.self) private var ui
+    var body: some View {
+        let j = Journey.all(store.trips, store.world, today: store.today, center: { _ in nil }).sorted { $0.from > $1.from }
+        let years = Dictionary(grouping: j) { String($0.from.prefix(4)) }.sorted { $0.key > $1.key }
+        ScrollView {
+            VStack(alignment: .leading, spacing: 14) {
+                Text(L("Хроника")).title()
+                if j.isEmpty {
+                    Text(L("Здесь соберутся все поездки по годам. Запиши прошлые вручную или найди их по фото.")).foregroundStyle(DS.mut)
+                    Button { ui.page = .tool(.photos) } label: { Label(L("Из фото"), systemImage: "photo.stack") }.buttonStyle(Pill(look: .dark, wide: true))
+                }
+                ForEach(years, id: \.key) { y, list in
+                    HStack(alignment: .firstTextBaseline) {
+                        Text(y).font(.system(size: 34, weight: .bold, design: .rounded))
+                        Spacer()
+                        Text("\(Fmt.plural(list.count, L("поездка"), L("поездки"), L("поездок"))), \(Fmt.plural(Set(list.compactMap(\.code)).count, L("страна"), L("страны"), L("стран")))").font(.footnote).foregroundStyle(DS.mut)
+                    }
+                    .padding(.top, 6)
+                    ForEach(list) { x in
+                        Button { open(x) } label: {
+                            HStack(spacing: 14) {
+                                VStack(spacing: 0) { Circle().fill(DS.blue).frame(width: 10, height: 10); Rectangle().fill(DS.line).frame(width: 2) }.frame(width: 10)
+                                Text(x.code.map(Atlas.flag) ?? "🏳️").font(.title2)
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(x.name).font(.callout.bold()).multilineTextAlignment(.leading)
+                                    Text("\(dates(x)), \(Fmt.plural(DayText.days(from: x.from, to: x.to) + 1, L("день"), L("дня"), L("дней")))").font(.footnote).foregroundStyle(DS.mut)
+                                }
+                                Spacer(minLength: 0)
+                                Image(systemName: icon(x)).font(.footnote).foregroundStyle(DS.mut)
+                            }
+                            .frame(minHeight: 56).contentShape(.rect)
+                        }
+                        .buttonStyle(Press())
+                    }
+                }
+            }
+            .foregroundStyle(DS.ink).padding(.horizontal, 18).padding(.top, 30).padding(.bottom, 30)
+        }
+    }
+    private func dates(_ x: Journey) -> String {
+        let utc = TimeZone(secondsFromGMT: 0)!, a = RuDate.long(DayText.date(x.from, tz: utc), utc)
+        return x.from == x.to ? a : "\(a) – \(RuDate.long(DayText.date(x.to, tz: utc), utc))"
+    }
+    private func icon(_ x: Journey) -> String { switch x.kind { case .trip: "suitcase.rolling.fill"; case .visit: "pencil"; case .photos: "photo.fill" } }
+    private func open(_ x: Journey) {
+        switch x.kind {
+        case .trip(let id): store.select(id); ui.page = nil; ui.segment = .diary; ui.tab = .plan
+        case .visit(let id): if let c = x.code { ui.page = .visit(id, c) }
+        case .photos: if let c = x.code { ui.page = .country(c) }
+        }
+    }
+}
+
+/// Плоская карта мира картинкой и список стран текстом.
+struct AtlasPage: View {
+    @Environment(Store.self) private var store
+    @State private var legend = true
+    @State private var card: UIImage?
+    var body: some View {
+        let marks = store.world.all(store.trips, today: store.today)
+        ScrollView {
+            VStack(alignment: .leading, spacing: 14) {
+                Text(L("Карта мира")).title()
+                AtlasCard(marks: marks, legend: legend).clipShape(.rect(cornerRadius: 24))
+                Toggle(L("Список стран на картинке"), isOn: $legend.animation(DS.quick)).tint(Color(hex: 0x16A35F)).padding(.horizontal, 16).frame(minHeight: 54).card()
+                if let card { ShareLink(item: Image(uiImage: card), preview: SharePreview(L("Моя карта мира"), image: Image(uiImage: card))) { Label(L("Отправить картинку"), systemImage: "photo") }.buttonStyle(Pill(look: .dark, wide: true)) }
+                ShareLink(item: Self.text(marks)) { Label(L("Список стран текстом"), systemImage: "list.bullet") }.buttonStyle(Pill(wide: true))
+            }
+            .foregroundStyle(DS.ink).padding(.horizontal, 18).padding(.top, 30).padding(.bottom, 30)
+        }
+        .task(id: "\(legend)\(marks.count)") { let r = ImageRenderer(content: AtlasCard(marks: marks, legend: legend).frame(width: 720)); r.scale = 2; card = r.uiImage }
+    }
+    static func text(_ m: [String: Mark]) -> String {
+        Mark.allCases.compactMap { k in
+            let c = m.filter { $0.value == k }.keys.map { "\(Atlas.flag($0)) \(Atlas.name($0))" }.sorted { $0.dropFirst(2) < $1.dropFirst(2) }
+            return c.isEmpty ? nil : "\(k.title): \(c.count)\n" + c.joined(separator: "\n")
+        }.joined(separator: "\n\n")
+    }
+}
+
+struct AtlasCard: View {
+    var marks: [String: Mark]
+    var legend: Bool
+    var body: some View {
+        let been = marks.filter { $0.value == .been }.keys.sorted { Atlas.name($0) < Atlas.name($1) }
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(alignment: .firstTextBaseline) {
+                Text(Fmt.plural(been.filter { Atlas.un.contains($0) }.count, L("страна"), L("страны"), L("стран"))).font(.title.bold())
+                Spacer()
+                ForEach(Mark.allCases) { m in let n = marks.filter { $0.value == m }.count; if n > 0 { HStack(spacing: 4) { Circle().fill(Color(cgColor: Globe.color(m))).frame(width: 9, height: 9); Text("\(m.title) \(n)").font(.caption) } } }
+            }
+            Canvas { c, z in
+                // Без Антарктиды: широты от −57 до 84.
+                func pt(_ lon: Double, _ lat: Double) -> CGPoint { CGPoint(x: (lon + 180) / 360 * z.width, y: (84 - lat) / 141 * z.height) }
+                for x in Atlas.countries where x.i != "AQ" {
+                    let m = marks[x.i]
+                    let path = Path { p in for r in x.p { for i in stride(from: 0, to: r.count - 1, by: 2) { let q = pt(r[i], r[i + 1]); if i == 0 { p.move(to: q) } else { p.addLine(to: q) } }; p.closeSubpath() } }
+                    c.fill(path, with: .color(m == nil ? Color(hex: 0x35507C) : Color(cgColor: Globe.color(m))))
+                    c.stroke(path, with: .color(Color(hex: 0x0D1B3A)), lineWidth: 0.5)
+                    if x.p.isEmpty, m != nil { let q = pt(x.o[0], x.o[1]); c.fill(Path(ellipseIn: CGRect(x: q.x - 2.5, y: q.y - 2.5, width: 5, height: 5)), with: .color(Color(cgColor: Globe.color(m)))) }
+                }
+            }
+            .aspectRatio(360 / 141, contentMode: .fit).clipped()
+            if legend, !been.isEmpty { Text(been.map { "\(Atlas.flag($0)) \(Atlas.name($0))" }.joined(separator: "   ")).font(.footnote).opacity(0.9) }
+        }
+        .foregroundStyle(.white).padding(18).background(LinearGradient(colors: [Color(hex: 0x1B2C57), Color(hex: 0x070B1C)], startPoint: .top, endPoint: .bottom))
+        .accessibilityElement(children: .combine)
+    }
+}

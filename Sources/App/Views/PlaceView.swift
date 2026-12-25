@@ -107,6 +107,7 @@ struct PlaceView: View {
                 .scrollIndicators(.hidden).padding(.horizontal, -18)
             }
             if let scene { LookAroundPreview(initialScene: scene, allowsNavigation: true, badgePosition: .topTrailing).frame(height: 190).clipShape(.rect(cornerRadius: 26)) }
+            ClipStrip(place: p)
             hours
             HStack {
                 Image(systemName: "folder.fill").foregroundStyle(DS.mut)
@@ -185,5 +186,37 @@ struct MinutePicker: View {
             get: { DayText.date("2026-01-01", tz: Self.utc, minute: minute % 1440) },
             set: { minute = DayText.minute($0, tz: Self.utc) }), displayedComponents: .hourAndMinute)
             .labelsHidden().environment(\.timeZone, Self.utc)
+    }
+}
+
+/// Ролики из ленты, где есть это место.
+struct ClipStrip: View {
+    var place: Place
+    @Environment(Store.self) private var store
+    @Environment(UIState.self) private var ui
+    var body: some View {
+        let list = store.clips.filter { c in c.places.contains { Shelf.same($0, place) } }
+        if !list.isEmpty {
+            Text(L("Ролики об этом месте")).font(.headline)
+            ScrollView(.horizontal) {
+                HStack(spacing: 10) {
+                    ForEach(list) { c in
+                        Button { ui.clip = c.id; ui.page = nil; ui.tab = .feed } label: {
+                            ZStack(alignment: .bottomLeading) {
+                                Color(hex: 0x1B2230)
+                                if let u = c.thumb.flatMap(URL.init) { Color.clear.overlay { AsyncImage(url: u) { $0.resizable().scaledToFill() } placeholder: { Color.clear } }.clipped() }
+                                LinearGradient(colors: [.clear, .black.opacity(0.7)], startPoint: .center, endPoint: .bottom)
+                                Image(systemName: "play.fill").font(.title2).foregroundStyle(.white).frame(maxWidth: .infinity, maxHeight: .infinity)
+                                Text(c.title.isEmpty ? c.source.title : c.title).font(.caption.weight(.semibold)).foregroundStyle(.white).lineLimit(2).multilineTextAlignment(.leading).padding(8)
+                            }
+                            .frame(width: 118, height: 168).clipShape(.rect(cornerRadius: 20))
+                        }
+                        .buttonStyle(Press())
+                    }
+                }
+                .padding(.horizontal, 18)
+            }
+            .scrollIndicators(.hidden).padding(.horizontal, -18)
+        }
     }
 }

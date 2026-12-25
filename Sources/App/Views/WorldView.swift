@@ -41,6 +41,8 @@ struct WorldView: View {
                 door(L("Паспорт"), been == 0 ? L("Штампы стран") : Fmt.plural(been, L("штамп"), L("штампа"), L("штампов")), "book.closed.fill", 0x14614A) { ui.page = .passport }
                 door(L("Статистика"), L("Километры и дни"), "chart.bar.fill", 0x1669C0) { ui.page = .stats }
                 door(L("Наследие"), L("ЮНЕСКО, парки, горы"), "building.columns.fill", 0xA35C00) { ui.page = .heritage(nil) }
+                door(L("Хроника"), L("Все поездки по годам"), "clock.arrow.circlepath", 0x6A45C8) { ui.page = .timeline }
+                door(L("Карта мира"), L("Картинкой и списком"), "map.fill", 0x0F6170) { ui.page = .atlas }
                 door(L("Настройки"), L("Единицы, карты, иконка"), "gearshape.fill", 0x50555E) { ui.page = .settings }
             }
             if list.isEmpty { Text(filter == .been ? L("Нажми на страну на глобусе или собери прошлые поездки из фото.") : filter == .plan ? L("Страны будущих поездок появятся здесь сами.") : L("Отметь страны, куда хочется.")).foregroundStyle(DS.mut) }

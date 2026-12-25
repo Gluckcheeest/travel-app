@@ -118,6 +118,24 @@ final class Vault {
         return true
     }
 
+    /// Расшифрованные документы для копии под паролем. nil: какой-то файл не прочитался.
+    func pack() -> ([(String, Data)], Int)? {
+        guard let files, state == .open, let list = try? JSONEncoder().encode(docs) else { return nil }
+        var r = [("doc/index", list)]
+        for f in docs.flatMap(\.files) { guard let d = try? files.read(f.id.uuidString) else { return nil }; r.append(("doc/" + f.id.uuidString, d)) }
+        return (r, docs.count)
+    }
+    /// Добавляет документы из распакованной копии. Уже имеющиеся не трогает.
+    func unpack(_ dir: URL) -> Bool {
+        guard files != nil, state == .open, let d = try? Data(contentsOf: dir.appending(path: "index")), let list = try? JSONDecoder().decode([Doc].self, from: d) else { return false }
+        for x in list where !docs.contains(where: { $0.id == x.id }) {
+            var new: [UUID: Data] = [:]
+            for f in x.files { guard let b = try? Data(contentsOf: dir.appending(path: f.id.uuidString)) else { return false }; new[f.id] = b }
+            guard save(x, adding: new) else { return false }
+        }
+        return true
+    }
+
     func data(_ f: DocFile) -> Data? { try? files?.read(f.id.uuidString) }
 
     #if DEBUG

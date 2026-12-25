@@ -103,6 +103,19 @@ enum Shots {
             }
             ui.page = switch s { case "stats": .stats; case "heritage": .heritage("ES"); case "regions": .regions("RO"); case "visit": .visit(store.world.visits[0].id, "HU"); default: .passport }
         case "settings": ui.page = .settings
+        case "backup": ui.page = .backup
+        case "timeline", "atlas":
+            ui.tab = .world
+            store.changeWorld(nil) { w in
+                for c in ["ES", "HU", "CY", "MD", "RO", "UA", "TR", "GR"] { w.marks[c] = .been }; w.marks["IT"] = .plan; w.marks["JP"] = .dream
+                w.visits = [Visit(code: "HU", title: L("Выходные в Будапеште"), from: "2025-10-10", to: "2025-10-13"), Visit(code: "CY", from: "2024-06-01", to: "2024-06-14"), Visit(code: "GR", from: "2024-09-03", to: "2024-09-10")]
+                w.past = [PastTrip(code: "TR", from: "2025-05-02", to: "2025-05-09", photos: 214)]
+            }
+            ui.page = s == "atlas" ? .atlas : .timeline
+        case "build": shelf(store, t); ui.tab = .places; ui.shown = .shelf; ui.draft = Draft(title: L("Виды сверху"), places: CityGuide.all[2].days.flatMap { $0 }.map(CityGuide.all[2].place)); ui.page = .build
+        case "arrange": shelf(store, t); ui.tab = .places; ui.shown = .shelf; ui.page = .arrange
+        case "undated": store.resize(start: Trip.someday, count: 5); ui.tab = .plan; ui.whole = true; ui.detent = .full
+        case "undatednow": store.resize(start: Trip.someday, count: 5); ui.detent = .full
         case "trips": ui.page = .trips
         case "new": ui.searchText = "Лиссабон"; ui.page = .newTrip
         default: break

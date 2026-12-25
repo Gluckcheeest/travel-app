@@ -113,8 +113,27 @@ struct World: Codable, Hashable {
         shelf = try c.decodeIfPresent(Shelf.self, forKey: .shelf) ?? Shelf()
     }
 
+    /// Добавляет из копии то, чего здесь нет. Своё не трогает.
+    mutating func absorb(_ o: World) {
+        marks.merge(o.marks) { mine, _ in mine }
+        past += o.past.filter { x in !past.contains { $0.id == x.id } }
+        stays += o.stays.filter { x in !stays.contains { $0.id == x.id || ($0.from == x.from && $0.to == x.to) } }
+        visits += o.visits.filter { x in !visits.contains { $0.id == x.id } }
+        regions.formUnion(o.regions); seen.formUnion(o.seen)
+        citizenship = citizenship ?? o.citizenship
+        passportIssued = passportIssued ?? o.passportIssued
+        passportExpires = passportExpires ?? o.passportExpires
+        if name.isEmpty { name = o.name }
+        photo = photo ?? o.photo
+        home = home ?? o.home
+        shelf.lists += o.shelf.lists.filter { x in !shelf.lists.contains { $0.id == x.id } }
+        for x in o.shelf.spots {
+            if let i = shelf.spots.firstIndex(where: { $0.id == x.id || Shelf.same($0.place, x.place) }) { shelf.spots[i].lists.formUnion(x.lists) } else { shelf.spots.append(x) }
+        }
+    }
+
     /// Файлы фото, которые нельзя удалять при уборке.
-    var files: [String] { [photo].compactMap { $0 } + visits.flatMap(\.photos) + shelf.spots.compactMap(\.place.photo) }
+    var files: [String] { [photo].compactMap { $0 } + visits.flatMap(\.photos) + shelf.spots.compactMap(\.place.photo) + shelf.lists.compactMap(\.cover) }
     func regions(of code: String) -> Set<String> { visits.filter { $0.code == code }.reduce(regions) { $0.union($1.regions) } }
 
     /// Отметки руками, прошлые поездки и поездки из приложения вместе.

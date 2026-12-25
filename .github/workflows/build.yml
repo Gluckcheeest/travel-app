@@ -47,7 +47,7 @@ jobs:
           APP=build/Build/Products/Debug-iphonesimulator/Travel.app
           xcrun simctl install "$UDID" "$APP"
           xcrun simctl status_bar "$UDID" override --time 9:41 --batteryState charged --batteryLevel 100 --wifiBars 3 || true
-          for s in first now nowfull late night before plan planfull conflict empty places place add find trips new money expense budget diary entry locked docs feed feedyoutube feedtiktok world country entry90 sos pack pet menu planB polls blog guide importer share whole wholefull hotel shelf list sorter near guides guidecity passport stats heritage regions visit settings; do
+          for s in first now nowfull late night before plan planfull conflict empty places place add find trips new money expense budget diary entry locked docs feed feedyoutube feedtiktok world country entry90 sos pack pet menu planB polls blog guide importer share whole wholefull hotel shelf list sorter near guides guidecity passport stats heritage regions visit settings backup timeline atlas build arrange undated undatednow; do
             xcrun simctl terminate "$UDID" com.stanislav.travelapp 2>/dev/null || true
             xcrun simctl launch "$UDID" com.stanislav.travelapp -shot $s -AppleLanguages "(ru)"
             [ $s = late ] && sleep 4 || sleep 7
@@ -55,7 +55,7 @@ jobs:
             xcrun simctl io "$UDID" screenshot out/$s.png
           done
           # То же на английском.
-          for s in nowfull planfull whole places world menu settings entry90; do
+          for s in nowfull planfull whole places world menu settings entry90 backup build; do
             xcrun simctl terminate "$UDID" com.stanislav.travelapp 2>/dev/null || true
             xcrun simctl launch "$UDID" com.stanislav.travelapp -shot $s -forceLang en -AppleLanguages "(en)"
             sleep 8

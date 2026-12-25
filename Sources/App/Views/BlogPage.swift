@@ -25,7 +25,7 @@ struct BlogPage: View {
 
     @ViewBuilder private var shoot: some View {
         let d = min(ui.day, trip.days.count - 1)
-        if let s = Sun(trip.center, day: trip.date(ofDay: d), tz: trip.timeZone) {
+        if trip.undated { Note(text: L("Выбери даты поездки, и здесь появится лучший свет на каждый день.")) } else if let s = Sun(trip.center, day: trip.date(ofDay: d), tz: trip.timeZone) {
             VStack(alignment: .leading, spacing: 5) {
                 Text(L("Лучший свет, \(RuDate.long(trip.date(ofDay: d), trip.timeZone))")).font(.subheadline)
                 Text("\(Fmt.time(s.golden))–\(Fmt.time(s.set))").font(.system(size: 42, weight: .bold)).tracking(-1).monospacedDigit()

@@ -19,7 +19,7 @@ struct WeatherCard: View {
     @Environment(WeatherStore.self) private var weather
 
     var body: some View {
-        if let s = weather.sky(trip, day: day) {
+        if trip.undated { EmptyView() } else if let s = weather.sky(trip, day: day) {
             VStack(alignment: .leading, spacing: 10) {
                 HStack(spacing: 12) {
                     SkyIcon(sky: s).font(.title2).frame(width: 46, height: 46).background(Color(hex: 0xE9F3FD), in: .rect(cornerRadius: 15))

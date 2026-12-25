@@ -96,9 +96,11 @@ struct RootView: View {
         .onOpenURL { u in
             let ok = u.startAccessingSecurityScopedResource()
             defer { if ok { u.stopAccessingSecurityScopedResource() } }
+            if u.pathExtension == Backup.ext { if let c = BackupPage.local(u) { store.incomingBackup = c; ui.page = nil; Task { @MainActor in try? await Task.sleep(for: .milliseconds(500)); ui.page = .backup } } else { store.toast = Toast(text: L("Файл не открылся."), undo: false) }; return }
             if let d = try? Data(contentsOf: u), let t = try? JSONDecoder().decode(Trip.self, from: d) { store.incoming = t; ui.page = .incoming } else if u.isFileURL { store.toast = Toast(text: L("Файл поездки не открылся"), undo: false) }
         }
         .onChange(of: phase, initial: true) { if phase == .active, store.trip != nil, let s = Inbox.take() { received(s) } }
+        .onChange(of: phase, initial: true) { if phase == .active { Task { @MainActor in try? await Task.sleep(for: .seconds(6)); await AutoCopy.run(store) } } }
         .onAppear { Roads.shared.connect(); resetDay() }
         .onChange(of: store.trip?.id) { resetDay() }
 
@@ -214,7 +216,8 @@ struct SheetHeader: View {
 
     private var isLive: Bool { if case .during = trip.phase(at: store.now) { true } else { false } }
 
-    private var nowTitle: String {
+    private var nowTitle: String { trip.undated ? L("Даты пока не выбраны") : phaseTitle }
+    private var phaseTitle: String {
         switch trip.phase(at: store.now) {
         case .before(let d): d == 1 ? L("Завтра в путь") : L("До поездки \(Fmt.plural(d, L("день"), L("дня"), L("дней")))")
         case .during(let d): L("\(RuDate.weekday(trip.date(ofDay: d), trip.timeZone)), день \(d + 1) из \(trip.days.count)")
@@ -250,9 +253,15 @@ enum RuDate {
         return x.string(from: d)
     }
     static func weekday(_ d: Date, _ tz: TimeZone) -> String { let s = f(d, tz, "EEEE"); return s.prefix(1).uppercased() + s.dropFirst() }
-    static func short(_ d: Date, _ tz: TimeZone) -> String { let s = f(d, tz, "EE d"); return s.prefix(1).uppercased() + s.dropFirst() }
-    static func long(_ d: Date, _ tz: TimeZone) -> String { f(d, tz, "d MMMM") }
+    /// У поездки без дат вместо числа номер дня.
+    private static func number(_ d: Date, _ tz: TimeZone) -> String? {
+        let s = DayText.text(d, tz: tz)
+        return s.hasPrefix("2099") ? L("День \(DayText.days(from: Trip.someday, to: s) + 1)") : nil
+    }
+    static func short(_ d: Date, _ tz: TimeZone) -> String { if let n = number(d, tz) { return n }; let s = f(d, tz, "EE d"); return s.prefix(1).uppercased() + s.dropFirst() }
+    static func long(_ d: Date, _ tz: TimeZone) -> String { number(d, tz) ?? f(d, tz, "d MMMM") }
     static func range(_ t: Trip) -> String {
+        if t.undated { return L("\(Fmt.plural(t.days.count, L("день"), L("дня"), L("дней"))), без дат") }
         let a = t.date(ofDay: 0), b = t.date(ofDay: t.days.count - 1)
         if t.days.count == 1 { return long(a, t.timeZone) }
         let same = f(a, t.timeZone, "MMyyyy") == f(b, t.timeZone, "MMyyyy")
@@ -269,8 +278,11 @@ struct TopBar: View {
             HStack {
                 Button { ui.page = .trips } label: {
                     HStack(spacing: 10) {
-                        Image(systemName: "suitcase.rolling.fill").font(.callout.weight(.semibold)).foregroundStyle(.white)
-                            .frame(width: 38, height: 38).background(DS.day(ui.day), in: .circle)
+                        Group {
+                            if let c = t.cover { StoredImage(file: c, size: 160).frame(width: 38, height: 38).clipShape(.circle) } else {
+                                Image(systemName: "suitcase.rolling.fill").font(.callout.weight(.semibold)).foregroundStyle(.white).frame(width: 38, height: 38).background(DS.day(ui.day), in: .circle)
+                            }
+                        }
                         VStack(alignment: .leading, spacing: 0) {
                             Text(t.title).font(.callout.bold()).foregroundStyle(ui.night ? .white : DS.ink)
                             Text(RuDate.range(t)).font(.caption).foregroundStyle(ui.night ? Color(hex: 0xD5DBEA) : Color(hex: 0x50555E))

@@ -17,10 +17,12 @@ enum GuideBrain {
         let m = Moment(items, minute: minute), sun = Sun(t.center, day: t.date(ofDay: day), tz: t.timeZone)
         if has("112", "emergency", "doctor", "police", "stolen", "скорая", "полици", "sos", "врач", "украли", "потерял") { return Answer(text: L("Открой SOS: там номер экстренной службы, адрес отеля для таксиста и посольство."), button: L("Открыть SOS"), action: .sos) }
         if has("дожд", "rain", "weather", "umbrella", "cold", "warm", "погод", "зонт", "холодно", "тепло") {
+            if t.undated { return Answer(text: L("Сначала выбери даты, тогда появится и прогноз.")) }
             guard let s = sky else { return Answer(text: L("Прогноза на этот день пока нет. Он появляется за 10 дней до даты.")) }
             return Answer(text: L("\(s.text), \(s.range), осадки \(s.rain)%.") + (s.tip(items, after: minute).map { " \($0)." } ?? ""), button: s.rain >= 50 ? L("Перестроить день") : nil, action: s.rain >= 50 ? .planB : .none)
         }
         if has("закат", "sunset", "sunrise", "golden", "свет", "рассвет", "снять") {
+            if t.undated { return Answer(text: L("Сначала выбери даты: закат зависит от дня.")) }
             guard let sun else { return Answer(text: L("В этот день солнце не заходит или не восходит.")) }
             let p = t.places.first { $0.kind == .view && ($0.closes ?? 1440) >= sun.set }
             return Answer(text: L("Закат в \(Fmt.time(sun.set)), золотой час с \(Fmt.time(sun.golden)).") + (p.map { L(" Из твоих мест подойдёт «\($0.name)».") } ?? L(" Среди твоих мест нет смотровой.")), button: p == nil ? L("Найти смотровую") : L("Маршрут"), action: p.map { .directions($0.id) } ?? .add(L("Смотровая площадка")))

@@ -16,7 +16,7 @@ enum Segment: String, CaseIterable, Identifiable {
 
 enum Page: Identifiable, Equatable {
     case add, trips, newTrip, docs, budget, place(UUID, day: Int?, stop: UUID?), expense(UUID?, scan: Bool), entry(UUID?), tool(Tool), country(String), countries, incoming
-    case hotel(UUID?), spot(UUID), list(UUID?), sorter, find, guides, guide(String), passport, stats, heritage(String?), visit(UUID?, String), regions(String), settings, home
+    case hotel(UUID?), spot(UUID), list(UUID?), sorter, find, guides, guide(String), passport, stats, heritage(String?), visit(UUID?, String), regions(String), settings, home, backup, build, arrange, timeline, atlas
     var id: String { "\(self)" }
 }
 
@@ -94,6 +94,10 @@ final class UIState {
     var shown: Shown = .trip
     /// Найденное на экране «Рядом», чтобы показать на карте.
     var near: [Place] = []
+    /// Из чего собираем поездку на странице «Собрать план».
+    var draft: Draft?
+    /// Ролик, который надо открыть в ленте.
+    var clip: UUID?
     var detent: Detent = .mid
     var page: Page?
     /// Минута, которую показывает солнце, пока его двигают. nil: настоящее время.

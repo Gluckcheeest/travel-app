@@ -73,6 +73,62 @@ final class WorldTests: XCTestCase {
         t.hotels = [Hotel(placeID: p.id, from: "2027-01-14", to: "2027-01-16"), Hotel(placeID: p.id, from: "2027-01-16", to: "2027-01-18")]
         XCTAssertEqual(t.hotel(0)?.nights, 2); XCTAssertEqual(t.hotel(2)?.from, "2027-01-16")
     }
+    func testBackupRoundTrip() throws {
+        let tmp = URL.temporaryDirectory, a = tmp.appending(path: "t1." + Backup.ext), dir = tmp.appending(path: "t1dir"), big = tmp.appending(path: "big.bin")
+        // Больше одного куска, чтобы проверить порядок.
+        let bytes = Data((0..<9_000_000).map { UInt8(truncatingIfNeeded: $0 &* 31) })
+        try bytes.write(to: big)
+        let h = Backup.Head(date: Date(), trips: 1, places: 2, files: 1, docs: 1), main = Data("привет".utf8)
+        for pw in [nil, "секрет-12"] as [String?] {
+            try Backup.write(to: a, head: h, main: main, files: [("media/x.jpg", big)], docs: [("doc/index", Data("тайна".utf8))], password: pw)
+            try Backup.unpack(a, password: pw, to: dir)
+            XCTAssertEqual(try Data(contentsOf: dir.appending(path: "main")), main)
+            XCTAssertEqual(try Data(contentsOf: dir.appending(path: "media/x.jpg")), bytes)
+            // Документы без пароля в файл не попадают.
+            XCTAssertEqual(FileManager.default.fileExists(atPath: dir.appending(path: "doc/index").path), pw != nil)
+        }
+        XCTAssertNil(try Data(contentsOf: a).range(of: main))
+        XCTAssertThrowsError(try Backup.unpack(a, password: "не тот", to: dir)) { XCTAssertEqual($0 as? Backup.Failure, .password) }
+        // Обрезанный файл не принимаем.
+        let cut = try Data(contentsOf: a); try cut.prefix(cut.count - 40).write(to: a)
+        XCTAssertThrowsError(try Backup.unpack(a, password: "секрет-12", to: dir))
+        try Data("ерунда".utf8).write(to: a)
+        XCTAssertThrowsError(try Backup.head(a))
+    }
+    func testBackupRestore() throws {
+        let one = Store(memoryOnly: true)
+        one.add(Sample.trip(start: "2027-01-14"))
+        one.keep([p("Башня", 48.85, 2.29)]); one.newList("Париж")
+        let k = try one.pack(), dir = URL.temporaryDirectory.appending(path: "t2dir")
+        try FileManager.default.createDirectory(at: dir.appending(path: "media"), withIntermediateDirectories: true)
+        try k.main.write(to: dir.appending(path: "main"))
+        let two = Store(memoryOnly: true)
+        two.add(Trip(title: "Рим", center: Coord(lat: 41.9, lon: 12.5), timeZoneID: "Europe/Rome", start: "2027-03-01", days: [TripDay()]))
+        XCTAssertTrue(two.restore(from: dir, replace: false)); XCTAssertTrue(two.restore(from: dir, replace: false))
+        XCTAssertEqual(two.trips.count, 2); XCTAssertEqual(two.trip?.title, "Рим"); XCTAssertEqual(two.world.shelf.spots.count, 1); XCTAssertEqual(two.world.shelf.lists.count, 1)
+        XCTAssertTrue(two.restore(from: dir, replace: true))
+        XCTAssertEqual(two.trips.map(\.title), ["Барселона"])
+    }
+    func testBuilder() {
+        let g = CityGuide.all[0], all = g.days.flatMap { $0 }.map(g.place), s = TripBuilder.split(all.shuffled(), days: 3)
+        XCTAssertEqual(s.map(\.count).reduce(0, +), all.count); XCTAssertEqual(Set(s.flatMap { $0 }.map(\.id)).count, all.count)
+        for d in s {
+            let items = zip(TripBuilder.day(d).stops, d).map { Item(stop: $0, place: $1) }
+            XCTAssertFalse(Planner.hasConflicts(items)); XCTAssertLessThan(items.last!.stop.end, 1380)
+        }
+        XCTAssertEqual(TripBuilder.split([], days: 2).count, 2)
+    }
+    func testUndated() {
+        let store = Store(memoryOnly: true)
+        store.add(Sample.trip(start: "2027-01-14"))
+        let p = store.trip!.places.first { $0.kind == .stay }!
+        store.saveHotel(Hotel(placeID: p.id, from: "2027-01-14", to: "2027-01-18"), place: p)
+        store.resize(start: Trip.someday, count: 5)
+        XCTAssertTrue(store.trip!.undated); XCTAssertEqual(store.trip!.hotel(1)?.nights, 4)
+        XCTAssertEqual(RuDate.range(store.trip!), "5 дней, без дат"); XCTAssertEqual(RuDate.short(store.trip!.date(ofDay: 2), store.trip!.timeZone), "День 3")
+        store.resize(start: "2027-05-10", count: 3)
+        XCTAssertEqual(store.trip!.hotels.map(\.to), ["2027-05-12"]); XCTAssertEqual(store.trip!.hotels.map(\.from), ["2027-05-10"])
+    }
     func testUnits() {
         UserDefaults.standard.set(true, forKey: "miles"); UserDefaults.standard.set(true, forKey: "fahrenheit")
         defer { UserDefaults.standard.removeObject(forKey: "miles"); UserDefaults.standard.removeObject(forKey: "fahrenheit") }

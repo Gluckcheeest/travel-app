@@ -19,6 +19,11 @@ struct MorePages: View {
         case .regions(let c): RegionsPage(code: c)
         case .settings: SettingsPage()
         case .home: HomePage()
+        case .backup: BackupPage()
+        case .build: BuildPage()
+        case .arrange: ArrangePage()
+        case .timeline: TimelinePage()
+        case .atlas: AtlasPage()
         default: EmptyView()
         }
     }

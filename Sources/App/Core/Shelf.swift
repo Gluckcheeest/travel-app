@@ -15,13 +15,14 @@ struct SpotList: Codable, Identifiable, Hashable {
     var title: String
     var folder: String?
     var created: String
+    var cover: String?
 }
 
 struct Shelf: Codable, Hashable {
     enum Sort: String, CaseIterable, Identifiable {
-        case recent, name, size, created
+        case recent, name, size, created, manual
         var id: String { rawValue }
-        var title: String { switch self { case .recent: L("Недавние"); case .name: L("По алфавиту"); case .size: L("Больше мест"); case .created: L("Новые списки") } }
+        var title: String { switch self { case .recent: L("Недавние"); case .name: L("По алфавиту"); case .size: L("Больше мест"); case .created: L("Новые списки"); case .manual: L("Свой порядок") } }
     }
     var spots: [Spot] = []
     var lists: [SpotList] = []
@@ -53,6 +54,7 @@ struct Shelf: Codable, Hashable {
         case .recent: return lists.sorted { (last($0), $0.title) > (last($1), $1.title) }
         case .name: return lists.sorted { $0.title.localizedCaseInsensitiveCompare($1.title) == .orderedAscending }
         case .size: return lists.sorted { spots(in: $0.id).count > spots(in: $1.id).count }
+        case .manual: return lists
         case .created: return lists.sorted { $0.created > $1.created }
         }
     }

@@ -33,7 +33,7 @@ targets:
         CFBundleDisplayName: Поездки
         CFBundleDevelopmentRegion: ru
         CFBundleLocalizations: [ru, en]
-        CFBundleShortVersionString: "0.5.0"
+        CFBundleShortVersionString: "0.6.0"
         CFBundleVersion: "1"
         UILaunchScreen: {}
         UIUserInterfaceStyle: Light
@@ -52,11 +52,20 @@ targets:
             UTTypeConformsTo: [public.data]
             UTTypeTagSpecification:
               public.filename-extension: [poezdka]
+          - UTTypeIdentifier: com.stanislav.travelapp.backup
+            UTTypeDescription: Копия «Поездок»
+            UTTypeConformsTo: [public.data]
+            UTTypeTagSpecification:
+              public.filename-extension: [poezdkibackup]
         CFBundleDocumentTypes:
           - CFBundleTypeName: Поездка
             LSHandlerRank: Owner
             CFBundleTypeRole: Editor
             LSItemContentTypes: [com.stanislav.travelapp.trip]
+          - CFBundleTypeName: Копия «Поездок»
+            LSHandlerRank: Owner
+            CFBundleTypeRole: Editor
+            LSItemContentTypes: [com.stanislav.travelapp.backup]
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
   TravelWidgets:
     type: app-extension
@@ -75,7 +84,7 @@ targets:
         CFBundleDisplayName: Поездки
         CFBundleDevelopmentRegion: ru
         CFBundleLocalizations: [ru, en]
-        CFBundleShortVersionString: "0.5.0"
+        CFBundleShortVersionString: "0.6.0"
         CFBundleVersion: "1"
         NSExtension:
           NSExtensionPointIdentifier: com.apple.widgetkit-extension
@@ -94,7 +103,7 @@ targets:
       path: Sources/ShareExt/Info.plist
       properties:
         CFBundleDisplayName: В поездку
-        CFBundleShortVersionString: "0.5.0"
+        CFBundleShortVersionString: "0.6.0"
         CFBundleVersion: "1"
         NSExtension:
           NSExtensionPointIdentifier: com.apple.share-services
@@ -122,7 +131,7 @@ targets:
         CFBundleDisplayName: Поездки
         CFBundleDevelopmentRegion: ru
         CFBundleLocalizations: [ru, en]
-        CFBundleShortVersionString: "0.5.0"
+        CFBundleShortVersionString: "0.6.0"
         CFBundleVersion: "1"
         WKApplication: true
         WKCompanionAppBundleIdentifier: com.stanislav.travelapp

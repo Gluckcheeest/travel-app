@@ -9,6 +9,8 @@ struct TripsView: View {
     @State private var first = Date()
     @State private var last = Date()
     @State private var asking = false
+    @State private var loose = false
+    @State private var count = 1
 
     var body: some View {
         ScrollView {
@@ -21,8 +23,10 @@ struct TripsView: View {
                     let on = t.id == store.trip?.id
                     Button { store.select(t.id); load() } label: {
                         HStack(spacing: 12) {
-                            Image(systemName: "suitcase.rolling.fill").font(.title3).foregroundStyle(on ? .white : DS.blue)
-                                .frame(width: 50, height: 50).background(on ? DS.blue : Color(hex: 0xDCEDFF), in: .rect(cornerRadius: 17))
+                            if let c = t.cover { StoredImage(file: c).frame(width: 50, height: 50).clipShape(.rect(cornerRadius: 17)) } else {
+                                Image(systemName: "suitcase.rolling.fill").font(.title3).foregroundStyle(on ? .white : DS.blue)
+                                    .frame(width: 50, height: 50).background(on ? DS.blue : Color(hex: 0xDCEDFF), in: .rect(cornerRadius: 17))
+                            }
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(t.title).font(.headline)
                                 Text("\(RuDate.range(t)), \(Fmt.plural(t.places.count, L("место"), L("места"), L("мест")))").font(.subheadline).foregroundStyle(DS.mut).lineLimit(1).minimumScaleFactor(0.8)
@@ -42,11 +46,16 @@ struct TripsView: View {
                     VStack(spacing: 0) {
                         TextField(L("Название"), text: $title).frame(minHeight: 52).submitLabel(.done).onSubmit { store.rename(title) }
                         Divider()
+                        Toggle(L("Даты пока не выбраны"), isOn: $loose.animation(DS.quick)).tint(Color(hex: 0x16A35F)).frame(minHeight: 52)
+                        Divider()
+                        if loose { Stepper(value: $count, in: 1...60) { Text(Fmt.plural(count, L("день"), L("дня"), L("дней"))) }.frame(minHeight: 52) } else {
                         DatePicker(L("Первый день"), selection: $first, displayedComponents: .date).frame(minHeight: 52)
                         Divider()
                         DatePicker(L("Последний день"), selection: $last, in: first...first.addingTimeInterval(59 * 86400), displayedComponents: .date).frame(minHeight: 52)
+                        }
                     }
                     .padding(.horizontal, 16).card().environment(\.timeZone, t.timeZone)
+                    CoverRow(file: t.cover) { f in store.change(nil) { $0.cover = f } }
                     if settingsChanged(t) {
                         Button(L("Сохранить")) { apply(t); dismiss() }.buttonStyle(Pill(look: .dark, wide: true))
                     }
@@ -67,9 +76,12 @@ struct TripsView: View {
 
     private func load() {
         guard let t = store.trip else { return }
-        title = t.title; first = t.date(ofDay: 0); last = t.date(ofDay: t.days.count - 1)
+        title = t.title; loose = t.undated; count = t.days.count
+        first = t.undated ? DayText.date(DayText.text(store.now, tz: t.timeZone), tz: t.timeZone) : t.date(ofDay: 0)
+        last = DayText.date(DayText.text(first, tz: t.timeZone), tz: t.timeZone, plus: t.days.count - 1)
     }
     private func dates(_ t: Trip) -> (String, Int) {
+        if loose { return (Trip.someday, count) }
         let a = DayText.text(first, tz: t.timeZone), b = DayText.text(last, tz: t.timeZone)
         return (a, max(1, min(60, DayText.days(from: a, to: b) + 1)))
     }
@@ -98,6 +110,9 @@ struct NewTripForm: View {
     @State private var city: City?
     @State private var start = Date()
     @State private var end = Date().addingTimeInterval(3 * 86400)
+    @State private var loose = false
+    @State private var count = 7
+    @State private var list: UUID?
     @State private var failed = false
     @State private var searched = false
     @FocusState private var typing: Bool
@@ -113,12 +128,21 @@ struct NewTripForm: View {
             }
             .padding(.leading, 16).padding(.trailing, 4).frame(minHeight: 54).background(DS.fill, in: .rect(cornerRadius: 18))
             if let city {
-                VStack(spacing: 0) {
+                HStack(spacing: 8) { Chip(title: L("Знаю даты"), icon: "calendar", on: !loose) { withAnimation(DS.quick) { loose = false } }; Chip(title: L("Только дни"), icon: "number", on: loose) { withAnimation(DS.quick) { loose = true } } }
+                if loose { Stepper(value: $count, in: 1...60) { Text(Fmt.plural(count, L("день"), L("дня"), L("дней"))).font(.headline).contentTransition(.numericText()) }.padding(.horizontal, 16).frame(minHeight: 54).card() } else { VStack(spacing: 0) {
                     DatePicker(L("Приезд"), selection: $start, displayedComponents: .date).frame(minHeight: 54)
                     Divider()
                     DatePicker(L("Отъезд"), selection: $end, in: start...start.addingTimeInterval(59 * 86400), displayedComponents: .date).frame(minHeight: 54)
                 }
-                .padding(.horizontal, 16).card()
+                .padding(.horizontal, 16).card() }
+                let lists = store.world.shelf.lists.map { ($0, near($0, city)) }.filter { !$0.1.isEmpty }
+                if !lists.isEmpty {
+                    Menu {
+                        Picker(L("Места из коллекции"), selection: $list) { Text(L("Не добавлять")).tag(UUID?.none); ForEach(lists, id: \.0.id) { l, p in Text("\(l.title), \(p.count)").tag(UUID?.some(l.id)) } }
+                    } label: {
+                        HStack { Label(L("Места из коллекции"), systemImage: "books.vertical.fill"); Spacer(); Text(lists.first { $0.0.id == list }?.0.title ?? L("Не добавлять")).foregroundStyle(DS.blue).lineLimit(1) }.foregroundStyle(DS.ink).padding(.horizontal, 16).frame(minHeight: 54).background(DS.fill, in: .rect(cornerRadius: 18))
+                    }
+                }
                 Button(L("Создать поездку")) { create(city) }.buttonStyle(Pill(look: .dark, wide: true))
             } else {
                 ForEach(cities.prefix(6)) { c in
@@ -150,6 +174,9 @@ struct NewTripForm: View {
         .task(id: text) { await search() }
     }
 
+    /// Места списка возле города: остальные этой поездке не нужны.
+    private func near(_ l: SpotList, _ c: City) -> [Place] { store.world.shelf.spots(in: l.id).map(\.place).filter { Planner.distance($0.coord, c.coord) < 150 } }
+
     private func pick(_ c: City) {
         typing = false
         withAnimation(DS.move) { city = c; text = c.name; if first { ui.detent = .mid } }
@@ -180,9 +207,10 @@ struct NewTripForm: View {
             let a = DayText.text(start, tz: .current), b = DayText.text(end, tz: .current)
             let n = max(1, min(60, DayText.days(from: a, to: b) + 1))
             withAnimation(DS.move) {
-                var t = Trip(title: c.name, country: c.country, center: c.coord, timeZoneID: tz, start: a, days: Array(repeating: TripDay(), count: n))
+                var t = Trip(title: c.name, country: c.country, center: c.coord, timeZoneID: tz, start: loose ? Trip.someday : a, days: Array(repeating: TripDay(), count: loose ? count : n))
                 t.currency = c.currency
                 t.code = c.code ?? Atlas.country(at: c.coord)
+                if let l = store.world.shelf.lists.first(where: { $0.id == list }) { t.places = near(l, c).map { p in var x = p; x.id = UUID(); return x } }
                 store.add(t)
                 ui.segment = .plan; ui.tab = .plan; ui.detent = .mid; ui.page = nil
             }

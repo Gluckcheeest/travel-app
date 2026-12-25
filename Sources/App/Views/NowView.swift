@@ -65,14 +65,15 @@ struct NowView: View {
             .foregroundStyle(.white).padding(18).frame(maxWidth: .infinity, alignment: .leading)
             .background(LinearGradient(colors: [Color(hex: 0x1669C0), Color(hex: 0x1D7F9E)], startPoint: .topLeading, endPoint: .bottomTrailing), in: .rect(cornerRadius: 28))
             WeatherCard(trip: trip, day: 0)
-            if let sun = Sun(trip.center, day: trip.date(ofDay: 0), tz: trip.timeZone) {
-                ToolsGrid()
+            if trip.undated { Button { ui.page = .trips } label: { Label(L("Выбрать даты"), systemImage: "calendar") }.buttonStyle(Pill(look: .dark, wide: true)) }
+            ToolsGrid()
+            if !trip.undated, let sun = Sun(trip.center, day: trip.date(ofDay: 0), tz: trip.timeZone) {
                 HStack(spacing: 10) {
                     fact("sunrise.fill", Fmt.time(sun.rise), L("восход"))
-                    fact("sunset.fill", Fmt.time(sun.set), "закат")
+                    fact("sunset.fill", Fmt.time(sun.set), L("закат"))
                 }
             }
-            remindersToggle
+            if !trip.undated { remindersToggle }
         }
     }
 

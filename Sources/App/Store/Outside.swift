@@ -24,7 +24,9 @@ final class Outside: NSObject, WCSessionDelegate {
         return Glance(trip: t.title, day: live.map { L("День \($0 + 1)") } ?? "", tz: t.timeZoneID, stops: stops, money: money, sos: t.sos ?? Emergency.info(t.code)?.main, firstDay: t.date(ofDay: 0), lang: Lang.current)
     }
 
-    func push(_ t: Trip?, now: Date) {
+    func push(_ x: Trip?, now: Date) {
+        // Без дат показывать на экране блокировки нечего.
+        let t = x.flatMap { $0.undated ? nil : $0 }
         let g = t.map { Self.glance($0, now: now) }
         if g != last {
             last = g

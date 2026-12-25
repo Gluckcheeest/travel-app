@@ -43,6 +43,9 @@ struct SettingsPage: View {
                     Divider()
                     Button { ui.page = .passport } label: { row(L("Паспорт путешественника")) { Image(systemName: "chevron.right").foregroundStyle(DS.mut) } }.buttonStyle(.plain)
                 }
+                group(L("Мои данные")) {
+                    Button { ui.page = .backup } label: { row(L("Резервная копия")) { Image(systemName: "chevron.right").foregroundStyle(DS.mut) } }.buttonStyle(.plain)
+                }
                 group(L("Память")) {
                     row(L("Фото мест и дороги")) { Text(ByteCountFormatter.string(fromByteCount: Int64(cache), countStyle: .file)).foregroundStyle(DS.mut) }
                     Divider()

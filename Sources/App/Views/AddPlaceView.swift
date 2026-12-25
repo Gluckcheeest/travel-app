@@ -30,7 +30,7 @@ struct AddPlaceView: View {
                 HStack {
                     Text(L("Добавлять в")).foregroundStyle(DS.mut)
                     Picker(L("День"), selection: Binding(get: { min(ui.day, t.days.count - 1) }, set: { ui.day = $0 })) {
-                        ForEach(t.days.indices, id: \.self) { i in Text(L("День \(i + 1), \(RuDate.short(t.date(ofDay: i), t.timeZone))")).tag(i) }
+                        ForEach(t.days.indices, id: \.self) { i in Text(t.undated ? L("День \(i + 1)") : L("День \(i + 1), \(RuDate.short(t.date(ofDay: i), t.timeZone))")).tag(i) }
                     }
                     .labelsHidden()
                 }
@@ -209,6 +209,13 @@ enum PlaceSearch {
                         tz: (m.timeZone ?? p.timeZone)?.identifier ?? "",
                         currency: p.isoCountryCode.flatMap { Locale(identifier: "und_\($0)").currency?.identifier } ?? "EUR", code: p.isoCountryCode)
         }
+    }
+
+    /// Город, страна, валюта и пояс по точке.
+    static func about(_ c: Coord) async -> City? {
+        guard let p = (try? await CLGeocoder().reverseGeocodeLocation(CLLocation(latitude: c.lat, longitude: c.lon), preferredLocale: Lang.locale))?.first else { return nil }
+        return City(name: p.locality ?? p.administrativeArea ?? p.country ?? "", country: p.country ?? "", region: p.administrativeArea ?? "", coord: c, tz: p.timeZone?.identifier ?? TimeZone.current.identifier,
+                    currency: p.isoCountryCode.flatMap { Locale(identifier: "und_\($0)").currency?.identifier } ?? "EUR", code: p.isoCountryCode)
     }
 
     static func kind(_ c: MKPointOfInterestCategory?) -> PlaceKind {

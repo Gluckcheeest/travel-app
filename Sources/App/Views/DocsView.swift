@@ -115,7 +115,7 @@ private struct DocCard: View {
                 Image(systemName: doc.kind.icon).font(.title2)
             }
             if !doc.number.isEmpty { Text(doc.number).font(.system(.body, design: .monospaced).weight(.medium)).privacySensitive() }
-            let w = trip.flatMap { doc.warning(tripEnd: $0.dateText(ofDay: $0.days.count - 1), today: today) }
+            let w = trip.flatMap { doc.warning(tripEnd: $0.undated ? today : $0.dateText(ofDay: $0.days.count - 1), today: today) }
             if !doc.files.isEmpty || w != nil { HStack(spacing: 6) {
                 if !doc.files.isEmpty { Tag(text: Fmt.plural(doc.files.count, L("файл"), L("файла"), L("файлов")), icon: "paperclip", bg: .white.opacity(0.2), fg: .white) }
                 if let w {
@@ -132,6 +132,7 @@ private struct DocCard: View {
 
 enum DocDate {
     static func text(_ s: String) -> String {
+        if s.hasPrefix("2099") { return L("День \(DayText.days(from: Trip.someday, to: s) + 1)") }
         let (y, m, d) = DayText.parts(s)
         let months = [L("января"), L("февраля"), L("марта"), L("апреля"), L("мая"), L("июня"), L("июля"), L("августа"), L("сентября"), L("октября"), L("ноября"), L("декабря")]
         return "\(d) \(months[max(0, min(11, m - 1))]) \(y)"

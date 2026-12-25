@@ -180,6 +180,7 @@ enum Merger {
         x.pack = Packing()
         x.visa = nil
         x.reminders = false
+        x.cover = nil
         return x
     }
 

@@ -11,6 +11,8 @@ final class Store {
     /// Поездка, которую открыли из файла друга.
     var incoming: Trip?
     private(set) var clips: [Clip] = []
+    /// Файл копии, который открыли из «Файлов».
+    var incomingBackup: URL?
     /// Присланное через «Поделиться».
     var inbox: String?
     var toast: Toast?
@@ -34,7 +36,7 @@ final class Store {
             currentID = s.current
             world = s.world ?? World()
             clips = s.clips ?? []
-            Media.clean(keeping: Set(trips.flatMap(\.entries).flatMap(\.photos) + trips.flatMap(\.places).compactMap(\.photo) + clips.filter { $0.source == .own }.map(\.ref) + world.files))
+            Media.clean(keeping: Set(trips.flatMap(\.entries).flatMap(\.photos) + trips.flatMap(\.places).compactMap(\.photo) + trips.compactMap(\.cover) + clips.filter { $0.source == .own }.map(\.ref) + world.files))
         } else {
             // Файл не читается: откладываем копию, чтобы новая запись его не стёрла.
             let copy = Self.file.deletingLastPathComponent().appending(path: "trips-\(Int(Date().timeIntervalSince1970)).json")
@@ -189,6 +191,14 @@ final class Store {
         guard let t = trip, t.start != start || t.days.count != count else { return }
         let lost = t.days.dropFirst(count).reduce(0) { $0 + $1.stops.count }
         change(lost > 0 ? L("Даты изменены. Без дня осталось: \(lost)") : L("Даты изменены")) { t in
+            // Жильё едет вместе с датами, но не дальше последнего дня.
+            let d = DayText.days(from: t.start, to: start), utc = TimeZone(secondsFromGMT: 0)!
+            let end = DayText.text(DayText.date(start, tz: utc, plus: count - 1), tz: utc)
+            for i in t.hotels.indices {
+                t.hotels[i].from = min(end, DayText.text(DayText.date(t.hotels[i].from, tz: utc, plus: d), tz: utc))
+                t.hotels[i].to = min(end, DayText.text(DayText.date(t.hotels[i].to, tz: utc, plus: d), tz: utc))
+            }
+            t.hotels.removeAll { $0.nights == 0 }
             t.start = start
             if t.days.count > count { t.days.removeLast(t.days.count - count) }
             while t.days.count < count { t.days.append(TripDay()) }
@@ -206,6 +216,59 @@ final class Store {
     }
     func travel(_ stop: UUID, day: Int, by: Leg.Mode?) {
         change(nil) { t in if let i = t.days[day].stops.firstIndex(where: { $0.id == stop }) { t.days[day].stops[i].by = by } }
+    }
+
+    /// Раскладывает готовые дни по поездке, начиная с дня from. Что не влезло, остаётся в «Местах».
+    func spread(_ list: [[Place]], from: Int) {
+        guard trip != nil else { return }
+        let n = list.reduce(0) { $0 + $1.count }
+        change(L("Добавлено: \(Fmt.plural(n, L("место"), L("места"), L("мест")))")) { t in
+            for (k, day) in list.enumerated() {
+                let d = from + k
+                for p in day {
+                    t.places.append(p)
+                    guard t.days.indices.contains(d), let at = Planner.slot(t.items(d), for: p, duration: p.kind.usualStay, after: t.days[d].begins ?? 540) else { continue }
+                    t.days[d].stops.append(Stop(placeID: p.id, start: at, duration: p.kind.usualStay))
+                    t.days[d].stops.sort { $0.start < $1.start }
+                }
+            }
+        }
+    }
+
+    // MARK: резервная копия
+
+    struct Pack { var head: Backup.Head; var main: Data; var files: [(String, URL)] }
+    private var mediaFiles: [String] {
+        Array(Set(trips.flatMap(\.entries).flatMap(\.photos) + trips.flatMap(\.places).compactMap(\.photo) + trips.compactMap(\.cover) + clips.filter { $0.source == .own }.map(\.ref) + world.files)).filter { FileManager.default.fileExists(atPath: Media.dir.appending(path: $0).path) }
+    }
+    var backupSize: Int64 { mediaFiles.reduce(200_000) { $0 + Int64((try? Media.dir.appending(path: $1).resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0) } }
+    func pack() throws -> Pack {
+        let m = mediaFiles
+        return Pack(head: Backup.Head(date: Date(), trips: trips.count, places: trips.reduce(0) { $0 + $1.places.count } + world.shelf.spots.count, files: m.count, docs: 0),
+                    main: try JSONEncoder().encode(Saved(trips: trips, current: currentID, world: world, clips: clips)), files: m.map { ("media/" + $0, Media.dir.appending(path: $0)) })
+    }
+    /// dir: распакованная и уже проверенная копия.
+    func restore(from dir: URL, replace: Bool) -> Bool {
+        guard let d = try? Data(contentsOf: dir.appending(path: "main")), let s = try? JSONDecoder().decode(Saved.self, from: d) else { return false }
+        let fm = FileManager.default, media = dir.appending(path: "media")
+        for f in (try? fm.contentsOfDirectory(atPath: media.path)) ?? [] {
+            let to = Media.dir.appending(path: f)
+            if !fm.fileExists(atPath: to.path) { do { try fm.moveItem(at: media.appending(path: f), to: to) } catch { return false } }
+        }
+        previous = nil
+        if replace {
+            // Прежние данные ещё лежат рядом, пока их не сменит следующая замена.
+            if !memoryOnly { let old = Self.file.deletingLastPathComponent().appending(path: "trips-before-restore.json"); try? fm.removeItem(at: old); try? fm.copyItem(at: Self.file, to: old) }
+            trips = s.trips; currentID = s.current; world = s.world ?? World(); clips = s.clips ?? []
+        } else {
+            trips += s.trips.filter { x in !trips.contains { $0.id == x.id } }
+            clips += (s.clips ?? []).filter { x in !clips.contains { $0.source == x.source && $0.ref == x.ref } }
+            if let w = s.world { world.absorb(w) }
+            if currentID == nil { currentID = s.current }
+        }
+        toast = nil
+        save()
+        return true
     }
 
     // MARK: отели

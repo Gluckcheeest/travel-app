@@ -10,7 +10,7 @@ enum Reminders {
     static func schedule(_ trip: Trip?, now: Date) {
         let c = UNUserNotificationCenter.current()
         c.removeAllPendingNotificationRequests()
-        guard let trip, trip.reminders else { return }
+        guard let trip, trip.reminders, !trip.undated else { return }
         var list: [(Date, Item, Leg?)] = []
         for d in trip.days.indices {
             let items = trip.items(d)

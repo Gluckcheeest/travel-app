@@ -10,6 +10,7 @@ struct FeedView: View {
     @State private var current: UUID?
     @State private var country: String?
     @State private var source: Clip.Source?
+    @State private var kind: PlaceKind?
     @State private var places: Clip?
     @State private var browsing = false
     @State private var pasting = false
@@ -17,7 +18,7 @@ struct FeedView: View {
     @State private var busy = false
 
     var body: some View {
-        let list = store.clips.filter { c in (country == nil || c.code == country || c.places.contains { Atlas.country(at: $0.coord) == country }) && (source == nil || c.source == source) }
+        let list = store.clips.filter { c in (country == nil || c.code == country || c.places.contains { Atlas.country(at: $0.coord) == country }) && (source == nil || c.source == source) && (kind == nil || c.places.contains { $0.kind == kind }) }
         ZStack(alignment: .top) {
             Color(hex: 0x0B0E16).ignoresSafeArea()
             if list.isEmpty { empty } else {
@@ -51,6 +52,7 @@ struct FeedView: View {
             }
         }
         .sensoryFeedback(.selection, trigger: current)
+        .onChange(of: ui.clip, initial: true) { if let c = ui.clip { country = nil; source = nil; kind = nil; current = c; ui.clip = nil } }
     }
 
     private func add(_ links: [URL]) {
@@ -65,6 +67,7 @@ struct FeedView: View {
 
     private var top: some View {
         HStack(spacing: 8) {
+            ScrollView(.horizontal) { HStack(spacing: 8) {
             if !store.clips.isEmpty {
                 let codes = Set(store.clips.flatMap { c in [c.code].compactMap { $0 } + c.places.compactMap { Atlas.country(at: $0.coord) } }).sorted { Atlas.name($0) < Atlas.name($1) }
                 Menu {
@@ -75,8 +78,16 @@ struct FeedView: View {
                     Button(L("Все")) { source = nil }
                     ForEach([Clip.Source.own, .youtube, .tiktok, .instagram], id: \.self) { s in Button(s.title) { source = s } }
                 } label: { chip(source?.title ?? L("Откуда"), "line.3.horizontal.decrease") }
+                let kinds = PlaceKind.allCases.filter { k in store.clips.contains { $0.places.contains { $0.kind == k } } }
+                if !kinds.isEmpty {
+                    Menu {
+                        Button(L("Всё подряд")) { kind = nil }
+                        ForEach(kinds) { k in Button { kind = k } label: { Label(k.title, systemImage: k.icon) } }
+                    } label: { chip(kind?.title ?? L("Что"), kind?.icon ?? "mappin") }
+                }
             }
-            Spacer()
+            } }.scrollIndicators(.hidden)
+            Spacer(minLength: 0)
             Button { browsing = true } label: { Image(systemName: "magnifyingglass").font(.body.weight(.semibold)).frame(width: 46, height: 46).background(.white.opacity(0.16), in: .circle) }.accessibilityLabel(L("Искать видео"))
             Menu {
                 Button { pasting = true } label: { Label(L("Вставить ссылку"), systemImage: "link") }
@@ -102,7 +113,7 @@ struct FeedView: View {
                     Button { gallery = true } label: { Label(L("Моё видео"), systemImage: "photo.on.rectangle") }.buttonStyle(Pill(look: .clear, wide: true))
                 }
                 Text(L("Ещё можно нажать «Поделиться» в YouTube, TikTok или Instagram и выбрать «В поездку».")).font(.footnote).foregroundStyle(.white.opacity(0.7)).multilineTextAlignment(.center).padding(.top, 4)
-            } else { Button(L("Показать все")) { country = nil; source = nil }.buttonStyle(Pill(look: .clear)) }
+            } else { Button(L("Показать все")) { country = nil; source = nil; kind = nil }.buttonStyle(Pill(look: .clear)) }
         }
         .padding(.horizontal, 28).padding(.bottom, 60).frame(maxHeight: .infinity)
     }
@@ -312,6 +323,7 @@ struct ClipPlaces: View {
                     let list = c.places.filter { chosen.contains($0.id) }
                     Button(L("В «Места» поездки: \(list.count)")) { store.savePlaces(list); dismiss() }.buttonStyle(Pill(look: .dark, wide: true))
                     Button(L("В коллекцию")) { store.keep(list); dismiss() }.buttonStyle(Pill(wide: true))
+                    if list.count > 1 { Button(L("Собрать план по дням")) { ui.draft = Draft(title: "", places: list); dismiss(); Task { @MainActor in try? await Task.sleep(for: .milliseconds(600)); ui.page = .build } }.buttonStyle(Pill(wide: true)) }
                     if list.count == 1 { Button(L("В план, день \(ui.day + 1)")) { store.plan(list[0], day: ui.day); dismiss() }.buttonStyle(Pill(wide: true)) }
                 }
             }

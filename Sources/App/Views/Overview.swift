@@ -12,6 +12,7 @@ struct Overview: View {
         VStack(alignment: .leading, spacing: 12) {
             Text(L("\(Fmt.plural(trip.days.count, L("день"), L("дня"), L("дней"))), \(Fmt.km(km)) пути")).font(.headline)
             ForEach(trip.hotels.sorted { $0.from < $1.from }) { h in HotelRow(hotel: h, trip: trip, day: nil) }
+            if trip.undated { Button { ui.page = .trips } label: { Label(L("Выбрать даты"), systemImage: "calendar") }.buttonStyle(Pill(look: .dark, wide: true)) }
             Button { ui.page = .hotel(nil) } label: {
                 Label(trip.hotels.isEmpty ? L("Где ночуем? Добавить жильё") : L("Ещё жильё"), systemImage: "plus").font(.callout.weight(.semibold)).foregroundStyle(DS.ink)
                     .frame(maxWidth: .infinity, minHeight: 54).overlay { RoundedRectangle(cornerRadius: 20).strokeBorder(Color(hex: 0xC4C9D0), style: StrokeStyle(lineWidth: 1.5, dash: [5, 5])) }.contentShape(.rect)
@@ -34,7 +35,7 @@ struct Overview: View {
             VStack(alignment: .leading, spacing: 10) {
                 HStack {
                     Text(L("День \(d + 1)")).font(.footnote.bold()).foregroundStyle(.white).padding(.horizontal, 10).padding(.vertical, 5).background(DS.day(d), in: .rect(cornerRadius: 9))
-                    Text(RuDate.short(trip.date(ofDay: d), trip.timeZone)).font(.callout.weight(.semibold))
+                    if !trip.undated { Text(RuDate.short(trip.date(ofDay: d), trip.timeZone)).font(.callout.weight(.semibold)) }
                     Spacer()
                     Text(items.isEmpty ? L("Пусто") : "\(Fmt.km(Planner.totalKm(items))), \(Fmt.plural(items.count, L("место"), L("места"), L("мест")))").font(.footnote).foregroundStyle(DS.mut)
                 }

@@ -88,7 +88,7 @@ struct ShelfView: View {
         HStack {
             Text(L("Списки")).font(.headline)
             Spacer()
-            Menu { Picker(L("Порядок"), selection: $sort) { ForEach(Shelf.Sort.allCases) { Text($0.title).tag($0.rawValue) } } } label: { Label(Shelf.Sort(rawValue: sort)?.title ?? "", systemImage: "arrow.up.arrow.down").font(.subheadline.weight(.semibold)).frame(minHeight: 44) }
+            Menu { Picker(L("Порядок"), selection: $sort) { ForEach(Shelf.Sort.allCases) { Text($0.title).tag($0.rawValue) } }; if s.lists.count > 1 { Button { ui.page = .arrange } label: { Label(L("Переставить"), systemImage: "line.3.horizontal") } } } label: { Label(Shelf.Sort(rawValue: sort)?.title ?? "", systemImage: "arrow.up.arrow.down").font(.subheadline.weight(.semibold)).frame(minHeight: 44) }
         }
         let lists = s.sorted(Shelf.Sort(rawValue: sort) ?? .recent)
         ForEach(s.folders, id: \.self) { f in
@@ -110,10 +110,12 @@ struct ShelfView: View {
         return Button { ui.page = .list(l.id) } label: {
             HStack(spacing: 14) {
                 ZStack {
+                    if let c = l.cover { StoredImage(file: c).frame(width: 54, height: 54).clipShape(.rect(cornerRadius: 16)) } else {
                     ForEach(Array(p.suffix(3).enumerated()), id: \.element.id) { i, x in
                         PlacePicture(place: x.place).frame(width: 50, height: 50).clipShape(.rect(cornerRadius: 14)).overlay { RoundedRectangle(cornerRadius: 14).stroke(.white, lineWidth: 2) }.rotationEffect(.degrees(Double(i - 1) * 7)).offset(x: Double(i - 1) * 3)
                     }
                     if p.isEmpty { Image(systemName: "list.bullet").foregroundStyle(DS.mut).frame(width: 50, height: 50).background(DS.fill, in: .rect(cornerRadius: 14)) }
+                    }
                 }
                 .frame(width: 60, height: 58)
                 VStack(alignment: .leading, spacing: 2) {
@@ -188,6 +190,7 @@ struct ListPage: View {
                         } label: { Image(systemName: "ellipsis").font(.title3.bold()).frame(width: 46, height: 46).background(DS.fill, in: .circle) }.accessibilityLabel(L("Действия со списком"))
                     }
                 }
+                if let c = l?.cover { StoredImage(file: c, size: 1200).frame(height: 170).clipShape(.rect(cornerRadius: 26)) }
                 if let f = l?.folder { Tag(text: f, icon: "folder.fill") }
                 Text(Fmt.plural(spots.count, L("место"), L("места"), L("мест"))).foregroundStyle(DS.mut)
                 if !spots.isEmpty {
@@ -195,7 +198,9 @@ struct ListPage: View {
                         if let t = store.trip { Button { store.savePlaces(spots.map(\.place)); dismiss() } label: { Text(L("В «\(t.title)»")) }.buttonStyle(Pill(look: .dark, wide: true)) }
                         Button { ui.tab = .places; ui.shown = .shelf; dismiss(); ui.detent = .low; ui.fit(spots.map(\.place)) } label: { Label(L("На карте"), systemImage: "map.fill") }.buttonStyle(Pill(wide: true))
                     }
+                    Button { ui.draft = Draft(title: l?.title ?? "", places: spots.map(\.place)); ui.page = .build } label: { Label(L("Собрать план по дням"), systemImage: "wand.and.stars") }.buttonStyle(Pill(wide: true))
                 } else { Text(L("Пока пусто. Открой место в коллекции или в поездке и добавь его в этот список.")).foregroundStyle(DS.mut) }
+                if let l { CoverRow(file: l.cover) { f in set(l.id) { $0.cover = f } } }
                 LazyVStack(spacing: 10) {
                     ForEach(spots) { x in
                         SpotRow(spot: x).contextMenu {
@@ -245,6 +250,7 @@ struct SpotPage: View {
                         Button { Directions.open(p, walk: false) } label: { Label(L("Маршрут"), systemImage: "location.north.fill") }.buttonStyle(Pill(wide: true))
                     }
                     if let u = p.url.flatMap(URL.init) { Button { openURL(u) } label: { Label(L("Сайт"), systemImage: "globe") }.buttonStyle(Pill(wide: true)) }
+                    ClipStrip(place: p)
                     Text(L("Списки")).font(.headline)
                     ForEach(store.world.shelf.sorted(.name)) { l in
                         let on = s.lists.contains(l.id)

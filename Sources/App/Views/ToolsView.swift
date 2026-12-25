@@ -211,7 +211,7 @@ struct EntryRulesPage: View {
                 DayField(title: L("Действует до"), date: Binding(get: { w.passportExpires }, set: { v in store.changeWorld(nil) { $0.passportExpires = v } }))
             }
             .padding(.horizontal, 16).card()
-            if w.passportIssued != nil || w.passportExpires != nil {
+            if !trip.undated, w.passportIssued != nil || w.passportExpires != nil {
                 let p = Passport.check(issued: w.passportIssued, expires: w.passportExpires, start: trip.start, end: end)
                 if p.contains(.expired) { Note(text: L("Паспорт кончается раньше, чем поездка."), icon: "exclamationmark.triangle.fill", bad: true) }
                 if eu, !w.euStatus {
@@ -239,11 +239,11 @@ struct EntryRulesPage: View {
                 SourceLink(title: L("Правила въезда на GOV.UK (для британцев, но с адресами ведомств)"), url: "https://www.gov.uk/foreign-travel-advice/\(slug)/entry-requirements")
             }
         }
-        .onAppear { if on == nil { on = max(trip.start, DayText.text(store.now, tz: .current)) } }
+        .onAppear { if on == nil { on = trip.undated ? store.today : max(trip.start, store.today) } }
     }
 
     @ViewBuilder private func counter(_ w: World) -> some View {
-        let date = on ?? trip.start, r = Schengen.check(w.stays, on: date)
+        let date = on ?? (trip.undated ? store.today : trip.start), r = Schengen.check(w.stays, on: date)
         let bad = r.firstOver != nil || r.canStay == 0
         VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 16) {
@@ -262,7 +262,7 @@ struct EntryRulesPage: View {
             DayField(title: L("Въезд"), date: $on)
         }
         .padding(16).card()
-        HStack { Text(L("Был в Шенгене")).font(.headline); Spacer(); Button { store.changeWorld(nil) { $0.stays.append(Stay(from: trip.start, to: trip.dateText(ofDay: trip.days.count - 1))) } } label: { Label(L("Добавить"), systemImage: "plus").font(.subheadline.weight(.semibold)).frame(minHeight: 44) } }
+        HStack { Text(L("Был в Шенгене")).font(.headline); Spacer(); Button { store.changeWorld(nil) { $0.stays.append(trip.undated ? Stay(from: store.today, to: store.today) : Stay(from: trip.start, to: trip.dateText(ofDay: trip.days.count - 1))) } } label: { Label(L("Добавить"), systemImage: "plus").font(.subheadline.weight(.semibold)).frame(minHeight: 44) } }
         ForEach(w.stays) { s in
             HStack(spacing: 4) {
                 picker(s, \.from); Text("–"); picker(s, \.to); Spacer()
