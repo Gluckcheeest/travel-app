@@ -16,6 +16,7 @@ targets:
       - path: Sources/Shared
     dependencies:
       - target: TravelWidgets
+      - target: TravelShare
       - target: TravelWatch
     settings:
       base:
@@ -71,10 +72,36 @@ targets:
       path: Sources/Widgets/Info.plist
       properties:
         CFBundleDisplayName: Поездки
+        CFBundleDevelopmentRegion: ru
+        CFBundleLocalizations: [ru]
         CFBundleShortVersionString: "0.3.0"
         CFBundleVersion: "1"
         NSExtension:
           NSExtensionPointIdentifier: com.apple.widgetkit-extension
+  TravelShare:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: Sources/ShareExt
+      - path: Sources/Shared
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.stanislav.travelapp.share
+        CODE_SIGN_ENTITLEMENTS: Entitlements/Share.entitlements
+        TARGETED_DEVICE_FAMILY: "1"
+    info:
+      path: Sources/ShareExt/Info.plist
+      properties:
+        CFBundleDisplayName: В поездку
+        CFBundleShortVersionString: "0.3.0"
+        CFBundleVersion: "1"
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.share-services
+          NSExtensionPrincipalClass: ShareController
+          NSExtensionAttributes:
+            NSExtensionActivationRule:
+              NSExtensionActivationSupportsText: true
+              NSExtensionActivationSupportsWebURLWithMaxCount: 5
   TravelWatch:
     type: application
     platform: watchOS
@@ -92,6 +119,8 @@ targets:
       path: Sources/Watch/Info.plist
       properties:
         CFBundleDisplayName: Поездки
+        CFBundleDevelopmentRegion: ru
+        CFBundleLocalizations: [ru]
         CFBundleShortVersionString: "0.3.0"
         CFBundleVersion: "1"
         WKApplication: true

@@ -4,7 +4,7 @@ import WatchConnectivity
 @main
 struct WatchApp: App {
     @State private var model = WatchModel()
-    var body: some Scene { WindowGroup { WatchHome(model: model) } }
+    var body: some Scene { WindowGroup { WatchHome(model: model).environment(\.locale, Locale(identifier: "ru_RU")) } }
 }
 
 @Observable

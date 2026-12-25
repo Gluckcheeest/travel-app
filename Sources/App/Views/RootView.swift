@@ -6,6 +6,7 @@ struct RootView: View {
     @Environment(UIState.self) private var ui
     @Environment(Vault.self) private var vault
     @Environment(WeatherStore.self) private var weather
+    @Environment(\.scenePhase) private var phase
     @Environment(\.accessibilityReduceMotion) private var calm
 
     var body: some View {
@@ -92,6 +93,7 @@ struct RootView: View {
             defer { if ok { u.stopAccessingSecurityScopedResource() } }
             if let d = try? Data(contentsOf: u), let t = try? JSONDecoder().decode(Trip.self, from: d) { store.incoming = t; ui.page = .incoming } else if u.isFileURL { store.toast = Toast(text: "Файл поездки не открылся", undo: false) }
         }
+        .onChange(of: phase, initial: true) { if phase == .active, store.trip != nil, let s = Inbox.take() { store.inbox = s; ui.page = .tool(.importer) } }
         .onAppear { resetDay() }
         .onChange(of: store.trip?.id) { resetDay() }
         .onChange(of: store.trip?.days.count) { if let t = store.trip { ui.day = min(ui.day, t.days.count - 1) } }

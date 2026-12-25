@@ -38,6 +38,10 @@ struct WorldView: View {
                 Button { ui.page = .tool(.photos) } label: { Label("Из фото", systemImage: "photo.stack") }.buttonStyle(Pill(wide: true))
             }
             if list.isEmpty { Text(filter == .been ? "Нажми на страну на глобусе или собери прошлые поездки из фото." : filter == .plan ? "Страны будущих поездок появятся здесь сами." : "Отметь страны, куда хочется.").foregroundStyle(DS.mut) }
+            if filter == .been, !list.isEmpty {
+                ScrollView(.horizontal) { HStack(spacing: 14) { ForEach(list, id: \.self) { c in Button { ui.page = .country(c) } label: { Stamp(code: c, date: stampDate(c)) }.buttonStyle(Press()) } }.padding(.horizontal, 24).padding(.vertical, 12) }
+                    .scrollIndicators(.hidden).background(Color(hex: 0xF3EFE4)).padding(.horizontal, -18)
+            }
             ForEach(list, id: \.self) { c in
                 Button { ui.page = .country(c) } label: {
                     HStack(spacing: 12) {
@@ -54,6 +58,33 @@ struct WorldView: View {
             }
         }
         .sensoryFeedback(.success, trigger: been)
+    }
+}
+
+extension WorldView {
+    /// Дата последней поездки, если приложение её знает.
+    private func stampDate(_ c: String) -> String? {
+        let today = DayText.text(store.now, tz: .current)
+        return (store.world.past.filter { $0.code == c }.map(\.to) + store.trips.filter { $0.code == c && !$0.isSample && $0.start <= today }.map(\.start)).max()
+    }
+}
+
+/// Штамп в паспорте. Форма, цвет и наклон у каждой страны свои и не меняются.
+struct Stamp: View {
+    var code: String
+    var date: String?
+    private var seed: Int { code.unicodeScalars.reduce(7) { $0 * 31 + Int($1.value) } }
+    var body: some View {
+        let ink = Color(hex: [0x1F4E9E, 0x9A2340, 0x1E6B45, 0x5A3591, 0x8A4B10][seed % 5])
+        VStack(spacing: 3) {
+            Text(Atlas.name(code).uppercased()).font(.system(size: 13, weight: .heavy)).lineLimit(2).minimumScaleFactor(0.6).multilineTextAlignment(.center)
+            Text(date.map { let p = DayText.parts($0); return String(format: "%02d.%02d.%04d", p.2, p.1, p.0) } ?? "✓").font(.system(size: 12, weight: .bold, design: .monospaced))
+            Text(code).font(.system(size: 11, weight: .semibold, design: .monospaced))
+        }
+        .foregroundStyle(ink).padding(12).frame(width: 112, height: 88)
+        .overlay { let r: CGFloat = [8, 44, 22][seed / 5 % 3]; RoundedRectangle(cornerRadius: r).strokeBorder(ink, lineWidth: 2.5); RoundedRectangle(cornerRadius: max(2, r - 5)).strokeBorder(ink.opacity(0.6), lineWidth: 1).padding(5) }
+        .rotationEffect(.degrees(Double(seed % 13) - 6)).opacity(0.88)
+        .accessibilityLabel("Штамп: \(Atlas.name(code))")
     }
 }
 

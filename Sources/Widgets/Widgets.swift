@@ -20,7 +20,7 @@ private let deep = LinearGradient(colors: [Color(red: 0.09, green: 0.41, blue: 0
 
 struct NowWidget: Widget {
     var body: some WidgetConfiguration {
-        StaticConfiguration(kind: "now", provider: Provider()) { WidgetScreen(entry: $0) }
+        StaticConfiguration(kind: "now", provider: Provider()) { WidgetScreen(entry: $0).environment(\.locale, Locale(identifier: "ru_RU")) }
             .configurationDisplayName("Сейчас в поездке").description("Куда дальше и когда выходить")
             .supportedFamilies([.systemSmall, .systemMedium, .accessoryRectangular, .accessoryInline, .accessoryCircular])
     }

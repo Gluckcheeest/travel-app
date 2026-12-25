@@ -574,6 +574,7 @@ struct ImportPage: View {
             }
             Button("Найти места") { search() }.buttonStyle(Pill(look: .dark, wide: true)).disabled(busy || text.isEmpty).opacity(busy || text.isEmpty ? 0.4 : 1)
             if busy { ProgressView().frame(maxWidth: .infinity) }
+            Text("Ещё проще: в любом приложении нажми «Поделиться» и выбери «В поездку».").font(.footnote).foregroundStyle(DS.mut)
             ForEach(found) { p in
                 let on = chosen.contains(p.id)
                 Button { if on { chosen.remove(p.id) } else { chosen.insert(p.id) } } label: {
@@ -591,9 +592,11 @@ struct ImportPage: View {
                 .buttonStyle(Pill(look: .dark, wide: true))
             }
         }
+        .onAppear { if let t = store.inbox, text.isEmpty { text = t; search() } }
     }
 
     private func search() {
+        store.inbox = nil
         busy = true; found = []; missing = []; chosen = []
         Task { @MainActor in
             for x in Importer.parse(text).prefix(40) {

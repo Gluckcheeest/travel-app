@@ -10,6 +10,8 @@ final class Store {
     private(set) var world = World()
     /// Поездка, которую открыли из файла друга.
     var incoming: Trip?
+    /// Присланное через «Поделиться».
+    var inbox: String?
     var toast: Toast?
     var now = Date()
     @ObservationIgnored var fixedNow: Date?

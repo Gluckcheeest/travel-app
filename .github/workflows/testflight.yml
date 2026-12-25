@@ -36,6 +36,7 @@ jobs:
           APP=build/Travel.xcarchive/Products/Applications/Travel.app
           codesign --force --sign - "$APP/Watch/TravelWatch.app"
           codesign --force --sign - --entitlements Entitlements/Widgets.entitlements "$APP/PlugIns/TravelWidgets.appex"
+          codesign --force --sign - --entitlements Entitlements/Share.entitlements "$APP/PlugIns/TravelShare.appex"
           codesign --force --sign - --entitlements Entitlements/Travel.entitlements "$APP"
       - name: Sign and upload
         run: |
