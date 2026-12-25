@@ -50,7 +50,7 @@ struct WatchHome: View {
                 }
                 .navigationTitle(g.trip)
             } else {
-                VStack(spacing: 8) { Image(systemName: "iphone.gen3").font(.title); Text(L("Открой «Поездки» на iPhone, и план появится здесь")).font(.footnote).multilineTextAlignment(.center) }
+                VStack(spacing: 8) { Image(systemName: "iphone.gen3").font(.title); Text(L("Открой Daleko на iPhone, и план появится здесь")).font(.footnote).multilineTextAlignment(.center) }
             }
         }
     }

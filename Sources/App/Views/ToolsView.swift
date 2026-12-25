@@ -577,7 +577,7 @@ struct ImportPage: View {
             }
             Button(L("Найти места")) { search() }.buttonStyle(Pill(look: .dark, wide: true)).disabled(busy || text.isEmpty).opacity(busy || text.isEmpty ? 0.4 : 1)
             if busy { ProgressView().frame(maxWidth: .infinity) }
-            Text(L("Ещё проще: в любом приложении нажми «Поделиться» и выбери «В поездку».")).font(.footnote).foregroundStyle(DS.mut)
+            Text(L("Ещё проще: в любом приложении нажми «Поделиться» и выбери Daleko.")).font(.footnote).foregroundStyle(DS.mut)
             ForEach(found) { p in
                 let on = chosen.contains(p.id)
                 Button { if on { chosen.remove(p.id) } else { chosen.insert(p.id) } } label: {

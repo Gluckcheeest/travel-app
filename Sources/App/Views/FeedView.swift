@@ -112,7 +112,7 @@ struct FeedView: View {
                     Button { pasting = true } label: { Label(L("Ссылка"), systemImage: "link") }.buttonStyle(Pill(look: .clear, wide: true))
                     Button { gallery = true } label: { Label(L("Моё видео"), systemImage: "photo.on.rectangle") }.buttonStyle(Pill(look: .clear, wide: true))
                 }
-                Text(L("Ещё можно нажать «Поделиться» в YouTube, TikTok или Instagram и выбрать «В поездку».")).font(.footnote).foregroundStyle(.white.opacity(0.7)).multilineTextAlignment(.center).padding(.top, 4)
+                Text(L("Ещё можно нажать «Поделиться» в YouTube, TikTok или Instagram и выбрать Daleko.")).font(.footnote).foregroundStyle(.white.opacity(0.7)).multilineTextAlignment(.center).padding(.top, 4)
             } else { Button(L("Показать все")) { country = nil; source = nil; kind = nil }.buttonStyle(Pill(look: .clear)) }
         }
         .padding(.horizontal, 28).padding(.bottom, 60).frame(maxHeight: .infinity)

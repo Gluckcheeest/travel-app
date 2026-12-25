@@ -30,10 +30,10 @@ targets:
     info:
       path: Sources/App/Info.plist
       properties:
-        CFBundleDisplayName: Поездки
+        CFBundleDisplayName: Daleko
         CFBundleDevelopmentRegion: ru
         CFBundleLocalizations: [ru, en]
-        CFBundleShortVersionString: "0.6.0"
+        CFBundleShortVersionString: "0.6.1"
         CFBundleVersion: "1"
         UILaunchScreen: {}
         UIUserInterfaceStyle: Light
@@ -53,16 +53,16 @@ targets:
             UTTypeTagSpecification:
               public.filename-extension: [poezdka]
           - UTTypeIdentifier: com.stanislav.travelapp.backup
-            UTTypeDescription: Копия «Поездок»
+            UTTypeDescription: Копия Daleko
             UTTypeConformsTo: [public.data]
             UTTypeTagSpecification:
-              public.filename-extension: [poezdkibackup]
+              public.filename-extension: [dalekobackup]
         CFBundleDocumentTypes:
           - CFBundleTypeName: Поездка
             LSHandlerRank: Owner
             CFBundleTypeRole: Editor
             LSItemContentTypes: [com.stanislav.travelapp.trip]
-          - CFBundleTypeName: Копия «Поездок»
+          - CFBundleTypeName: Копия Daleko
             LSHandlerRank: Owner
             CFBundleTypeRole: Editor
             LSItemContentTypes: [com.stanislav.travelapp.backup]
@@ -81,10 +81,10 @@ targets:
     info:
       path: Sources/Widgets/Info.plist
       properties:
-        CFBundleDisplayName: Поездки
+        CFBundleDisplayName: Daleko
         CFBundleDevelopmentRegion: ru
         CFBundleLocalizations: [ru, en]
-        CFBundleShortVersionString: "0.6.0"
+        CFBundleShortVersionString: "0.6.1"
         CFBundleVersion: "1"
         NSExtension:
           NSExtensionPointIdentifier: com.apple.widgetkit-extension
@@ -102,8 +102,8 @@ targets:
     info:
       path: Sources/ShareExt/Info.plist
       properties:
-        CFBundleDisplayName: В поездку
-        CFBundleShortVersionString: "0.6.0"
+        CFBundleDisplayName: Daleko
+        CFBundleShortVersionString: "0.6.1"
         CFBundleVersion: "1"
         NSExtension:
           NSExtensionPointIdentifier: com.apple.share-services
@@ -128,10 +128,10 @@ targets:
     info:
       path: Sources/Watch/Info.plist
       properties:
-        CFBundleDisplayName: Поездки
+        CFBundleDisplayName: Daleko
         CFBundleDevelopmentRegion: ru
         CFBundleLocalizations: [ru, en]
-        CFBundleShortVersionString: "0.6.0"
+        CFBundleShortVersionString: "0.6.1"
         CFBundleVersion: "1"
         WKApplication: true
         WKCompanionAppBundleIdentifier: com.stanislav.travelapp

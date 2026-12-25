@@ -102,7 +102,7 @@ struct BackupPage: View {
             }
             guard var p = try? store.pack() else { problem = L("Копия не получилась. Попробуй ещё раз."); return }
             p.head.docs = count
-            let u = URL.temporaryDirectory.appending(path: "Поездки \(store.today)." + Backup.ext), pw = password
+            let u = URL.temporaryDirectory.appending(path: "Daleko \(store.today)." + Backup.ext), pw = password
             let ok = await Task.detached(priority: .userInitiated) { (try? Backup.write(to: u, head: p.head, main: p.main, files: p.files, docs: docs, password: pw)) != nil }.value
             if ok { withAnimation(DS.move) { file = u } } else { problem = L("Копия не получилась. Проверь свободное место на телефоне.") }
         }
@@ -140,7 +140,7 @@ struct BackupPage: View {
     }
     private func open(_ u: URL) {
         problem = nil; done = nil
-        do { head = try Backup.head(u); source = u } catch Backup.Failure.newer { problem = L("Копия сделана в более новой версии. Обнови приложение.") } catch { problem = L("Это не копия «Поездок».") }
+        do { head = try Backup.head(u); source = u } catch Backup.Failure.newer { problem = L("Копия сделана в более новой версии. Обнови приложение.") } catch { problem = L("Это не копия Daleko.") }
     }
 
     private func bring(_ u: URL, replace: Bool) {

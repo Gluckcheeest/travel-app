@@ -231,7 +231,7 @@ struct PhotoTripsPage: View {
                 Button(L("Найти поездки")) { scan() }.buttonStyle(Pill(look: .dark, wide: true))
             case 1: ProgressView(L("Читаю геометки")).frame(maxWidth: .infinity).padding(40)
             case 2:
-                Text(L("Нет доступа к фото. Разреши его в Настройках iPhone: Приложения, Поездки, Фото.")).foregroundStyle(DS.mut)
+                Text(L("Нет доступа к фото. Разреши его в Настройках iPhone: Приложения, Daleko, Фото.")).foregroundStyle(DS.mut)
                 Button(L("Открыть Настройки")) { if let u = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(u) } }.buttonStyle(Pill(wide: true))
             default:
                 if let home {

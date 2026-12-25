@@ -17,8 +17,8 @@ enum Backup {
         var locked: Bool { salt != nil }
     }
     enum Failure: Error { case notBackup, password, broken, newer }
-    static let ext = "poezdkibackup"
-    private static let magic = Data("POEZDKI1".utf8)
+    static let ext = "dalekobackup"
+    private static let magic = Data("DALEKO01".utf8)
     private static let chunk = 4 << 20
     private static let endName = "end"
 
@@ -152,7 +152,7 @@ enum AutoCopy {
     static var on: Bool { d.data(forKey: "copyFolder") != nil }
     static var last: Date? { d.object(forKey: "copyDate") as? Date }
     static var failed: Bool { d.bool(forKey: "copyFailed") }
-    static let name = "Поездки." + Backup.ext
+    static let name = "Daleko." + Backup.ext
 
     static func choose(_ u: URL) -> Bool {
         let ok = u.startAccessingSecurityScopedResource()

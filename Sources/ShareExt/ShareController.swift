@@ -23,7 +23,7 @@ final class ShareController: UIViewController {
             }
             var seen = Set<String>()
             let text = found.filter { seen.insert($0).inserted }.joined(separator: "\n")
-            label.text = text.isEmpty ? L("Здесь нет ссылки или текста") : Inbox.add(text) ? L("Сохранено.\nОткрой «Поездки», чтобы выбрать места") : L("Не удалось сохранить")
+            label.text = text.isEmpty ? L("Здесь нет ссылки или текста") : Inbox.add(text) ? L("Сохранено.\nОткрой Daleko, чтобы выбрать места") : L("Не удалось сохранить")
             try? await Task.sleep(for: .seconds(1.4))
             extensionContext?.completeRequest(returningItems: nil)
         }
