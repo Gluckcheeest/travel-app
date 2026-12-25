@@ -130,8 +130,8 @@ enum Fmt {
         return String(format: "%02d:%02d", x / 60, x % 60)
     }
     static func span(_ m: Int) -> String {
-        if m < 60 { return "\(m) мин" }
-        return m % 60 == 0 ? "\(m / 60) ч" : "\(m / 60) ч \(m % 60) мин"
+        if m < 60 { return "\(m)\u{00A0}мин" }
+        return m % 60 == 0 ? "\(m / 60)\u{00A0}ч" : "\(m / 60)\u{00A0}ч \(m % 60)\u{00A0}мин"
     }
     static func km(_ v: Double) -> String {
         v < 1 ? "\(Int((v * 100).rounded()) * 10) м" : String(format: "%.1f", v).replacingOccurrences(of: ".", with: ",") + " км"

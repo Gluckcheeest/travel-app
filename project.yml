@@ -44,11 +44,23 @@ targets:
       base:
         GENERATE_INFOPLIST_FILE: YES
         PRODUCT_BUNDLE_IDENTIFIER: com.stanislav.travelapp.tests
+  TravelUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - path: UITests
+    dependencies:
+      - target: Travel
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        PRODUCT_BUNDLE_IDENTIFIER: com.stanislav.travelapp.uitests
 schemes:
   Travel:
     build:
       targets:
         Travel: all
         TravelTests: [test]
+        TravelUITests: [test]
     test:
-      targets: [TravelTests]
+      targets: [TravelTests, TravelUITests]

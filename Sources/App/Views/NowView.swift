@@ -224,13 +224,13 @@ struct NowCard: View {
             return items.isEmpty ? "День свободен" : "На сегодня всё"
         }
         if left > 75 { return m.current.map { "Ты здесь до \(Fmt.time($0.stop.end))" } ?? "Свободно \(Fmt.span(left))" }
-        return left > 0 ? "Выходи через \(left) мин" : "Пора выходить"
+        return left > 0 ? "Выходи через \(Fmt.span(left))" : "Пора выходить"
     }
 
     private func detail(_ m: Moment) -> String {
         guard let n = m.next else { return m.current?.place.name ?? (items.isEmpty ? "Найди место, а время подберём" : "Хороший был день") }
         var s = "\(n.place.name), \(Fmt.time(n.stop.start))"
-        if n.place.kind == .view, let sun, n.stop.start < sun.set, n.stop.end >= sun.set - 20 { s += ". Закат в \(Fmt.time(sun.set))" }
+        if n.place.kind == .view, let sun, n.stop.start < sun.set, n.stop.end >= sun.set - 20 { s += ". Закат в\u{00A0}\(Fmt.time(sun.set))" }
         return s
     }
 

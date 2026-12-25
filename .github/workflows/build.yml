@@ -41,11 +41,12 @@ jobs:
         run: |
           grep -E "error:|warning: .*(deprecated|unused|never)|Test Case.*(failed|passed)|TEST|Executed" build.log | sort -u | head -150 > out/log.txt || true
       - name: Screenshots
+        if: success() || failure()
         run: |
           APP=build/Build/Products/Debug-iphonesimulator/Travel.app
           xcrun simctl install "$UDID" "$APP"
           xcrun simctl status_bar "$UDID" override --time 9:41 --batteryState charged --batteryLevel 100 --wifiBars 3 || true
-          for s in first now late night before plan planfull conflict empty places place add trips new; do
+          for s in first now late night before plan planfull conflict empty places place add find trips new; do
             xcrun simctl terminate "$UDID" com.stanislav.travelapp 2>/dev/null || true
             xcrun simctl launch "$UDID" com.stanislav.travelapp -shot $s -AppleLanguages "(ru)"
             [ $s = late ] && sleep 4 || sleep 10

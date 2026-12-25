@@ -124,17 +124,41 @@ struct City: Identifiable, Hashable { let id = UUID(); var name: String; var cou
 
 @MainActor
 enum PlaceSearch {
+    /// Слова с плиток ищем по типу места: обычный поиск на «Кофе» отвечает посёлком Кофе в США.
+    private static func category(_ q: String) -> [MKPointOfInterestCategory]? {
+        switch q.lowercased() {
+        case "кофе", "кафе": [.cafe, .bakery]
+        case "ресторан", "рестораны", "еда": [.restaurant]
+        case "музей", "музеи": [.museum]
+        case "парк", "парки": [.park, .nationalPark]
+        case "супермаркет", "продукты": [.foodMarket]
+        case "аптека", "аптеки": [.pharmacy]
+        case "отель", "отели": [.hotel]
+        default: nil
+        }
+    }
+
     static func places(_ q: String, near c: Coord) async throws -> [Place] {
-        let r = MKLocalSearch.Request()
-        r.naturalLanguageQuery = q
-        r.region = MKCoordinateRegion(center: c.cl, latitudinalMeters: 24000, longitudinalMeters: 24000)
-        r.resultTypes = [.pointOfInterest, .address]
-        return try await MKLocalSearch(request: r).start().mapItems.map { m in
+        let items: [MKMapItem]
+        if let cats = category(q) {
+            let r = MKLocalPointsOfInterestRequest(center: c.cl, radius: 5000)
+            r.pointOfInterestFilter = MKPointOfInterestFilter(including: cats)
+            items = try await MKLocalSearch(request: r).start().mapItems
+        } else {
+            let r = MKLocalSearch.Request()
+            r.naturalLanguageQuery = q.lowercased() == "смотровая площадка" ? "viewpoint" : q
+            r.region = MKCoordinateRegion(center: c.cl, latitudinalMeters: 30000, longitudinalMeters: 30000)
+            r.resultTypes = [.pointOfInterest, .address]
+            items = try await MKLocalSearch(request: r).start().mapItems
+        }
+        return items.map { m in
             let l = m.placemark.coordinate
             let a = [m.placemark.thoroughfare, m.placemark.subThoroughfare, m.placemark.locality].compactMap { $0 }.joined(separator: ", ")
             return Place(name: m.name ?? q, kind: kind(m.pointOfInterestCategory), coord: Coord(lat: l.latitude, lon: l.longitude),
                          address: a.isEmpty ? m.placemark.title ?? "" : a, phone: m.phoneNumber, url: m.url?.absoluteString)
         }
+        // Дальше 150 км от города поездки: почти всегда случайное совпадение имени.
+        .filter { Planner.distance($0.coord, c) < 150 }
     }
 
     static func cities(_ q: String) async throws -> [City] {
@@ -153,13 +177,13 @@ enum PlaceSearch {
 
     static func kind(_ c: MKPointOfInterestCategory?) -> PlaceKind {
         switch c {
-        case .restaurant?, .foodMarket?, .brewery?, .winery?, .nightlife?: .food
+        case .restaurant?, .brewery?, .winery?, .nightlife?: .food
         case .cafe?, .bakery?: .cafe
         case .park?, .nationalPark?, .beach?, .campground?, .marina?: .nature
         case .museum?, .library?: .museum
         case .hotel?: .stay
         case .airport?, .publicTransport?, .carRental?: .move
-        case .store?, .pharmacy?: .shop
+        case .store?, .pharmacy?, .foodMarket?: .shop
         case .theater?, .movieTheater?, .aquarium?, .zoo?, .amusementPark?, .stadium?: .sight
         case nil: .other
         default: .other
