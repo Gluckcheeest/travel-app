@@ -22,7 +22,7 @@ struct TripsView: View {
                                 .frame(width: 50, height: 50).background(on ? DS.blue : Color(hex: 0xDCEDFF), in: .rect(cornerRadius: 17))
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(t.title).font(.headline)
-                                Text("\(RuDate.range(t)), \(Fmt.plural(t.places.count, "место", "места", "мест"))").font(.subheadline).foregroundStyle(DS.mut)
+                                Text("\(RuDate.range(t)), \(Fmt.plural(t.places.count, "место", "места", "мест"))").font(.subheadline).foregroundStyle(DS.mut).lineLimit(1).minimumScaleFactor(0.8)
                             }
                             Spacer()
                             if t.isSample { Tag(text: "Пример") }
@@ -139,7 +139,7 @@ struct NewTripForm: View {
                 }
             }
         }
-        .onAppear { if !ui.searchText.isEmpty { text = ui.searchText; ui.searchText = "" } }
+        .onAppear { if !first, !ui.searchText.isEmpty { text = ui.searchText; ui.searchText = "" } }
         .onChange(of: typing) { if typing, first { withAnimation(DS.move) { ui.detent = .full } } }
         .onChange(of: text) { if let c = city, text != c.name { city = nil } }
         .onChange(of: start) { if end < start { end = start } else if end > start.addingTimeInterval(59 * 86400) { end = start.addingTimeInterval(59 * 86400) } }

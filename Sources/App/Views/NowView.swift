@@ -30,7 +30,7 @@ struct NowView: View {
             ForEach(rest) { e in
                 Button { ui.page = .place(e.place.id, day: d, stop: e.id) } label: {
                     HStack(spacing: 12) {
-                        PlacePicture(place: e.place, icon: 18).frame(width: 46, height: 46).clipShape(.rect(cornerRadius: 15))
+                        PlacePicture(place: e.place).frame(width: 46, height: 46).clipShape(.rect(cornerRadius: 15))
                         Text(e.place.name).font(.callout.weight(.semibold)).foregroundStyle(DS.ink).multilineTextAlignment(.leading)
                         Spacer()
                         if e.stop.locked { Image(systemName: "lock.fill").font(.caption).foregroundStyle(DS.blue).accessibilityLabel("закреплено") }
@@ -62,8 +62,8 @@ struct NowView: View {
             .background(LinearGradient(colors: [Color(hex: 0x1669C0), Color(hex: 0x1D7F9E)], startPoint: .topLeading, endPoint: .bottomTrailing), in: .rect(cornerRadius: 28))
             if let sun = Sun(trip.center, day: trip.date(ofDay: 0), tz: trip.timeZone) {
                 HStack(spacing: 10) {
-                    fact("sunrise.fill", Fmt.time(sun.rise), "восход в первый день")
-                    fact("sunset.fill", Fmt.time(sun.set), "закат в первый день")
+                    fact("sunrise.fill", Fmt.time(sun.rise), "восход")
+                    fact("sunset.fill", Fmt.time(sun.set), "закат")
                 }
             }
             remindersToggle
@@ -72,7 +72,7 @@ struct NowView: View {
 
     private func fact(_ icon: String, _ v: String, _ t: String) -> some View {
         VStack(alignment: .leading, spacing: 4) {
-            Image(systemName: icon).symbolRenderingMode(.multicolor).font(.title3)
+            Image(systemName: icon).symbolRenderingMode(.hierarchical).foregroundStyle(Color(hex: 0xD9620A)).font(.title3)
             Text(v).font(.title3.bold()).monospacedDigit()
             Text(t).font(.footnote).foregroundStyle(DS.mut)
         }
@@ -179,19 +179,19 @@ struct NowCard: View {
             HStack(alignment: .top, spacing: 12) {
                 VStack(alignment: .leading, spacing: 4) {
                     Text("\(ui.preview == nil ? "Сейчас" : "Будет") \(Fmt.time(minute))").font(.subheadline).monospacedDigit()
-                    Text(headline(m)).font(.largeTitle.bold()).tracking(-1).lineSpacing(-4).fixedSize(horizontal: false, vertical: true)
+                    Text(headline(m)).font(.title.bold()).tracking(-0.7).lineSpacing(-3).fixedSize(horizontal: false, vertical: true)
                         .contentTransition(.numericText())
                     Text(detail(m)).font(.callout)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 if let p = m.next?.place ?? m.current?.place {
-                    PlacePicture(place: p, icon: 30).frame(width: 84, height: 84).clipShape(.rect(cornerRadius: 22))
+                    PlacePicture(place: p).frame(width: 78, height: 78).clipShape(.rect(cornerRadius: 22))
                         .overlay { RoundedRectangle(cornerRadius: 22).stroke(.white, lineWidth: 3) }.rotationEffect(.degrees(4))
                 }
             }
             if let l = m.leg, l.minutes > 0 {
                 Label("\(l.text), примерно", systemImage: l.mode == .walk ? "figure.walk" : l.mode == .transit ? "tram.fill" : "car.fill")
-                    .font(.subheadline).padding(.top, 12)
+                    .font(.subheadline).padding(.top, 8)
             }
             if let n = m.next {
                 HStack(spacing: 8) {
@@ -202,7 +202,7 @@ struct NowCard: View {
                     } label: { Label("Опаздываю", systemImage: "clock.arrow.circlepath") }
                         .menuStyle(.button).buttonStyle(Pill(look: .clear, wide: true))
                 }
-                .padding(.top, 14)
+                .padding(.top, 12)
             } else {
                 Button(items.isEmpty ? "Добавить место" : "Посмотреть завтра") {
                     if items.isEmpty { ui.page = .add } else {
@@ -213,7 +213,7 @@ struct NowCard: View {
                 .buttonStyle(Pill(look: .white, wide: true)).padding(.top, 14)
             }
         }
-        .foregroundStyle(.white).padding(18)
+        .foregroundStyle(.white).padding(16)
         .background(LinearGradient(colors: colors, startPoint: .topLeading, endPoint: .bottomTrailing), in: .rect(cornerRadius: 28))
         .animation(.easeInOut(duration: 0.35), value: colors)
     }

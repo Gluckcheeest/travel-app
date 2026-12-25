@@ -5,7 +5,7 @@ enum Sample {
     static func trip(start: String) -> Trip {
         var places: [String: Place] = [:]
         func p(_ k: String, _ n: String, _ kind: PlaceKind, _ lat: Double, _ lon: Double, _ o: Int? = nil, _ c: Int? = nil, _ note: String = "") {
-            places[k] = Place(name: n, kind: kind, coord: Coord(lat: lat, lon: lon), opens: o, closes: c, note: note)
+            places[k] = Place(name: n, kind: kind, coord: Coord(lat: lat, lon: lon), opens: o, closes: c, note: note, art: ["air": "plane"][k] ?? k)
         }
         p("air", "Аэропорт Барселоны", .move, 41.2974, 2.0833)
         p("hotel", "Отель", .stay, 41.3950, 2.1700)

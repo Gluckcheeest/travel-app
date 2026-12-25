@@ -11,7 +11,6 @@ struct MapLayer: View {
         let trip = store.trip
         let items = trip.map { $0.items(ui.day) } ?? []
         let route = ui.tab != .places
-        let dark = isDark
         Map(position: $ui.camera) {
             if let trip {
                 UserAnnotation()
@@ -42,9 +41,10 @@ struct MapLayer: View {
         }
         .mapStyle(.standard(elevation: trip == nil ? .realistic : .flat, emphasis: .automatic, pointsOfInterest: .excludingAll))
         .mapControlVisibility(.hidden)
-        .safeAreaPadding(EdgeInsets(top: 70, leading: 10, bottom: bottom, trailing: 10))
-        .environment(\.colorScheme, dark ? .dark : .light)
+        .safeAreaPadding(EdgeInsets(top: 132, leading: 14, bottom: bottom + 26, trailing: 14))
+        .environment(\.colorScheme, ui.night ? .dark : .light)
         .ignoresSafeArea()
+        .onChange(of: isDark, initial: true) { _, d in withAnimation { ui.night = d } }
         .onChange(of: ui.day) { fit() }
         .onChange(of: ui.tab) { fit() }
     }
@@ -72,9 +72,8 @@ struct Pin: View {
 
     var body: some View {
         Button(action: tap) {
-            Image(systemName: place.kind.icon).font(.system(size: 17, weight: .bold)).foregroundStyle(place.kind.tint)
-                .frame(width: 42, height: 42)
-                .background(place.kind.soft, in: .circle)
+            PlacePicture(place: place)
+                .frame(width: 44, height: 44).clipShape(.circle)
                 .overlay { Circle().strokeBorder(.white, lineWidth: 3) }
                 .shadow(color: .black.opacity(0.22), radius: 6, y: 3)
                 .overlay(alignment: .bottomTrailing) {

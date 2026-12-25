@@ -45,6 +45,8 @@ struct Place: Codable, Identifiable, Hashable {
     var note: String = ""
     var phone: String?
     var url: String?
+    /// Особый рисунок для мест из примера.
+    var art: String?
 }
 
 struct Stop: Codable, Identifiable, Hashable {

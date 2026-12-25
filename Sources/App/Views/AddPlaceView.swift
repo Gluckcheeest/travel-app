@@ -62,7 +62,7 @@ struct AddPlaceView: View {
                         Image(systemName: icon).font(.title2)
                         Text(t).font(.callout.weight(.semibold)).multilineTextAlignment(.leading)
                     }
-                    .foregroundStyle(k.tint).padding(16).frame(maxWidth: .infinity, minHeight: 96, alignment: .leading)
+                    .foregroundStyle(k.tint).padding(16).frame(maxWidth: .infinity, minHeight: 112, maxHeight: .infinity, alignment: .topLeading)
                     .background(k.soft, in: .rect(cornerRadius: 24))
                 }
                 .buttonStyle(Press())
@@ -75,7 +75,7 @@ struct AddPlaceView: View {
             ForEach(found) { p in
                 let saved = store.trip?.places.contains { $0.name == p.name && Planner.distance($0.coord, p.coord) < 0.05 } ?? false
                 HStack(spacing: 12) {
-                    Image(systemName: p.kind.icon).font(.title3).foregroundStyle(p.kind.tint).frame(width: 50, height: 50).background(p.kind.soft, in: .rect(cornerRadius: 16))
+                    PlacePicture(place: p).frame(width: 52, height: 52).clipShape(.rect(cornerRadius: 16))
                     VStack(alignment: .leading, spacing: 3) {
                         Text(p.name).font(.callout.weight(.semibold))
                         Text(p.address).font(.footnote).foregroundStyle(DS.mut).lineLimit(2)

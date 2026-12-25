@@ -34,6 +34,7 @@ final class UIState {
     var focus: UUID?
     var camera: MapCameraPosition = .automatic
     var searchText = ""
+    var night = false
 
     func fit(_ places: [Place]) {
         guard !places.isEmpty else { return }

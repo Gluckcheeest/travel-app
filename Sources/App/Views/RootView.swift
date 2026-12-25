@@ -9,35 +9,44 @@ struct RootView: View {
         @Bindable var ui = ui
         GeometryReader { g in
             let full = g.size.height - 64
-            let heights: [Detent: CGFloat] = [.low: 210, .mid: g.size.height * 0.56, .full: full]
+            let heights: [Detent: CGFloat] = [.low: 210, .mid: g.size.height * (store.trip != nil && ui.tab == .now ? 0.63 : 0.56), .full: full]
             ZStack(alignment: .bottom) {
                 MapLayer(bottom: heights[ui.detent == .full ? .mid : ui.detent] ?? 300)
-                if store.trip != nil { TopBar().frame(maxHeight: .infinity, alignment: .top) }
-                if let trip = store.trip {
-                    BottomSheet(detent: $ui.detent, heights: heights) {
-                        SheetHeader(trip: trip)
-                    } content: {
-                        switch ui.tab {
-                        case .now: NowView(trip: trip)
-                        case .plan: PlanView(trip: trip)
-                        case .places: PlacesView(trip: trip)
-                        }
-                    }
-                    .transition(.move(edge: .bottom))
-                    NavBar()
-                } else {
-                    BottomSheet(detent: $ui.detent, heights: heights) {
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text("Куда едем?").font(.largeTitle.bold()).tracking(-0.8)
-                            Text("Найди город и выбери даты").foregroundStyle(DS.mut)
-                        }
-                    } content: { NewTripForm(first: true) }
+                LinearGradient(colors: [(ui.night ? Color(hex: 0x141C33) : .white).opacity(0.85), .clear], startPoint: .top, endPoint: .bottom)
+                    .frame(height: g.safeAreaInsets.top + 26).frame(maxHeight: .infinity, alignment: .top)
+                    .ignoresSafeArea().allowsHitTesting(false)
+                if store.trip != nil {
+                    TopBar().environment(\.colorScheme, ui.night ? .dark : .light).frame(maxHeight: .infinity, alignment: .top)
                 }
-                if let t = store.toast { ToastView(toast: t) }
+                Group {
+                    if let trip = store.trip {
+                        BottomSheet(detent: $ui.detent, heights: heights) {
+                            SheetHeader(trip: trip)
+                        } content: {
+                            switch ui.tab {
+                            case .now: NowView(trip: trip)
+                            case .plan: PlanView(trip: trip)
+                            case .places: PlacesView(trip: trip)
+                            }
+                        }
+                        .transition(.move(edge: .bottom))
+                        NavBar()
+                    } else {
+                        BottomSheet(detent: $ui.detent, heights: heights) {
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text("Куда едем?").font(.largeTitle.bold()).tracking(-0.8)
+                                Text("Найди город и выбери даты").foregroundStyle(DS.mut)
+                            }
+                        } content: { NewTripForm(first: true) }
+                    }
+                    if let t = store.toast { ToastView(toast: t) }
+                }
+                .environment(\.colorScheme, .light)
             }
             .animation(calm ? nil : DS.move, value: store.toast)
         }
         .ignoresSafeArea(.keyboard)
+        .preferredColorScheme(ui.night ? .dark : .light)
         .sheet(item: $ui.page) { p in
             Group {
                 switch p {
@@ -50,6 +59,8 @@ struct RootView: View {
             .presentationCornerRadius(36)
             .presentationDragIndicator(.visible)
             .presentationBackground(.white)
+            .environment(\.colorScheme, .light)
+            .preferredColorScheme(.light)
         }
         .task {
             while !Task.isCancelled {
@@ -64,7 +75,11 @@ struct RootView: View {
     }
 
     private func resetDay() {
-        guard let t = store.trip else { ui.detent = .mid; return }
+        guard let t = store.trip else {
+            ui.detent = .mid
+            ui.camera = .camera(MapCamera(centerCoordinate: .init(latitude: 38, longitude: 18), distance: 24_000_000))
+            return
+        }
         if case .during(let d) = t.phase(at: store.now) { ui.day = d } else { ui.day = 0 }
         ui.preview = nil
         let places = t.items(ui.day).map(\.place)
@@ -128,7 +143,7 @@ struct SheetHeader: View {
             switch ui.tab {
             case .now:
                 Text(nowTitle).title().contentTransition(.numericText())
-                Text(trip.isSample ? "Поездка-пример. Подвинь солнце по шкале" : trip.country.isEmpty ? trip.title : "\(trip.title), \(trip.country)")
+                Text(trip.isSample ? (isLive ? "Поездка-пример. Подвинь солнце по шкале" : "Поездка-пример") : trip.country.isEmpty ? trip.title : "\(trip.title), \(trip.country)")
                     .font(.subheadline).foregroundStyle(DS.mut)
             case .plan: Text("План").title()
             case .places: Text(trip.places.isEmpty ? "Места" : Fmt.plural(trip.places.count, "место", "места", "мест")).title()
@@ -137,6 +152,8 @@ struct SheetHeader: View {
         .lineLimit(1).minimumScaleFactor(0.8)
         .frame(maxWidth: .infinity, alignment: .leading)
     }
+
+    private var isLive: Bool { if case .during = trip.phase(at: store.now) { true } else { false } }
 
     private var nowTitle: String {
         switch trip.phase(at: store.now) {
@@ -176,8 +193,8 @@ struct TopBar: View {
                         Image(systemName: "suitcase.rolling.fill").font(.callout.weight(.semibold)).foregroundStyle(.white)
                             .frame(width: 38, height: 38).background(DS.day(ui.day), in: .circle)
                         VStack(alignment: .leading, spacing: 0) {
-                            Text(t.title).font(.callout.bold()).foregroundStyle(DS.ink)
-                            Text(RuDate.range(t)).font(.caption).foregroundStyle(Color(hex: 0x50555E))
+                            Text(t.title).font(.callout.bold()).foregroundStyle(ui.night ? .white : DS.ink)
+                            Text(RuDate.range(t)).font(.caption).foregroundStyle(ui.night ? Color(hex: 0xD5DBEA) : Color(hex: 0x50555E))
                         }
                         .lineLimit(1)
                     }
@@ -191,7 +208,7 @@ struct TopBar: View {
                     let day = t.items(ui.day).map(\.place)
                     ui.fit(ui.tab == .places || day.isEmpty ? t.places : day)
                 } label: {
-                    Image(systemName: "arrow.up.left.and.arrow.down.right").font(.body.weight(.semibold)).foregroundStyle(DS.ink)
+                    Image(systemName: "arrow.up.left.and.arrow.down.right").font(.body.weight(.semibold)).foregroundStyle(ui.night ? .white : DS.ink)
                         .frame(width: 48, height: 48).contentShape(.circle)
                 }
                 .buttonStyle(.plain).glass(.circle)

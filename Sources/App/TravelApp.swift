@@ -21,7 +21,6 @@ struct TravelApp: App {
                 .environment(ui)
                 .environment(\.locale, Locale(identifier: "ru_RU"))
                 .tint(DS.blue)
-                .preferredColorScheme(.light)
                 .onAppear {
                     #if DEBUG
                     if let s = UserDefaults.standard.string(forKey: "shot") { Shots.prepare(s, store, ui) }

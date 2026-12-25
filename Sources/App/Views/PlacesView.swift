@@ -32,7 +32,7 @@ struct PlacesView: View {
                     let stop = d.flatMap { i in trip.days[i].stops.first { $0.placeID == p.id }?.id }
                     Button { ui.page = .place(p.id, day: d, stop: stop) } label: {
                         VStack(alignment: .leading, spacing: 7) {
-                            PlacePicture(place: p, icon: 40).aspectRatio(1.15, contentMode: .fit).clipShape(.rect(cornerRadius: 22))
+                            PlacePicture(place: p).aspectRatio(1.15, contentMode: .fit).clipShape(.rect(cornerRadius: 22))
                                 .overlay(alignment: .bottomLeading) { if let d { Tag(text: "День \(d + 1)", bg: DS.day(d), fg: .white).padding(8) } }
                             Text(p.name).font(.subheadline.bold()).foregroundStyle(DS.ink).multilineTextAlignment(.leading)
                             Tag(text: p.kind.title, icon: p.kind.icon, bg: p.kind.soft, fg: p.kind.tint)

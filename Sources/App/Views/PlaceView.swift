@@ -53,7 +53,7 @@ struct PlaceView: View {
     @ViewBuilder private func content(_ p: Place, _ trip: Trip) -> some View {
         VStack(alignment: .leading, spacing: 16) {
             Group {
-                if let scene { LookAroundPreview(initialScene: scene, allowsNavigation: true, badgePosition: .topTrailing) } else { PlacePicture(place: p, icon: 60) }
+                if let scene { LookAroundPreview(initialScene: scene, allowsNavigation: true, badgePosition: .topTrailing) } else { PlacePicture(place: p) }
             }
             .frame(height: 210).clipShape(.rect(cornerRadius: 26))
             HStack(alignment: .firstTextBaseline) {
@@ -135,7 +135,7 @@ struct PlaceView: View {
                 row("Открыто") {
                     HStack(spacing: 6) {
                         MinutePicker(minute: Binding(get: { place?.opens ?? 600 }, set: { place?.opens = $0 }))
-                        Text("до")
+                        Text("до").fixedSize()
                         MinutePicker(minute: Binding(get: { place?.closes ?? 1080 }, set: { v in place?.closes = v <= (place?.opens ?? 0) ? v + 1440 : v }))
                     }
                 }
