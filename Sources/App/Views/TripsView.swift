@@ -13,7 +13,10 @@ struct TripsView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
-                Text("Поездки").title()
+                HStack {
+                    Text("Поездки").title(); Spacer()
+                    Button { ui.page = .settings } label: { Image(systemName: "gearshape.fill").font(.title3).foregroundStyle(DS.ink).frame(width: 46, height: 46).background(DS.fill, in: .circle) }.buttonStyle(Press()).accessibilityLabel("Настройки")
+                }
                 ForEach(store.trips) { t in
                     let on = t.id == store.trip?.id
                     Button { store.select(t.id); load() } label: {
@@ -33,6 +36,7 @@ struct TripsView: View {
                     .buttonStyle(Press()).accessibilityAddTraits(on ? .isSelected : [])
                 }
                 Button { ui.page = .newTrip } label: { Label("Новая поездка", systemImage: "plus") }.buttonStyle(Pill(look: .dark, wide: true))
+                Button { ui.page = .guides } label: { Label("Готовый маршрут по городу", systemImage: "signpost.right.fill") }.buttonStyle(Pill(wide: true))
                 if let t = store.trip {
                     Text("Настройки: \(t.title)").font(.headline).padding(.top, 10)
                     VStack(spacing: 0) {

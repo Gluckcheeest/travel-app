@@ -1,10 +1,12 @@
 import Foundation
 
 struct Leg: Equatable {
-    enum Mode { case walk, transit, ride }
+    enum Mode: String, Codable, CaseIterable { case walk, transit, ride }
     var minutes: Int
     var km: Double
     var mode: Mode
+    /// Время посчитано по дорогам, а не прикинуто по прямой.
+    var exact = false
     var text: String {
         switch mode {
         case .walk: "\(Fmt.span(minutes)) пешком"
@@ -35,12 +37,30 @@ enum Planner {
     }
 
     /// Оценка дороги без интернета: прямая × 1,3 и средняя скорость. Точное время даёт кнопка «Маршрут».
-    static func leg(_ a: Place, _ b: Place) -> Leg {
+    /// Если дорога уже загружена, берём настоящие время и длину.
+    static func leg(_ a: Place, _ b: Place, by: Leg.Mode? = nil) -> Leg {
         let km = distance(a.coord, b.coord) * 1.3
         if km < 0.03 { return Leg(minutes: 0, km: km, mode: .walk) }
-        if km < 1.7 { return Leg(minutes: max(2, Int((km * 13).rounded())), km: km, mode: .walk) }
-        if km <= 25 { return Leg(minutes: Int((9 + km * 3.2).rounded()), km: km, mode: .transit) }
-        return Leg(minutes: Int((25 + km * 0.9).rounded()), km: km, mode: .ride)
+        let mode = by ?? natural(km)
+        if let r = real?(a.coord, b.coord, mode) { return Leg(minutes: r.0, km: r.1, mode: mode, exact: true) }
+        let m: Double = switch mode {
+        case .walk: max(2, km * 13)
+        case .transit: km <= 25 ? 9 + km * 3.2 : 30 + km * 1.1
+        case .ride: km <= 25 ? 6 + km * 2.2 : 25 + km * 0.9
+        }
+        return Leg(minutes: Int(m.rounded()), km: km, mode: mode)
+    }
+    static func natural(_ km: Double) -> Leg.Mode { km < 1.7 ? .walk : km <= 25 ? .transit : .ride }
+    /// Минуты и километры по дорогам. Подключает Roads.
+    static var real: ((Coord, Coord, Leg.Mode) -> (Int, Double)?)?
+
+    /// Сдвигает начало дня. Закреплённые места и всё после них стоят. nil: сдвигать нечего.
+    static func begin(_ items: [Item], at minute: Int) -> [Item]? {
+        guard let first = items.first, !first.stop.locked else { return nil }
+        let d = minute - first.stop.start, stop = items.firstIndex { $0.stop.locked } ?? items.count
+        var r = items
+        for i in 0..<stop { r[i].stop.start += d }
+        return settle(r, from: 0)
     }
 
     static func conflict(_ items: [Item], _ i: Int) -> Conflict? {
@@ -48,7 +68,7 @@ enum Planner {
         if let o = e.place.opens, e.stop.start < o { return .opensLater(o) }
         if let c = e.place.closes, e.stop.end > c { return .closesEarlier(c) }
         if i > 0 {
-            let l = leg(items[i - 1].place, e.place)
+            let l = leg(items[i - 1].place, e.place, by: e.stop.by)
             if items[i - 1].stop.end + l.minutes > e.stop.start + 4 { return .noTime(l.minutes) }
         }
         return nil
@@ -65,11 +85,11 @@ enum Planner {
         for i in max(0, from)..<r.count {
             if !r[i].stop.locked {
                 var t = r[i].stop.start
-                if i > 0 { t = max(t, up5(r[i - 1].stop.end + leg(r[i - 1].place, r[i].place).minutes)) }
+                if i > 0 { t = max(t, up5(r[i - 1].stop.end + leg(r[i - 1].place, r[i].place, by: r[i].stop.by).minutes)) }
                 if let o = r[i].place.opens { t = max(t, o) }
                 r[i].stop.start = t
             } else if i > from, !r[i - 1].stop.locked {
-                let room = r[i].stop.start - leg(r[i - 1].place, r[i].place).minutes - r[i - 1].stop.start
+                let room = r[i].stop.start - leg(r[i - 1].place, r[i].place, by: r[i].stop.by).minutes - r[i - 1].stop.start
                 if room < r[i - 1].stop.duration { r[i - 1].stop.duration = max(shortest, room / 5 * 5) }
             }
         }
@@ -95,7 +115,7 @@ enum Planner {
             if i > 0 { t = max(t, items[i - 1].stop.end + leg(items[i - 1].place, p).minutes) }
             t = up5(t)
             var limit = latest
-            if i < items.count { limit = min(limit, items[i].stop.start - leg(p, items[i].place).minutes) }
+            if i < items.count { limit = min(limit, items[i].stop.start - leg(p, items[i].place, by: items[i].stop.by).minutes) }
             if t + duration <= limit { return t }
         }
         return nil
@@ -103,7 +123,7 @@ enum Planner {
 
     static func totalKm(_ items: [Item]) -> Double {
         guard items.count > 1 else { return 0 }
-        return (1..<items.count).reduce(0) { $0 + leg(items[$1 - 1].place, items[$1].place).km }
+        return (1..<items.count).reduce(0) { $0 + leg(items[$1 - 1].place, items[$1].place, by: items[$1].stop.by).km }
     }
 }
 
@@ -121,7 +141,7 @@ struct Moment {
         let prev = i.map { $0 > 0 ? items[$0 - 1] : nil } ?? items.last
         if let prev, minute < prev.stop.end { current = prev }
         if let next, let prev {
-            let l = Planner.leg(prev.place, next.place)
+            let l = Planner.leg(prev.place, next.place, by: next.stop.by)
             leg = l
             leaveIn = next.stop.start - l.minutes - minute
         } else if let next {

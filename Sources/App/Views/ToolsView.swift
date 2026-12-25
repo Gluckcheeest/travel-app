@@ -160,7 +160,7 @@ struct SOSPage: View {
         }
         .onAppear {
             number = trip.sos ?? ""
-            address = UserDefaults.standard.string(forKey: "hotel-\(trip.id)") ?? trip.places.first { $0.kind == .stay }?.address ?? ""
+            address = UserDefaults.standard.string(forKey: "hotel-\(trip.id)") ?? trip.hotels.first.flatMap { trip.place($0.placeID)?.address } ?? trip.places.first { $0.kind == .stay }?.address ?? ""
         }
     }
     private func saveAddress() { UserDefaults.standard.set(address, forKey: "hotel-\(trip.id)") }
@@ -562,11 +562,14 @@ struct ImportPage: View {
     @State private var found: [Place] = []
     @State private var chosen = Set<UUID>()
     @State private var missing: [String] = []
+    /// Сохранять в коллекцию, а не в поездку. Тогда ищем по всему миру.
+    @State private var shelf = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             Text("Импорт мест").title()
             Text("Вставь заметку, список или ссылки Google и Apple Карт. Или выбери скриншоты, текст с них прочитает телефон.").foregroundStyle(DS.mut)
+            HStack(spacing: 8) { Chip(title: "В «\(trip.title)»", icon: "suitcase.rolling.fill", on: !shelf) { shelf = false }; Chip(title: "В коллекцию", icon: "books.vertical.fill", on: shelf) { shelf = true } }
             TextField("Casa Vicens\nEl Xampanyet\nhttps://maps.app.goo.gl/…", text: $text, axis: .vertical).lineLimit(5...14).autocorrectionDisabled().padding(16).background(DS.fill, in: .rect(cornerRadius: 20))
             HStack(spacing: 8) {
                 PasteButton(payloadType: String.self) { s in Task { @MainActor in text += (text.isEmpty ? "" : "\n") + s.joined(separator: "\n") } }.buttonBorderShape(.capsule).tint(DS.blue)
@@ -586,6 +589,7 @@ struct ImportPage: View {
             if !chosen.isEmpty {
                 Button("Сохранить: \(chosen.count)") {
                     let new = found.filter { chosen.contains($0.id) }
+                    if shelf { store.keep(new); dismiss(); return }
                     store.change("Добавлено: \(Fmt.plural(new.count, "место", "места", "мест"))") { t in t.places += new.filter { n in !t.places.contains { $0.name == n.name && Planner.distance($0.coord, n.coord) < 0.05 } } }
                     dismiss()
                 }
@@ -604,7 +608,7 @@ struct ImportPage: View {
                 if case .short(let u) = x, let (_, r) = try? await URLSession.shared.data(from: u), let real = r.url { item = Importer.link(real) ?? x }
                 switch item {
                 case .place(let n, let c): add(Place(name: n, kind: ((try? await PlaceSearch.places(n, near: c)) ?? []).first { Planner.distance($0.coord, c) < 0.2 }?.kind ?? .other, coord: c))
-                case .name(let n): if let p = (try? await PlaceSearch.places(n, near: trip.center))?.first { add(p) } else { missing.append(n) }
+                case .name(let n): if let p = (shelf ? (try? await PlaceSearch.anywhere(n))?.first : (try? await PlaceSearch.places(n, near: trip.center))?.first) { add(p) } else { missing.append(n) }
                 case .short(let u): missing.append(u.absoluteString)
                 }
             }

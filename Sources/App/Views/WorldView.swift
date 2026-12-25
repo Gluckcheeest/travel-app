@@ -37,6 +37,12 @@ struct WorldView: View {
                 Button { ui.page = .countries } label: { Label("Отметить", systemImage: "plus") }.buttonStyle(Pill(look: .dark, wide: true))
                 Button { ui.page = .tool(.photos) } label: { Label("Из фото", systemImage: "photo.stack") }.buttonStyle(Pill(wide: true))
             }
+            LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible())], spacing: 10) {
+                door("Паспорт", been == 0 ? "Штампы стран" : Fmt.plural(been, "штамп", "штампа", "штампов"), "book.closed.fill", 0x14614A) { ui.page = .passport }
+                door("Статистика", "Километры и дни", "chart.bar.fill", 0x1669C0) { ui.page = .stats }
+                door("Наследие", "ЮНЕСКО, парки, горы", "building.columns.fill", 0xA35C00) { ui.page = .heritage(nil) }
+                door("Настройки", "Единицы, карты, иконка", "gearshape.fill", 0x50555E) { ui.page = .settings }
+            }
             if list.isEmpty { Text(filter == .been ? "Нажми на страну на глобусе или собери прошлые поездки из фото." : filter == .plan ? "Страны будущих поездок появятся здесь сами." : "Отметь страны, куда хочется.").foregroundStyle(DS.mut) }
             if filter == .been, !list.isEmpty {
                 ScrollView(.horizontal) { HStack(spacing: 14) { ForEach(list, id: \.self) { c in Button { ui.page = .country(c) } label: { Stamp(code: c, date: stampDate(c)) }.buttonStyle(Press()) } }.padding(.horizontal, 24).padding(.vertical, 12) }
@@ -48,7 +54,7 @@ struct WorldView: View {
                         Text(Atlas.flag(c)).font(.title2).frame(width: 46, height: 46).background(filter.soft, in: .rect(cornerRadius: 15))
                         Text(Atlas.name(c)).font(.callout.weight(.semibold)).foregroundStyle(DS.ink)
                         Spacer()
-                        let n = store.trips.filter { $0.code == c && !$0.isSample }.count + store.world.past.filter { $0.code == c }.count
+                        let n = store.world.visits.filter { $0.code == c }.count + store.trips.filter { $0.code == c && !$0.isSample }.count + store.world.past.filter { $0.code == c }.count
                         if n > 0 { Text(Fmt.plural(n, "поездка", "поездки", "поездок")).font(.footnote).foregroundStyle(DS.mut) }
                         Image(systemName: "chevron.right").font(.footnote.bold()).foregroundStyle(DS.mut)
                     }
@@ -62,10 +68,20 @@ struct WorldView: View {
 }
 
 extension WorldView {
+    private func door(_ a: String, _ b: String, _ icon: String, _ hex: UInt32, _ go: @escaping () -> Void) -> some View {
+        Button(action: go) {
+            VStack(alignment: .leading, spacing: 8) {
+                Image(systemName: icon).font(.title3).foregroundStyle(Color(hex: hex))
+                VStack(alignment: .leading, spacing: 1) { Text(a).font(.callout.bold()).foregroundStyle(DS.ink); Text(b).font(.caption).foregroundStyle(DS.mut).lineLimit(1).minimumScaleFactor(0.8) }
+            }
+            .padding(14).frame(maxWidth: .infinity, alignment: .leading).background(Color(hex: hex).opacity(0.09), in: .rect(cornerRadius: 22)).contentShape(.rect)
+        }
+        .buttonStyle(Press())
+    }
     /// Дата последней поездки, если приложение её знает.
     private func stampDate(_ c: String) -> String? {
         let today = DayText.text(store.now, tz: .current)
-        return (store.world.past.filter { $0.code == c }.map(\.to) + store.trips.filter { $0.code == c && !$0.isSample && $0.start <= today }.map(\.start)).max()
+        return (store.world.past.filter { $0.code == c }.map(\.to) + store.world.visits.filter { $0.code == c }.map(\.to) + store.trips.filter { $0.code == c && !$0.isSample && $0.start <= today }.map(\.start)).max()
     }
 }
 
@@ -106,7 +122,26 @@ struct CountryPage: View {
                         }
                     }
                 }
-                if trips.isEmpty, past.isEmpty { Text("Поездок сюда пока нет.").foregroundStyle(DS.mut) }
+                let visits = store.world.visits.filter { $0.code == code }.sorted { $0.from > $1.from }, r = Regions.of(code)
+                HStack(spacing: 8) {
+                    if !r.isEmpty { Button { ui.page = .regions(code) } label: { Text("Регионы: \(r.filter { store.world.regions(of: code).contains($0.i) }.count) из \(r.count)") }.buttonStyle(Pill(wide: true)) }
+                    let u = Heritage.all(.unesco).filter { $0.c == code }
+                    if !u.isEmpty { Button { ui.page = .heritage(code) } label: { Text("ЮНЕСКО: \(u.filter { store.world.seen.contains($0.q) }.count) из \(u.count)") }.buttonStyle(Pill(wide: true)) }
+                }
+                Button { ui.page = .visit(nil, code) } label: { Label("Добавить визит", systemImage: "plus") }.buttonStyle(Pill(look: .dark, wide: true))
+                ForEach(visits) { v in
+                    Button { ui.page = .visit(v.id, code) } label: {
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text(v.title.isEmpty ? "Визит" : v.title).font(.callout.bold())
+                            Text(v.from == v.to ? DocDate.text(v.from) : "\(DocDate.text(v.from)) – \(DocDate.text(v.to))").font(.footnote).foregroundStyle(DS.mut)
+                            if !v.note.isEmpty { Text(v.note).font(.subheadline).lineLimit(3).multilineTextAlignment(.leading) }
+                            if !v.photos.isEmpty { Tag(text: "\(v.photos.count) фото", icon: "photo.fill") }
+                        }
+                        .foregroundStyle(DS.ink).padding(14).frame(maxWidth: .infinity, alignment: .leading).card(20).contentShape(.rect)
+                    }
+                    .buttonStyle(Press())
+                }
+                if trips.isEmpty, past.isEmpty, visits.isEmpty { Text("Поездок сюда пока нет.").foregroundStyle(DS.mut) }
                 ForEach(trips) { t in
                     Button { store.select(t.id); ui.tab = .plan; dismiss() } label: {
                         VStack(alignment: .leading, spacing: 8) {

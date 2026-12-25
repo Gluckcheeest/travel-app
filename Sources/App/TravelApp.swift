@@ -83,11 +83,46 @@ enum Shots {
         case "blog": store.change(nil) { $0.shots = ShotIdeas.make($0); $0.shots[0].done = true }; ui.page = .tool(.blog)
         case "imports": ui.page = .tool(.importer)
         case _ where Tool(rawValue: s) != nil: ui.page = .tool(Tool(rawValue: s)!)
+        case "whole": ui.tab = .plan; ui.whole = true; hotel(store, t)
+        case "wholefull": ui.tab = .plan; ui.whole = true; ui.detent = .full; hotel(store, t)
+        case "hotel": hotel(store, t); ui.tab = .plan; ui.page = .hotel(store.trip!.hotels[0].id)
+        case "shelf": shelf(store, t); ui.tab = .places; ui.shown = .shelf; ui.detent = .full
+        case "list": shelf(store, t); ui.tab = .places; ui.shown = .shelf; ui.page = .list(store.world.shelf.lists[0].id)
+        case "sorter": shelf(store, t); ui.tab = .places; ui.shown = .shelf; ui.page = .sorter
+        case "near": Whereabouts.shared.demo = Coord(lat: 41.3870, lon: 2.1701); ui.tab = .places; ui.shown = .near; ui.detent = .full
+        case "guides": ui.page = .guides
+        case "guidecity": ui.page = .guide("Rome")
+        case "passport", "passportglow", "stats", "heritage", "regions", "visit":
+            ui.tab = .world
+            store.changeWorld(nil) { w in
+                for c in ["ES", "HU", "CY", "MD", "RO", "UA"] { w.marks[c] = .been }
+                w.name = "Stanislav D"; w.home = Home(name: "Бухарест", code: "RO", coord: Coord(lat: 44.4268, lon: 26.1025))
+                w.visits = [Visit(code: "HU", title: "Выходные в Будапеште", from: "2025-10-10", to: "2025-10-13", note: "Купальни и мост ночью"), Visit(code: "CY", from: "2024-06-01", to: "2024-06-14")]
+                w.regions = Set(Regions.of("RO").prefix(9).map(\.i)); w.seen = Set(Heritage.all(.unesco).filter { $0.c == "ES" }.prefix(5).map(\.q))
+            }
+            ui.page = switch s { case "stats": .stats; case "heritage": .heritage("ES"); case "regions": .regions("RO"); case "visit": .visit(store.world.visits[0].id, "HU"); default: .passport }
+        case "settings": ui.page = .settings
         case "trips": ui.page = .trips
         case "new": ui.searchText = "Лиссабон"; ui.page = .newTrip
         default: break
         }
         store.toast = s == "late" ? store.toast : nil
+    }
+    private static func hotel(_ store: Store, _ t: Trip) {
+        let p = t.places.first { $0.kind == .stay }!
+        store.saveHotel(Hotel(placeID: p.id, from: t.start, to: t.dateText(ofDay: 4), note: "Код двери 2580"), place: p)
+    }
+    private static func shelf(_ store: Store, _ t: Trip) {
+        store.keep(CityGuide.all.flatMap { g in g.days[0].map(g.place) })
+        let a = store.newList("Хочу в Азию", folder: "Мечты"), b = store.newList("Рим на выходные"), c = store.newList("Виды сверху")
+        store.changeWorld(nil) { w in
+            for i in w.shelf.spots.indices {
+                let s = w.shelf.spots[i]
+                if ["JP", "AE", "TR"].contains(s.code ?? "") { w.shelf.spots[i].lists.insert(a) }
+                if s.code == "IT" { w.shelf.spots[i].lists.insert(b) }
+                if s.place.kind == .view { w.shelf.spots[i].lists.insert(c) }
+            }
+        }
     }
 }
 #endif

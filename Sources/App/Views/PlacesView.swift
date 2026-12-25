@@ -12,6 +12,24 @@ struct PlacesView: View {
         let lists = Set(trip.places.compactMap(\.list)).sorted()
         let shown = trip.places.filter { p in (kind == nil || p.kind == kind) && (list == nil || p.list == list) && (!loose || trip.dayIndex(of: p.id) == nil) }
         VStack(alignment: .leading, spacing: 14) {
+            ScrollView(.horizontal) {
+                HStack(spacing: 8) {
+                    ForEach(Shown.allCases) { s in Chip(title: s.title, icon: s == .trip ? "suitcase.rolling.fill" : s == .shelf ? "books.vertical.fill" : "location.fill", on: ui.shown == s) { withAnimation(DS.quick) { ui.shown = s } } }
+                    Chip(title: "Готовые маршруты", icon: "signpost.right.fill", on: false) { ui.page = .guides }
+                }
+                .padding(.horizontal, 18)
+            }
+            .scrollIndicators(.hidden).padding(.horizontal, -18)
+            switch ui.shown {
+            case .trip: own(kinds, lists, shown)
+            case .shelf: ShelfView()
+            case .near: NearbyView(trip: trip)
+            }
+        }
+    }
+
+    @ViewBuilder private func own(_ kinds: [PlaceKind], _ lists: [String], _ shown: [Place]) -> some View {
+        Group {
             Button { ui.page = .add } label: {
                 Label("Найти место", systemImage: "magnifyingglass").foregroundStyle(DS.mut)
                     .frame(maxWidth: .infinity, minHeight: 50, alignment: .leading).padding(.horizontal, 16).background(DS.fill, in: .rect(cornerRadius: 18))

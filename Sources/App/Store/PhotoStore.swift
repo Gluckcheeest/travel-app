@@ -48,6 +48,14 @@ final class PhotoStore {
         }
     }
 
+    @MainActor
+    func clear() {
+        for r in recs.values { if let f = r.file { try? FileManager.default.removeItem(at: Self.dir.appending(path: f)) } }
+        recs = [:]; asked = []
+        try? FileManager.default.removeItem(at: Self.index)
+    }
+    var bytes: Int { ((try? FileManager.default.contentsOfDirectory(at: Self.dir, includingPropertiesForKeys: [.fileSizeKey])) ?? []).reduce(0) { $0 + ((try? $1.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0) } }
+
     // MARK: поиск
 
     static func find(_ p: Place) async throws -> Rec? {

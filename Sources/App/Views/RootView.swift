@@ -77,6 +77,7 @@ struct RootView: View {
                 case .countries: CountriesPage()
                 case .incoming: IncomingPage()
                 case .place(let id, let day, let stop): PlaceView(placeID: id, day: day, stopID: stop)
+                default: MorePages(page: p)
                 }
             }
             .presentationCornerRadius(36)
@@ -88,7 +89,7 @@ struct RootView: View {
         .task {
             while !Task.isCancelled {
                 store.tick()
-                if let t = store.trip { await weather.load(t, now: store.now) }
+                if let t = store.trip { await weather.load(t, now: store.now); await Roads.shared.load(t, first: ui.day) }
                 try? await Task.sleep(for: .seconds(15))
             }
         }
@@ -98,8 +99,9 @@ struct RootView: View {
             if let d = try? Data(contentsOf: u), let t = try? JSONDecoder().decode(Trip.self, from: d) { store.incoming = t; ui.page = .incoming } else if u.isFileURL { store.toast = Toast(text: "Файл поездки не открылся", undo: false) }
         }
         .onChange(of: phase, initial: true) { if phase == .active, store.trip != nil, let s = Inbox.take() { received(s) } }
-        .onAppear { resetDay() }
+        .onAppear { Roads.shared.connect(); resetDay() }
         .onChange(of: store.trip?.id) { resetDay() }
+        .onChange(of: ui.day) { ui.whole = false }
         .onChange(of: store.trip?.days.count) { if let t = store.trip { ui.day = min(ui.day, t.days.count - 1) } }
         .onChange(of: ui.page) { if ui.page != .docs { vault.lock() } }
         .sensoryFeedback(.selection, trigger: ui.tab)
@@ -121,7 +123,7 @@ struct RootView: View {
             return
         }
         if case .during(let d) = t.phase(at: store.now) { ui.day = d } else { ui.day = 0 }
-        ui.preview = nil
+        ui.preview = nil; ui.whole = false
         let places = t.items(ui.day).map(\.place)
         if places.isEmpty, t.places.isEmpty { ui.show(t.center, meters: 9000) } else { ui.fit(places.isEmpty ? t.places : places) }
     }
@@ -194,7 +196,14 @@ struct SheetHeader: View {
                 Text(trip.isSample ? (isLive ? "Поездка-пример. Подвинь солнце по шкале" : "Поездка-пример") : trip.country.isEmpty ? trip.title : "\(trip.title), \(trip.country)")
                     .font(.subheadline).foregroundStyle(DS.mut)
             case .plan: SegmentBar()
-            case .places: Text(trip.places.isEmpty ? "Места" : Fmt.plural(trip.places.count, "место", "места", "мест")).title()
+            case .places:
+                switch ui.shown {
+                case .trip: Text(trip.places.isEmpty ? "Места" : Fmt.plural(trip.places.count, "место", "места", "мест")).title()
+                case .shelf:
+                    let n = store.world.shelf.spots.count
+                    Text(n == 0 ? "Коллекция" : "\(Fmt.plural(n, "место", "места", "мест")) в коллекции").title().contentTransition(.numericText())
+                case .near: Text("Что рядом").title()
+                }
             case .feed: EmptyView()
             case .world: WorldHeader()
             }
@@ -282,7 +291,8 @@ struct TopBar: View {
                 Button {
                     ui.focus = nil
                     if ui.tab == .world { withAnimation(.easeInOut(duration: 0.8)) { ui.globe = .init(lat: 25, lon: t.center.lon, zoom: 1) }; return }
-                    let day = t.items(ui.day).map(\.place)
+                    if ui.tab == .places, ui.shown != .trip { ui.fit(ui.shown == .near ? ui.near : store.world.shelf.spots.map(\.place)); return }
+                    let day = (ui.whole && ui.tab == .plan ? t.days.indices.flatMap { t.items($0) } : t.items(ui.day)).map(\.place)
                     ui.fit(ui.tab == .places || day.isEmpty ? t.places : day)
                 } label: {
                     Image(systemName: "arrow.up.left.and.arrow.down.right").font(.body.weight(.semibold)).foregroundStyle(ui.night ? .white : DS.ink)

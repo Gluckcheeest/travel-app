@@ -1,0 +1,267 @@
+import MapKit
+import PhotosUI
+import SwiftUI
+
+/// ЮНЕСКО, чудеса, парки, горы, аэропорты: где был и куда хочется.
+struct HeritagePage: View {
+    var country: String?
+    @Environment(Store.self) private var store
+    @State private var kind: Heritage.Kind = .unesco
+    @State private var code: String?
+    @State private var only = 0
+    @State private var text = ""
+    @State private var camera: MapCameraPosition = .automatic
+    @State private var region: MKCoordinateRegion?
+    @State private var open: Landmark?
+
+    var body: some View {
+        let all = Heritage.all(kind), seen = store.world.seen
+        let list = all.filter { x in (code == nil || x.c == code) && (only == 0 || seen.contains(x.q) == (only == 1)) && (text.isEmpty || x.n.localizedCaseInsensitiveContains(text) || x.e.localizedCaseInsensitiveContains(text)) }
+        ScrollView {
+            LazyVStack(alignment: .leading, spacing: 12, pinnedViews: []) {
+                let n = Heritage.count(kind, seen)
+                HStack(alignment: .firstTextBaseline) { Text(kind.title).title(); Spacer(); Text("\(n) из \(all.count)").font(.headline).monospacedDigit().contentTransition(.numericText()) }
+                Bar(part: Double(n) / Double(max(1, all.count)), color: Color(hex: kind.hex))
+                row { ForEach(Heritage.Kind.allCases) { k in Chip(title: k.title, icon: k.icon, on: kind == k) { withAnimation(DS.quick) { kind = k; focus() } } } }
+                map(list, seen).frame(height: 250).clipShape(.rect(cornerRadius: 26))
+                row {
+                    Menu { Picker("Страна", selection: $code) { Text("Все страны").tag(String?.none); ForEach(Set(all.map(\.c)).sorted { Atlas.name($0) < Atlas.name($1) }, id: \.self) { Text(Atlas.name($0)).tag(String?.some($0)) } } } label: {
+                        Label(code.map(Atlas.name) ?? "Страна", systemImage: "globe.europe.africa.fill").font(.subheadline.weight(.semibold)).padding(.horizontal, 15).frame(minHeight: 44).foregroundStyle(code == nil ? Color(hex: 0x50555E) : .white).background(code == nil ? DS.fill : Color(hex: 0x2B2D31), in: .capsule)
+                    }
+                    Chip(title: "Был", icon: "checkmark", on: only == 1) { only = only == 1 ? 0 : 1 }
+                    Chip(title: "Не был", on: only == 2) { only = only == 2 ? 0 : 2 }
+                }
+                TextField("Найти", text: $text).autocorrectionDisabled().padding(.horizontal, 16).frame(minHeight: 50).background(DS.fill, in: .rect(cornerRadius: 18))
+                if list.isEmpty { Text("Ничего не нашлось.").foregroundStyle(DS.mut) }
+                ForEach(list) { x in line(x, seen.contains(x.q)) }
+                Text("Данные Wikidata, декабрь 2026. Часть названий пока только на английском.").font(.footnote).foregroundStyle(DS.mut).padding(.top, 8)
+            }
+            .foregroundStyle(DS.ink).padding(.horizontal, 18).padding(.top, 30).padding(.bottom, 30)
+        }
+        .scrollDismissesKeyboard(.interactively)
+        .sensoryFeedback(.success, trigger: seen.count)
+        .onAppear { if code == nil { code = country }; focus() }
+        .onChange(of: code) { focus() }
+        .sheet(item: $open) { x in LandmarkPage(item: x, kind: kind).presentationDetents([.medium, .large]).presentationCornerRadius(36).presentationDragIndicator(.visible) }
+    }
+
+    private func row(@ViewBuilder _ v: () -> some View) -> some View { ScrollView(.horizontal) { HStack(spacing: 8) { v() }.padding(.horizontal, 18) }.scrollIndicators(.hidden).padding(.horizontal, -18) }
+
+    /// Карта рисует до 90 точек: самые известные из видимых.
+    private func map(_ list: [Landmark], _ seen: Set<String>) -> some View {
+        let r = region
+        let shown = list.lazy.filter { x in guard let r else { return true }; return abs(x.a - r.center.latitude) < r.span.latitudeDelta / 2 && abs(x.o - r.center.longitude) < r.span.longitudeDelta / 2 }.prefix(90)
+        return Map(position: $camera) {
+            ForEach(Array(shown)) { x in
+                Annotation(x.n, coordinate: x.coord.cl) {
+                    let on = seen.contains(x.q)
+                    Button { open = x } label: { Image(systemName: on ? "checkmark" : kind.icon).font(.system(size: 11, weight: .bold)).foregroundStyle(on ? .white : Color(hex: kind.hex)).frame(width: 26, height: 26).background(on ? Color(hex: kind.hex) : .white, in: .circle).overlay { Circle().stroke(on ? .white : Color(hex: kind.hex), lineWidth: 1.5) } }.buttonStyle(Press())
+                }
+            }
+            .annotationTitles(.hidden)
+        }
+        .mapStyle(.standard(pointsOfInterest: .excludingAll)).mapControlVisibility(.hidden)
+        .onMapCameraChange(frequency: .onEnd) { region = $0.region }
+    }
+
+    private func focus() {
+        guard let code else { withAnimation { camera = .region(MKCoordinateRegion(center: .init(latitude: 46, longitude: 14), span: .init(latitudeDelta: 34, longitudeDelta: 40))) }; return }
+        let p = Heritage.all(kind).filter { $0.c == code }
+        guard let a = p.map(\.a).min(), let b = p.map(\.a).max(), let c = p.map(\.o).min(), let d = p.map(\.o).max() else { return }
+        withAnimation { camera = .region(MKCoordinateRegion(center: .init(latitude: (a + b) / 2, longitude: (c + d) / 2), span: .init(latitudeDelta: min(120, max(2, (b - a) * 1.4)), longitudeDelta: min(300, max(2, (d - c) * 1.4))))) }
+    }
+
+    private func line(_ x: Landmark, _ on: Bool) -> some View {
+        HStack(spacing: 12) {
+            Button { open = x } label: {
+                HStack(spacing: 12) {
+                    PlacePicture(place: x.place(kind)).frame(width: 50, height: 50).clipShape(.rect(cornerRadius: 15))
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(x.n).font(.callout.weight(.semibold)).multilineTextAlignment(.leading).lineLimit(2)
+                        Text("\(Atlas.flag(x.c)) \(Atlas.name(x.c))" + (x.h.map { ", \($0) м" } ?? "") + (kind == .air ? x.w.map { ", \($0)" } ?? "" : "")).font(.footnote).foregroundStyle(DS.mut)
+                    }
+                    Spacer(minLength: 0)
+                }
+                .contentShape(.rect)
+            }
+            .buttonStyle(Press())
+            Button { store.changeWorld(nil) { if $0.seen.remove(x.q) == nil { $0.seen.insert(x.q) } } } label: { Image(systemName: on ? "checkmark.circle.fill" : "circle").font(.title2).foregroundStyle(on ? Color(hex: kind.hex) : DS.mut).contentTransition(.symbolEffect(.replace)).frame(width: 44, height: 44) }
+                .buttonStyle(Press()).accessibilityLabel(on ? "\(x.n): был" : "Отметить \(x.n)")
+        }
+    }
+}
+
+struct LandmarkPage: View {
+    var item: Landmark
+    var kind: Heritage.Kind
+    @Environment(Store.self) private var store
+    @Environment(\.dismiss) private var dismiss
+    var body: some View {
+        let p = item.place(kind), on = store.world.seen.contains(item.q)
+        ScrollView {
+            VStack(alignment: .leading, spacing: 14) {
+                PlacePicture(place: p, size: 1200).frame(height: 190).clipShape(.rect(cornerRadius: 26))
+                if let r = PhotoStore.shared.rec(p), r.file != nil, let u = URL(string: r.page) { Link("Фото: \(r.credit)\(r.license.isEmpty ? "" : ", \(r.license), Wikimedia Commons")", destination: u).font(.caption).foregroundStyle(DS.mut).lineLimit(2) }
+                Text(item.n).font(.title.bold()).tracking(-0.6)
+                Text([item.g, Atlas.name(item.c), item.h.map { "\($0) м" }, item.n == item.e ? nil : item.e].compactMap { $0 }.joined(separator: ", ")).foregroundStyle(DS.mut)
+                Button { store.changeWorld(nil) { if $0.seen.remove(item.q) == nil { $0.seen.insert(item.q) } } } label: { Label(on ? "Был здесь" : "Отметить: был", systemImage: on ? "checkmark.circle.fill" : "checkmark.circle") }.buttonStyle(Pill(look: on ? .soft : .dark, wide: true))
+                HStack(spacing: 8) {
+                    Button { store.keep([p]) } label: { Label(store.world.shelf.has(p) ? "В коллекции" : "Хочу сюда", systemImage: store.world.shelf.has(p) ? "bookmark.fill" : "bookmark") }.buttonStyle(Pill(wide: true)).disabled(store.world.shelf.has(p))
+                    if let t = store.trip, Planner.distance(t.center, p.coord) < 150 { Button { store.savePlaces([p]); dismiss() } label: { Text("В «\(t.title)»") }.buttonStyle(Pill(wide: true)) }
+                }
+                if kind == .unesco, let w = item.w { SourceLink(title: "Страница ЮНЕСКО", url: "https://whc.unesco.org/en/list/\(w)") }
+                if item.q.hasPrefix("Q") { SourceLink(title: "Статья в Википедии", url: "https://www.wikidata.org/wiki/Special:GoToLinkedPage/ruwiki,enwiki/\(item.q)") }
+            }
+            .foregroundStyle(DS.ink).padding(.horizontal, 18).padding(.top, 30).padding(.bottom, 30)
+        }
+    }
+}
+
+// MARK: визиты и регионы
+
+struct VisitPage: View {
+    var id: UUID?
+    var code: String
+    @Environment(Store.self) private var store
+    @Environment(\.dismiss) private var dismiss
+    @State private var v = Visit(code: "", from: "", to: "")
+    @State private var picks: [PhotosPickerItem] = []
+    @State private var images: [String: UIImage] = [:]
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 14) {
+                Text("\(Atlas.flag(code)) \(Atlas.name(code))").title()
+                TextField("Название, например «Выходные в горах»", text: $v.title).padding(16).background(DS.fill, in: .rect(cornerRadius: 18))
+                VStack(spacing: 0) {
+                    DayField(title: "Приехал", date: Binding(get: { v.from.isEmpty ? nil : v.from }, set: { if let d = $0 { v.from = d; if v.to < d { v.to = d } } }))
+                    Divider()
+                    DayField(title: "Уехал", date: Binding(get: { v.to.isEmpty ? nil : v.to }, set: { if let d = $0 { v.to = max(d, v.from) } }))
+                }
+                .padding(.horizontal, 16).card()
+                TextField("Заметка", text: $v.note, axis: .vertical).lineLimit(3...8).padding(16).background(DS.fill, in: .rect(cornerRadius: 20))
+                ScrollView(.horizontal) {
+                    HStack(spacing: 10) {
+                        PhotosPicker(selection: $picks, maxSelectionCount: 12, matching: .images) { VStack(spacing: 6) { Image(systemName: "photo.badge.plus").font(.title2); Text("Фото").font(.footnote.weight(.semibold)) }.foregroundStyle(DS.blue).frame(width: 96, height: 96).background(DS.fill, in: .rect(cornerRadius: 20)) }.buttonStyle(Press())
+                        ForEach(v.photos, id: \.self) { f in
+                            Color.clear.overlay { if let i = images[f] { Image(uiImage: i).resizable().scaledToFill() } else { DS.fill } }.frame(width: 96, height: 96).clipShape(.rect(cornerRadius: 20))
+                                .overlay(alignment: .topTrailing) { Button { v.photos.removeAll { $0 == f } } label: { Image(systemName: "xmark").font(.caption.bold()).foregroundStyle(.white).frame(width: 26, height: 26).background(.black.opacity(0.6), in: .circle).padding(5) }.accessibilityLabel("Убрать фото") }
+                                .task { if images[f] == nil { images[f] = await Media.image(f, size: 300) } }
+                        }
+                    }
+                }
+                .scrollIndicators(.hidden)
+                let r = Regions.of(code)
+                if !r.isEmpty {
+                    DisclosureGroup {
+                        ForEach(r) { x in
+                            let on = v.regions.contains(x.i)
+                            Button { if on { v.regions.remove(x.i) } else { v.regions.insert(x.i) } } label: { HStack { Image(systemName: on ? "checkmark.circle.fill" : "circle").foregroundStyle(on ? DS.blue : DS.mut); Text(x.n); Spacer() }.frame(minHeight: 40).contentShape(.rect) }.buttonStyle(Press())
+                        }
+                    } label: { Text(v.regions.isEmpty ? "Где был внутри страны" : "Регионы: \(v.regions.count)").font(.callout.weight(.semibold)).frame(minHeight: 44) }
+                }
+                Button("Сохранить") { save() }.buttonStyle(Pill(look: .dark, wide: true)).disabled(v.from.isEmpty)
+                if id != nil { Button(role: .destructive) { store.changeWorld("Визит удалён") { $0.visits.removeAll { $0.id == v.id } }; dismiss() } label: { Text("Удалить визит").font(.callout.weight(.semibold)).foregroundStyle(DS.bad).frame(maxWidth: .infinity, minHeight: 44) } }
+            }
+            .foregroundStyle(DS.ink).padding(.horizontal, 18).padding(.top, 30).padding(.bottom, 30)
+        }
+        .scrollDismissesKeyboard(.interactively)
+        .onAppear {
+            guard v.code.isEmpty else { return }
+            v = store.world.visits.first { $0.id == id } ?? Visit(code: code, from: store.today, to: store.today)
+        }
+        .onChange(of: picks) {
+            let p = picks
+            guard !p.isEmpty else { return }
+            picks = []
+            Task { @MainActor in for x in p { if let d = try? await x.loadTransferable(type: Data.self), let n = await Task.detached(operation: { Media.save(d) }).value { v.photos.append(n) } } }
+        }
+    }
+    private func save() {
+        store.changeWorld("Визит сохранён") { w in if let i = w.visits.firstIndex(where: { $0.id == v.id }) { w.visits[i] = v } else { w.visits.append(v) } }
+        dismiss()
+    }
+}
+
+/// Карта страны по регионам: нажал и отметил.
+struct RegionsPage: View {
+    var code: String
+    @Environment(Store.self) private var store
+    @State private var hint: String?
+
+    var body: some View {
+        let list = Regions.of(code), on = store.world.regions(of: code)
+        let n = list.filter { on.contains($0.i) }.count
+        ScrollView {
+            LazyVStack(alignment: .leading, spacing: 12) {
+                HStack(alignment: .firstTextBaseline) { Text(Atlas.name(code)).title(); Spacer(); Text("\(n) из \(list.count)").font(.headline).contentTransition(.numericText()) }
+                RegionMap(regions: list, on: on) { r in hint = r.n; toggle(r) }.frame(height: 330).background(Color(hex: 0xEAF3FA), in: .rect(cornerRadius: 26))
+                Text(hint ?? "Нажми на регион, где был").font(.subheadline.weight(.semibold)).foregroundStyle(hint == nil ? DS.mut : DS.ink)
+                ForEach(list) { r in
+                    let x = on.contains(r.i)
+                    Button { toggle(r) } label: { HStack { Image(systemName: x ? "checkmark.circle.fill" : "circle").font(.title3).foregroundStyle(x ? Color(hex: 0xF08C1B) : DS.mut).contentTransition(.symbolEffect(.replace)); Text(r.n); Spacer() }.frame(minHeight: 42).contentShape(.rect) }.buttonStyle(Press()).accessibilityAddTraits(x ? .isSelected : [])
+                }
+                Text("Контуры Natural Earth, упрощены. После недавних реформ границы могут отличаться.").font(.footnote).foregroundStyle(DS.mut)
+            }
+            .foregroundStyle(DS.ink).padding(.horizontal, 18).padding(.top, 30).padding(.bottom, 30)
+        }
+        .sensoryFeedback(.selection, trigger: n)
+    }
+    private func toggle(_ r: Region) {
+        store.changeWorld(nil) { w in
+            if w.regions(of: code).contains(r.i) {
+                w.regions.remove(r.i)
+                for i in w.visits.indices { w.visits[i].regions.remove(r.i) }
+            } else { w.regions.insert(r.i); if w.marks[code] != .been { w.marks[code] = .been } }
+        }
+    }
+}
+
+struct RegionMap: View {
+    var regions: [Region]
+    var on: Set<String>
+    var tap: (Region) -> Void
+    var body: some View {
+        GeometryReader { g in
+            let shapes = Self.paths(regions, g.size)
+            Canvas { c, _ in
+                for (r, p) in shapes {
+                    c.fill(p, with: .color(on.contains(r.i) ? Color(hex: 0xFF9D2E) : .white))
+                    c.stroke(p, with: .color(Color(hex: 0x8FA6B8)), lineWidth: 0.7)
+                }
+            }
+            .contentShape(.rect)
+            .gesture(SpatialTapGesture().onEnded { v in if let r = shapes.last(where: { $0.1.contains(v.location) }) { tap(r.0) } })
+        }
+        .accessibilityHidden(true)
+    }
+
+    /// Основная часть страны во всю рамку. Далёкие заморские регионы остаются в списке ниже.
+    static func paths(_ regions: [Region], _ size: CGSize) -> [(Region, Path)] {
+        var all = regions.map { ($0, $0.p) }
+        let lons = regions.flatMap { $0.p }.flatMap { p in stride(from: 0, to: p.count, by: 2).map { p[$0] } }
+        // Страна по обе стороны 180-го меридиана.
+        if let a = lons.min(), let b = lons.max(), b - a > 300 { all = all.map { ($0.0, $0.1.map { p in p.enumerated().map { $0.offset % 2 == 0 && $0.element < 0 ? $0.element + 360 : $0.element } }) } }
+        func mid(_ p: [[Double]]) -> (Double, Double) { let q = p.first ?? []; let n = Double(max(1, q.count / 2)); return (stride(from: 0, to: q.count, by: 2).reduce(0) { $0 + q[$1] } / n, stride(from: 1, to: q.count, by: 2).reduce(0) { $0 + q[$1] } / n) }
+        let m = all.map { mid($0.1) }
+        guard !m.isEmpty else { return [] }
+        let cx = m.map(\.0).sorted()[m.count / 2], cy = m.map(\.1).sorted()[m.count / 2]
+        let wide = ["RU", "US", "CA", "AU", "BR", "CN", "ID", "KZ", "CL"].contains { k in regions.first?.i.hasPrefix(k) == true }
+        let main = zip(all, m).filter { wide || (abs($0.1.0 - cx) < 16 && abs($0.1.1 - cy) < 14) }.map(\.0)
+        var x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9
+        for (_, ps) in main { for p in ps { for i in stride(from: 0, to: p.count - 1, by: 2) { x0 = min(x0, p[i]); x1 = max(x1, p[i]); y0 = min(y0, p[i + 1]); y1 = max(y1, p[i + 1]) } } }
+        let k = cos((y0 + y1) / 2 * .pi / 180), w = max(0.001, (x1 - x0) * k), h = max(0.001, y1 - y0)
+        let s = min((size.width - 24) / w, (size.height - 24) / h), dx = (size.width - w * s) / 2, dy = (size.height - h * s) / 2
+        return main.map { r, ps in
+            (r, Path { path in
+                for p in ps {
+                    for i in stride(from: 0, to: p.count - 1, by: 2) {
+                        let q = CGPoint(x: dx + (p[i] - x0) * k * s, y: dy + (y1 - p[i + 1]) * s)
+                        if i == 0 { path.move(to: q) } else { path.addLine(to: q) }
+                    }
+                    path.closeSubpath()
+                }
+            })
+        }
+    }
+}

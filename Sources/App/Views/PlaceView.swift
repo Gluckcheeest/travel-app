@@ -93,6 +93,7 @@ struct PlaceView: View {
                     }
                 }
             }
+            Button { store.keep([place ?? p]) } label: { Label(store.world.shelf.has(p) ? "В коллекции" : "В коллекцию", systemImage: store.world.shelf.has(p) ? "bookmark.fill" : "bookmark").contentTransition(.symbolEffect(.replace)) }.buttonStyle(Pill(wide: true)).disabled(store.world.shelf.has(p))
             if stop != nil { timing(trip) } else {
                 Text("Добавить в план").font(.headline)
                 ScrollView(.horizontal) {

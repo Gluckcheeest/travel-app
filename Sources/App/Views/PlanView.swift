@@ -12,9 +12,10 @@ struct PlanView: View {
             ScrollViewReader { r in
                 ScrollView(.horizontal) {
                     HStack(spacing: 8) {
+                        Chip(title: "Обзор", icon: "map.fill", on: ui.whole) { withAnimation(DS.quick) { ui.whole = true } }.id(-1)
                         ForEach(trip.days.indices, id: \.self) { i in
-                            Chip(title: RuDate.short(trip.date(ofDay: i), trip.timeZone), dot: DS.day(i), sky: weather.sky(trip, day: i), on: ui.day == i) {
-                                withAnimation(DS.quick) { ui.day = i }
+                            Chip(title: RuDate.short(trip.date(ofDay: i), trip.timeZone), dot: DS.day(i), sky: weather.sky(trip, day: i), on: !ui.whole && ui.day == i) {
+                                withAnimation(DS.quick) { ui.whole = false; ui.day = i }
                             }
                             .id(i)
                         }
@@ -24,8 +25,11 @@ struct PlanView: View {
                 .scrollIndicators(.hidden).padding(.horizontal, -18)
                 .onAppear { r.scrollTo(ui.day, anchor: .center) }
             }
-            WeatherCard(trip: trip, day: ui.day)
-            if items.isEmpty { empty } else { timeline(items) }
+            if ui.whole { Overview(trip: trip) } else {
+                WeatherCard(trip: trip, day: ui.day)
+                if let h = trip.hotel(ui.day) { HotelRow(hotel: h, trip: trip, day: ui.day) }
+                if items.isEmpty { empty } else { timeline(items) }
+            }
         }
     }
 
@@ -54,10 +58,17 @@ struct PlanView: View {
             }
             .foregroundStyle(DS.bad).padding(.horizontal, 16).padding(.vertical, 4).background(DS.badBG, in: .rect(cornerRadius: 20))
         }
+        HStack(spacing: 8) {
+            Image(systemName: "sun.max.fill").symbolRenderingMode(.multicolor)
+            Text("Начало дня").font(.subheadline.weight(.semibold))
+            Spacer()
+            MinutePicker(minute: Binding(get: { items[0].stop.start }, set: { store.begin(day: ui.day, at: $0) }))
+        }
+        .padding(.leading, 14).padding(.trailing, 6).frame(minHeight: 48).background(DS.fill, in: .rect(cornerRadius: 18))
         let now: Int? = if case .during(let d) = trip.phase(at: store.now), d == ui.day { DayText.minute(store.now, tz: trip.timeZone) } else { nil }
         VStack(alignment: .leading, spacing: 0) {
             ForEach(Array(items.enumerated()), id: \.element.id) { i, e in
-                if i > 0 { LegRow(leg: Planner.leg(items[i - 1].place, e.place)) }
+                if i > 0 { LegRow(leg: Planner.leg(items[i - 1].place, e.place, by: e.stop.by), by: e.stop.by) { store.travel(e.id, day: ui.day, by: $0) } }
                 StopRow(item: e, day: ui.day, conflict: Planner.conflict(items, i), past: now.map { e.stop.end <= $0 } ?? false,
                         current: now.map { e.stop.start <= $0 && $0 < e.stop.end } ?? false)
             }
@@ -68,13 +79,27 @@ struct PlanView: View {
 
 private struct LegRow: View {
     var leg: Leg
+    var by: Leg.Mode?
+    var pick: (Leg.Mode?) -> Void
     var body: some View {
+        Menu {
+            Picker("Как добраться", selection: Binding(get: { by }, set: pick)) {
+                Label("Само подберёт", systemImage: "wand.and.stars").tag(Leg.Mode?.none)
+                Label("Пешком", systemImage: "figure.walk").tag(Leg.Mode?.some(.walk))
+                Label("Транспорт", systemImage: "tram.fill").tag(Leg.Mode?.some(.transit))
+                Label("Машина", systemImage: "car.fill").tag(Leg.Mode?.some(.ride))
+            }
+        } label: { row }
+        .buttonStyle(.plain).accessibilityHint("Выбрать, как добираться")
+    }
+    private var row: some View {
         HStack(spacing: 8) {
             Line().stroke(Color(hex: 0xC4C9D0), style: StrokeStyle(lineWidth: 2, lineCap: .round, dash: [1, 5])).frame(width: 2, height: 34)
             Image(systemName: leg.mode == .walk ? "figure.walk" : leg.mode == .transit ? "tram.fill" : "car.fill")
-            Text(leg.minutes == 0 ? "рядом" : leg.text)
+            Text(leg.minutes == 0 ? "рядом" : leg.exact ? "\(leg.text), \(Fmt.km(leg.km))" : leg.text)
+            if leg.minutes > 0 { Image(systemName: "chevron.up.chevron.down").font(.caption2) }
         }
-        .font(.footnote).foregroundStyle(DS.mut).padding(.leading, 96)
+        .font(.footnote).foregroundStyle(DS.mut).padding(.leading, 96).contentShape(.rect)
     }
     private struct Line: Shape {
         func path(in r: CGRect) -> Path { Path { $0.move(to: CGPoint(x: r.midX, y: r.minY)); $0.addLine(to: CGPoint(x: r.midX, y: r.maxY)) } }

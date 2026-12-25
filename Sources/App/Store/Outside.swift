@@ -15,7 +15,7 @@ final class Outside: NSObject, WCSessionDelegate {
         for d in (live.map { [$0, $0 + 1] } ?? [0]) where t.days.indices.contains(d) {
             let items = t.items(d)
             for (i, e) in items.enumerated() {
-                let leg = i > 0 ? Planner.leg(items[i - 1].place, e.place) : nil
+                let leg = i > 0 ? Planner.leg(items[i - 1].place, e.place, by: e.stop.by) : nil
                 func at(_ m: Int) -> Date { DayText.date(t.start, tz: t.timeZone, plus: d, minute: m) }
                 stops.append(.init(id: e.id, name: e.place.name, icon: e.place.kind.icon, start: at(e.stop.start), end: at(e.stop.end), leave: at(e.stop.start - (leg?.minutes ?? 0)), leg: leg?.text ?? ""))
             }

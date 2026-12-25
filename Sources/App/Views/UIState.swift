@@ -16,22 +16,15 @@ enum Segment: String, CaseIterable, Identifiable {
 
 enum Page: Identifiable, Equatable {
     case add, trips, newTrip, docs, budget, place(UUID, day: Int?, stop: UUID?), expense(UUID?, scan: Bool), entry(UUID?), tool(Tool), country(String), countries, incoming
-    var id: String {
-        switch self {
-        case .add: "add"
-        case .trips: "trips"
-        case .newTrip: "new"
-        case .docs: "docs"
-        case .budget: "budget"
-        case .tool(let t): "t\(t.rawValue)"
-        case .country(let c): "c\(c)"
-        case .countries: "countries"
-        case .incoming: "incoming"
-        case .expense(let e, let s): "e\(e?.uuidString ?? "")\(s)"
-        case .entry(let e): "d\(e?.uuidString ?? "")"
-        case .place(let p, _, let s): "p\(p)\(s?.uuidString ?? "")"
-        }
-    }
+    case hotel(UUID?), spot(UUID), list(UUID?), sorter, find, guides, guide(String), passport, stats, heritage(String?), visit(UUID?, String), regions(String), settings, home
+    var id: String { "\(self)" }
+}
+
+/// Что показывает вкладка «Места».
+enum Shown: String, CaseIterable, Identifiable {
+    case trip, shelf, near
+    var id: String { rawValue }
+    var title: String { switch self { case .trip: "В поездке"; case .shelf: "Коллекция"; case .near: "Рядом" } }
 }
 
 enum Tool: String, CaseIterable, Identifiable {
@@ -96,6 +89,11 @@ final class UIState {
     var tab: Tab = .now
     var segment: Segment = .plan
     var day = 0
+    /// Вся поездка на карте сразу.
+    var whole = false
+    var shown: Shown = .trip
+    /// Найденное на экране «Рядом», чтобы показать на карте.
+    var near: [Place] = []
     var detent: Detent = .mid
     var page: Page?
     /// Минута, которую показывает солнце, пока его двигают. nil: настоящее время.

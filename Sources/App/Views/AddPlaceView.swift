@@ -151,14 +151,18 @@ enum PlaceSearch {
             r.resultTypes = [.pointOfInterest, .address]
             items = try await MKLocalSearch(request: r).start().mapItems
         }
-        return items.map { m in
+        return convert(items, q)
+        // Дальше 150 км от города поездки: почти всегда случайное совпадение имени.
+        .filter { Planner.distance($0.coord, c) < 150 }
+    }
+
+    static func convert(_ items: [MKMapItem], _ q: String = "Место") -> [Place] {
+        items.map { m in
             let l = m.placemark.coordinate
             let a = [m.placemark.thoroughfare, m.placemark.subThoroughfare, m.placemark.locality].compactMap { $0 }.joined(separator: ", ")
             return Place(name: m.name ?? q, kind: kind(m.pointOfInterestCategory), coord: Coord(lat: l.latitude, lon: l.longitude),
                          address: a.isEmpty ? m.placemark.title ?? "" : a, phone: m.phoneNumber, url: m.url?.absoluteString)
         }
-        // Дальше 150 км от города поездки: почти всегда случайное совпадение имени.
-        .filter { Planner.distance($0.coord, c) < 150 }
     }
 
     /// Поиск без ограничения расстояния: посольство бывает в другом городе.

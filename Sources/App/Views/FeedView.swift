@@ -311,6 +311,7 @@ struct ClipPlaces: View {
                 if !chosen.isEmpty, let c = clip {
                     let list = c.places.filter { chosen.contains($0.id) }
                     Button("В «Места» поездки: \(list.count)") { store.savePlaces(list); dismiss() }.buttonStyle(Pill(look: .dark, wide: true))
+                    Button("В коллекцию") { store.keep(list); dismiss() }.buttonStyle(Pill(wide: true))
                     if list.count == 1 { Button("В план, день \(ui.day + 1)") { store.plan(list[0], day: ui.day); dismiss() }.buttonStyle(Pill(wide: true)) }
                 }
             }

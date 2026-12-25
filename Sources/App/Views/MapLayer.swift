@@ -10,15 +10,26 @@ struct MapLayer: View {
         @Bindable var ui = ui
         let trip = store.trip
         let items = trip.map { $0.items(ui.day) } ?? []
-        let route = ui.tab != .places
+        let route = ui.tab != .places, whole = ui.whole && ui.tab == .plan
         Map(position: $ui.camera) {
             if let trip, ui.tab != .world {
                 UserAnnotation()
-                if route {
-                    if items.count > 1 {
-                        MapPolyline(coordinates: items.map(\.place.coord.cl)).stroke(.white, style: StrokeStyle(lineWidth: 8, lineCap: .round, lineJoin: .round))
-                        MapPolyline(coordinates: items.map(\.place.coord.cl)).stroke(DS.day(ui.day), style: StrokeStyle(lineWidth: 4.5, lineCap: .round, lineJoin: .round))
+                ForEach(lines(trip)) { l in
+                    MapPolyline(coordinates: l.points).stroke(.white, style: StrokeStyle(lineWidth: l.exact ? 8 : 5, lineCap: .round, lineJoin: .round))
+                    MapPolyline(coordinates: l.points).stroke(l.color, style: StrokeStyle(lineWidth: l.exact ? 4.5 : 3.5, lineCap: .round, lineJoin: .round, dash: l.exact ? [] : [2, 8]))
+                }
+                if whole {
+                    ForEach(dots(trip)) { d in
+                        Annotation(d.place.name, coordinate: d.place.coord.cl) {
+                            Button { ui.page = .place(d.place.id, day: d.day, stop: d.id) } label: {
+                                Text("\(d.number)").font(.system(size: 12, weight: .bold)).foregroundStyle(DS.day(d.day)).frame(width: 24, height: 24)
+                                    .background(.white, in: .circle).overlay { Circle().strokeBorder(DS.day(d.day), lineWidth: 3) }.frame(width: 36, height: 36).contentShape(.circle)
+                            }
+                            .buttonStyle(Press()).accessibilityLabel("День \(d.day + 1), \(d.number). \(d.place.name)")
+                        }
                     }
+                    .annotationTitles(.hidden)
+                } else if route {
                     ForEach(Array(items.enumerated()), id: \.element.id) { i, e in
                         Annotation(e.place.name, coordinate: e.place.coord.cl) {
                             Pin(place: e.place, number: i + 1, color: DS.day(ui.day), big: ui.focus == e.place.id) {
@@ -28,10 +39,14 @@ struct MapLayer: View {
                     }
                     .annotationTitles(ui.focus == nil ? .hidden : .automatic)
                 } else {
-                    ForEach(trip.places) { p in
+                    ForEach(loose(trip)) { p in
                         Annotation(p.name, coordinate: p.coord.cl) {
                             Pin(place: p, number: nil, color: DS.ink, big: ui.focus == p.id) {
-                                ui.page = .place(p.id, day: nil, stop: nil)
+                                switch ui.shown {
+                                case .trip: ui.page = .place(p.id, day: nil, stop: nil)
+                                case .shelf: ui.page = .spot(p.id)
+                                case .near: ui.focus = p.id; ui.show(p.coord)
+                                }
                             }
                         }
                     }
@@ -47,6 +62,34 @@ struct MapLayer: View {
         .onChange(of: isDark, initial: true) { _, d in withAnimation { ui.night = d } }
         .onChange(of: ui.day) { fit() }
         .onChange(of: ui.tab) { fit() }
+        .onChange(of: ui.whole) { fit() }
+        .onChange(of: ui.shown) { fit() }
+        .onChange(of: ui.near) { if ui.tab == .places, ui.shown == .near { ui.fit(ui.near) } }
+    }
+
+    private struct Line: Identifiable { var id: String; var points: [CLLocationCoordinate2D]; var color: Color; var exact: Bool }
+    private struct Dot: Identifiable { var id: UUID; var place: Place; var day: Int; var number: Int }
+
+    /// Линии дня или всей поездки. Пока дорога не загружена, прямой пунктир.
+    private func lines(_ t: Trip) -> [Line] {
+        guard ui.tab == .now || ui.tab == .plan else { return [] }
+        var r: [Line] = []
+        for d in ui.whole && ui.tab == .plan ? Array(t.days.indices) : [ui.day] {
+            let items = t.items(d)
+            for i in items.indices.dropFirst() {
+                let a = items[i - 1].place, b = items[i].place
+                let road = Roads.shared.line(a.coord, b.coord, Planner.leg(a, b, by: items[i].stop.by).mode)
+                r.append(Line(id: "\(d)-\(items[i].id)-\(road != nil)", points: road.map { [a.coord.cl] + $0 + [b.coord.cl] } ?? [a.coord.cl, b.coord.cl], color: DS.day(d), exact: road != nil))
+            }
+        }
+        return r
+    }
+    private func dots(_ t: Trip) -> [Dot] {
+        t.days.indices.flatMap { d in t.items(d).enumerated().map { Dot(id: $1.id, place: $1.place, day: d, number: $0 + 1) } }
+    }
+    /// Больше сотни булавок карта рисует рывками, поэтому показываем последние.
+    private func loose(_ t: Trip) -> [Place] {
+        switch ui.shown { case .trip: t.places; case .shelf: store.world.shelf.spots.suffix(100).map(\.place); case .near: ui.near }
     }
 
     private var isDark: Bool {
@@ -59,7 +102,8 @@ struct MapLayer: View {
     private func fit() {
         guard ui.tab != .world, ui.tab != .feed, let t = store.trip else { return }
         ui.focus = nil
-        let day = t.items(ui.day).map(\.place)
+        if ui.tab == .places, ui.shown != .trip { ui.fit(loose(t)); return }
+        let day = (ui.whole && ui.tab == .plan ? t.days.indices.flatMap { t.items($0) } : t.items(ui.day)).map(\.place)
         ui.fit(ui.tab == .places || day.isEmpty ? t.places : day)
     }
 }

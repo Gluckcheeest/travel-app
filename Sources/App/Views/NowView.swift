@@ -210,7 +210,7 @@ struct NowCard: View {
                 }
             }
             if let l = m.leg, l.minutes > 0 {
-                Label("\(l.text), примерно", systemImage: l.mode == .walk ? "figure.walk" : l.mode == .transit ? "tram.fill" : "car.fill")
+                Label(l.exact ? l.text : "\(l.text), примерно", systemImage: l.mode == .walk ? "figure.walk" : l.mode == .transit ? "tram.fill" : "car.fill")
                     .font(.subheadline).padding(.top, 8)
             }
             if let n = m.next {
@@ -272,8 +272,26 @@ struct NowCard: View {
 
 enum Directions {
     static func open(_ p: Place, walk: Bool) {
-        let item = MKMapItem(placemark: MKPlacemark(coordinate: p.coord.cl))
-        item.name = p.name
-        item.openInMaps(launchOptions: [MKLaunchOptionsDirectionsModeKey: walk ? MKLaunchOptionsDirectionsModeWalking : MKLaunchOptionsDirectionsModeTransit])
+        if let a = Prefs.shared.maps { return go(p, walk, a) }
+        // Меню поверх любого листа, поэтому через UIKit.
+        let a = UIAlertController(title: "Маршрут", message: "Постоянный выбор есть в настройках", preferredStyle: .actionSheet)
+        for x in MapsApp.allCases { a.addAction(UIAlertAction(title: x.title, style: .default) { _ in go(p, walk, x) }) }
+        a.addAction(UIAlertAction(title: "Отмена", style: .cancel))
+        var top = UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.keyWindow }.first?.rootViewController
+        while let next = top?.presentedViewController { top = next }
+        top?.present(a, animated: true)
+    }
+
+    private static func go(_ p: Place, _ walk: Bool, _ app: MapsApp) {
+        let at = "\(p.coord.lat),\(p.coord.lon)"
+        switch app {
+        case .apple:
+            let item = MKMapItem(placemark: MKPlacemark(coordinate: p.coord.cl))
+            item.name = p.name
+            item.openInMaps(launchOptions: [MKLaunchOptionsDirectionsModeKey: walk ? MKLaunchOptionsDirectionsModeWalking : MKLaunchOptionsDirectionsModeTransit])
+        // Если приложения нет, те же ссылки откроются в браузере.
+        case .google: if let u = URL(string: "https://www.google.com/maps/dir/?api=1&destination=\(at)&travelmode=\(walk ? "walking" : "transit")") { UIApplication.shared.open(u) }
+        case .waze: if let u = URL(string: "https://waze.com/ul?ll=\(at)&navigate=yes") { UIApplication.shared.open(u) }
+        }
     }
 }

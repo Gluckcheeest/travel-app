@@ -59,6 +59,18 @@ enum Mark: String, Codable, CaseIterable, Identifiable {
 }
 
 struct Stay: Codable, Identifiable, Hashable { var id = UUID(); var from: String; var to: String }
+struct Home: Codable, Hashable { var name: String; var code: String?; var coord: Coord }
+/// Поездка, записанная вручную: даты, заметка, фото, регионы.
+struct Visit: Codable, Identifiable, Hashable {
+    var id = UUID()
+    var code: String
+    var title = ""
+    var from: String
+    var to: String
+    var note = ""
+    var photos: [String] = []
+    var regions: Set<String> = []
+}
 struct PastTrip: Codable, Identifiable, Hashable { var id = UUID(); var code: String; var from: String; var to: String; var photos: Int }
 
 /// Всё, что не относится к одной поездке.
@@ -71,6 +83,16 @@ struct World: Codable, Hashable {
     var euStatus = false
     var passportIssued: String?
     var passportExpires: String?
+    /// Имя и фото для паспорта путешественника.
+    var name = ""
+    var photo: String?
+    var home: Home?
+    var visits: [Visit] = []
+    /// Отмеченные регионы стран.
+    var regions: Set<String> = []
+    /// Отмеченные места наследия, парки, горы, аэропорты.
+    var seen: Set<String> = []
+    var shelf = Shelf()
 
     init() {}
     init(from d: Decoder) throws {
@@ -82,13 +104,25 @@ struct World: Codable, Hashable {
         euStatus = try c.decodeIfPresent(Bool.self, forKey: .euStatus) ?? false
         passportIssued = try c.decodeIfPresent(String.self, forKey: .passportIssued)
         passportExpires = try c.decodeIfPresent(String.self, forKey: .passportExpires)
+        name = try c.decodeIfPresent(String.self, forKey: .name) ?? ""
+        photo = try c.decodeIfPresent(String.self, forKey: .photo)
+        home = try c.decodeIfPresent(Home.self, forKey: .home)
+        visits = try c.decodeIfPresent([Visit].self, forKey: .visits) ?? []
+        regions = try c.decodeIfPresent(Set<String>.self, forKey: .regions) ?? []
+        seen = try c.decodeIfPresent(Set<String>.self, forKey: .seen) ?? []
+        shelf = try c.decodeIfPresent(Shelf.self, forKey: .shelf) ?? Shelf()
     }
+
+    /// Файлы фото, которые нельзя удалять при уборке.
+    var files: [String] { [photo].compactMap { $0 } + visits.flatMap(\.photos) + shelf.spots.compactMap(\.place.photo) }
+    func regions(of code: String) -> Set<String> { visits.filter { $0.code == code }.reduce(regions) { $0.union($1.regions) } }
 
     /// Отметки руками, прошлые поездки и поездки из приложения вместе.
     func all(_ trips: [Trip], today: String) -> [String: Mark] {
         var r = marks
         for t in trips where !t.isSample { if let c = t.code { if t.start <= today { r[c] = .been } else if r[c] != .been { r[c] = .plan } } }
         for p in past { r[p.code] = .been }
+        for v in visits { r[v.code] = .been }
         return r
     }
 }

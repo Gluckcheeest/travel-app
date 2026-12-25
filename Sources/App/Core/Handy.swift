@@ -192,6 +192,7 @@ enum Merger {
         r.expenses = file.currency == mine.currency ? join(mine.expenses, file.expenses) : mine.expenses
         r.transfers = file.currency == mine.currency ? join(mine.transfers, file.transfers) : mine.transfers
         r.shots = join(mine.shots, file.shots)
+        r.hotels = join(mine.hotels, file.hotels)
         r.people = mine.people + file.people.filter { x in !mine.people.contains { $0.id == x.id } }
         if file.start == mine.start {
             while r.days.count < file.days.count { r.days.append(TripDay()) }

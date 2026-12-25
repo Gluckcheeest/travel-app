@@ -71,6 +71,8 @@ for g in G:
         r = []
         for s in d:
             x = info.get(s[0], {})
+            if len(s) > 5: x = {"c": {"lat": s[4], "lon": s[5]}}
+            if len(s) > 5: x = {"c": {"lat": s[4], "lon": s[5]}}
             if "c" not in x: bad.append(g["city"] + ": " + s[0]); continue
             ru = s[3] if len(s) > 3 else re.sub(r" \(.*\)$", "", x.get("ru", s[0]))
             r.append({"n": ru, "e": re.sub(r" \(.*\)$", "", s[0]), "k": s[1], "m": s[2], "a": round(x["c"]["lat"], 5), "o": round(x["c"]["lon"], 5)})

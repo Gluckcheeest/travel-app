@@ -59,10 +59,35 @@ struct Stop: Codable, Identifiable, Hashable {
     var start: Int
     var duration: Int
     var locked = false
+    /// Как добираться сюда. nil: приложение решает по расстоянию.
+    var by: Leg.Mode?
     var end: Int { start + duration }
 }
 
-struct TripDay: Codable, Hashable { var stops: [Stop] = [] }
+struct TripDay: Codable, Hashable {
+    var stops: [Stop] = []
+    /// Когда начинается день, минуты от полуночи. nil: 9:00.
+    var begins: Int?
+}
+
+/// Где ночуем. Даты заезда и выезда текстом, как у поездки.
+struct Hotel: Codable, Identifiable, Hashable {
+    enum Kind: String, Codable, CaseIterable, Identifiable {
+        case hotel, rental, friends
+        var id: String { rawValue }
+        var title: String { switch self { case .hotel: "Отель"; case .rental: "Квартира"; case .friends: "У друзей" } }
+        var icon: String { switch self { case .hotel: "bed.double.fill"; case .rental: "house.fill"; case .friends: "person.2.fill" } }
+    }
+    var id = UUID()
+    var placeID: UUID
+    var kind: Kind = .hotel
+    var from: String
+    var to: String
+    var checkIn = 900
+    var checkOut = 660
+    var note = ""
+    var nights: Int { max(0, DayText.days(from: from, to: to)) }
+}
 
 struct Trip: Codable, Identifiable, Hashable {
     var id = UUID()
@@ -93,6 +118,7 @@ struct Trip: Codable, Identifiable, Hashable {
     /// Номер экстренной службы, который владелец проверил сам.
     var sos: String?
     var visa: VisaCheck?
+    var hotels: [Hotel] = []
 
     var timeZone: TimeZone { TimeZone(identifier: timeZoneID) ?? .current }
     func place(_ id: UUID) -> Place? { places.first { $0.id == id } }
@@ -136,12 +162,18 @@ extension Trip {
         me = try c.decodeIfPresent(UUID.self, forKey: .me)
         sos = try c.decodeIfPresent(String.self, forKey: .sos)
         visa = try c.decodeIfPresent(VisaCheck.self, forKey: .visa)
+        hotels = try c.decodeIfPresent([Hotel].self, forKey: .hotels) ?? []
     }
 
     /// Номер дня поездки для даты ГГГГ-ММ-ДД, если она внутри поездки.
     func dayIndex(ofDate s: String) -> Int? {
         let d = DayText.days(from: start, to: s)
         return days.indices.contains(d) ? d : nil
+    }
+    /// Где ночуем в этот день. В день переезда главнее новый адрес.
+    func hotel(_ day: Int) -> Hotel? {
+        let d = dateText(ofDay: day)
+        return hotels.filter { $0.from <= d && d <= $0.to }.max { $0.from < $1.from }
     }
     var myID: UUID { me ?? people.first?.id ?? id }
     func dateText(ofDay i: Int) -> String { DayText.text(date(ofDay: i), tz: timeZone) }
@@ -181,6 +213,12 @@ enum DayText {
     }
 }
 
+/// Единицы из настроек.
+enum Units {
+    static var miles: Bool { UserDefaults.standard.bool(forKey: "miles") }
+    static var fahrenheit: Bool { UserDefaults.standard.bool(forKey: "fahrenheit") }
+}
+
 enum Fmt {
     static func time(_ m: Int) -> String {
         let x = ((m % 1440) + 1440) % 1440
@@ -191,7 +229,17 @@ enum Fmt {
         return m % 60 == 0 ? "\(m / 60)\u{00A0}ч" : "\(m / 60)\u{00A0}ч \(m % 60)\u{00A0}мин"
     }
     static func km(_ v: Double) -> String {
-        v < 1 ? "\(Int((v * 100).rounded()) * 10) м" : String(format: "%.1f", v).replacingOccurrences(of: ".", with: ",") + " км"
+        if Units.miles {
+            let m = v * 0.621371
+            return m < 0.2 ? "\(Int((v * 3280.84 / 50).rounded()) * 50) фт" : (m < 100 ? String(format: "%.1f", m).replacingOccurrences(of: ".", with: ",") + " мили" : whole(m) + " миль")
+        }
+        return v < 1 ? "\(Int((v * 100).rounded()) * 10) м" : (v < 100 ? String(format: "%.1f", v).replacingOccurrences(of: ".", with: ",") : whole(v)) + " км"
+    }
+    /// 12 400
+    static func whole(_ v: Double) -> String {
+        let s = String(Int(v.rounded()))
+        guard s.count > 4 else { return s }
+        return String(s.dropLast(3)) + "\u{00A0}" + s.suffix(3)
     }
     static func plural(_ n: Int, _ one: String, _ few: String, _ many: String) -> String {
         let x = abs(n) % 100, y = x % 10

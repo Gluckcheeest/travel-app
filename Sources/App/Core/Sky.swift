@@ -12,7 +12,7 @@ struct Sky: Codable, Equatable {
     var rain: Int
 
     var range: String { low == high ? Sky.deg(high) : "\(Sky.deg(low))…\(Sky.deg(high))" }
-    static func deg(_ v: Int) -> String { (v < 0 ? "−\(-v)" : "\(v)") + "°" }
+    static func deg(_ c: Int) -> String { let v = Units.fahrenheit ? Int((Double(c) * 1.8 + 32).rounded()) : c; return (v < 0 ? "−\(-v)" : "\(v)") + "°" }
 
     /// Подсказка, если дождь вероятен, а впереди места под открытым небом.
     func tip(_ items: [Item], after minute: Int = 0) -> String? {

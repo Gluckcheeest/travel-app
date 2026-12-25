@@ -34,7 +34,7 @@ final class Store {
             currentID = s.current
             world = s.world ?? World()
             clips = s.clips ?? []
-            Media.clean(keeping: Set(trips.flatMap(\.entries).flatMap(\.photos) + trips.flatMap(\.places).compactMap(\.photo) + clips.filter { $0.source == .own }.map(\.ref)))
+            Media.clean(keeping: Set(trips.flatMap(\.entries).flatMap(\.photos) + trips.flatMap(\.places).compactMap(\.photo) + clips.filter { $0.source == .own }.map(\.ref) + world.files))
         } else {
             // Файл не читается: откладываем копию, чтобы новая запись его не стёрла.
             let copy = Self.file.deletingLastPathComponent().appending(path: "trips-\(Int(Date().timeIntervalSince1970)).json")
@@ -138,6 +138,7 @@ final class Store {
     func removePlace(_ id: UUID) {
         change("Место удалено") { t in
             t.places.removeAll { $0.id == id }
+            t.hotels.removeAll { $0.placeID == id }
             for d in t.days.indices { t.days[d].stops.removeAll { $0.placeID == id } }
         }
     }
@@ -150,7 +151,7 @@ final class Store {
             change("«\(place.name)» в «Местах»") { t in if t.place(place.id) == nil { t.places.append(place) } }
             return true
         }
-        var after = 540
+        var after = t.days[day].begins ?? 540
         if case .during(let d) = t.phase(at: now), d == day { after = max(after, DayText.minute(now, tz: t.timeZone) + 10) }
         let start = Planner.slot(t.items(day), for: place, duration: place.kind.usualStay, after: after)
             ?? Planner.slot(t.items(day), for: place, duration: 30, after: after)
@@ -194,6 +195,44 @@ final class Store {
         }
     }
 
+    /// Начало дня: открытые места до первого закреплённого сдвигаются.
+    func begin(day: Int, at minute: Int) {
+        guard let t = trip, t.days.indices.contains(day) else { return }
+        let moved = Planner.begin(t.items(day), at: minute)
+        change(moved == nil && !t.days[day].stops.isEmpty ? "Первое место закреплено, его время не меняю" : nil) { t in
+            t.days[day].begins = minute
+            if let moved { t.days[day].stops = moved.map(\.stop) }
+        }
+    }
+    func travel(_ stop: UUID, day: Int, by: Leg.Mode?) {
+        change(nil) { t in if let i = t.days[day].stops.firstIndex(where: { $0.id == stop }) { t.days[day].stops[i].by = by } }
+    }
+
+    // MARK: отели
+
+    func saveHotel(_ h: Hotel, place: Place) {
+        change("Сохранено: \(Fmt.plural(h.nights, "ночь", "ночи", "ночей"))") { t in
+            if t.place(place.id) == nil { t.places.append(place) }
+            if let i = t.hotels.firstIndex(where: { $0.id == h.id }) { t.hotels[i] = h } else { t.hotels.append(h) }
+        }
+    }
+    func deleteHotel(_ id: UUID) { change("Проживание убрано. Место осталось в «Местах»") { $0.hotels.removeAll { $0.id == id } } }
+
+    // MARK: коллекция
+
+    var today: String { DayText.text(now, tz: .current) }
+    func keep(_ places: [Place], list: UUID? = nil) {
+        let fresh = places.filter { !world.shelf.has($0) }.count
+        let to = list.flatMap { l in world.shelf.lists.first { $0.id == l }?.title }
+        changeWorld(fresh == 0 && list == nil ? "Уже в коллекции" : "В \(to.map { "«\($0)»" } ?? "коллекции"): \(Fmt.plural(places.count, "место", "места", "мест"))") { $0.shelf.add(places, date: today, list: list) { Atlas.country(at: $0) } }
+    }
+    @discardableResult
+    func newList(_ title: String, folder: String? = nil) -> UUID {
+        let l = SpotList(title: title, folder: folder, created: today)
+        changeWorld(nil) { $0.shelf.lists.append(l) }
+        return l.id
+    }
+
     // MARK: лента
 
     func addClip(_ c: Clip) { clips.removeAll { $0.source == c.source && $0.ref == c.ref }; clips.insert(c, at: 0); toast = Toast(text: "Видео в ленте", undo: false); save() }
@@ -213,6 +252,8 @@ final class Store {
         return n
     }
     func savePlaces(_ list: [Place]) {
+        // Свои номера, чтобы место из коллекции могло лежать в нескольких поездках.
+        let list = list.map { p in var x = p; x.id = UUID(); x.list = nil; return x }
         change("Добавлено: \(Fmt.plural(list.count, "место", "места", "мест"))") { t in t.places += list.filter { n in !t.places.contains { $0.name == n.name && Planner.distance($0.coord, n.coord) < 0.05 } } }
     }
 
