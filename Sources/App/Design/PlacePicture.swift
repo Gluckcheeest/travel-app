@@ -30,11 +30,10 @@ struct PlacePicture: View {
 
     var body: some View {
         let rec = PhotoStore.shared.rec(place)
+        // Каждый слой в своей рамке, иначе рисунок другой формы сдвигает фото.
         Color.clear
-            .overlay {
-                Image("art-" + (place.art ?? place.kind.art)).resizable().scaledToFill()
-                if let image { Image(uiImage: image).resizable().scaledToFill().transition(.opacity) }
-            }
+            .overlay { Image("art-" + (place.art ?? place.kind.art)).resizable().scaledToFill() }
+            .overlay { if let image { Color.clear.overlay { Image(uiImage: image).resizable().scaledToFill() }.clipped().transition(.opacity) } }
             .clipped()
             .accessibilityHidden(true)
             .onAppear { if fetch, place.photo == nil { PhotoStore.shared.want(place) } }

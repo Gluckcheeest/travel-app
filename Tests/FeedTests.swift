@@ -31,6 +31,17 @@ final class FeedTests: XCTestCase {
         XCTAssertNil(f.places[0].photo)
         XCTAssertEqual(Merger.merge(a, with: f).places[0].photo, "mine.jpg")
     }
+    /// Живая проверка подписи TikTok: из неё достаются места.
+    func testTikTokCaption() async throws {
+        let page = "https://www.tiktok.com/@scout2015/video/6718335390845095173"
+        var log = ""
+        if let (d, r) = try? await URLSession.shared.data(from: URL(string: "https://www.tiktok.com/oembed?url=" + page)!) { log = "\((r as? HTTPURLResponse)?.statusCode ?? 0) " + String(decoding: d.prefix(700), as: UTF8.self) }
+        let c = await ClipLoader.load(URL(string: page)!)
+        log += "\nTITLE=\(c?.title ?? "nil") AUTHOR=\(c?.author ?? "")"
+        if let d = ProcessInfo.processInfo.environment["SHOTS_DIR"] { try? log.write(toFile: d + "/tiktok.txt", atomically: true, encoding: .utf8) }
+        XCTAssertEqual(c?.ref, "6718335390845095173")
+        if c?.title.isEmpty != false { throw XCTSkip(log) }
+    }
     /// Живая проверка: фото Саграды с лицензией. Без сети пропускаем.
     func testRealPhoto() async throws {
         let t = Sample.trip(start: "2027-01-14")

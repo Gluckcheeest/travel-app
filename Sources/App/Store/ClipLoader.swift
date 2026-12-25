@@ -1,4 +1,5 @@
 import AVFoundation
+import LinkPresentation
 import CoreTransferable
 import UIKit
 import UniformTypeIdentifiers
@@ -18,14 +19,23 @@ enum ClipLoader {
         let api: String? = switch s { case .youtube: "https://www.youtube.com/oembed"; case .tiktok: "https://www.tiktok.com/oembed"; default: nil }
         if let api, var q = URLComponents(string: api) {
             let page = s == .youtube ? c.page!.absoluteString : u.absoluteString.components(separatedBy: "?")[0]
-            q.queryItems = [URLQueryItem(name: "url", value: page), URLQueryItem(name: "format", value: "json")]
+            q.queryItems = [URLQueryItem(name: "url", value: page)] + (s == .youtube ? [URLQueryItem(name: "format", value: "json")] : [])
             if let x = q.url, let (d, _) = try? await URLSession.shared.data(from: x), let j = try? JSONSerialization.jsonObject(with: d) as? [String: Any] {
                 c.title = (j["title"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
                 c.author = j["author_name"] as? String ?? ""
                 c.thumb = j["thumbnail_url"] as? String
             }
         }
+        if c.title.isEmpty, let p = s == .tiktok ? URL(string: u.absoluteString.components(separatedBy: "?")[0]) : c.page { c.title = await caption(p) }
         return c
+    }
+
+    /// Заголовок страницы из системного превью ссылки, если площадка не отдала подпись.
+    @MainActor
+    private static func caption(_ u: URL) async -> String {
+        let m = LPMetadataProvider(); m.timeout = 10
+        let t = (try? await m.startFetchingMetadata(for: u))?.title ?? ""
+        return ["TikTok", "Instagram", "TikTok - Make Your Day"].contains(t) ? "" : t
     }
 
     /// Ищет места из подписи ролика на карте.
