@@ -19,8 +19,7 @@ jobs:
           ASC_PRIVATE_KEY: ${{ secrets.ASC_PRIVATE_KEY }}
         run: |
           for n in ASC_KEY_ID ASC_ISSUER_ID ASC_PRIVATE_KEY APPLE_TEAM_ID; do [ -n "${!n}" ] || { echo "::error::Нет секрета $n"; exit 1; }; done
-          printf '%s\n' "$ASC_PRIVATE_KEY" > "$RUNNER_TEMP/key.p8"
-          grep -q "BEGIN PRIVATE KEY" "$RUNNER_TEMP/key.p8" || { echo "::error::ASC_PRIVATE_KEY должен содержать весь текст файла .p8"; exit 1; }
+          python3 Tools/key.py "$RUNNER_TEMP/key.p8"
       - name: Project
         run: |
           sudo xcode-select -s "$(ls -d /Applications/Xcode_*.app | grep -vi beta | sort -V | tail -1)"
