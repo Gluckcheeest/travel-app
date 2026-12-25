@@ -11,9 +11,14 @@ enum Globe {
 
     static func project(_ c: Coord, _ l: Look, center: CGPoint, r: CGFloat) -> (p: CGPoint, front: Bool) {
         let k = Double.pi / 180, a = c.lat * k, a0 = l.lat * k, d = (c.lon - l.lon) * k
-        var x = cos(a) * sin(d), y = cos(a0) * sin(a) - sin(a0) * cos(a) * cos(d)
-        let front = sin(a0) * sin(a) + cos(a0) * cos(a) * cos(d) > 0
-        if !front { let n = max(0.0001, sqrt(x * x + y * y)); x /= n; y /= n }
+        let sa = sin(a), ca = cos(a), s0 = sin(a0), c0 = cos(a0), cd = cos(d)
+        var x: Double = ca * sin(d)
+        var y: Double = c0 * sa
+        y -= s0 * ca * cd
+        var z: Double = s0 * sa
+        z += c0 * ca * cd
+        let front = z > 0
+        if !front { let n: Double = max(0.0001, (x * x + y * y).squareRoot()); x /= n; y /= n }
         return (CGPoint(x: center.x + x * r, y: center.y - y * r), front)
     }
 
@@ -21,8 +26,11 @@ enum Globe {
         let x = (p.x - center.x) / r, y = (center.y - p.y) / r, rho = sqrt(x * x + y * y)
         guard rho < 1 else { return nil }
         let c = asin(rho), k = Double.pi / 180, a0 = l.lat * k
-        let lat = rho < 0.0001 ? a0 : asin(cos(c) * sin(a0) + y * sin(c) * cos(a0) / rho)
-        let lon = l.lon * k + atan2(x * sin(c), rho * cos(c) * cos(a0) - y * sin(c) * sin(a0))
+        let sc: Double = sin(c), cc: Double = cos(c), s0: Double = sin(a0), c0: Double = cos(a0)
+        let up: Double = rho < 0.0001 ? 0 : Double(y) * sc * c0 / Double(rho)
+        let lat: Double = rho < 0.0001 ? a0 : asin(cc * s0 + up)
+        let down: Double = Double(rho) * cc * c0 - Double(y) * sc * s0
+        let lon: Double = l.lon * k + atan2(Double(x) * sc, down)
         var deg = lon / k
         while deg > 180 { deg -= 360 }
         while deg < -180 { deg += 360 }
