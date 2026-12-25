@@ -20,8 +20,8 @@ private let deep = LinearGradient(colors: [Color(red: 0.09, green: 0.41, blue: 0
 
 struct NowWidget: Widget {
     var body: some WidgetConfiguration {
-        StaticConfiguration(kind: "now", provider: Provider()) { WidgetScreen(entry: $0).environment(\.locale, Locale(identifier: "ru_RU")) }
-            .configurationDisplayName("Сейчас в поездке").description("Куда дальше и когда выходить")
+        StaticConfiguration(kind: "now", provider: Provider()) { WidgetScreen(entry: $0).environment(\.locale, Lang.locale) }
+            .configurationDisplayName(L("Сейчас в поездке")).description(L("Куда дальше и когда выходить"))
             .supportedFamilies([.systemSmall, .systemMedium, .accessoryRectangular, .accessoryInline, .accessoryCircular])
     }
 }
@@ -32,15 +32,15 @@ struct WidgetScreen: View {
 
     private struct Line { var icon: String; var top: String; var name: String; var until: Date?; var place: String }
     private var line: Line {
-        guard let g = entry.glance else { return Line(icon: "suitcase.rolling.fill", top: "Поездка", name: "Открой приложение", until: nil, place: "") }
+        guard let g = entry.glance else { return Line(icon: "suitcase.rolling.fill", top: L("Поездка"), name: L("Открой приложение"), until: nil, place: "") }
         switch g.state(at: entry.date) {
-        case .before(let d): return Line(icon: "suitcase.rolling.fill", top: "До поездки", name: g.trip, until: d, place: g.trip)
-        case .go(let s): return Line(icon: s.icon, top: "Пора выходить", name: s.name, until: s.start, place: g.time(s.start))
-        case .wait(let s): return Line(icon: s.icon, top: "Выходи через", name: s.name, until: s.leave, place: g.time(s.start))
+        case .before(let d): return Line(icon: "suitcase.rolling.fill", top: L("До поездки"), name: g.trip, until: d, place: g.trip)
+        case .go(let s): return Line(icon: s.icon, top: L("Пора выходить"), name: s.name, until: s.start, place: g.time(s.start))
+        case .wait(let s): return Line(icon: s.icon, top: L("Выходи через"), name: s.name, until: s.leave, place: g.time(s.start))
         case .stay(let c, let n):
-            if let n { return Line(icon: n.icon, top: "Выходи через", name: n.name, until: n.leave, place: g.time(n.start)) }
-            return Line(icon: c.icon, top: "Ты здесь до \(g.time(c.end))", name: c.name, until: nil, place: "")
-        case .done: return Line(icon: "moon.stars.fill", top: g.trip, name: "На сегодня всё", until: nil, place: "")
+            if let n { return Line(icon: n.icon, top: L("Выходи через"), name: n.name, until: n.leave, place: g.time(n.start)) }
+            return Line(icon: c.icon, top: L("Ты здесь до \(g.time(c.end))"), name: c.name, until: nil, place: "")
+        case .done: return Line(icon: "moon.stars.fill", top: g.trip, name: L("На сегодня всё"), until: nil, place: "")
         }
     }
 
@@ -91,10 +91,10 @@ struct TripLive: Widget {
                     Image(systemName: s.icon).font(.title3.weight(.semibold)).frame(width: 46, height: 46).background(.white.opacity(0.2), in: .circle)
                     VStack(alignment: .leading, spacing: 1) { Text(s.name).font(.headline).lineLimit(1); Text("\(c.state.time), \(s.leg)").font(.subheadline).opacity(0.9).lineLimit(1) }
                     Spacer()
-                    VStack(alignment: .trailing, spacing: 0) { Text(c.isStale ? "Открой" : "Выходи").font(.caption); if !c.isStale { Text(timerInterval: Date()...max(Date().addingTimeInterval(1), s.leave), countsDown: true).font(.title2.bold()).monospacedDigit().multilineTextAlignment(.trailing).frame(width: 84) } else { Text("план").font(.headline) } }
+                    VStack(alignment: .trailing, spacing: 0) { Text(c.isStale ? L("Открой") : L("Выходи")).font(.caption); if !c.isStale { Text(timerInterval: Date()...max(Date().addingTimeInterval(1), s.leave), countsDown: true).font(.title2.bold()).monospacedDigit().multilineTextAlignment(.trailing).frame(width: 84) } else { Text("план").font(.headline) } }
                 }
                 ProgressView(timerInterval: s.leave.addingTimeInterval(-3600)...s.leave, countsDown: false) { EmptyView() } currentValueLabel: { EmptyView() }.tint(.white)
-                if let t = c.state.then { Text("Потом: \(t)").font(.caption).opacity(0.9).lineLimit(1) }
+                if let t = c.state.then { Text(L("Потом: \(t)")).font(.caption).opacity(0.9).lineLimit(1) }
             }
             .foregroundStyle(.white).padding(16).activityBackgroundTint(Color(red: 0.09, green: 0.36, blue: 0.62)).activitySystemActionForegroundColor(.white)
         } dynamicIsland: { c in

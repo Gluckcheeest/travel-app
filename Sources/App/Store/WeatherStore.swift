@@ -61,7 +61,7 @@ final class WeatherStore {
 
     #if DEBUG
     func openDemo(_ t: Trip) {
-        let s = [("sun.max", "Ясно", 7, 15, 0), ("cloud.rain", "Дождь", 8, 13, 70), ("cloud.sun", "Переменная облачность", 6, 14, 10), ("sun.max", "Ясно", 5, 16, 0)]
+        let s = [("sun.max", L("Ясно"), 7, 15, 0), ("cloud.rain", L("Дождь"), 8, 13, 70), ("cloud.sun", L("Переменная облачность"), 6, 14, 10), ("sun.max", L("Ясно"), 5, 16, 0)]
         var days: [String: Sky] = [:]
         for (i, x) in s.enumerated() where i < t.days.count { days[t.dateText(ofDay: i)] = Sky(date: t.dateText(ofDay: i), icon: x.0, text: x.1, low: x.2, high: x.3, rain: x.4) }
         trips[key(t)] = Saved(time: Date(), days: days)

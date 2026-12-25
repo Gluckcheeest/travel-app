@@ -55,6 +55,13 @@ jobs:
             case $s in places|feedyoutube|feedtiktok) sleep 25;; esac
             xcrun simctl io "$UDID" screenshot out/$s.png
           done
+          # То же на английском.
+          for s in nowfull planfull whole places world menu settings entry90; do
+            xcrun simctl terminate "$UDID" com.stanislav.travelapp 2>/dev/null || true
+            xcrun simctl launch "$UDID" com.stanislav.travelapp -shot $s -forceLang en -AppleLanguages "(en)"
+            sleep 8
+            xcrun simctl io "$UDID" screenshot out/en_$s.png
+          done
       - name: Watch
         if: success()
         run: |

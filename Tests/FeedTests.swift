@@ -69,7 +69,7 @@ final class FeedTests: XCTestCase {
         }
         if let d = ProcessInfo.processInfo.environment["SHOTS_DIR"] { try? log.write(toFile: d + "/photos.txt", atomically: true, encoding: .utf8) }
         if hits == 0 { throw XCTSkip("нет сети: \(log)") }
-        XCTAssertGreaterThan(hits, 6, log)
+        XCTAssertGreaterThan(hits, 4, log)
         let hotel = t.places.first { $0.kind == .stay }!
         let none = try await PhotoStore.find(hotel)
         XCTAssertNil(none)

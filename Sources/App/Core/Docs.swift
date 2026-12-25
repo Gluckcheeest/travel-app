@@ -5,22 +5,22 @@ enum DocKind: String, Codable, CaseIterable, Identifiable {
     var id: String { rawValue }
     var title: String {
         switch self {
-        case .passport: "Паспорт"
-        case .visa: "Виза"
-        case .insurance: "Страховка"
-        case .flight: "Рейс"
-        case .train: "Поезд или автобус"
-        case .stay: "Жильё"
-        case .ticket: "Билет"
-        case .other: "Документ"
+        case .passport: L("Паспорт")
+        case .visa: L("Виза")
+        case .insurance: L("Страховка")
+        case .flight: L("Рейс")
+        case .train: L("Поезд или автобус")
+        case .stay: L("Жильё")
+        case .ticket: L("Билет")
+        case .other: L("Документ")
         }
     }
     var numberTitle: String {
         switch self {
-        case .passport, .visa: "Номер"
-        case .insurance: "Номер полиса"
-        case .flight: "Номер рейса"
-        case .train, .ticket, .stay, .other: "Номер брони"
+        case .passport, .visa: L("Номер")
+        case .insurance: L("Номер полиса")
+        case .flight: L("Номер рейса")
+        case .train, .ticket, .stay, .other: L("Номер брони")
         }
     }
     /// Личные документы нужны во всех поездках.

@@ -49,8 +49,8 @@ struct RootView: View {
                     } else {
                         BottomSheet(detent: $ui.detent, heights: heights) {
                             VStack(alignment: .leading, spacing: 4) {
-                                Text("Куда едем?").font(.largeTitle.bold()).tracking(-0.8)
-                                Text("Найди город и выбери даты").foregroundStyle(DS.mut)
+                                Text(L("Куда едем?")).font(.largeTitle.bold()).tracking(-0.8)
+                                Text(L("Найди город и выбери даты")).foregroundStyle(DS.mut)
                             }
                         } content: { NewTripForm(first: true) }
                     }
@@ -96,12 +96,12 @@ struct RootView: View {
         .onOpenURL { u in
             let ok = u.startAccessingSecurityScopedResource()
             defer { if ok { u.stopAccessingSecurityScopedResource() } }
-            if let d = try? Data(contentsOf: u), let t = try? JSONDecoder().decode(Trip.self, from: d) { store.incoming = t; ui.page = .incoming } else if u.isFileURL { store.toast = Toast(text: "Файл поездки не открылся", undo: false) }
+            if let d = try? Data(contentsOf: u), let t = try? JSONDecoder().decode(Trip.self, from: d) { store.incoming = t; ui.page = .incoming } else if u.isFileURL { store.toast = Toast(text: L("Файл поездки не открылся"), undo: false) }
         }
         .onChange(of: phase, initial: true) { if phase == .active, store.trip != nil, let s = Inbox.take() { received(s) } }
         .onAppear { Roads.shared.connect(); resetDay() }
         .onChange(of: store.trip?.id) { resetDay() }
-        .onChange(of: ui.day) { ui.whole = false }
+
         .onChange(of: store.trip?.days.count) { if let t = store.trip { ui.day = min(ui.day, t.days.count - 1) } }
         .onChange(of: ui.page) { if ui.page != .docs { vault.lock() } }
         .sensoryFeedback(.selection, trigger: ui.tab)
@@ -123,7 +123,7 @@ struct RootView: View {
             return
         }
         if case .during(let d) = t.phase(at: store.now) { ui.day = d } else { ui.day = 0 }
-        ui.preview = nil; ui.whole = false
+        ui.preview = nil
         let places = t.items(ui.day).map(\.place)
         if places.isEmpty, t.places.isEmpty { ui.show(t.center, meters: 9000) } else { ui.fit(places.isEmpty ? t.places : places) }
     }
@@ -158,8 +158,8 @@ struct BottomSheet<Header: View, Content: View>: View {
                     withAnimation(calm ? nil : DS.move) { detent = near; pull = 0 }
                 })
             .accessibilityElement(children: .contain)
-            .accessibilityAction(named: "Развернуть панель") { detent = .full }
-            .accessibilityAction(named: "Свернуть панель") { detent = .low }
+            .accessibilityAction(named: L("Развернуть панель")) { detent = .full }
+            .accessibilityAction(named: L("Свернуть панель")) { detent = .low }
             ScrollView { content.padding(.horizontal, 18).padding(.bottom, 130) }
                 .scrollIndicators(.hidden)
                 .scrollDismissesKeyboard(.interactively)
@@ -190,19 +190,19 @@ struct SheetHeader: View {
                     Spacer(minLength: 4)
                     if case .during(let d) = trip.phase(at: store.now), let s = weather.sky(trip, day: d) {
                         SkyIcon(sky: s).font(.title3)
-                        Text(Sky.deg(s.high)).font(.title3.bold()).monospacedDigit().accessibilityLabel("днём \(Sky.deg(s.high))")
+                        Text(Sky.deg(s.high)).font(.title3.bold()).monospacedDigit().accessibilityLabel(L("днём \(Sky.deg(s.high))"))
                     }
                 }
-                Text(trip.isSample ? (isLive ? "Поездка-пример. Подвинь солнце по шкале" : "Поездка-пример") : trip.country.isEmpty ? trip.title : "\(trip.title), \(trip.country)")
+                Text(trip.isSample ? (isLive ? L("Поездка-пример. Подвинь солнце по шкале") : L("Поездка-пример")) : trip.country.isEmpty ? trip.title : "\(trip.title), \(trip.country)")
                     .font(.subheadline).foregroundStyle(DS.mut)
             case .plan: SegmentBar()
             case .places:
                 switch ui.shown {
-                case .trip: Text(trip.places.isEmpty ? "Места" : Fmt.plural(trip.places.count, "место", "места", "мест")).title()
+                case .trip: Text(trip.places.isEmpty ? L("Места") : Fmt.plural(trip.places.count, L("место"), L("места"), L("мест"))).title()
                 case .shelf:
                     let n = store.world.shelf.spots.count
-                    Text(n == 0 ? "Коллекция" : "\(Fmt.plural(n, "место", "места", "мест")) в коллекции").title().contentTransition(.numericText())
-                case .near: Text("Что рядом").title()
+                    Text(n == 0 ? L("Коллекция") : L("\(Fmt.plural(n, L("место"), L("места"), L("мест"))) в коллекции")).title().contentTransition(.numericText())
+                case .near: Text(L("Что рядом")).title()
                 }
             case .feed: EmptyView()
             case .world: WorldHeader()
@@ -216,9 +216,9 @@ struct SheetHeader: View {
 
     private var nowTitle: String {
         switch trip.phase(at: store.now) {
-        case .before(let d): d == 1 ? "Завтра в путь" : "До поездки \(Fmt.plural(d, "день", "дня", "дней"))"
-        case .during(let d): "\(RuDate.weekday(trip.date(ofDay: d), trip.timeZone)), день \(d + 1) из \(trip.days.count)"
-        case .after: "Поездка завершена"
+        case .before(let d): d == 1 ? L("Завтра в путь") : L("До поездки \(Fmt.plural(d, L("день"), L("дня"), L("дней")))")
+        case .during(let d): L("\(RuDate.weekday(trip.date(ofDay: d), trip.timeZone)), день \(d + 1) из \(trip.days.count)")
+        case .after: L("Поездка завершена")
         }
     }
 }
@@ -230,7 +230,7 @@ struct SegmentBar: View {
         HStack(spacing: 0) {
             ForEach(Segment.allCases) { s in
                 Button { withAnimation(DS.quick) { ui.segment = s } } label: {
-                    Text(s.rawValue).font(.callout.weight(.semibold)).foregroundStyle(ui.segment == s ? DS.ink : DS.mut)
+                    Text(Lang.word(s.rawValue)).font(.callout.weight(.semibold)).foregroundStyle(ui.segment == s ? DS.ink : DS.mut)
                         .frame(maxWidth: .infinity, minHeight: 44)
                         .background { if ui.segment == s { Capsule().fill(.white).shadow(color: .black.opacity(0.1), radius: 4, y: 2).matchedGeometryEffect(id: "s", in: ns) } }
                         .contentShape(.rect)
@@ -246,7 +246,7 @@ struct SegmentBar: View {
 enum RuDate {
     private static func f(_ d: Date, _ tz: TimeZone, _ format: String) -> String {
         let x = DateFormatter()
-        x.locale = Locale(identifier: "ru_RU"); x.timeZone = tz; x.dateFormat = format
+        x.locale = Lang.locale; x.timeZone = tz; x.dateFormat = format
         return x.string(from: d)
     }
     static func weekday(_ d: Date, _ tz: TimeZone) -> String { let s = f(d, tz, "EEEE"); return s.prefix(1).uppercased() + s.dropFirst() }
@@ -280,14 +280,14 @@ struct TopBar: View {
                     .padding(5).padding(.trailing, 12).contentShape(.capsule)
                 }
                 .buttonStyle(.plain).glass(.capsule)
-                .accessibilityHint("Все поездки и даты")
+                .accessibilityHint(L("Все поездки и даты"))
                 Spacer()
                 Button { ui.page = .docs } label: {
                     Image(systemName: "lock.doc.fill").font(.body.weight(.semibold)).foregroundStyle(ui.night ? .white : DS.ink)
                         .frame(width: 48, height: 48).contentShape(.circle)
                 }
                 .buttonStyle(.plain).glass(.circle)
-                .accessibilityLabel("Документы")
+                .accessibilityLabel(L("Документы"))
                 Button {
                     ui.focus = nil
                     if ui.tab == .world { withAnimation(.easeInOut(duration: 0.8)) { ui.globe = .init(lat: 25, lon: t.center.lon, zoom: 1) }; return }
@@ -299,7 +299,7 @@ struct TopBar: View {
                         .frame(width: 48, height: 48).contentShape(.circle)
                 }
                 .buttonStyle(.plain).glass(.circle)
-                .accessibilityLabel(ui.tab == .world ? "Показать весь мир" : "Показать все места на карте")
+                .accessibilityLabel(ui.tab == .world ? L("Показать весь мир") : L("Показать все места на карте"))
             }
             .padding(.horizontal, 14).padding(.top, 6)
         }
@@ -332,16 +332,16 @@ struct NavBar: View {
             }
             .padding(5).glass(.capsule)
             Menu {
-                Button { ui.page = .entry(nil) } label: { Label("Запись в дневник", systemImage: "book.fill") }
-                Button { ui.page = .expense(nil, scan: true) } label: { Label("Трата по чеку", systemImage: "doc.text.viewfinder") }
-                Button { ui.page = .expense(nil, scan: false) } label: { Label("Трата", systemImage: "creditcard.fill") }
-                Button { ui.tab = .feed } label: { Label("Видео", systemImage: "play.rectangle.fill") }
-                Button { ui.page = .add } label: { Label("Место", systemImage: "mappin.and.ellipse") }
+                Button { ui.page = .entry(nil) } label: { Label(L("Запись в дневник"), systemImage: "book.fill") }
+                Button { ui.page = .expense(nil, scan: true) } label: { Label(L("Трата по чеку"), systemImage: "doc.text.viewfinder") }
+                Button { ui.page = .expense(nil, scan: false) } label: { Label(L("Трата"), systemImage: "creditcard.fill") }
+                Button { ui.tab = .feed } label: { Label(L("Видео"), systemImage: "play.rectangle.fill") }
+                Button { ui.page = .add } label: { Label(L("Место"), systemImage: "mappin.and.ellipse") }
             } label: {
                 Image(systemName: "plus").font(.title2.weight(.semibold)).foregroundStyle(.white)
                     .frame(width: 60, height: 60).background(ui.tab == .feed ? Color.white.opacity(0.2) : DS.ink, in: .circle)
             }
-            .buttonStyle(Press()).accessibilityLabel("Добавить")
+            .buttonStyle(Press()).accessibilityLabel(L("Добавить"))
         }
         .environment(\.colorScheme, ui.tab == .feed ? .dark : .light)
         .dynamicTypeSize(...DynamicTypeSize.xLarge)
@@ -356,7 +356,7 @@ struct ToastView: View {
         HStack(spacing: 12) {
             Text(toast.text).font(.subheadline).foregroundStyle(.white).frame(maxWidth: .infinity, alignment: .leading)
             if toast.undo {
-                Button("Отменить") { store.undo() }.font(.subheadline.bold()).foregroundStyle(Color(hex: 0x8CC4FF)).frame(minHeight: 44)
+                Button(L("Отменить")) { store.undo() }.font(.subheadline.bold()).foregroundStyle(Color(hex: 0x8CC4FF)).frame(minHeight: 44)
             }
         }
         .padding(.horizontal, 18).padding(.vertical, 6).frame(minHeight: 56)

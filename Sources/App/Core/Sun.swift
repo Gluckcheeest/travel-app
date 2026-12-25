@@ -40,7 +40,7 @@ struct Sun: Equatable {
     }
 
     static func side(_ azimuth: Int) -> String {
-        ["север", "северо-восток", "восток", "юго-восток", "юг", "юго-запад", "запад", "северо-запад"][Int((Double(azimuth) / 45).rounded()) % 8]
+        [L("север"), L("северо-восток"), L("восток"), L("юго-восток"), L("юг"), L("юго-запад"), L("запад"), L("северо-запад")][Int((Double(azimuth) / 45).rounded()) % 8]
     }
 
     func isDark(_ m: Int) -> Bool { m < rise - 25 || m > set + 35 }

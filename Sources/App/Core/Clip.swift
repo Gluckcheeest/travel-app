@@ -3,7 +3,7 @@ import Foundation
 /// Видео в личной ленте: ссылка на ролик или свой файл.
 struct Clip: Codable, Identifiable, Hashable {
     enum Source: String, Codable { case youtube, tiktok, instagram, own
-        var title: String { switch self { case .youtube: "YouTube"; case .tiktok: "TikTok"; case .instagram: "Instagram"; case .own: "Моё видео" } }
+        var title: String { switch self { case .youtube: "YouTube"; case .tiktok: "TikTok"; case .instagram: "Instagram"; case .own: L("Моё видео") } }
     }
     var id = UUID()
     var source: Source

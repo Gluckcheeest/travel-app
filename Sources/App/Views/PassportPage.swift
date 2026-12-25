@@ -17,11 +17,11 @@ struct PassportPage: View {
         let sheets = max(1, (been.count + 5) / 6), count = 3 + sheets
         VStack(spacing: 18) {
             HStack {
-                Text("Паспорт").title().foregroundStyle(glow ? .white : DS.ink)
+                Text(L("Паспорт")).title().foregroundStyle(glow ? .white : DS.ink)
                 Spacer()
-                Button { editing = true } label: { Image(systemName: "pencil").font(.body.bold()).frame(width: 46, height: 46).background(glow ? Color.white.opacity(0.16) : DS.fill, in: .circle) }.accessibilityLabel("Имя и фото")
+                Button { editing = true } label: { Image(systemName: "pencil").font(.body.bold()).frame(width: 46, height: 46).background(glow ? Color.white.opacity(0.16) : DS.fill, in: .circle) }.accessibilityLabel(L("Имя и фото"))
                 if let card {
-                    ShareLink(item: Image(uiImage: card), preview: SharePreview("Мой паспорт путешественника", image: Image(uiImage: card))) { Image(systemName: "square.and.arrow.up").font(.body.bold()).frame(width: 46, height: 46).background(glow ? Color.white.opacity(0.16) : DS.fill, in: .circle) }.accessibilityLabel("Поделиться паспортом")
+                    ShareLink(item: Image(uiImage: card), preview: SharePreview(L("Мой паспорт путешественника"), image: Image(uiImage: card))) { Image(systemName: "square.and.arrow.up").font(.body.bold()).frame(width: 46, height: 46).background(glow ? Color.white.opacity(0.16) : DS.fill, in: .circle) }.accessibilityLabel(L("Поделиться паспортом"))
                 }
             }
             .foregroundStyle(glow ? .white : DS.ink).padding(.horizontal, 18).padding(.top, 28)
@@ -43,7 +43,7 @@ struct PassportPage: View {
             }
             .scrollTargetBehavior(.paging).scrollPosition(id: $page).scrollIndicators(.hidden)
             HStack(spacing: 6) { ForEach(0..<count, id: \.self) { i in Capsule().fill(glow ? .white : DS.ink).opacity(page == i ? 1 : 0.2).frame(width: page == i ? 20 : 6, height: 6) } }.animation(DS.quick, value: page).accessibilityHidden(true)
-            Button { withAnimation(.easeInOut(duration: 0.35)) { glow.toggle() } } label: { Label("Подсветка", systemImage: glow ? "flashlight.on.fill" : "flashlight.off.fill").font(.callout.weight(.semibold)).padding(.horizontal, 20).frame(minHeight: 48).foregroundStyle(glow ? .white : DS.ink).background(glow ? Color(hex: 0x5C2BD6) : DS.fill, in: .capsule) }
+            Button { withAnimation(.easeInOut(duration: 0.35)) { glow.toggle() } } label: { Label(L("Подсветка"), systemImage: glow ? "flashlight.on.fill" : "flashlight.off.fill").font(.callout.weight(.semibold)).padding(.horizontal, 20).frame(minHeight: 48).foregroundStyle(glow ? .white : DS.ink).background(glow ? Color(hex: 0x5C2BD6) : DS.fill, in: .capsule) }
                 .buttonStyle(Press()).accessibilityAddTraits(glow ? .isSelected : [])
             Spacer(minLength: 0)
         }
@@ -109,9 +109,9 @@ private struct PassportCover: View {
             LinearGradient(colors: glow ? [Color(hex: 0x1C0E4B), Color(hex: 0x0E0730)] : [Color(hex: 0x14614A), Color(hex: 0x0B3B2E)], startPoint: .topLeading, endPoint: .bottomTrailing)
             Rosette(lobes: 5, rings: 14).stroke(glow ? Color(hex: 0x54F0C0) : .white, lineWidth: 0.8).opacity(glow ? 0.8 : 0.1).padding(-30)
             VStack(spacing: 22) {
-                Text("ПАСПОРТ").font(.system(size: 30, weight: .heavy, design: .serif)).tracking(6)
+                Text(L("ПАСПОРТ")).font(.system(size: 30, weight: .heavy, design: .serif)).tracking(6)
                 Image(systemName: "globe.europe.africa.fill").font(.system(size: 96, weight: .light))
-                VStack(spacing: 4) { Text("путешественника").font(.system(size: 19, weight: .semibold, design: .serif)); Text("Traveller’s passport").font(.system(size: 14, design: .serif)).opacity(0.75) }
+                VStack(spacing: 4) { Text(L("путешественника")).font(.system(size: 19, weight: .semibold, design: .serif)); Text("Traveller’s passport").font(.system(size: 14, design: .serif)).opacity(0.75) }
             }
             .foregroundStyle(glow ? Color(hex: 0xC9FFE9) : Color(hex: 0xF0CE7A))
             VStack { Spacer(); Image(systemName: "chevron.left.2").font(.footnote.bold()).foregroundStyle(.white.opacity(0.5)).padding(16) }.accessibilityHidden(true)
@@ -131,19 +131,19 @@ struct PassportData: View {
         ZStack {
             Paper(glow: glow)
             VStack(alignment: .leading, spacing: 14) {
-                HStack { Text("ПАСПОРТ").font(.system(size: 13, weight: .heavy, design: .serif)).tracking(3); Spacer(); Image(systemName: "globe.europe.africa.fill") }
+                HStack { Text(L("ПАСПОРТ")).font(.system(size: 13, weight: .heavy, design: .serif)).tracking(3); Spacer(); Image(systemName: "globe.europe.africa.fill") }
                 HStack(alignment: .top, spacing: 16) {
                     Group { if let photo { Image(uiImage: photo).resizable().scaledToFill() } else { Image(systemName: "person.fill").font(.system(size: 50)).foregroundStyle(ink.opacity(0.4)).frame(maxWidth: .infinity, maxHeight: .infinity).background(ink.opacity(0.08)) } }
                         .frame(width: 112, height: 142).clipShape(.rect(cornerRadius: 12)).overlay { RoundedRectangle(cornerRadius: 12).stroke(ink.opacity(0.25)) }
                     VStack(alignment: .leading, spacing: 11) {
-                        field("Имя", world.name.isEmpty ? "Путешественник" : world.name)
-                        field("Гражданство", "Мир")
-                        field("Дом", world.home?.name ?? "Не указан")
-                        field("Стран", "\(countries)")
+                        field(L("Имя"), world.name.isEmpty ? L("Путешественник") : world.name)
+                        field(L("Гражданство"), L("Мир"))
+                        field(L("Дом"), world.home?.name ?? L("Не указан"))
+                        field(L("Стран"), "\(countries)")
                     }
                 }
                 Spacer(minLength: 0)
-                Text(world.name.isEmpty ? "Путешественник" : world.name).font(.custom("SnellRoundhand", size: 30)).lineLimit(1).minimumScaleFactor(0.5).opacity(0.8)
+                Text(world.name.isEmpty ? L("Путешественник") : world.name).font(.custom("SnellRoundhand", size: 30)).lineLimit(1).minimumScaleFactor(0.5).opacity(0.8)
                 Text(code).font(.system(size: 12, weight: .medium, design: .monospaced)).lineLimit(2).minimumScaleFactor(0.6).opacity(0.75)
             }
             .foregroundStyle(ink).padding(20)
@@ -169,9 +169,9 @@ private struct PassportStamps: View {
         ZStack {
             Paper(glow: glow)
             VStack {
-                Text("Визы").font(.system(size: 13, weight: .semibold, design: .serif)).opacity(0.6).padding(.top, 16)
+                Text(L("Визы")).font(.system(size: 13, weight: .semibold, design: .serif)).opacity(0.6).padding(.top, 16)
                 if codes.isEmpty {
-                    Spacer(); Text("Здесь появятся штампы стран, где ты побывал").font(.callout).multilineTextAlignment(.center).padding(30).opacity(0.7); Spacer()
+                    Spacer(); Text(L("Здесь появятся штампы стран, где ты побывал")).font(.callout).multilineTextAlignment(.center).padding(30).opacity(0.7); Spacer()
                 } else {
                     LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 18) { ForEach(codes, id: \.self) { Stamp(code: $0, date: dates[$0]).saturation(glow ? 0 : 1).brightness(glow ? 0.75 : 0) } }.padding(.horizontal, 10)
                     Spacer(minLength: 0)
@@ -191,11 +191,11 @@ private struct PassportTotals: View {
         ZStack {
             Paper(glow: glow)
             VStack(alignment: .leading, spacing: 16) {
-                Text("Итоги").font(.system(size: 26, weight: .heavy, design: .serif))
-                line(Fmt.plural(stats.countries, "страна", "страны", "стран"), Fmt.plural(stats.continents, "континент", "континента", "континентов"))
-                line(Fmt.plural(stats.trips, "поездка", "поездки", "поездок"), Fmt.plural(stats.days, "день в пути", "дня в пути", "дней в пути"))
-                if let k = stats.km { line(Fmt.km(k), String(format: "%.1f", k / 40075).replacingOccurrences(of: ".", with: ",") + " оборота Земли") }
-                if let f = stats.furthest { line("Дальше всего: \(f.name)", "\(Fmt.km(f.value)) от дома") }
+                Text(L("Итоги")).font(.system(size: 26, weight: .heavy, design: .serif))
+                line(Fmt.plural(stats.countries, L("страна"), L("страны"), L("стран")), Fmt.plural(stats.continents, L("континент"), L("континента"), L("континентов")))
+                line(Fmt.plural(stats.trips, L("поездка"), L("поездки"), L("поездок")), Fmt.plural(stats.days, L("день в пути"), L("дня в пути"), L("дней в пути")))
+                if let k = stats.km { line(Fmt.km(k), String(format: "%.1f", k / 40075).replacingOccurrences(of: ".", with: Lang.decimal) + L(" оборота Земли")) }
+                if let f = stats.furthest { line(L("Дальше всего: \(f.name)"), L("\(Fmt.km(f.value)) от дома")) }
                 Spacer()
             }
             .frame(maxWidth: .infinity, alignment: .leading).foregroundStyle(glow ? Color(hex: 0xEDE7FF) : Color(hex: 0x14342A)).padding(22)
@@ -212,10 +212,10 @@ private struct PassportEdit: View {
     @State private var pick: PhotosPickerItem?
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text("Имя и фото").title()
-            TextField("Имя", text: $name).padding(16).background(DS.fill, in: .rect(cornerRadius: 18))
-            PhotosPicker(selection: $pick, matching: .images) { Label(store.world.photo == nil ? "Выбрать фото" : "Другое фото", systemImage: "person.crop.square") }.buttonStyle(Pill(wide: true))
-            Button("Готово") { store.changeWorld(nil) { $0.name = name.trimmingCharacters(in: .whitespaces) }; dismiss() }.buttonStyle(Pill(look: .dark, wide: true))
+            Text(L("Имя и фото")).title()
+            TextField(L("Имя"), text: $name).padding(16).background(DS.fill, in: .rect(cornerRadius: 18))
+            PhotosPicker(selection: $pick, matching: .images) { Label(store.world.photo == nil ? L("Выбрать фото") : L("Другое фото"), systemImage: "person.crop.square") }.buttonStyle(Pill(wide: true))
+            Button(L("Готово")) { store.changeWorld(nil) { $0.name = name.trimmingCharacters(in: .whitespaces) }; dismiss() }.buttonStyle(Pill(look: .dark, wide: true))
             Spacer()
         }
         .foregroundStyle(DS.ink).padding(.horizontal, 18).padding(.top, 34)
@@ -240,21 +240,21 @@ struct StatsPage: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
                 HStack {
-                    Text("Мои поездки").title(); Spacer()
-                    if let card { ShareLink(item: Image(uiImage: card), preview: SharePreview("Мои поездки", image: Image(uiImage: card))) { Label("Поделиться", systemImage: "square.and.arrow.up").font(.callout.weight(.semibold)).frame(minHeight: 44) } }
+                    Text(L("Мои поездки")).title(); Spacer()
+                    if let card { ShareLink(item: Image(uiImage: card), preview: SharePreview(L("Мои поездки"), image: Image(uiImage: card))) { Label(L("Поделиться"), systemImage: "square.and.arrow.up").font(.callout.weight(.semibold)).frame(minHeight: 44) } }
                 }
                 StatsCard(stats: s, marks: marks).clipShape(.rect(cornerRadius: 30))
                 if w.home == nil {
-                    Button { ui.page = .home } label: { Label("Указать дом, чтобы посчитать километры", systemImage: "house.fill") }.buttonStyle(Pill(wide: true))
+                    Button { ui.page = .home } label: { Label(L("Указать дом, чтобы посчитать километры"), systemImage: "house.fill") }.buttonStyle(Pill(wide: true))
                 }
-                if let l = s.longest { fact("calendar", "Самая долгая поездка", "\(l.name), \(Fmt.plural(Int(l.value), "день", "дня", "дней"))") }
-                if let f = s.furthest { fact("airplane", "Дальше всего от дома", "\(f.name), \(Fmt.km(f.value))") }
-                if let h = w.home { Button { ui.page = .home } label: { fact("house.fill", "Дом", h.name) }.buttonStyle(Press()) }
+                if let l = s.longest { fact("calendar", L("Самая долгая поездка"), "\(l.name), \(Fmt.plural(Int(l.value), L("день"), L("дня"), L("дней")))") }
+                if let f = s.furthest { fact("airplane", L("Дальше всего от дома"), "\(f.name), \(Fmt.km(f.value))") }
+                if let h = w.home { Button { ui.page = .home } label: { fact("house.fill", L("Дом"), h.name) }.buttonStyle(Press()) }
                 ForEach(Heritage.Kind.allCases) { k in
                     let n = Heritage.count(k, w.seen)
-                    if n > 0 { fact(k.icon, k.title, "\(n) из \(Heritage.all(k).count)") }
+                    if n > 0 { fact(k.icon, k.title, L("\(n) из \(Heritage.all(k).count)")) }
                 }
-                Text("Километры считаются по прямой от дома до места и обратно, поэтому это примерная цифра.").font(.footnote).foregroundStyle(DS.mut)
+                Text(L("Километры считаются по прямой от дома до места и обратно, поэтому это примерная цифра.")).font(.footnote).foregroundStyle(DS.mut)
             }
             .foregroundStyle(DS.ink).padding(.horizontal, 18).padding(.top, 30).padding(.bottom, 30)
         }
@@ -276,11 +276,11 @@ struct StatsCard: View {
     var body: some View {
         VStack(spacing: 16) {
             Canvas { c, z in c.withCGContext { Globe.draw($0, center: CGPoint(x: z.width / 2, y: z.height / 2), r: min(z.width, z.height) * 0.43, look: .init(lat: 28, lon: 18), marks: marks) } }.frame(height: 230)
-            HStack(alignment: .firstTextBaseline, spacing: 8) { Text("\(stats.countries)").font(.system(size: 54, weight: .bold, design: .rounded)); Text("из 193 стран").font(.title3.weight(.semibold)).opacity(0.8) }
+            HStack(alignment: .firstTextBaseline, spacing: 8) { Text("\(stats.countries)").font(.system(size: 54, weight: .bold, design: .rounded)); Text(L("из 193 стран")).font(.title3.weight(.semibold)).opacity(0.8) }
             HStack {
-                cell("\(stats.continents)", "континенты"); cell("\(stats.trips)", "поездки"); cell("\(stats.days)", "дни в пути")
+                cell("\(stats.continents)", L("континенты")); cell("\(stats.trips)", L("поездки")); cell("\(stats.days)", L("дни в пути"))
             }
-            if let k = stats.km { Text("\(Fmt.km(k)) в дороге").font(.headline) }
+            if let k = stats.km { Text(L("\(Fmt.km(k)) в дороге")).font(.headline) }
         }
         .foregroundStyle(.white).padding(22).frame(maxWidth: .infinity)
         .background(LinearGradient(colors: [Color(hex: 0x1B2C57), Color(hex: 0x070B1C)], startPoint: .top, endPoint: .bottom))

@@ -59,13 +59,13 @@ final class Vault {
     func unlock() async {
         message = nil
         let c = LAContext()
-        c.localizedCancelTitle = "Отмена"
+        c.localizedCancelTitle = L("Отмена")
         var e: NSError?
         guard c.canEvaluatePolicy(.deviceOwnerAuthentication, error: &e) else {
-            message = "Сначала включи код-пароль в Настройках iPhone. Без него документы не защитить."
+            message = L("Сначала включи код-пароль в Настройках iPhone. Без него документы не защитить.")
             return
         }
-        guard (try? await c.evaluatePolicy(.deviceOwnerAuthentication, localizedReason: "Открыть документы")) == true else { return }
+        guard (try? await c.evaluatePolicy(.deviceOwnerAuthentication, localizedReason: L("Открыть документы"))) == true else { return }
         do {
             let f = VaultFiles(dir: Self.dir, key: try VaultKey.load())
             files = f
@@ -73,7 +73,7 @@ final class Vault {
             docs = try JSONDecoder().decode([Doc].self, from: f.read("index"))
             state = .open
         } catch is VaultKey.Failure {
-            message = "Телефон не отдал ключ к документам. Попробуй ещё раз."
+            message = L("Телефон не отдал ключ к документам. Попробуй ещё раз.")
         } catch { state = .unreadable }
     }
 
@@ -123,10 +123,10 @@ final class Vault {
     #if DEBUG
     func openDemo(_ t: Trip) {
         demo = true
-        docs = [Doc(kind: .passport, title: "Паспорт", number: "ПРИМЕР 0000", date: "2027-03-30"),
-                Doc(kind: .insurance, number: "ПРИМЕР-01", date: "2027-01-18", tripID: t.id),
-                Doc(kind: .flight, title: "Барселона — Бухарест", number: "XX 0000", date: "2027-01-18", note: "Место 14A", tripID: t.id),
-                Doc(kind: .stay, title: "Отель", number: "ПРИМЕР-02", date: "2027-01-14", tripID: t.id)]
+        docs = [Doc(kind: .passport, title: L("Паспорт"), number: L("ПРИМЕР 0000"), date: "2027-03-30"),
+                Doc(kind: .insurance, number: L("ПРИМЕР-01"), date: "2027-01-18", tripID: t.id),
+                Doc(kind: .flight, title: L("Барселона — Бухарест"), number: "XX 0000", date: "2027-01-18", note: L("Место 14A"), tripID: t.id),
+                Doc(kind: .stay, title: L("Отель"), number: L("ПРИМЕР-02"), date: "2027-01-14", tripID: t.id)]
         state = .open
     }
     #endif

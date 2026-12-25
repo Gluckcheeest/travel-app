@@ -19,6 +19,8 @@ struct Glance: Codable, Hashable {
     var money: String?
     var sos: String?
     var firstDay: Date
+    /// Язык приложения, чтобы часы говорили на нём же.
+    var lang: String?
 
     static let group = "group.com.stanislav.travelapp"
     private static var file: URL? { FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: group)?.appending(path: "glance.json") }

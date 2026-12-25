@@ -17,8 +17,8 @@ final class Dictation {
     func start() async {
         problem = nil; text = ""
         let speech = await withCheckedContinuation { c in SFSpeechRecognizer.requestAuthorization { c.resume(returning: $0) } }
-        guard speech == .authorized, await AVAudioApplication.requestRecordPermission() else { problem = "Разреши микрофон и распознавание речи в Настройках iPhone."; return }
-        guard let r = SFSpeechRecognizer(locale: Locale(identifier: "ru-RU")), r.isAvailable else { problem = "Распознавание речи сейчас недоступно. Проверь интернет."; return }
+        guard speech == .authorized, await AVAudioApplication.requestRecordPermission() else { problem = L("Разреши микрофон и распознавание речи в Настройках iPhone."); return }
+        guard let r = SFSpeechRecognizer(locale: Locale(identifier: "ru-RU")), r.isAvailable else { problem = L("Распознавание речи сейчас недоступно. Проверь интернет."); return }
         do {
             let s = AVAudioSession.sharedInstance()
             try s.setCategory(.record, mode: .measurement, options: .duckOthers)
@@ -29,7 +29,7 @@ final class Dictation {
             if r.supportsOnDeviceRecognition { q.requiresOnDeviceRecognition = true }
             request = q
             let format = engine.inputNode.outputFormat(forBus: 0)
-            guard format.sampleRate > 0, format.channelCount > 0 else { problem = "Микрофон недоступен."; return }
+            guard format.sampleRate > 0, format.channelCount > 0 else { problem = L("Микрофон недоступен."); return }
             engine.inputNode.removeTap(onBus: 0)
             engine.inputNode.installTap(onBus: 0, bufferSize: 1024, format: format) { [weak self] b, _ in
                 q.append(b)
@@ -48,7 +48,7 @@ final class Dictation {
                     if err != nil || res?.isFinal == true { self?.stop() }
                 }
             }
-        } catch { problem = "Не удалось включить микрофон."; stop() }
+        } catch { problem = L("Не удалось включить микрофон."); stop() }
     }
 
     func stop() {

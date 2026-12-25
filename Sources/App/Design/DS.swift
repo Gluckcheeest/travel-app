@@ -105,10 +105,10 @@ struct Chip: View {
             HStack(spacing: 7) {
                 if let dot { Circle().fill(dot).frame(width: 10, height: 10) }
                 if let icon { Image(systemName: icon).font(.footnote.weight(.semibold)) }
-                Text(title).font(.subheadline.weight(.semibold))
+                Text(title).font(.subheadline.weight(.semibold)).lineLimit(1).fixedSize()
                 if let sky {
                     SkyIcon(sky: sky).font(.footnote)
-                    Text(Sky.deg(sky.high)).font(.subheadline).monospacedDigit().accessibilityLabel("днём \(Sky.deg(sky.high))")
+                    Text(Sky.deg(sky.high)).font(.subheadline).monospacedDigit().accessibilityLabel(L("днём \(Sky.deg(sky.high))"))
                 }
             }
             .padding(.horizontal, 15).frame(minHeight: 44)

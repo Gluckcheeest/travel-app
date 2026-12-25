@@ -1,0 +1,6 @@
+"NSLocationWhenInUseUsageDescription" = "To show you on the map and find places nearby";
+"NSFaceIDUsageDescription" = "So only you can open your documents";
+"NSCameraUsageDescription" = "To scan receipts and documents";
+"NSMicrophoneUsageDescription" = "To record a voice note for the diary";
+"NSSpeechRecognitionUsageDescription" = "To turn a voice note into text";
+"NSPhotoLibraryUsageDescription" = "To collect past trips from the dates and locations of your pictures";

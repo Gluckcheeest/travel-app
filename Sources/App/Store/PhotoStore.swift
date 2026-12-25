@@ -112,7 +112,7 @@ final class PhotoStore {
         if let h = a as? HTTPURLResponse, h.statusCode != 200 { throw URLError(.badServerResponse) }
         guard let f = save(d) else { return nil }
         let author = meta("Artist")
-        return Rec(file: f, credit: author.isEmpty ? "Автор указан на странице" : String(author.prefix(80)), license: license, page: page, date: Date())
+        return Rec(file: f, credit: author.isEmpty ? L("Автор указан на странице") : String(author.prefix(80)), license: license, page: page, date: Date())
     }
 
     /// Картинка, которую сайт сам отдаёт для превью ссылок.
@@ -123,7 +123,7 @@ final class PhotoStore {
         guard let meta = try? await m.startFetchingMetadata(for: u), let p = meta.imageProvider else { return nil }
         let image: UIImage? = await withCheckedContinuation { c in _ = p.loadObject(ofClass: UIImage.self) { o, _ in c.resume(returning: o as? UIImage) } }
         guard let image, image.size.width * image.scale >= 380, (0.5...2.6).contains(image.size.width / max(1, image.size.height)), let d = image.jpegData(compressionQuality: 0.9), let f = save(d) else { return nil }
-        return Rec(file: f, credit: u.host()?.replacingOccurrences(of: "www.", with: "") ?? "сайт места", license: "", page: u.absoluteString, date: Date())
+        return Rec(file: f, credit: u.host()?.replacingOccurrences(of: "www.", with: "") ?? L("сайт места"), license: "", page: u.absoluteString, date: Date())
     }
 
     private static func save(_ d: Data) -> String? {

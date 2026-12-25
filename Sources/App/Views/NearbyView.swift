@@ -35,23 +35,23 @@ struct NearbyView: View {
     @State private var city = false
     private let me = Whereabouts.shared
 
-    static let groups: [(String, String, [MKPointOfInterestCategory])] = [
-        ("Интересное", "camera.fill", [.museum, .theater, .aquarium, .zoo, .amusementPark, .stadium, .nationalPark, .beach]),
-        ("Поесть", "fork.knife", [.restaurant]), ("Кофе", "cup.and.saucer.fill", [.cafe, .bakery]), ("Вечером", "wineglass.fill", [.nightlife, .brewery, .winery, .theater, .movieTheater]),
-        ("Парки", "tree.fill", [.park, .nationalPark, .beach]), ("Магазины", "bag.fill", [.store, .foodMarket]), ("Аптека", "cross.fill", [.pharmacy]), ("Банкомат", "banknote.fill", [.atm, .bank]), ("Транспорт", "tram.fill", [.publicTransport])]
+    static var groups: [(String, String, [MKPointOfInterestCategory])] { [
+        (L("Интересное"), "camera.fill", [.museum, .theater, .aquarium, .zoo, .amusementPark, .stadium, .nationalPark, .beach]),
+        (L("Поесть"), "fork.knife", [.restaurant]), (L("Кофе"), "cup.and.saucer.fill", [.cafe, .bakery]), (L("Вечером"), "wineglass.fill", [.nightlife, .brewery, .winery, .theater, .movieTheater]),
+        (L("Парки"), "tree.fill", [.park, .nationalPark, .beach]), (L("Магазины"), "bag.fill", [.store, .foodMarket]), (L("Аптека"), "cross.fill", [.pharmacy]), (L("Банкомат"), "banknote.fill", [.atm, .bank]), (L("Транспорт"), "tram.fill", [.publicTransport])] }
 
     private var center: Coord? { city ? trip.center : me.coord }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             HStack(spacing: 8) {
-                Chip(title: "Возле меня", icon: "location.fill", on: !city) { city = false; me.ask() }
+                Chip(title: L("Возле меня"), icon: "location.fill", on: !city) { city = false; me.ask() }
                 Chip(title: trip.title, icon: "building.2.fill", on: city) { city = true }
             }
             if let c = center { content(c) } else if me.denied {
-                Text("Нет доступа к геопозиции. Разреши его в Настройках iPhone или смотри места возле центра города поездки.").foregroundStyle(DS.mut)
-                Button("Открыть Настройки") { if let u = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(u) } }.buttonStyle(Pill(wide: true))
-            } else { ProgressView("Определяю, где ты").frame(maxWidth: .infinity).padding(30) }
+                Text(L("Нет доступа к геопозиции. Разреши его в Настройках iPhone или смотри места возле центра города поездки.")).foregroundStyle(DS.mut)
+                Button(L("Открыть Настройки")) { if let u = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(u) } }.buttonStyle(Pill(wide: true))
+            } else { ProgressView(L("Определяю, где ты")).frame(maxWidth: .infinity).padding(30) }
         }
         .onAppear { me.ask() }
         .task(id: "\(group)|\(center.map { String(format: "%.3f,%.3f", $0.lat, $0.lon) } ?? "")") { await load() }
@@ -61,19 +61,19 @@ struct NearbyView: View {
         let own = (trip.places + store.world.shelf.spots.map(\.place)).filter { $0.kind != .move && Planner.distance($0.coord, c) < 3 }.sorted { Planner.distance($0.coord, c) < Planner.distance($1.coord, c) }
         let known = Heritage.near(c, km: 40).prefix(6)
         if !own.isEmpty {
-            Text("Твои места").font(.headline)
+            Text(L("Твои места")).font(.headline)
             ForEach(Array(own.prefix(4))) { p in row(p, c, own: true) }
         }
         if !known.isEmpty {
-            Text("Известное вокруг").font(.headline)
+            Text(L("Известное вокруг")).font(.headline)
             ScrollView(.horizontal) {
-                HStack(spacing: 10) {
+                HStack(alignment: .top, spacing: 10) {
                     ForEach(Array(known), id: \.1.id) { k, l, d in
                         let p = l.place(k)
                         Button { ui.near = [p]; ui.detent = .mid } label: {
                             VStack(alignment: .leading, spacing: 6) {
                                 PlacePicture(place: p).frame(width: 150, height: 108).clipShape(.rect(cornerRadius: 18)).overlay(alignment: .topLeading) { Tag(text: k.title, icon: k.icon, bg: .white, fg: Color(hex: k.hex)).padding(7) }
-                                Text(l.n).font(.footnote.bold()).foregroundStyle(DS.ink).lineLimit(2).multilineTextAlignment(.leading)
+                                Text(l.title).font(.footnote.bold()).foregroundStyle(DS.ink).lineLimit(2).multilineTextAlignment(.leading)
                                 Text(Fmt.km(d)).font(.caption).foregroundStyle(DS.mut)
                             }
                             .frame(width: 150, alignment: .topLeading).contentShape(.rect)
@@ -90,8 +90,8 @@ struct NearbyView: View {
         }
         .scrollIndicators(.hidden).padding(.horizontal, -18)
         if state == 1 { ProgressView().frame(maxWidth: .infinity).padding(20) }
-        if state == 2, found.isEmpty { Text("В радиусе 3 км ничего такого нет.").foregroundStyle(DS.mut) }
-        if state == 3 { Text("Поиск не ответил. Проверь интернет.").foregroundStyle(DS.mut) }
+        if state == 2, found.isEmpty { Text(L("В радиусе 3 км ничего такого нет.")).foregroundStyle(DS.mut) }
+        if state == 3 { Text(L("Поиск не ответил. Проверь интернет.")).foregroundStyle(DS.mut) }
         ForEach(found) { p in row(p, c, own: false) }
     }
 
@@ -103,7 +103,7 @@ struct NearbyView: View {
                     PlacePicture(place: p, fetch: own).frame(width: 52, height: 52).clipShape(.rect(cornerRadius: 16))
                     VStack(alignment: .leading, spacing: 2) {
                         Text(p.name).font(.callout.weight(.semibold)).foregroundStyle(DS.ink).multilineTextAlignment(.leading)
-                        Text("\(Fmt.km(km)), \(Fmt.span(max(1, Int((km * 1.3 * 13).rounded())))) пешком").font(.footnote).foregroundStyle(DS.mut)
+                        Text(L("\(Fmt.km(km)), \(Fmt.span(max(1, Int((km * 1.3 * 13).rounded())))) пешком")).font(.footnote).foregroundStyle(DS.mut)
                     }
                     Spacer(minLength: 0)
                 }
@@ -111,9 +111,9 @@ struct NearbyView: View {
             }
             .buttonStyle(Press())
             if !own {
-                Button { store.keep([p]) } label: { Image(systemName: saved ? "bookmark.fill" : "bookmark").contentTransition(.symbolEffect(.replace)).foregroundStyle(saved ? DS.blue : DS.ink).frame(width: 40, height: 44) }.disabled(saved).accessibilityLabel("В коллекцию")
+                Button { store.keep([p]) } label: { Image(systemName: saved ? "bookmark.fill" : "bookmark").contentTransition(.symbolEffect(.replace)).foregroundStyle(saved ? DS.blue : DS.ink).frame(width: 40, height: 44) }.disabled(saved).accessibilityLabel(L("В коллекцию"))
             }
-            Button { Directions.open(p, walk: km < 2) } label: { Image(systemName: "location.north.fill").foregroundStyle(DS.blue).frame(width: 44, height: 44).background(DS.fill, in: .circle) }.buttonStyle(Press()).accessibilityLabel("Маршрут")
+            Button { Directions.open(p, walk: km < 2) } label: { Image(systemName: "location.north.fill").foregroundStyle(DS.blue).frame(width: 44, height: 44).background(DS.fill, in: .circle) }.buttonStyle(Press()).accessibilityLabel(L("Маршрут"))
         }
     }
 
@@ -141,22 +141,22 @@ struct GuidesPage: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
-                Text("Готовые маршруты").title()
-                TextField("Город", text: $text).autocorrectionDisabled().padding(.horizontal, 16).frame(minHeight: 50).background(DS.fill, in: .rect(cornerRadius: 18))
+                Text(L("Готовые маршруты")).title()
+                TextField(L("Город"), text: $text).autocorrectionDisabled().padding(.horizontal, 16).frame(minHeight: 50).background(DS.fill, in: .rect(cornerRadius: 18))
                 LazyVGrid(columns: [GridItem(.flexible(), spacing: 10, alignment: .top), GridItem(.flexible(), alignment: .top)], spacing: 16) {
-                    ForEach(CityGuide.all.filter { text.isEmpty || $0.city.localizedCaseInsensitiveContains(text) || $0.country.localizedCaseInsensitiveContains(text) }) { g in
+                    ForEach(CityGuide.all.filter { text.isEmpty || $0.city.localizedCaseInsensitiveContains(text) || $0.en.localizedCaseInsensitiveContains(text) || $0.country.localizedCaseInsensitiveContains(text) }) { g in
                         Button { ui.page = .guide(g.id) } label: {
                             VStack(alignment: .leading, spacing: 6) {
                                 PlacePicture(place: g.place(g.days[0][0])).aspectRatio(1.05, contentMode: .fit).clipShape(.rect(cornerRadius: 22))
-                                    .overlay(alignment: .bottomLeading) { Tag(text: Fmt.plural(g.days.count, "день", "дня", "дней"), bg: .white, fg: DS.ink).padding(8) }
-                                Text(g.city).font(.callout.bold()).foregroundStyle(DS.ink)
-                                Text("\(Atlas.flag(g.code)) \(g.country)").font(.footnote).foregroundStyle(DS.mut)
+                                    .overlay(alignment: .bottomLeading) { Tag(text: Fmt.plural(g.days.count, L("день"), L("дня"), L("дней")), bg: .white, fg: DS.ink).padding(8) }
+                                Text(g.title).font(.callout.bold()).foregroundStyle(DS.ink)
+                                Text("\(Atlas.flag(g.code)) \(g.land)").font(.footnote).foregroundStyle(DS.mut)
                             }
                         }
                         .buttonStyle(Press())
                     }
                 }
-                Text("Первый проход по главным местам города. Его можно менять как любой план.").font(.footnote).foregroundStyle(DS.mut)
+                Text(L("Первый проход по главным местам города. Его можно менять как любой план.")).font(.footnote).foregroundStyle(DS.mut)
             }
             .padding(.horizontal, 18).padding(.top, 30).padding(.bottom, 30)
         }
@@ -177,17 +177,17 @@ struct GuideCityPage: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
                     PlacePicture(place: t.places[0], size: 1200).frame(height: 210).clipShape(.rect(cornerRadius: 26))
-                    Text(g.city).font(.largeTitle.bold()).tracking(-0.8)
-                    Text("\(g.country), \(Fmt.plural(g.days.count, "день", "дня", "дней")), \(Fmt.plural(t.places.count, "место", "места", "мест"))").foregroundStyle(DS.mut)
-                    DatePicker("Первый день", selection: $start, displayedComponents: .date).padding(.horizontal, 16).frame(minHeight: 54).card()
-                    Button("Создать поездку") { store.add(t); ui.segment = .plan; ui.tab = .plan; ui.detent = .mid; ui.page = nil; ui.whole = true }.buttonStyle(Pill(look: .dark, wide: true))
+                    Text(g.title).font(.largeTitle.bold()).tracking(-0.8)
+                    Text("\(g.land), \(Fmt.plural(g.days.count, L("день"), L("дня"), L("дней"))), \(Fmt.plural(t.places.count, L("место"), L("места"), L("мест")))").foregroundStyle(DS.mut)
+                    DatePicker(L("Первый день"), selection: $start, displayedComponents: .date).padding(.horizontal, 16).frame(minHeight: 54).card()
+                    Button(L("Создать поездку")) { store.add(t); ui.segment = .plan; ui.tab = .plan; ui.detent = .mid; ui.page = nil; ui.whole = true }.buttonStyle(Pill(look: .dark, wide: true))
                     HStack(spacing: 8) {
-                        if let x = store.trip, Planner.distance(x.center, g.coord) < 40 { Button { store.savePlaces(t.places); dismiss() } label: { Text("В «\(x.title)»") }.buttonStyle(Pill(wide: true)) }
-                        Button { store.keep(t.places); dismiss() } label: { Label("В коллекцию", systemImage: "bookmark") }.buttonStyle(Pill(wide: true))
+                        if let x = store.trip, Planner.distance(x.center, g.coord) < 40 { Button { store.savePlaces(t.places); dismiss() } label: { Text(L("В «\(x.title)»")) }.buttonStyle(Pill(wide: true)) }
+                        Button { store.keep(t.places); dismiss() } label: { Label(L("В коллекцию"), systemImage: "bookmark") }.buttonStyle(Pill(wide: true))
                     }
                     ForEach(t.days.indices, id: \.self) { d in
                         let items = t.items(d)
-                        HStack { Text("День \(d + 1)").font(.footnote.bold()).foregroundStyle(.white).padding(.horizontal, 10).padding(.vertical, 5).background(DS.day(d), in: .rect(cornerRadius: 9)); Text(Fmt.km(Planner.totalKm(items))).font(.footnote).foregroundStyle(DS.mut) }.padding(.top, 8)
+                        HStack { Text(L("День \(d + 1)")).font(.footnote.bold()).foregroundStyle(.white).padding(.horizontal, 10).padding(.vertical, 5).background(DS.day(d), in: .rect(cornerRadius: 9)); Text(Fmt.km(Planner.totalKm(items))).font(.footnote).foregroundStyle(DS.mut) }.padding(.top, 8)
                         ForEach(items) { e in
                             HStack(spacing: 12) {
                                 Text(Fmt.time(e.stop.start)).font(.footnote.bold()).monospacedDigit().foregroundStyle(DS.mut).frame(width: 44, alignment: .leading)
@@ -196,7 +196,7 @@ struct GuideCityPage: View {
                             }
                         }
                     }
-                    Note(text: "Время примерное. Часы работы и билеты проверь на сайте места перед выходом.")
+                    Note(text: L("Время примерное. Часы работы и билеты проверь на сайте места перед выходом."))
                 }
                 .foregroundStyle(DS.ink).padding(.horizontal, 18).padding(.top, 30).padding(.bottom, 30)
             }

@@ -12,8 +12,8 @@ struct WorldHeader: View {
     var body: some View {
         let m = store.world.all(store.trips, today: DayText.text(store.now, tz: .current))
         let n = m.filter { $0.value == .been && Atlas.un.contains($0.key) }.count
-        Text(n == 0 ? "Мир" : Fmt.plural(n, "страна", "страны", "стран")).title().contentTransition(.numericText())
-        Text(n == 0 ? "Отметь, где уже был" : "\(max(1, Int((Double(n) / 193 * 100).rounded())))% из 193 государств ООН").font(.subheadline).foregroundStyle(DS.mut)
+        Text(n == 0 ? L("Мир") : Fmt.plural(n, L("страна"), L("страны"), L("стран"))).title().contentTransition(.numericText())
+        Text(n == 0 ? L("Отметь, где уже был") : L("\(max(1, Int((Double(n) / 193 * 100).rounded())))% из 193 государств ООН")).font(.subheadline).foregroundStyle(DS.mut)
     }
 }
 
@@ -30,20 +30,20 @@ struct WorldView: View {
             if been > 0 {
                 let goal = [5, 10, 25, 50, 75, 100, 150, 193].first { $0 > been } ?? 193
                 Bar(part: Double(been) / Double(goal), color: Color(hex: 0xF08C1B))
-                if goal > been { Text("До \(goal) осталось \(goal - been)").font(.footnote).foregroundStyle(DS.mut) }
+                if goal > been { Text(L("До \(goal) осталось \(goal - been)")).font(.footnote).foregroundStyle(DS.mut) }
             }
             HStack(spacing: 8) { ForEach(Mark.allCases) { m in Chip(title: "\(m.title) \(all.filter { $0.value == m }.count)", icon: m.icon, on: filter == m) { withAnimation(DS.quick) { filter = m } } } }
             HStack(spacing: 8) {
-                Button { ui.page = .countries } label: { Label("Отметить", systemImage: "plus") }.buttonStyle(Pill(look: .dark, wide: true))
-                Button { ui.page = .tool(.photos) } label: { Label("Из фото", systemImage: "photo.stack") }.buttonStyle(Pill(wide: true))
+                Button { ui.page = .countries } label: { Label(L("Отметить"), systemImage: "plus") }.buttonStyle(Pill(look: .dark, wide: true))
+                Button { ui.page = .tool(.photos) } label: { Label(L("Из фото"), systemImage: "photo.stack") }.buttonStyle(Pill(wide: true))
             }
             LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible())], spacing: 10) {
-                door("Паспорт", been == 0 ? "Штампы стран" : Fmt.plural(been, "штамп", "штампа", "штампов"), "book.closed.fill", 0x14614A) { ui.page = .passport }
-                door("Статистика", "Километры и дни", "chart.bar.fill", 0x1669C0) { ui.page = .stats }
-                door("Наследие", "ЮНЕСКО, парки, горы", "building.columns.fill", 0xA35C00) { ui.page = .heritage(nil) }
-                door("Настройки", "Единицы, карты, иконка", "gearshape.fill", 0x50555E) { ui.page = .settings }
+                door(L("Паспорт"), been == 0 ? L("Штампы стран") : Fmt.plural(been, L("штамп"), L("штампа"), L("штампов")), "book.closed.fill", 0x14614A) { ui.page = .passport }
+                door(L("Статистика"), L("Километры и дни"), "chart.bar.fill", 0x1669C0) { ui.page = .stats }
+                door(L("Наследие"), L("ЮНЕСКО, парки, горы"), "building.columns.fill", 0xA35C00) { ui.page = .heritage(nil) }
+                door(L("Настройки"), L("Единицы, карты, иконка"), "gearshape.fill", 0x50555E) { ui.page = .settings }
             }
-            if list.isEmpty { Text(filter == .been ? "Нажми на страну на глобусе или собери прошлые поездки из фото." : filter == .plan ? "Страны будущих поездок появятся здесь сами." : "Отметь страны, куда хочется.").foregroundStyle(DS.mut) }
+            if list.isEmpty { Text(filter == .been ? L("Нажми на страну на глобусе или собери прошлые поездки из фото.") : filter == .plan ? L("Страны будущих поездок появятся здесь сами.") : L("Отметь страны, куда хочется.")).foregroundStyle(DS.mut) }
             if filter == .been, !list.isEmpty {
                 ScrollView(.horizontal) { HStack(spacing: 14) { ForEach(list, id: \.self) { c in Button { ui.page = .country(c) } label: { Stamp(code: c, date: stampDate(c)) }.buttonStyle(Press()) } }.padding(.horizontal, 24).padding(.vertical, 12) }
                     .scrollIndicators(.hidden).background(Color(hex: 0xF3EFE4)).padding(.horizontal, -18)
@@ -55,7 +55,7 @@ struct WorldView: View {
                         Text(Atlas.name(c)).font(.callout.weight(.semibold)).foregroundStyle(DS.ink)
                         Spacer()
                         let n = store.world.visits.filter { $0.code == c }.count + store.trips.filter { $0.code == c && !$0.isSample }.count + store.world.past.filter { $0.code == c }.count
-                        if n > 0 { Text(Fmt.plural(n, "поездка", "поездки", "поездок")).font(.footnote).foregroundStyle(DS.mut) }
+                        if n > 0 { Text(Fmt.plural(n, L("поездка"), L("поездки"), L("поездок"))).font(.footnote).foregroundStyle(DS.mut) }
                         Image(systemName: "chevron.right").font(.footnote.bold()).foregroundStyle(DS.mut)
                     }
                     .contentShape(.rect)
@@ -100,7 +100,7 @@ struct Stamp: View {
         .foregroundStyle(ink).padding(12).frame(width: 112, height: 88)
         .overlay { let r: CGFloat = [8, 44, 22][seed / 5 % 3]; RoundedRectangle(cornerRadius: r).strokeBorder(ink, lineWidth: 2.5); RoundedRectangle(cornerRadius: max(2, r - 5)).strokeBorder(ink.opacity(0.6), lineWidth: 1).padding(5) }
         .rotationEffect(.degrees(Double(seed % 13) - 6)).opacity(0.88)
-        .accessibilityLabel("Штамп: \(Atlas.name(code))")
+        .accessibilityLabel(L("Штамп: \(Atlas.name(code))"))
     }
 }
 
@@ -124,32 +124,32 @@ struct CountryPage: View {
                 }
                 let visits = store.world.visits.filter { $0.code == code }.sorted { $0.from > $1.from }, r = Regions.of(code)
                 HStack(spacing: 8) {
-                    if !r.isEmpty { Button { ui.page = .regions(code) } label: { Text("Регионы: \(r.filter { store.world.regions(of: code).contains($0.i) }.count) из \(r.count)") }.buttonStyle(Pill(wide: true)) }
+                    if !r.isEmpty { Button { ui.page = .regions(code) } label: { Text(L("Регионы: \(r.filter { store.world.regions(of: code).contains($0.i) }.count) из \(r.count)")) }.buttonStyle(Pill(wide: true)) }
                     let u = Heritage.all(.unesco).filter { $0.c == code }
-                    if !u.isEmpty { Button { ui.page = .heritage(code) } label: { Text("ЮНЕСКО: \(u.filter { store.world.seen.contains($0.q) }.count) из \(u.count)") }.buttonStyle(Pill(wide: true)) }
+                    if !u.isEmpty { Button { ui.page = .heritage(code) } label: { Text(L("ЮНЕСКО: \(u.filter { store.world.seen.contains($0.q) }.count) из \(u.count)")) }.buttonStyle(Pill(wide: true)) }
                 }
-                Button { ui.page = .visit(nil, code) } label: { Label("Добавить визит", systemImage: "plus") }.buttonStyle(Pill(look: .dark, wide: true))
+                Button { ui.page = .visit(nil, code) } label: { Label(L("Добавить визит"), systemImage: "plus") }.buttonStyle(Pill(look: .dark, wide: true))
                 ForEach(visits) { v in
                     Button { ui.page = .visit(v.id, code) } label: {
                         VStack(alignment: .leading, spacing: 3) {
-                            Text(v.title.isEmpty ? "Визит" : v.title).font(.callout.bold())
+                            Text(v.title.isEmpty ? L("Визит") : v.title).font(.callout.bold())
                             Text(v.from == v.to ? DocDate.text(v.from) : "\(DocDate.text(v.from)) – \(DocDate.text(v.to))").font(.footnote).foregroundStyle(DS.mut)
                             if !v.note.isEmpty { Text(v.note).font(.subheadline).lineLimit(3).multilineTextAlignment(.leading) }
-                            if !v.photos.isEmpty { Tag(text: "\(v.photos.count) фото", icon: "photo.fill") }
+                            if !v.photos.isEmpty { Tag(text: L("\(v.photos.count) фото"), icon: "photo.fill") }
                         }
                         .foregroundStyle(DS.ink).padding(14).frame(maxWidth: .infinity, alignment: .leading).card(20).contentShape(.rect)
                     }
                     .buttonStyle(Press())
                 }
-                if trips.isEmpty, past.isEmpty, visits.isEmpty { Text("Поездок сюда пока нет.").foregroundStyle(DS.mut) }
+                if trips.isEmpty, past.isEmpty, visits.isEmpty { Text(L("Поездок сюда пока нет.")).foregroundStyle(DS.mut) }
                 ForEach(trips) { t in
                     Button { store.select(t.id); ui.tab = .plan; dismiss() } label: {
                         VStack(alignment: .leading, spacing: 8) {
-                            HStack { Text(t.title).font(.title3.bold()); if t.isSample { Tag(text: "Пример") }; Spacer(); Text(RuDate.range(t)).font(.subheadline).foregroundStyle(DS.mut) }
+                            HStack { Text(t.title).font(.title3.bold()); if t.isSample { Tag(text: L("Пример")) }; Spacer(); Text(RuDate.range(t)).font(.subheadline).foregroundStyle(DS.mut) }
                             HStack(spacing: 6) {
-                                Tag(text: Fmt.plural(t.places.count, "место", "места", "мест"), icon: "mappin")
+                                Tag(text: Fmt.plural(t.places.count, L("место"), L("места"), L("мест")), icon: "mappin")
                                 if !t.expenses.isEmpty { Tag(text: Money.text(Money.total(t).rounded(), t.currency), icon: "creditcard.fill") }
-                                if !t.entries.isEmpty { Tag(text: Fmt.plural(t.entries.count, "запись", "записи", "записей"), icon: "book.fill") }
+                                if !t.entries.isEmpty { Tag(text: Fmt.plural(t.entries.count, L("запись"), L("записи"), L("записей")), icon: "book.fill") }
                             }
                             if let e = t.entries.first { EntryCard(entry: e, place: e.placeID.flatMap(t.place)) }
                         }
@@ -161,15 +161,15 @@ struct CountryPage: View {
                     HStack {
                         VStack(alignment: .leading, spacing: 2) {
                             Text(p.from == p.to ? DocDate.text(p.from) : "\(DocDate.text(p.from)) – \(DocDate.text(p.to))").font(.callout.weight(.semibold))
-                            Text("Найдено по фото: \(p.photos)").font(.footnote).foregroundStyle(DS.mut)
+                            Text(L("Найдено по фото: \(p.photos)")).font(.footnote).foregroundStyle(DS.mut)
                         }
                         Spacer()
-                        Button { store.changeWorld("Поездка убрана") { $0.past.removeAll { $0.id == p.id } } } label: { Image(systemName: "minus.circle.fill").foregroundStyle(DS.bad).frame(width: 44, height: 44) }.accessibilityLabel("Убрать")
+                        Button { store.changeWorld(L("Поездка убрана")) { $0.past.removeAll { $0.id == p.id } } } label: { Image(systemName: "minus.circle.fill").foregroundStyle(DS.bad).frame(width: 44, height: 44) }.accessibilityLabel(L("Убрать"))
                     }
                     .padding(.leading, 16).padding(.vertical, 8).card()
                 }
                 if Schengen.zone.contains(code) || code == "CY" || code == "IE" {
-                    Button { ui.page = .tool(.entry) } label: { Label("Правила въезда", systemImage: "person.text.rectangle.fill") }.buttonStyle(Pill(wide: true))
+                    Button { ui.page = .tool(.entry) } label: { Label(L("Правила въезда"), systemImage: "person.text.rectangle.fill") }.buttonStyle(Pill(wide: true))
                 }
             }
             .padding(.horizontal, 18).padding(.top, 30).padding(.bottom, 30)
@@ -183,8 +183,8 @@ struct CountriesPage: View {
     private static let all = Atlas.countries.map { ($0.i, $0.name) }.filter { $0.0 != "AQ" }.sorted { $0.1 < $1.1 }
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("Где был и куда хочешь").title().padding(.top, 30)
-            HStack { Image(systemName: "magnifyingglass").foregroundStyle(DS.mut); TextField("Страна", text: $text).autocorrectionDisabled() }.padding(.horizontal, 16).frame(minHeight: 52).background(DS.fill, in: .rect(cornerRadius: 18))
+            Text(L("Где был и куда хочешь")).title().padding(.top, 30)
+            HStack { Image(systemName: "magnifyingglass").foregroundStyle(DS.mut); TextField(L("Страна"), text: $text).autocorrectionDisabled() }.padding(.horizontal, 16).frame(minHeight: 52).background(DS.fill, in: .rect(cornerRadius: 18))
             ScrollView {
                 LazyVStack(spacing: 2) {
                     ForEach(Self.all.filter { text.isEmpty || $0.1.localizedCaseInsensitiveContains(text) }, id: \.0) { c, n in
@@ -222,27 +222,27 @@ struct PhotoTripsPage: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text("Прошлые поездки из фото").title()
+            Text(L("Прошлые поездки из фото")).title()
             switch state {
             case 0:
-                Text("Приложение прочитает даты и геометки снимков на этом телефоне, соберёт из них поездки и отметит страны. Фото никуда не отправляются.").foregroundStyle(DS.mut)
-                Button("Найти поездки") { scan() }.buttonStyle(Pill(look: .dark, wide: true))
-            case 1: ProgressView("Читаю геометки").frame(maxWidth: .infinity).padding(40)
+                Text(L("Приложение прочитает даты и геометки снимков на этом телефоне, соберёт из них поездки и отметит страны. Фото никуда не отправляются.")).foregroundStyle(DS.mut)
+                Button(L("Найти поездки")) { scan() }.buttonStyle(Pill(look: .dark, wide: true))
+            case 1: ProgressView(L("Читаю геометки")).frame(maxWidth: .infinity).padding(40)
             case 2:
-                Text("Нет доступа к фото. Разреши его в Настройках iPhone: Приложения, Поездки, Фото.").foregroundStyle(DS.mut)
-                Button("Открыть Настройки") { if let u = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(u) } }.buttonStyle(Pill(wide: true))
+                Text(L("Нет доступа к фото. Разреши его в Настройках iPhone: Приложения, Поездки, Фото.")).foregroundStyle(DS.mut)
+                Button(L("Открыть Настройки")) { if let u = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(u) } }.buttonStyle(Pill(wide: true))
             default:
                 if let home {
-                    HStack { Text("Дом: \(Atlas.name(home))").font(.subheadline); Spacer()
-                        Menu("Изменить") { ForEach(Set(shotsCountries + [home]).sorted { Atlas.name($0) < Atlas.name($1) }, id: \.self) { c in Button(Atlas.name(c)) { self.home = c; collect() } } }.font(.subheadline.weight(.semibold)) }
+                    HStack { Text(L("Дом: \(Atlas.name(home))")).font(.subheadline); Spacer()
+                        Menu(L("Изменить")) { ForEach(Set(shotsCountries + [home]).sorted { Atlas.name($0) < Atlas.name($1) }, id: \.self) { c in Button(Atlas.name(c)) { self.home = c; collect() } } }.font(.subheadline.weight(.semibold)) }
                 }
-                if found.isEmpty { Text("Снимков с геометками из других стран не нашлось.").foregroundStyle(DS.mut) }
+                if found.isEmpty { Text(L("Снимков с геометками из других стран не нашлось.")).foregroundStyle(DS.mut) }
                 ForEach(found) { p in
                     let on = chosen.contains(p.id)
                     Button { if on { chosen.remove(p.id) } else { chosen.insert(p.id) } } label: {
                         HStack(spacing: 12) {
                             Text(Atlas.flag(p.code)).font(.title2)
-                            VStack(alignment: .leading, spacing: 1) { Text(Atlas.name(p.code)).font(.callout.weight(.semibold)); Text("\(DocDate.text(p.from))\(p.from == p.to ? "" : " – " + DocDate.text(p.to)), \(p.photos) фото").font(.footnote).foregroundStyle(DS.mut) }
+                            VStack(alignment: .leading, spacing: 1) { Text(Atlas.name(p.code)).font(.callout.weight(.semibold)); Text(L("\(DocDate.text(p.from))\(p.from == p.to ? "" : " – " + DocDate.text(p.to)), \(p.photos) фото")).font(.footnote).foregroundStyle(DS.mut) }
                             Spacer()
                             Image(systemName: on ? "checkmark.circle.fill" : "circle").font(.title2).foregroundStyle(on ? Color(hex: 0x16834F) : DS.mut)
                         }
@@ -251,13 +251,13 @@ struct PhotoTripsPage: View {
                     .buttonStyle(Press()).accessibilityAddTraits(on ? .isSelected : [])
                 }
                 if !chosen.isEmpty {
-                    Button("Добавить: \(chosen.count)") {
+                    Button(L("Добавить: \(chosen.count)")) {
                         let new = found.filter { chosen.contains($0.id) }
-                        store.changeWorld("Добавлено: \(Fmt.plural(new.count, "поездка", "поездки", "поездок"))") { w in w.past = w.past.filter { o in !new.contains { $0.code == o.code && $0.from <= o.to && o.from <= $0.to } } + new }
+                        store.changeWorld(L("Добавлено: \(Fmt.plural(new.count, L("поездка"), L("поездки"), L("поездок")))")) { w in w.past = w.past.filter { o in !new.contains { $0.code == o.code && $0.from <= o.to && o.from <= $0.to } } + new }
                         dismiss()
                     }
                     .buttonStyle(Pill(look: .dark, wide: true))
-                    if !store.world.euStatus { Text("Поездки в Шенген можно добавить в счётчик 90/180 на экране «Въезд».").font(.footnote).foregroundStyle(DS.mut) }
+                    if !store.world.euStatus { Text(L("Поездки в Шенген можно добавить в счётчик 90/180 на экране «Въезд».")).font(.footnote).foregroundStyle(DS.mut) }
                 }
             }
         }

@@ -12,7 +12,7 @@ struct PlanView: View {
             ScrollViewReader { r in
                 ScrollView(.horizontal) {
                     HStack(spacing: 8) {
-                        Chip(title: "Обзор", icon: "map.fill", on: ui.whole) { withAnimation(DS.quick) { ui.whole = true } }.id(-1)
+                        Chip(title: L("Обзор"), icon: "map.fill", on: ui.whole) { withAnimation(DS.quick) { ui.whole = true } }.id(-1)
                         ForEach(trip.days.indices, id: \.self) { i in
                             Chip(title: RuDate.short(trip.date(ofDay: i), trip.timeZone), dot: DS.day(i), sky: weather.sky(trip, day: i), on: !ui.whole && ui.day == i) {
                                 withAnimation(DS.quick) { ui.whole = false; ui.day = i }
@@ -36,23 +36,23 @@ struct PlanView: View {
     private var empty: some View {
         VStack(spacing: 12) {
             Image(systemName: "map.fill").font(.system(size: 40)).foregroundStyle(DS.day(ui.day)).padding(.top, 18)
-            Text("День пока пустой").font(.title3.bold())
-            Text("Добавь место, а свободное время с учётом дороги подберётся само.").foregroundStyle(DS.mut).multilineTextAlignment(.center)
-            Button { ui.page = .add } label: { Label("Найти место", systemImage: "magnifyingglass") }.buttonStyle(Pill(look: .dark, wide: true)).padding(.top, 6)
+            Text(L("День пока пустой")).font(.title3.bold())
+            Text(L("Добавь место, а свободное время с учётом дороги подберётся само.")).foregroundStyle(DS.mut).multilineTextAlignment(.center)
+            Button { ui.page = .add } label: { Label(L("Найти место"), systemImage: "magnifyingglass") }.buttonStyle(Pill(look: .dark, wide: true)).padding(.top, 6)
         }
         .frame(maxWidth: .infinity)
     }
 
     @ViewBuilder private func timeline(_ items: [Item]) -> some View {
-        Text("\(Fmt.plural(items.count, "место", "места", "мест")), \(Fmt.km(Planner.totalKm(items))) пути").font(.headline)
-        Button { ui.page = .tool(.planB) } label: { Label("Что-то пошло не так? План Б", systemImage: "umbrella.fill").font(.subheadline.weight(.semibold)).foregroundStyle(DS.blue).frame(minHeight: 36) }.buttonStyle(Press())
+        Text(L("\(Fmt.plural(items.count, L("место"), L("места"), L("мест"))), \(Fmt.km(Planner.totalKm(items))) пути")).font(.headline)
+        Button { ui.page = .tool(.planB) } label: { Label(L("Что-то пошло не так? План Б"), systemImage: "umbrella.fill").font(.subheadline.weight(.semibold)).foregroundStyle(DS.blue).frame(minHeight: 36) }.buttonStyle(Press())
         if Planner.hasConflicts(items) {
             HStack(spacing: 12) {
                 Image(systemName: "exclamationmark.triangle.fill")
-                Text("Время не сходится").font(.callout.weight(.semibold)).frame(maxWidth: .infinity, alignment: .leading)
-                Button("Исправить") {
+                Text(L("Время не сходится")).font(.callout.weight(.semibold)).frame(maxWidth: .infinity, alignment: .leading)
+                Button(L("Исправить")) {
                     let r = Planner.settle(items, from: 0)
-                    withAnimation(DS.move) { store.setStops(r, day: ui.day, message: Planner.hasConflicts(r) ? "Стало лучше, но не всё помещается. Убери место или сними замок" : "Время исправлено") }
+                    withAnimation(DS.move) { store.setStops(r, day: ui.day, message: Planner.hasConflicts(r) ? L("Стало лучше, но не всё помещается. Убери место или сними замок") : L("Время исправлено")) }
                 }
                 .font(.callout.bold()).frame(minHeight: 44)
             }
@@ -60,7 +60,7 @@ struct PlanView: View {
         }
         HStack(spacing: 8) {
             Image(systemName: "sun.max.fill").symbolRenderingMode(.multicolor)
-            Text("Начало дня").font(.subheadline.weight(.semibold))
+            Text(L("Начало дня")).font(.subheadline.weight(.semibold))
             Spacer()
             MinutePicker(minute: Binding(get: { items[0].stop.start }, set: { store.begin(day: ui.day, at: $0) }))
         }
@@ -73,7 +73,7 @@ struct PlanView: View {
                         current: now.map { e.stop.start <= $0 && $0 < e.stop.end } ?? false)
             }
         }
-        Text("Замок держит время: сдвигаются только открытые места.").font(.footnote).foregroundStyle(DS.mut)
+        Text(L("Замок держит время: сдвигаются только открытые места.")).font(.footnote).foregroundStyle(DS.mut)
     }
 }
 
@@ -83,20 +83,20 @@ private struct LegRow: View {
     var pick: (Leg.Mode?) -> Void
     var body: some View {
         Menu {
-            Picker("Как добраться", selection: Binding(get: { by }, set: pick)) {
-                Label("Само подберёт", systemImage: "wand.and.stars").tag(Leg.Mode?.none)
-                Label("Пешком", systemImage: "figure.walk").tag(Leg.Mode?.some(.walk))
-                Label("Транспорт", systemImage: "tram.fill").tag(Leg.Mode?.some(.transit))
-                Label("Машина", systemImage: "car.fill").tag(Leg.Mode?.some(.ride))
+            Picker(L("Как добраться"), selection: Binding(get: { by }, set: pick)) {
+                Label(L("Само подберёт"), systemImage: "wand.and.stars").tag(Leg.Mode?.none)
+                Label(L("Пешком"), systemImage: "figure.walk").tag(Leg.Mode?.some(.walk))
+                Label(L("Транспорт"), systemImage: "tram.fill").tag(Leg.Mode?.some(.transit))
+                Label(L("Машина"), systemImage: "car.fill").tag(Leg.Mode?.some(.ride))
             }
         } label: { row }
-        .buttonStyle(.plain).accessibilityHint("Выбрать, как добираться")
+        .buttonStyle(.plain).accessibilityHint(L("Выбрать, как добираться"))
     }
     private var row: some View {
         HStack(spacing: 8) {
             Line().stroke(Color(hex: 0xC4C9D0), style: StrokeStyle(lineWidth: 2, lineCap: .round, dash: [1, 5])).frame(width: 2, height: 34)
             Image(systemName: leg.mode == .walk ? "figure.walk" : leg.mode == .transit ? "tram.fill" : "car.fill")
-            Text(leg.minutes == 0 ? "рядом" : leg.exact ? "\(leg.text), \(Fmt.km(leg.km))" : leg.text)
+            Text(leg.minutes == 0 ? L("рядом") : leg.exact ? "\(leg.text), \(Fmt.km(leg.km))" : leg.text)
             if leg.minutes > 0 { Image(systemName: "chevron.up.chevron.down").font(.caption2) }
         }
         .font(.footnote).foregroundStyle(DS.mut).padding(.leading, 96).contentShape(.rect)
@@ -142,14 +142,14 @@ struct StopRow: View {
                 }
                 .buttonStyle(Press())
                 .sensoryFeedback(.selection, trigger: item.stop.locked)
-                .accessibilityLabel(item.stop.locked ? "Открепить время" : "Закрепить время")
+                .accessibilityLabel(item.stop.locked ? L("Открепить время") : L("Закрепить время"))
             }
             .padding(9).card(22)
             .overlay { if current { RoundedRectangle(cornerRadius: 22).stroke(DS.day(day), lineWidth: 2) } }
             .contextMenu {
-                Button { ui.focus = item.place.id; ui.detent = .low; ui.show(item.place.coord) } label: { Label("На карте", systemImage: "map") }
-                Button { Directions.open(item.place, walk: false) } label: { Label("Маршрут", systemImage: "location.north") }
-                Button(role: .destructive) { withAnimation(DS.move) { store.removeStop(item.id, day: day) } } label: { Label("Убрать из плана", systemImage: "minus.circle") }
+                Button { ui.focus = item.place.id; ui.detent = .low; ui.show(item.place.coord) } label: { Label(L("На карте"), systemImage: "map") }
+                Button { Directions.open(item.place, walk: false) } label: { Label(L("Маршрут"), systemImage: "location.north") }
+                Button(role: .destructive) { withAnimation(DS.move) { store.removeStop(item.id, day: day) } } label: { Label(L("Убрать из плана"), systemImage: "minus.circle") }
             }
         }
         .opacity(past ? 0.55 : 1)

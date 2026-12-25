@@ -21,11 +21,12 @@ struct TravelApp: App {
     var body: some Scene {
         WindowGroup {
             RootView()
+                .id(Prefs.shared.lang)
                 .environment(store)
                 .environment(ui)
                 .environment(vault)
                 .environment(weather)
-                .environment(\.locale, Locale(identifier: "ru_RU"))
+                .environment(\.locale, Lang.locale)
                 .tint(DS.blue)
                 .onAppear {
                     #if DEBUG
@@ -46,13 +47,13 @@ enum Shots {
         store.fixedNow = DayText.date("2027-01-15", tz: tz, minute: minute)
         store.tick()
         store.add(Sample.trip(start: s == "before" ? "2027-01-27" : "2027-01-14"))
-        if s == "empty" { store.add(Trip(title: "Рим", country: "Италия", center: Coord(lat: 41.9, lon: 12.49), timeZoneID: "Europe/Rome", start: "2027-02-05", days: Array(repeating: TripDay(), count: 3))) }
+        if s == "empty" { store.add(Trip(title: L("Рим"), country: L("Италия"), center: Coord(lat: 41.9, lon: 12.49), timeZoneID: "Europe/Rome", start: "2027-02-05", days: Array(repeating: TripDay(), count: 3))) }
         ui.day = s == "empty" ? 0 : 1
         let t = store.trip!
         if s != "before", s != "empty" { weather.openDemo(t) }
         switch s {
         case "late":
-            if case .moved(let r) = Planner.late(t.items(1), now: minute, by: 20) { store.setStops(r, day: 1, message: "План сдвинут на 20 мин") }
+            if case .moved(let r) = Planner.late(t.items(1), now: minute, by: 20) { store.setStops(r, day: 1, message: L("План сдвинут на 20 мин")) }
         case "plan", "empty": ui.tab = .plan
         case "nowfull": ui.detent = .full
         case "planfull": ui.tab = .plan; ui.detent = .full
@@ -96,8 +97,8 @@ enum Shots {
             ui.tab = .world
             store.changeWorld(nil) { w in
                 for c in ["ES", "HU", "CY", "MD", "RO", "UA"] { w.marks[c] = .been }
-                w.name = "Stanislav D"; w.home = Home(name: "Бухарест", code: "RO", coord: Coord(lat: 44.4268, lon: 26.1025))
-                w.visits = [Visit(code: "HU", title: "Выходные в Будапеште", from: "2025-10-10", to: "2025-10-13", note: "Купальни и мост ночью"), Visit(code: "CY", from: "2024-06-01", to: "2024-06-14")]
+                w.name = "Stanislav D"; w.home = Home(name: L("Бухарест"), code: "RO", coord: Coord(lat: 44.4268, lon: 26.1025))
+                w.visits = [Visit(code: "HU", title: L("Выходные в Будапеште"), from: "2025-10-10", to: "2025-10-13", note: L("Купальни и мост ночью")), Visit(code: "CY", from: "2024-06-01", to: "2024-06-14")]
                 w.regions = Set(Regions.of("RO").prefix(9).map(\.i)); w.seen = Set(Heritage.all(.unesco).filter { $0.c == "ES" }.prefix(5).map(\.q))
             }
             ui.page = switch s { case "stats": .stats; case "heritage": .heritage("ES"); case "regions": .regions("RO"); case "visit": .visit(store.world.visits[0].id, "HU"); default: .passport }
@@ -110,11 +111,11 @@ enum Shots {
     }
     private static func hotel(_ store: Store, _ t: Trip) {
         let p = t.places.first { $0.kind == .stay }!
-        store.saveHotel(Hotel(placeID: p.id, from: t.start, to: t.dateText(ofDay: 4), note: "Код двери 2580"), place: p)
+        store.saveHotel(Hotel(placeID: p.id, from: t.start, to: t.dateText(ofDay: 4), note: L("Код двери 2580")), place: p)
     }
     private static func shelf(_ store: Store, _ t: Trip) {
         store.keep(CityGuide.all.flatMap { g in g.days[0].map(g.place) })
-        let a = store.newList("Хочу в Азию", folder: "Мечты"), b = store.newList("Рим на выходные"), c = store.newList("Виды сверху")
+        let a = store.newList(L("Хочу в Азию"), folder: L("Мечты")), b = store.newList(L("Рим на выходные")), c = store.newList(L("Виды сверху"))
         store.changeWorld(nil) { w in
             for i in w.shelf.spots.indices {
                 let s = w.shelf.spots[i]

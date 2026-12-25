@@ -12,25 +12,25 @@ struct AddPlaceView: View {
     private enum Search { case idle, loading, done, failed }
 
     private let ideas: [(String, String, PlaceKind)] = [
-        ("Кофе", "cup.and.saucer.fill", .cafe), ("Ресторан", "fork.knife", .food), ("Музей", "building.columns.fill", .museum), ("Парк", "tree.fill", .nature),
-        ("Смотровая площадка", "binoculars.fill", .view), ("Супермаркет", "cart.fill", .shop), ("Аптека", "cross.fill", .other), ("Отель", "bed.double.fill", .stay)]
+        (L("Кофе"), "cup.and.saucer.fill", .cafe), (L("Ресторан"), "fork.knife", .food), (L("Музей"), "building.columns.fill", .museum), (L("Парк"), "tree.fill", .nature),
+        (L("Смотровая площадка"), "binoculars.fill", .view), (L("Супермаркет"), "cart.fill", .shop), (L("Аптека"), "cross.fill", .other), (L("Отель"), "bed.double.fill", .stay)]
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text(store.trip.map { "Найти: \($0.title)" } ?? "Найти").title().padding(.top, 28)
+            Text(store.trip.map { L("Найти: \($0.title)") } ?? L("Найти")).title().padding(.top, 28)
             HStack(spacing: 10) {
                 Image(systemName: "magnifyingglass").foregroundStyle(DS.mut)
-                TextField("Название или адрес", text: $text).focused($typing).submitLabel(.search).autocorrectionDisabled()
+                TextField(L("Название или адрес"), text: $text).focused($typing).submitLabel(.search).autocorrectionDisabled()
                 if !text.isEmpty {
-                    Button { text = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(DS.mut).frame(width: 44, height: 44) }.accessibilityLabel("Очистить")
+                    Button { text = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(DS.mut).frame(width: 44, height: 44) }.accessibilityLabel(L("Очистить"))
                 }
             }
             .padding(.leading, 16).padding(.trailing, 4).frame(minHeight: 52).background(DS.fill, in: .rect(cornerRadius: 18))
             if let t = store.trip {
                 HStack {
-                    Text("Добавлять в").foregroundStyle(DS.mut)
-                    Picker("День", selection: Binding(get: { min(ui.day, t.days.count - 1) }, set: { ui.day = $0 })) {
-                        ForEach(t.days.indices, id: \.self) { i in Text("День \(i + 1), \(RuDate.short(t.date(ofDay: i), t.timeZone))").tag(i) }
+                    Text(L("Добавлять в")).foregroundStyle(DS.mut)
+                    Picker(L("День"), selection: Binding(get: { min(ui.day, t.days.count - 1) }, set: { ui.day = $0 })) {
+                        ForEach(t.days.indices, id: \.self) { i in Text(L("День \(i + 1), \(RuDate.short(t.date(ofDay: i), t.timeZone))")).tag(i) }
                     }
                     .labelsHidden()
                 }
@@ -40,8 +40,8 @@ struct AddPlaceView: View {
                 switch state {
                 case .idle: suggestions
                 case .loading where found.isEmpty: ProgressView().frame(maxWidth: .infinity).padding(40)
-                case .failed: message("Поиск не ответил", "Проверь интернет и попробуй ещё раз.")
-                case .done where found.isEmpty: message("Ничего не нашлось", "Попробуй название на местном языке или адрес.")
+                case .failed: message(L("Поиск не ответил"), L("Проверь интернет и попробуй ещё раз."))
+                case .done where found.isEmpty: message(L("Ничего не нашлось"), L("Попробуй название на местном языке или адрес."))
                 default: results
                 }
             }
@@ -82,13 +82,13 @@ struct AddPlaceView: View {
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     if saved {
-                        Image(systemName: "checkmark.circle.fill").font(.title2).foregroundStyle(Color(hex: 0x16834F)).frame(width: 44, height: 44).accessibilityLabel("Уже в поездке")
+                        Image(systemName: "checkmark.circle.fill").font(.title2).foregroundStyle(Color(hex: 0x16834F)).frame(width: 44, height: 44).accessibilityLabel(L("Уже в поездке"))
                     } else {
-                        Button { store.plan(p, day: nil) } label: { Image(systemName: "bookmark").frame(width: 44, height: 44) }.foregroundStyle(DS.ink).accessibilityLabel("Сохранить без дня")
+                        Button { store.plan(p, day: nil) } label: { Image(systemName: "bookmark").frame(width: 44, height: 44) }.foregroundStyle(DS.ink).accessibilityLabel(L("Сохранить без дня"))
                         Button { store.plan(p, day: ui.day) } label: {
                             Image(systemName: "plus").font(.body.bold()).foregroundStyle(.white).frame(width: 44, height: 44).background(DS.ink, in: .circle)
                         }
-                        .accessibilityLabel("Добавить в день \(ui.day + 1)")
+                        .accessibilityLabel(L("Добавить в день \(ui.day + 1)"))
                     }
                 }
                 .buttonStyle(Press()).padding(.vertical, 8)
@@ -127,13 +127,13 @@ enum PlaceSearch {
     /// Слова с плиток ищем по типу места: обычный поиск на «Кофе» отвечает посёлком Кофе в США.
     private static func category(_ q: String) -> [MKPointOfInterestCategory]? {
         switch q.lowercased() {
-        case "кофе", "кафе": [.cafe, .bakery]
-        case "ресторан", "рестораны", "еда": [.restaurant]
-        case "музей", "музеи": [.museum]
-        case "парк", "парки": [.park, .nationalPark]
-        case "супермаркет", "продукты": [.foodMarket]
-        case "аптека", "аптеки": [.pharmacy]
-        case "отель", "отели": [.hotel]
+        case "кофе", "кафе", "coffee", "cafe": [.cafe, .bakery]
+        case "ресторан", "рестораны", "еда", "restaurant", "food": [.restaurant]
+        case "музей", "музеи", "museum": [.museum]
+        case "парк", "парки", "park": [.park, .nationalPark]
+        case "супермаркет", "продукты", "supermarket": [.foodMarket]
+        case "аптека", "аптеки", "pharmacy": [.pharmacy]
+        case "отель", "отели", "hotel": [.hotel]
         default: nil
         }
     }
@@ -156,7 +156,7 @@ enum PlaceSearch {
         .filter { Planner.distance($0.coord, c) < 150 }
     }
 
-    static func convert(_ items: [MKMapItem], _ q: String = "Место") -> [Place] {
+    static func convert(_ items: [MKMapItem], _ q: String = L("Место")) -> [Place] {
         items.map { m in
             let l = m.placemark.coordinate
             let a = [m.placemark.thoroughfare, m.placemark.subThoroughfare, m.placemark.locality].compactMap { $0 }.joined(separator: ", ")

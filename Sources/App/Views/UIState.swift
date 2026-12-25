@@ -5,7 +5,7 @@ import SwiftUI
 enum Tab: String, CaseIterable, Identifiable {
     case now, plan, places, feed, world
     var id: String { rawValue }
-    var title: String { switch self { case .now: "Сейчас"; case .plan: "Поездка"; case .places: "Места"; case .feed: "Лента"; case .world: "Мир" } }
+    var title: String { switch self { case .now: L("Сейчас"); case .plan: L("Поездка"); case .places: L("Места"); case .feed: L("Лента"); case .world: L("Мир") } }
     var icon: String { switch self { case .now: "safari.fill"; case .plan: "point.topleft.down.to.point.bottomright.curvepath.fill"; case .places: "mappin.and.ellipse"; case .feed: "play.rectangle.fill"; case .world: "globe.europe.africa.fill" } }
 }
 
@@ -24,7 +24,7 @@ enum Page: Identifiable, Equatable {
 enum Shown: String, CaseIterable, Identifiable {
     case trip, shelf, near
     var id: String { rawValue }
-    var title: String { switch self { case .trip: "В поездке"; case .shelf: "Коллекция"; case .near: "Рядом" } }
+    var title: String { switch self { case .trip: L("В поездке"); case .shelf: L("Коллекция"); case .near: L("Рядом") } }
 }
 
 enum Tool: String, CaseIterable, Identifiable {
@@ -32,18 +32,18 @@ enum Tool: String, CaseIterable, Identifiable {
     var id: String { rawValue }
     var title: String {
         switch self {
-        case .guide: "Гид"
+        case .guide: L("Гид")
         case .sos: "SOS"
-        case .entry: "Въезд"
-        case .pack: "Чемодан"
-        case .menu: "Меню"
-        case .planB: "План Б"
-        case .polls: "Голосование"
-        case .blog: "Блогер"
-        case .pet: "Питомец"
-        case .importer: "Импорт"
-        case .share: "Поделиться"
-        case .photos: "Из фото"
+        case .entry: L("Въезд")
+        case .pack: L("Чемодан")
+        case .menu: L("Меню")
+        case .planB: L("План Б")
+        case .polls: L("Голосование")
+        case .blog: L("Блогер")
+        case .pet: L("Питомец")
+        case .importer: L("Импорт")
+        case .share: L("Поделиться")
+        case .photos: L("Из фото")
         }
     }
     var icon: String {

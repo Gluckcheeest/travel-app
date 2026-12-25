@@ -2,15 +2,15 @@ import Foundation
 
 /// Номера только из источников, которые можно открыть. Остальные страны честно «не проверены».
 enum Emergency {
-    static let checked = "25 декабря 2026"
+    static var checked: String { DocDate.text("2026-12-25") }
     struct Info { var main: String; var more: [(String, String)] = []; var source: String; var url: String }
     private static let nl: Set<String> = ["AL", "BA", "IS", "XK", "LI", "MD", "ME", "MK", "NO", "RS", "CH", "TR"]
 
     static func info(_ code: String?) -> Info? {
         guard let code else { return nil }
-        if Schengen.eu.contains(code) { return Info(main: "112", source: "Еврокомиссия", url: "https://digital-strategy.ec.europa.eu/en/policies/112") }
-        if nl.contains(code) { return Info(main: "112", source: "Правительство Нидерландов", url: "https://www.government.nl/faq/emergency-number-112/can-i-also-call-112-from-abroad") }
-        if code == "UA" { return Info(main: "112", more: [("Пожарные", "101"), ("Полиция", "102"), ("Скорая", "103")], source: "GOV.UK", url: "https://www.gov.uk/foreign-travel-advice/ukraine/getting-help") }
+        if Schengen.eu.contains(code) { return Info(main: "112", source: L("Еврокомиссия"), url: "https://digital-strategy.ec.europa.eu/en/policies/112") }
+        if nl.contains(code) { return Info(main: "112", source: L("Правительство Нидерландов"), url: "https://www.government.nl/faq/emergency-number-112/can-i-also-call-112-from-abroad") }
+        if code == "UA" { return Info(main: "112", more: [(L("Пожарные"), "101"), (L("Полиция"), "102"), (L("Скорая"), "103")], source: "GOV.UK", url: "https://www.gov.uk/foreign-travel-advice/ukraine/getting-help") }
         return nil
     }
 
@@ -32,6 +32,8 @@ enum Phrase: CaseIterable, Identifiable {
         case .bill: "Счёт, пожалуйста"
         }
     }
+    /// Подпись под фразой на языке приложения.
+    var own: String { Lang.en ? text("en") : ru }
     static let language: [String: String] = ["ES": "es", "MX": "es", "AR": "es", "CO": "es", "CL": "es", "PE": "es", "RO": "ro", "MD": "ro", "HU": "hu", "GR": "el", "CY": "el", "UA": "uk", "IT": "it", "SM": "it", "VA": "it", "FR": "fr", "MC": "fr", "BE": "fr", "LU": "fr", "DE": "de", "AT": "de", "CH": "de", "LI": "de", "PT": "pt", "BR": "pt", "PL": "pl", "TR": "tr", "CZ": "cs", "BG": "bg"]
     static let voice: [String: String] = ["es": "es-ES", "ro": "ro-RO", "hu": "hu-HU", "el": "el-GR", "uk": "uk-UA", "it": "it-IT", "fr": "fr-FR", "de": "de-DE", "pt": "pt-PT", "pl": "pl-PL", "tr": "tr-TR", "cs": "cs-CZ", "bg": "bg-BG", "en": "en-GB"]
     private static let table: [String: [String]] = [

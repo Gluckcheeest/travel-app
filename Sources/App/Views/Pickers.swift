@@ -83,7 +83,7 @@ struct MediaPicture: View {
     var body: some View {
         DS.fill.overlay { if let image { Image(uiImage: image).resizable().scaledToFill().transition(.opacity) } }.clipped()
             .task(id: name) { let i = await Media.image(name, size: size); withAnimation(.easeOut(duration: 0.2)) { image = i } }
-            .accessibilityLabel("Фото")
+            .accessibilityLabel(L("Фото"))
     }
 }
 
@@ -95,7 +95,7 @@ struct FormRow<V: View>: View {
 }
 
 struct ScreenshotPicker: View {
-    var title = "Скриншоты"
+    var title = L("Скриншоты")
     var done: ([UIImage]) -> Void
     @State private var items: [PhotosPickerItem] = []
     var body: some View {

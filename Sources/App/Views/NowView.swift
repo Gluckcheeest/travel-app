@@ -27,14 +27,14 @@ struct NowView: View {
         ToolsGrid()
         let rest = items.filter { $0.stop.start > minute }.dropFirst()
         if !rest.isEmpty {
-            Text("Потом").font(.headline).padding(.top, 6)
+            Text(L("Потом")).font(.headline).padding(.top, 6)
             ForEach(rest) { e in
                 Button { ui.page = .place(e.place.id, day: d, stop: e.id) } label: {
                     HStack(spacing: 12) {
                         PlacePicture(place: e.place).frame(width: 46, height: 46).clipShape(.rect(cornerRadius: 15))
                         Text(e.place.name).font(.callout.weight(.semibold)).foregroundStyle(DS.ink).multilineTextAlignment(.leading)
                         Spacer()
-                        if e.stop.locked { Image(systemName: "lock.fill").font(.caption).foregroundStyle(DS.blue).accessibilityLabel("закреплено") }
+                        if e.stop.locked { Image(systemName: "lock.fill").font(.caption).foregroundStyle(DS.blue).accessibilityLabel(L("закреплено")) }
                         Text(Fmt.time(e.stop.start)).font(.callout.weight(.semibold)).monospacedDigit().foregroundStyle(DS.mut)
                     }
                     .contentShape(.rect)
@@ -52,13 +52,13 @@ struct NowView: View {
         Group {
             let first = trip.days.indices.first { !trip.days[$0].stops.isEmpty }
             VStack(alignment: .leading, spacing: 6) {
-                Text(first == nil ? "План пока пустой" : "Начнём с").font(.subheadline)
-                Text(first.flatMap { trip.items($0).first?.place.name } ?? "Добавь первое место").font(.title.bold()).tracking(-0.7)
+                Text(first == nil ? L("План пока пустой") : L("Начнём с")).font(.subheadline)
+                Text(first.flatMap { trip.items($0).first?.place.name } ?? L("Добавь первое место")).font(.title.bold()).tracking(-0.7)
                 if let f = first, let e = trip.items(f).first {
                     Text("\(RuDate.long(trip.date(ofDay: f), trip.timeZone)), \(Fmt.time(e.stop.start))")
                 }
-                Button(first == nil ? "Найти место" : "Открыть план") {
-                    if let first { ui.day = first; withAnimation(DS.quick) { ui.segment = .plan; ui.tab = .plan } } else { ui.page = .add }
+                Button(first == nil ? L("Найти место") : L("Открыть план")) {
+                    if let first { ui.day = first; ui.whole = false; withAnimation(DS.quick) { ui.segment = .plan; ui.tab = .plan } } else { ui.page = .add }
                 }
                 .buttonStyle(Pill(look: .white, wide: true)).padding(.top, 10)
             }
@@ -68,7 +68,7 @@ struct NowView: View {
             if let sun = Sun(trip.center, day: trip.date(ofDay: 0), tz: trip.timeZone) {
                 ToolsGrid()
                 HStack(spacing: 10) {
-                    fact("sunrise.fill", Fmt.time(sun.rise), "восход")
+                    fact("sunrise.fill", Fmt.time(sun.rise), L("восход"))
                     fact("sunset.fill", Fmt.time(sun.set), "закат")
                 }
             }
@@ -88,9 +88,9 @@ struct NowView: View {
     private var after: some View {
         let done = trip.days.indices.flatMap { trip.items($0) }
         return VStack(alignment: .leading, spacing: 12) {
-            Text("В плане было \(Fmt.plural(Set(done.map(\.place.id)).count, "место", "места", "мест")) и \(Fmt.km(trip.days.indices.reduce(0) { $0 + Planner.totalKm(trip.items($1)) })) пути.")
+            Text(L("В плане было \(Fmt.plural(Set(done.map(\.place.id)).count, L("место"), L("места"), L("мест"))) и \(Fmt.km(trip.days.indices.reduce(0) { $0 + Planner.totalKm(trip.items($1)) })) пути."))
             ToolsGrid()
-            Button("Новая поездка") { ui.page = .newTrip }.buttonStyle(Pill(look: .dark, wide: true))
+            Button(L("Новая поездка")) { ui.page = .newTrip }.buttonStyle(Pill(look: .dark, wide: true))
         }
     }
 
@@ -99,13 +99,13 @@ struct NowView: View {
             guard on else { store.setReminders(false); return }
             Task { @MainActor in
                 if await Reminders.ask() { store.setReminders(true) } else {
-                    store.toast = Toast(text: "Уведомления выключены. Включи их в Настройках iPhone", undo: false)
+                    store.toast = Toast(text: L("Уведомления выключены. Включи их в Настройках iPhone"), undo: false)
                 }
             }
         })) {
             VStack(alignment: .leading, spacing: 2) {
-                Text("Напоминать, когда выходить").font(.callout.weight(.semibold))
-                Text("За 10 минут, дорога считается примерно").font(.footnote).foregroundStyle(DS.mut)
+                Text(L("Напоминать, когда выходить")).font(.callout.weight(.semibold))
+                Text(L("За 10 минут, дорога считается примерно")).font(.footnote).foregroundStyle(DS.mut)
             }
         }
         .tint(Color(hex: 0x16A35F)).padding(16).card()
@@ -118,7 +118,7 @@ struct LiveToggle: View {
     @State private var on = Outside.liveOn
     var body: some View {
         Toggle(isOn: $on) {
-            VStack(alignment: .leading, spacing: 2) { Text("План на экране блокировки").font(.callout.weight(.semibold)); Text("Следующее место и сколько до выхода").font(.footnote).foregroundStyle(DS.mut) }
+            VStack(alignment: .leading, spacing: 2) { Text(L("План на экране блокировки")).font(.callout.weight(.semibold)); Text(L("Следующее место и сколько до выхода")).font(.footnote).foregroundStyle(DS.mut) }
         }
         .tint(Color(hex: 0x16A35F)).padding(16).card()
         .onChange(of: on) { Outside.liveOn = on; Outside.shared.push(trip, now: store.now) }
@@ -159,20 +159,20 @@ struct SunRibbon: View {
             }
             .frame(height: 44)
             HStack {
-                Text("\(Fmt.time(sun.rise)) восход")
+                Text(L("\(Fmt.time(sun.rise)) восход"))
                 Spacer()
                 if ui.preview != nil {
-                    Button("Вернуть \(Fmt.time(real))") { withAnimation(DS.move) { ui.preview = nil } }
+                    Button(L("Вернуть \(Fmt.time(real))")) { withAnimation(DS.move) { ui.preview = nil } }
                         .font(.footnote.bold()).foregroundStyle(DS.blue).frame(minHeight: 32)
                 }
                 Spacer()
-                Text("закат \(Fmt.time(sun.set))")
+                Text(L("закат \(Fmt.time(sun.set))"))
             }
             .font(.footnote).foregroundStyle(DS.mut).monospacedDigit()
         }
         .sensoryFeedback(.selection, trigger: (ui.preview ?? 0) / 30)
         .accessibilityElement(children: .combine)
-        .accessibilityLabel("Время дня")
+        .accessibilityLabel(L("Время дня"))
         .accessibilityValue(Fmt.time(shown))
         .accessibilityAdjustableAction { d in ui.preview = min(1435, max(low, shown + (d == .increment ? 15 : -15))) }
     }
@@ -198,7 +198,7 @@ struct NowCard: View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(alignment: .top, spacing: 12) {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text("\(ui.preview == nil ? "Сейчас" : "Будет") \(Fmt.time(minute))").font(.subheadline).monospacedDigit()
+                    Text("\(ui.preview == nil ? L("Сейчас") : L("Будет")) \(Fmt.time(minute))").font(.subheadline).monospacedDigit()
                     Text(headline(m)).font(.title.bold()).tracking(-0.7).lineSpacing(-3).fixedSize(horizontal: false, vertical: true)
                         .contentTransition(.numericText())
                     Text(detail(m)).font(.callout)
@@ -210,23 +210,23 @@ struct NowCard: View {
                 }
             }
             if let l = m.leg, l.minutes > 0 {
-                Label(l.exact ? l.text : "\(l.text), примерно", systemImage: l.mode == .walk ? "figure.walk" : l.mode == .transit ? "tram.fill" : "car.fill")
+                Label(l.exact ? l.text : L("\(l.text), примерно"), systemImage: l.mode == .walk ? "figure.walk" : l.mode == .transit ? "tram.fill" : "car.fill")
                     .font(.subheadline).padding(.top, 8)
             }
             if let n = m.next {
                 HStack(spacing: 8) {
-                    Button { Directions.open(n.place, walk: m.leg?.mode == .walk) } label: { Label("Маршрут", systemImage: "location.north.fill") }
+                    Button { Directions.open(n.place, walk: m.leg?.mode == .walk) } label: { Label(L("Маршрут"), systemImage: "location.north.fill") }
                         .buttonStyle(Pill(look: .white, wide: true))
                     Menu {
-                        ForEach([15, 30, 45, 60], id: \.self) { x in Button("На \(Fmt.span(x))") { late(x) } }
-                    } label: { Label("Опаздываю", systemImage: "clock.arrow.circlepath") }
+                        ForEach([15, 30, 45, 60], id: \.self) { x in Button(L("На \(Fmt.span(x))")) { late(x) } }
+                    } label: { Label(L("Опаздываю"), systemImage: "clock.arrow.circlepath") }
                         .menuStyle(.button).buttonStyle(Pill(look: .clear, wide: true))
                 }
                 .padding(.top, 12)
             } else {
-                Button(items.isEmpty ? "Добавить место" : "Посмотреть завтра") {
+                Button(items.isEmpty ? L("Добавить место") : L("Посмотреть завтра")) {
                     if items.isEmpty { ui.page = .add } else {
-                        ui.day = min(day + 1, (store.trip?.days.count ?? 1) - 1)
+                        ui.whole = false; ui.day = min(day + 1, (store.trip?.days.count ?? 1) - 1)
                         withAnimation(DS.quick) { ui.segment = .plan; ui.tab = .plan }
                     }
                 }
@@ -240,17 +240,17 @@ struct NowCard: View {
 
     private func headline(_ m: Moment) -> String {
         guard m.next != nil, let left = m.leaveIn else {
-            if let c = m.current { return "Ты здесь до \(Fmt.time(c.stop.end))" }
-            return items.isEmpty ? "День свободен" : "На сегодня всё"
+            if let c = m.current { return L("Ты здесь до \(Fmt.time(c.stop.end))") }
+            return items.isEmpty ? L("День свободен") : L("На сегодня всё")
         }
-        if left > 75 { return m.current.map { "Ты здесь до \(Fmt.time($0.stop.end))" } ?? "Свободно \(Fmt.span(left))" }
-        return left > 0 ? "Выходи через \(Fmt.span(left))" : "Пора выходить"
+        if left > 75 { return m.current.map { L("Ты здесь до \(Fmt.time($0.stop.end))") } ?? L("Свободно \(Fmt.span(left))") }
+        return left > 0 ? L("Выходи через \(Fmt.span(left))") : L("Пора выходить")
     }
 
     private func detail(_ m: Moment) -> String {
-        guard let n = m.next else { return m.current?.place.name ?? (items.isEmpty ? "Найди место, а время подберём" : "Хороший был день") }
+        guard let n = m.next else { return m.current?.place.name ?? (items.isEmpty ? L("Найди место, а время подберём") : L("Хороший был день")) }
         var s = "\(n.place.name), \(Fmt.time(n.stop.start))"
-        if n.place.kind == .view, let sun, n.stop.start < sun.set, n.stop.end >= sun.set - 20 { s += ". Закат в\u{00A0}\(Fmt.time(sun.set))" }
+        if n.place.kind == .view, let sun, n.stop.start < sun.set, n.stop.end >= sun.set - 20 { s += L(". Закат в\u{00A0}\(Fmt.time(sun.set))") }
         return s
     }
 
@@ -263,9 +263,9 @@ struct NowCard: View {
     private func late(_ by: Int) {
         switch Planner.late(items, now: minute, by: by) {
         case .moved(let r):
-            withAnimation(DS.move) { store.setStops(r, day: day, message: Planner.hasConflicts(r) ? "Сдвинуто, но не всё успеть. Проверь план" : "Сдвинуто на \(Fmt.span(by))") }
-        case .lockedNext(let n): store.toast = Toast(text: "«\(n)» закреплено, время не меняю", undo: false)
-        case .nothing: store.toast = Toast(text: "Сегодня больше ничего не запланировано", undo: false)
+            withAnimation(DS.move) { store.setStops(r, day: day, message: Planner.hasConflicts(r) ? L("Сдвинуто, но не всё успеть. Проверь план") : L("Сдвинуто на \(Fmt.span(by))")) }
+        case .lockedNext(let n): store.toast = Toast(text: L("«\(n)» закреплено, время не меняю"), undo: false)
+        case .nothing: store.toast = Toast(text: L("Сегодня больше ничего не запланировано"), undo: false)
         }
     }
 }
@@ -274,9 +274,9 @@ enum Directions {
     static func open(_ p: Place, walk: Bool) {
         if let a = Prefs.shared.maps { return go(p, walk, a) }
         // Меню поверх любого листа, поэтому через UIKit.
-        let a = UIAlertController(title: "Маршрут", message: "Постоянный выбор есть в настройках", preferredStyle: .actionSheet)
+        let a = UIAlertController(title: L("Маршрут"), message: L("Постоянный выбор есть в настройках"), preferredStyle: .actionSheet)
         for x in MapsApp.allCases { a.addAction(UIAlertAction(title: x.title, style: .default) { _ in go(p, walk, x) }) }
-        a.addAction(UIAlertAction(title: "Отмена", style: .cancel))
+        a.addAction(UIAlertAction(title: L("Отмена"), style: .cancel))
         var top = UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.keyWindow }.first?.rootViewController
         while let next = top?.presentedViewController { top = next }
         top?.present(a, animated: true)

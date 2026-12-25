@@ -23,8 +23,8 @@ enum Reminders {
         }
         for (at, e, leg) in list.sorted(by: { $0.0 < $1.0 }).prefix(60) {
             let n = UNMutableNotificationContent()
-            n.title = "Выходи через 10 минут"
-            n.body = "\(e.place.name), \(Fmt.time(e.stop.start))" + (leg.map { ". \($0.text), примерно" } ?? "")
+            n.title = L("Выходи через 10 минут")
+            n.body = "\(e.place.name), \(Fmt.time(e.stop.start))" + (leg.map { L(". \($0.text), примерно") } ?? "")
             n.sound = .default
             var parts = DayText.calendar(trip.timeZone).dateComponents([.year, .month, .day, .hour, .minute], from: at)
             parts.timeZone = trip.timeZone

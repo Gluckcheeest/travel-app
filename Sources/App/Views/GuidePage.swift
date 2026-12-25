@@ -8,7 +8,7 @@ struct GuidePage: View {
     @State private var chat: [Line] = []
     @State private var text = ""
     private struct Line: Identifiable { let id = UUID(); var me: Bool; var text: String; var answer: Answer? }
-    private let ideas = ["Что дальше?", "Где встретить закат?", "Что поесть рядом?", "Сколько могу потратить?", "Какая погода?", "Что завтра?"]
+    private let ideas = [L("Что дальше?"), L("Где встретить закат?"), L("Что поесть рядом?"), L("Сколько могу потратить?"), L("Какая погода?"), L("Что завтра?")]
 
     var body: some View {
         VStack(spacing: 0) {
@@ -17,8 +17,8 @@ struct GuidePage: View {
                     VStack(alignment: .leading, spacing: 10) {
                         VStack(spacing: 10) {
                             Circle().fill(RadialGradient(colors: [DS.sun, Color(hex: 0xF0803A), Color(hex: 0xC02860)], center: .init(x: 0.35, y: 0.3), startRadius: 2, endRadius: 62)).frame(width: 72, height: 72).shadow(color: Color(hex: 0xF0803A).opacity(0.45), radius: 18, y: 8)
-                            Text("Куда идём дальше?").title()
-                            Text("Отвечаю по твоему плану, погоде и бюджету. Без интернет-догадок.").font(.footnote).foregroundStyle(DS.mut).multilineTextAlignment(.center)
+                            Text(L("Куда идём дальше?")).title()
+                            Text(L("Отвечаю по твоему плану, погоде и бюджету. Без интернет-догадок.")).font(.footnote).foregroundStyle(DS.mut).multilineTextAlignment(.center)
                         }
                         .frame(maxWidth: .infinity).padding(.top, 34).padding(.bottom, 10)
                         ForEach(chat) { m in
@@ -36,8 +36,8 @@ struct GuidePage: View {
             }
             ScrollView(.horizontal) { HStack(spacing: 8) { ForEach(ideas, id: \.self) { i in Chip(title: i, on: false) { ask(i) } } }.padding(.horizontal, 18) }.scrollIndicators(.hidden)
             HStack(spacing: 8) {
-                TextField("Спроси про поездку", text: $text).submitLabel(.send).onSubmit { ask(text) }.padding(.horizontal, 18).frame(minHeight: 50).background(DS.fill, in: .capsule)
-                Button { ask(text) } label: { Image(systemName: "arrow.up").font(.body.bold()).foregroundStyle(.white).frame(width: 50, height: 50).background(DS.ink, in: .circle) }.buttonStyle(Press()).accessibilityLabel("Отправить")
+                TextField(L("Спроси про поездку"), text: $text).submitLabel(.send).onSubmit { ask(text) }.padding(.horizontal, 18).frame(minHeight: 50).background(DS.fill, in: .capsule)
+                Button { ask(text) } label: { Image(systemName: "arrow.up").font(.body.bold()).foregroundStyle(.white).frame(width: 50, height: 50).background(DS.ink, in: .circle) }.buttonStyle(Press()).accessibilityLabel(L("Отправить"))
             }
             .padding(.horizontal, 18).padding(.vertical, 10)
         }
@@ -48,7 +48,7 @@ struct GuidePage: View {
         guard !s.isEmpty else { return }
         text = ""
         let day: Int = if case .during(let d) = trip.phase(at: store.now) { d } else { 0 }
-        let a = GuideBrain.answer(s, trip: trip, now: store.now, sky: weather.sky(trip, day: day)) ?? Answer(text: "Этого я пока не умею. Спроси про план, погоду, закат, еду, деньги, въезд или вещи. Или поищу это на карте.", button: "Искать «\(s.prefix(24))»", action: .add(s))
+        let a = GuideBrain.answer(s, trip: trip, now: store.now, sky: weather.sky(trip, day: day)) ?? Answer(text: L("Этого я пока не умею. Спроси про план, погоду, закат, еду, деньги, въезд или вещи. Или поищу это на карте."), button: L("Искать «\(s.prefix(24))»"), action: .add(s))
         withAnimation(DS.move) { chat.append(Line(me: true, text: s)); chat.append(Line(me: false, text: a.text, answer: a)) }
     }
     private func act(_ a: Answer.Action) {
@@ -62,7 +62,7 @@ struct GuidePage: View {
         case .budget: if trip.budget == nil { ui.page = .budget } else { ui.page = nil; ui.segment = .money; ui.tab = .plan }
         case .add(let q): ui.searchText = q; ui.page = .add
         case .directions(let id): if let p = trip.place(id) { Directions.open(p, walk: false) }
-        case .day(let d): ui.page = nil; ui.day = d; ui.segment = .plan; ui.tab = .plan
+        case .day(let d): ui.page = nil; ui.whole = false; ui.day = d; ui.segment = .plan; ui.tab = .plan
         }
     }
 }

@@ -56,7 +56,7 @@ final class Store {
         do {
             try JSONEncoder().encode(Saved(trips: trips, current: currentID, world: world, clips: clips)).write(to: Self.file, options: .atomic)
         } catch {
-            toast = Toast(text: "Не удалось сохранить. Проверь свободное место на телефоне", undo: false)
+            toast = Toast(text: L("Не удалось сохранить. Проверь свободное место на телефоне"), undo: false)
         }
         Reminders.schedule(trip, now: now)
         Outside.shared.push(trip, now: now)
@@ -88,7 +88,7 @@ final class Store {
             trips.append(x)
             currentID = x.id
         }
-        toast = Toast(text: merge ? "План обновлён" : "«\(t.title)» добавлена", undo: true)
+        toast = Toast(text: merge ? L("План обновлён") : L("«\(t.title)» добавлена"), undo: true)
         save()
     }
 
@@ -116,7 +116,7 @@ final class Store {
         let name = trips.first { $0.id == id }?.title ?? ""
         trips.removeAll { $0.id == id }
         if currentID == id { currentID = trips.first?.id }
-        toast = Toast(text: "«\(name)» удалена", undo: true)
+        toast = Toast(text: L("«\(name)» удалена"), undo: true)
         save()
     }
 
@@ -132,11 +132,11 @@ final class Store {
     }
 
     func removeStop(_ id: UUID, day: Int) {
-        change("Убрано из плана. Место осталось в «Местах»") { $0.days[day].stops.removeAll { $0.id == id } }
+        change(L("Убрано из плана. Место осталось в «Местах»")) { $0.days[day].stops.removeAll { $0.id == id } }
     }
 
     func removePlace(_ id: UUID) {
-        change("Место удалено") { t in
+        change(L("Место удалено")) { t in
             t.places.removeAll { $0.id == id }
             t.hotels.removeAll { $0.placeID == id }
             for d in t.days.indices { t.days[d].stops.removeAll { $0.placeID == id } }
@@ -148,7 +148,7 @@ final class Store {
     func plan(_ place: Place, day: Int?) -> Bool {
         guard let t = trip else { return false }
         guard let day, t.days.indices.contains(day) else {
-            change("«\(place.name)» в «Местах»") { t in if t.place(place.id) == nil { t.places.append(place) } }
+            change(L("«\(place.name)» в «Местах»")) { t in if t.place(place.id) == nil { t.places.append(place) } }
             return true
         }
         var after = t.days[day].begins ?? 540
@@ -156,11 +156,11 @@ final class Store {
         let start = Planner.slot(t.items(day), for: place, duration: place.kind.usualStay, after: after)
             ?? Planner.slot(t.items(day), for: place, duration: 30, after: after)
         guard let start else {
-            change("В этот день нет свободного окна. «\(place.name)» в «Местах»") { t in if t.place(place.id) == nil { t.places.append(place) } }
+            change(L("В этот день нет свободного окна. «\(place.name)» в «Местах»")) { t in if t.place(place.id) == nil { t.places.append(place) } }
             return false
         }
         let full = Planner.slot(t.items(day), for: place, duration: place.kind.usualStay, after: after) != nil
-        change("«\(place.name)»: день \(day + 1), \(Fmt.time(start))") { t in
+        change(L("«\(place.name)»: день \(day + 1), \(Fmt.time(start))")) { t in
             if t.place(place.id) == nil { t.places.append(place) }
             t.days[day].stops.append(Stop(placeID: place.id, start: start, duration: full ? place.kind.usualStay : 30))
             t.days[day].stops.sort { $0.start < $1.start }
@@ -169,7 +169,7 @@ final class Store {
     }
 
     func update(place: Place, stop: Stop?, from: Int?, to: Int?) {
-        change("Сохранено") { t in
+        change(L("Сохранено")) { t in
             if let i = t.places.firstIndex(where: { $0.id == place.id }) { t.places[i] = place }
             guard let stop, let from, let to, t.days.indices.contains(from), t.days.indices.contains(to) else { return }
             t.days[from].stops.removeAll { $0.id == stop.id }
@@ -188,7 +188,7 @@ final class Store {
     func resize(start: String, count: Int) {
         guard let t = trip, t.start != start || t.days.count != count else { return }
         let lost = t.days.dropFirst(count).reduce(0) { $0 + $1.stops.count }
-        change(lost > 0 ? "Даты изменены. Без дня осталось: \(lost)" : "Даты изменены") { t in
+        change(lost > 0 ? L("Даты изменены. Без дня осталось: \(lost)") : L("Даты изменены")) { t in
             t.start = start
             if t.days.count > count { t.days.removeLast(t.days.count - count) }
             while t.days.count < count { t.days.append(TripDay()) }
@@ -199,7 +199,7 @@ final class Store {
     func begin(day: Int, at minute: Int) {
         guard let t = trip, t.days.indices.contains(day) else { return }
         let moved = Planner.begin(t.items(day), at: minute)
-        change(moved == nil && !t.days[day].stops.isEmpty ? "Первое место закреплено, его время не меняю" : nil) { t in
+        change(moved == nil && !t.days[day].stops.isEmpty ? L("Первое место закреплено, его время не меняю") : nil) { t in
             t.days[day].begins = minute
             if let moved { t.days[day].stops = moved.map(\.stop) }
         }
@@ -211,12 +211,12 @@ final class Store {
     // MARK: отели
 
     func saveHotel(_ h: Hotel, place: Place) {
-        change("Сохранено: \(Fmt.plural(h.nights, "ночь", "ночи", "ночей"))") { t in
+        change(L("Сохранено: \(Fmt.plural(h.nights, L("ночь"), L("ночи"), L("ночей")))")) { t in
             if t.place(place.id) == nil { t.places.append(place) }
             if let i = t.hotels.firstIndex(where: { $0.id == h.id }) { t.hotels[i] = h } else { t.hotels.append(h) }
         }
     }
-    func deleteHotel(_ id: UUID) { change("Проживание убрано. Место осталось в «Местах»") { $0.hotels.removeAll { $0.id == id } } }
+    func deleteHotel(_ id: UUID) { change(L("Проживание убрано. Место осталось в «Местах»")) { $0.hotels.removeAll { $0.id == id } } }
 
     // MARK: коллекция
 
@@ -224,7 +224,7 @@ final class Store {
     func keep(_ places: [Place], list: UUID? = nil) {
         let fresh = places.filter { !world.shelf.has($0) }.count
         let to = list.flatMap { l in world.shelf.lists.first { $0.id == l }?.title }
-        changeWorld(fresh == 0 && list == nil ? "Уже в коллекции" : "В \(to.map { "«\($0)»" } ?? "коллекции"): \(Fmt.plural(places.count, "место", "места", "мест"))") { $0.shelf.add(places, date: today, list: list) { Atlas.country(at: $0) } }
+        changeWorld(fresh == 0 && list == nil ? L("Уже в коллекции") : L("В \(to.map { "«\($0)»" } ?? L("коллекции")): \(Fmt.plural(places.count, L("место"), L("места"), L("мест")))")) { $0.shelf.add(places, date: today, list: list) { Atlas.country(at: $0) } }
     }
     @discardableResult
     func newList(_ title: String, folder: String? = nil) -> UUID {
@@ -235,9 +235,9 @@ final class Store {
 
     // MARK: лента
 
-    func addClip(_ c: Clip) { clips.removeAll { $0.source == c.source && $0.ref == c.ref }; clips.insert(c, at: 0); toast = Toast(text: "Видео в ленте", undo: false); save() }
+    func addClip(_ c: Clip) { clips.removeAll { $0.source == c.source && $0.ref == c.ref }; clips.insert(c, at: 0); toast = Toast(text: L("Видео в ленте"), undo: false); save() }
     func changeClip(_ id: UUID, _ body: (inout Clip) -> Void) { if let i = clips.firstIndex(where: { $0.id == id }) { body(&clips[i]); save() } }
-    func removeClip(_ id: UUID) { clips.removeAll { $0.id == id }; toast = Toast(text: "Видео убрано из ленты", undo: false); save() }
+    func removeClip(_ id: UUID) { clips.removeAll { $0.id == id }; toast = Toast(text: L("Видео убрано из ленты"), undo: false); save() }
     /// Сколько ссылок оказались роликами.
     @MainActor
     func addClips(_ links: [URL], trip: Trip) async -> Int {
@@ -254,22 +254,22 @@ final class Store {
     func savePlaces(_ list: [Place]) {
         // Свои номера, чтобы место из коллекции могло лежать в нескольких поездках.
         let list = list.map { p in var x = p; x.id = UUID(); x.list = nil; return x }
-        change("Добавлено: \(Fmt.plural(list.count, "место", "места", "мест"))") { t in t.places += list.filter { n in !t.places.contains { $0.name == n.name && Planner.distance($0.coord, n.coord) < 0.05 } } }
+        change(L("Добавлено: \(Fmt.plural(list.count, L("место"), L("места"), L("мест")))")) { t in t.places += list.filter { n in !t.places.contains { $0.name == n.name && Planner.distance($0.coord, n.coord) < 0.05 } } }
     }
 
     // MARK: бюджет
 
     func saveExpense(_ e: Expense) {
-        change(trip?.expenses.contains { $0.id == e.id } == true ? "Трата изменена" : "Записано: \(Money.text(e.amount, e.currency))") { t in
+        change(trip?.expenses.contains { $0.id == e.id } == true ? L("Трата изменена") : L("Записано: \(Money.text(e.amount, e.currency))")) { t in
             if let i = t.expenses.firstIndex(where: { $0.id == e.id }) { t.expenses[i] = e } else { t.expenses.append(e) }
         }
     }
 
-    func deleteExpense(_ id: UUID) { change("Трата удалена") { $0.expenses.removeAll { $0.id == id } } }
+    func deleteExpense(_ id: UUID) { change(L("Трата удалена")) { $0.expenses.removeAll { $0.id == id } } }
 
     /// factor: сколько новой валюты стоит единица прежней. Старые траты пересчитываются.
     func setBudget(_ budget: Double?, currency: String, factor: Double) {
-        change("Бюджет сохранён") { t in
+        change(L("Бюджет сохранён")) { t in
             t.budget = budget
             guard currency != t.currency, factor > 0 else { return }
             t.currency = currency
@@ -281,19 +281,19 @@ final class Store {
     func setPeople(_ p: [Person]) { change(nil) { $0.people = p } }
 
     func settle(from: UUID, to: UUID, amount: Double) {
-        change("Долг закрыт") { t in t.transfers.append(Transfer(from: from, to: to, amount: amount, date: DayText.text(now, tz: t.timeZone))) }
+        change(L("Долг закрыт")) { t in t.transfers.append(Transfer(from: from, to: to, amount: amount, date: DayText.text(now, tz: t.timeZone))) }
     }
 
     // MARK: дневник
 
     func saveEntry(_ e: Entry) {
-        change("Запись сохранена") { t in
+        change(L("Запись сохранена")) { t in
             if let i = t.entries.firstIndex(where: { $0.id == e.id }) { t.entries[i] = e } else { t.entries.append(e) }
         }
     }
 
     func addEntries(_ list: [Entry], message: String) { change(message) { $0.entries.append(contentsOf: list) } }
-    func deleteEntry(_ id: UUID) { change("Запись удалена") { $0.entries.removeAll { $0.id == id } } }
+    func deleteEntry(_ id: UUID) { change(L("Запись удалена")) { $0.entries.removeAll { $0.id == id } } }
 
     func setReminders(_ on: Bool) { change(nil) { $0.reminders = on } }
 }

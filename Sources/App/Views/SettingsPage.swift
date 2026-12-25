@@ -10,16 +10,19 @@ struct SettingsPage: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
-                Text("Настройки").title()
-                group("Маршруты") {
-                    row("Открывать в") { Picker("Открывать в", selection: $prefs.maps) { Text("Спрашивать").tag(MapsApp?.none); ForEach(MapsApp.allCases) { Text($0.title).tag(MapsApp?.some($0)) } }.labelsHidden() }
+                Text(L("Настройки")).title()
+                group(L("Маршруты")) {
+                    row(L("Открывать в")) { Picker(L("Открывать в"), selection: $prefs.maps) { Text(L("Спрашивать")).tag(MapsApp?.none); ForEach(MapsApp.allCases) { Text($0.title).tag(MapsApp?.some($0)) } }.labelsHidden() }
                 }
-                group("Единицы") {
-                    row("Расстояние") { Picker("Расстояние", selection: $prefs.miles) { Text("Километры").tag(false); Text("Мили").tag(true) }.labelsHidden() }
+                group(L("Единицы")) {
+                    row(L("Расстояние")) { Picker(L("Расстояние"), selection: $prefs.miles) { Text(L("Километры")).tag(false); Text(L("Мили")).tag(true) }.labelsHidden() }
                     Divider()
-                    row("Температура") { Picker("Температура", selection: $prefs.fahrenheit) { Text("Цельсий").tag(false); Text("Фаренгейт").tag(true) }.labelsHidden() }
+                    row(L("Температура")) { Picker(L("Температура"), selection: $prefs.fahrenheit) { Text(L("Цельсий")).tag(false); Text(L("Фаренгейт")).tag(true) }.labelsHidden() }
                 }
-                Text("Иконка").font(.headline)
+                group(L("Язык")) {
+                    row(L("Язык приложения")) { Picker(L("Язык приложения"), selection: $prefs.lang) { Text(verbatim: L("Русский")).tag("ru"); Text(verbatim: "English").tag("en") }.labelsHidden() }
+                }
+                Text(L("Иконка")).font(.headline)
                 ScrollView(.horizontal) {
                     HStack(spacing: 14) {
                         ForEach(Prefs.icons, id: \.0) { k, n in
@@ -35,24 +38,24 @@ struct SettingsPage: View {
                     .padding(.horizontal, 18)
                 }
                 .scrollIndicators(.hidden).padding(.horizontal, -18)
-                group("Обо мне") {
-                    Button { ui.page = .home } label: { row("Дом") { Text(store.world.home?.name ?? "Указать").foregroundStyle(DS.blue) } }.buttonStyle(.plain)
+                group(L("Обо мне")) {
+                    Button { ui.page = .home } label: { row(L("Дом")) { Text(store.world.home?.name ?? L("Указать")).foregroundStyle(DS.blue) } }.buttonStyle(.plain)
                     Divider()
-                    Button { ui.page = .passport } label: { row("Паспорт путешественника") { Image(systemName: "chevron.right").foregroundStyle(DS.mut) } }.buttonStyle(.plain)
+                    Button { ui.page = .passport } label: { row(L("Паспорт путешественника")) { Image(systemName: "chevron.right").foregroundStyle(DS.mut) } }.buttonStyle(.plain)
                 }
-                group("Память") {
-                    row("Фото мест и дороги") { Text(ByteCountFormatter.string(fromByteCount: Int64(cache), countStyle: .file)).foregroundStyle(DS.mut) }
+                group(L("Память")) {
+                    row(L("Фото мест и дороги")) { Text(ByteCountFormatter.string(fromByteCount: Int64(cache), countStyle: .file)).foregroundStyle(DS.mut) }
                     Divider()
-                    Button("Очистить") { PhotoStore.shared.clear(); Roads.shared.clear(); cache = 0 }.frame(maxWidth: .infinity, minHeight: 50)
+                    Button(L("Очистить")) { PhotoStore.shared.clear(); Roads.shared.clear(); cache = 0 }.frame(maxWidth: .infinity, minHeight: 50)
                 }
-                Text("Скачаются снова, когда понадобятся. Твои фото, поездки и документы не тронутся.").font(.footnote).foregroundStyle(DS.mut)
-                Text("Откуда данные").font(.headline)
+                Text(L("Скачаются снова, когда понадобятся. Твои фото, поездки и документы не тронутся.")).font(.footnote).foregroundStyle(DS.mut)
+                Text(L("Откуда данные")).font(.headline)
                 VStack(alignment: .leading, spacing: 10) {
-                    SourceLink(title: "Карты, поиск и дороги: Apple", url: "https://www.apple.com/maps/")
-                    SourceLink(title: "Наследие, парки, горы, аэропорты: Wikidata, CC0", url: "https://www.wikidata.org")
-                    SourceLink(title: "Регионы и контуры стран: Natural Earth", url: "https://www.naturalearthdata.com")
-                    SourceLink(title: "Фото мест: Википедия и Wikimedia Commons", url: "https://commons.wikimedia.org")
-                    SourceLink(title: "Курсы валют: open.er-api.com", url: "https://www.exchangerate-api.com")
+                    SourceLink(title: L("Карты, поиск и дороги: Apple"), url: "https://www.apple.com/maps/")
+                    SourceLink(title: L("Наследие, парки, горы, аэропорты: Wikidata, CC0"), url: "https://www.wikidata.org")
+                    SourceLink(title: L("Регионы и контуры стран: Natural Earth"), url: "https://www.naturalearthdata.com")
+                    SourceLink(title: L("Фото мест: Википедия и Wikimedia Commons"), url: "https://commons.wikimedia.org")
+                    SourceLink(title: L("Курсы валют: open.er-api.com"), url: "https://www.exchangerate-api.com")
                 }
             }
             .foregroundStyle(DS.ink).padding(.horizontal, 18).padding(.top, 30).padding(.bottom, 30)
@@ -74,11 +77,11 @@ struct HomePage: View {
     @State private var cities: [City] = []
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("Где твой дом?").title().padding(.top, 30)
-            Text("От него считаются километры и дни за границей. Хранится только на телефоне.").foregroundStyle(DS.mut)
-            TextField(store.world.home?.name ?? "Город", text: $text).autocorrectionDisabled().padding(.horizontal, 16).frame(minHeight: 52).background(DS.fill, in: .rect(cornerRadius: 18))
+            Text(L("Где твой дом?")).title().padding(.top, 30)
+            Text(L("От него считаются километры и дни за границей. Хранится только на телефоне.")).foregroundStyle(DS.mut)
+            TextField(store.world.home?.name ?? L("Город"), text: $text).autocorrectionDisabled().padding(.horizontal, 16).frame(minHeight: 52).background(DS.fill, in: .rect(cornerRadius: 18))
             ForEach(cities.prefix(6)) { c in
-                Button { store.changeWorld("Дом: \(c.name)") { $0.home = Home(name: c.name, code: c.code ?? Atlas.country(at: c.coord), coord: c.coord) }; dismiss() } label: {
+                Button { store.changeWorld(L("Дом: \(c.name)")) { $0.home = Home(name: c.name, code: c.code ?? Atlas.country(at: c.coord), coord: c.coord) }; dismiss() } label: {
                     HStack { Image(systemName: "house.fill").foregroundStyle(DS.blue).frame(width: 44, height: 44).background(Color(hex: 0xDCEDFF), in: .rect(cornerRadius: 15)); VStack(alignment: .leading) { Text(c.name).font(.headline); Text(c.country).font(.footnote).foregroundStyle(DS.mut) }; Spacer() }.contentShape(.rect)
                 }
                 .buttonStyle(Press())

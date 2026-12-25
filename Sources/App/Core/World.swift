@@ -21,7 +21,7 @@ enum Atlas {
     static let un = Set(file.un)
     static let byCode = Dictionary(uniqueKeysWithValues: file.c.map { ($0.i, $0) })
 
-    static func name(_ code: String) -> String { Locale(identifier: "ru_RU").localizedString(forRegionCode: code) ?? code }
+    static func name(_ code: String) -> String { Lang.locale.localizedString(forRegionCode: code) ?? code }
     static func flag(_ code: String) -> String { String(String.UnicodeScalarView(code.uppercased().unicodeScalars.compactMap { UnicodeScalar(127397 + $0.value) })) }
 
     /// Страна по точке. Контуры упрощены, поэтому у берега берём ближайшую в пределах 60 км.
@@ -55,7 +55,7 @@ enum Atlas {
 enum Mark: String, Codable, CaseIterable, Identifiable {
     case been, plan, dream
     var id: String { rawValue }
-    var title: String { switch self { case .been: "Был"; case .plan: "Еду"; case .dream: "Мечтаю" } }
+    var title: String { switch self { case .been: L("Был"); case .plan: L("Еду"); case .dream: L("Мечтаю") } }
 }
 
 struct Stay: Codable, Identifiable, Hashable { var id = UUID(); var from: String; var to: String }

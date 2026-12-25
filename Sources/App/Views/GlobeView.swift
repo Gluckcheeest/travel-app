@@ -139,7 +139,7 @@ struct GlobeScreen: View {
             ui.globe = .init(lat: 10, lon: trip.center.lon - 90, zoom: 0.9)
             withAnimation(.easeOut(duration: 1.5)) { ui.globe = .init(lat: trip.center.lat * 0.8, lon: trip.center.lon, zoom: 1) }
         }
-        .accessibilityElement().accessibilityLabel("Глобус с отмеченными странами")
+        .accessibilityElement().accessibilityLabel(L("Глобус с отмеченными странами"))
     }
 
     private func turned(_ s: Globe.Look, _ t: CGSize, _ r: CGFloat) -> Globe.Look {

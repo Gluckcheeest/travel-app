@@ -15,7 +15,7 @@ struct PlacesView: View {
             ScrollView(.horizontal) {
                 HStack(spacing: 8) {
                     ForEach(Shown.allCases) { s in Chip(title: s.title, icon: s == .trip ? "suitcase.rolling.fill" : s == .shelf ? "books.vertical.fill" : "location.fill", on: ui.shown == s) { withAnimation(DS.quick) { ui.shown = s } } }
-                    Chip(title: "Готовые маршруты", icon: "signpost.right.fill", on: false) { ui.page = .guides }
+                    Chip(title: L("Готовые маршруты"), icon: "signpost.right.fill", on: false) { ui.page = .guides }
                 }
                 .padding(.horizontal, 18)
             }
@@ -31,15 +31,15 @@ struct PlacesView: View {
     @ViewBuilder private func own(_ kinds: [PlaceKind], _ lists: [String], _ shown: [Place]) -> some View {
         Group {
             Button { ui.page = .add } label: {
-                Label("Найти место", systemImage: "magnifyingglass").foregroundStyle(DS.mut)
+                Label(L("Найти место"), systemImage: "magnifyingglass").foregroundStyle(DS.mut)
                     .frame(maxWidth: .infinity, minHeight: 50, alignment: .leading).padding(.horizontal, 16).background(DS.fill, in: .rect(cornerRadius: 18))
             }
             .buttonStyle(Press())
-            Button { ui.page = .tool(.importer) } label: { Label("Из ссылок, заметок и скриншотов", systemImage: "square.and.arrow.down").font(.subheadline.weight(.semibold)).foregroundStyle(DS.blue).frame(minHeight: 36) }.buttonStyle(Press())
+            Button { ui.page = .tool(.importer) } label: { Label(L("Из ссылок, заметок и скриншотов"), systemImage: "square.and.arrow.down").font(.subheadline.weight(.semibold)).foregroundStyle(DS.blue).frame(minHeight: 36) }.buttonStyle(Press())
             if !trip.places.isEmpty {
                 ScrollView(.horizontal) {
                     HStack(spacing: 8) {
-                        Chip(title: "Без дня", icon: "tray", on: loose) { withAnimation(DS.quick) { loose.toggle() } }
+                        Chip(title: L("Без дня"), icon: "tray", on: loose) { withAnimation(DS.quick) { loose.toggle() } }
                         ForEach(lists, id: \.self) { l in Chip(title: l, icon: "folder.fill", on: list == l) { withAnimation(DS.quick) { list = list == l ? nil : l } } }
                     }
                     .padding(.horizontal, 18)
@@ -56,9 +56,9 @@ struct PlacesView: View {
                 .scrollIndicators(.hidden).padding(.horizontal, -18)
             }
             if trip.places.isEmpty {
-                Text("Здесь будут все места поездки. Сохраняй сюда и то, что ещё не попало в план.").foregroundStyle(DS.mut)
+                Text(L("Здесь будут все места поездки. Сохраняй сюда и то, что ещё не попало в план.")).foregroundStyle(DS.mut)
             }
-            if shown.isEmpty, !trip.places.isEmpty { Text(loose ? "Все места уже разложены по дням." : "Таких мест пока нет.").foregroundStyle(DS.mut) }
+            if shown.isEmpty, !trip.places.isEmpty { Text(loose ? L("Все места уже разложены по дням.") : L("Таких мест пока нет.")).foregroundStyle(DS.mut) }
             LazyVGrid(columns: [GridItem(.flexible(), spacing: 10, alignment: .top), GridItem(.flexible(), alignment: .top)], spacing: 16) {
                 ForEach(shown) { p in
                     let d = trip.dayIndex(of: p.id)
@@ -66,7 +66,7 @@ struct PlacesView: View {
                     Button { ui.page = .place(p.id, day: d, stop: stop) } label: {
                         VStack(alignment: .leading, spacing: 7) {
                             PlacePicture(place: p).aspectRatio(1.15, contentMode: .fit).clipShape(.rect(cornerRadius: 22))
-                                .overlay(alignment: .bottomLeading) { if let d { Tag(text: "День \(d + 1)", bg: DS.day(d), fg: .white).padding(8) } }
+                                .overlay(alignment: .bottomLeading) { if let d { Tag(text: L("День \(d + 1)"), bg: DS.day(d), fg: .white).padding(8) } }
                             Text(p.name).font(.subheadline.bold()).foregroundStyle(DS.ink).multilineTextAlignment(.leading)
                             Tag(text: p.kind.title, icon: p.kind.icon, bg: p.kind.soft, fg: p.kind.tint)
                         }

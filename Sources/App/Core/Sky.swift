@@ -18,7 +18,7 @@ struct Sky: Codable, Equatable {
     func tip(_ items: [Item], after minute: Int = 0) -> String? {
         guard rain >= 50 else { return nil }
         let open = items.filter { ($0.place.kind == .nature || $0.place.kind == .view) && $0.stop.end > minute }.map(\.place.name)
-        return open.isEmpty ? nil : "Возможен дождь, а в плане под открытым небом: \(open.joined(separator: ", "))"
+        return open.isEmpty ? nil : L("Возможен дождь, а в плане под открытым небом: \(open.joined(separator: ", "))")
     }
 }
 

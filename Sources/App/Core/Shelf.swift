@@ -21,7 +21,7 @@ struct Shelf: Codable, Hashable {
     enum Sort: String, CaseIterable, Identifiable {
         case recent, name, size, created
         var id: String { rawValue }
-        var title: String { switch self { case .recent: "Недавние"; case .name: "По алфавиту"; case .size: "Больше мест"; case .created: "Новые списки" } }
+        var title: String { switch self { case .recent: L("Недавние"); case .name: L("По алфавиту"); case .size: L("Больше мест"); case .created: L("Новые списки") } }
     }
     var spots: [Spot] = []
     var lists: [SpotList] = []
@@ -59,7 +59,7 @@ struct Shelf: Codable, Hashable {
 
     mutating func duplicate(_ id: UUID, date: String) -> UUID? {
         guard var l = lists.first(where: { $0.id == id }) else { return nil }
-        l.id = UUID(); l.title += ", копия"; l.created = date
+        l.id = UUID(); l.title += L(", копия"); l.created = date
         lists.append(l)
         for i in spots.indices where spots[i].lists.contains(id) { spots[i].lists.insert(l.id) }
         return l.id

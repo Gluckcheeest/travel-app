@@ -25,7 +25,7 @@ struct MapLayer: View {
                                 Text("\(d.number)").font(.system(size: 12, weight: .bold)).foregroundStyle(DS.day(d.day)).frame(width: 24, height: 24)
                                     .background(.white, in: .circle).overlay { Circle().strokeBorder(DS.day(d.day), lineWidth: 3) }.frame(width: 36, height: 36).contentShape(.circle)
                             }
-                            .buttonStyle(Press()).accessibilityLabel("День \(d.day + 1), \(d.number). \(d.place.name)")
+                            .buttonStyle(Press()).accessibilityLabel(L("День \(d.day + 1), \(d.number). \(d.place.name)"))
                         }
                     }
                     .annotationTitles(.hidden)

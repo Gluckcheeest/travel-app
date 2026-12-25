@@ -58,10 +58,10 @@ struct DocsView: View {
     private var locked: some View {
         VStack(spacing: 14) {
             Image(systemName: "faceid").font(.system(size: 64, weight: .light)).foregroundStyle(DS.blue).padding(.top, 90)
-            Text("Документы под Face ID").title()
-            Text("Паспорт, страховка, билеты и брони. Хранятся зашифрованными только на этом телефоне и открываются без интернета.").foregroundStyle(DS.mut).multilineTextAlignment(.center)
+            Text(L("Документы под Face ID")).title()
+            Text(L("Паспорт, страховка, билеты и брони. Хранятся зашифрованными только на этом телефоне и открываются без интернета.")).foregroundStyle(DS.mut).multilineTextAlignment(.center)
             if let m = vault.message { Text(m).font(.subheadline).foregroundStyle(DS.bad).multilineTextAlignment(.center) }
-            Button("Открыть") { Task { await vault.unlock() } }.buttonStyle(Pill(look: .dark, wide: true)).padding(.top, 8)
+            Button(L("Открыть")) { Task { await vault.unlock() } }.buttonStyle(Pill(look: .dark, wide: true)).padding(.top, 8)
         }
         .padding(.horizontal, 28)
     }
@@ -69,9 +69,9 @@ struct DocsView: View {
     private var unreadable: some View {
         VStack(spacing: 14) {
             Image(systemName: "lock.trianglebadge.exclamationmark.fill").font(.system(size: 54)).foregroundStyle(DS.bad).padding(.top, 90)
-            Text("Документы не открываются").title()
-            Text("Они зашифрованы ключом, которого на этом телефоне нет. Можно начать заново, старые файлы тогда удалятся.").foregroundStyle(DS.mut).multilineTextAlignment(.center)
-            Button("Начать заново") { vault.reset() }.buttonStyle(Pill(wide: true))
+            Text(L("Документы не открываются")).title()
+            Text(L("Они зашифрованы ключом, которого на этом телефоне нет. Можно начать заново, старые файлы тогда удалятся.")).foregroundStyle(DS.mut).multilineTextAlignment(.center)
+            Button(L("Начать заново")) { vault.reset() }.buttonStyle(Pill(wide: true))
         }
         .padding(.horizontal, 28)
     }
@@ -82,15 +82,15 @@ struct DocsView: View {
         let docs = vault.docs.filter { d in d.tripID == nil || d.tripID == trip?.id || !known.contains(d.tripID!) }
             .sorted { ($0.kind.personal ? "0" : $0.date ?? "9") < ($1.kind.personal ? "0" : $1.date ?? "9") }
         return VStack(alignment: .leading, spacing: 12) {
-            Text("Документы").title()
-            Label("Доступны без интернета", systemImage: "wifi.slash").font(.subheadline).foregroundStyle(DS.mut)
+            Text(L("Документы")).title()
+            Label(L("Доступны без интернета"), systemImage: "wifi.slash").font(.subheadline).foregroundStyle(DS.mut)
             ForEach(docs) { d in Button { editing = d } label: { DocCard(doc: d, trip: trip, today: DayText.text(store.now, tz: trip?.timeZone ?? .current)) }.buttonStyle(Press()) }
-            if docs.isEmpty { Text("Добавь паспорт, страховку, билеты и брони. Приложение подскажет, если срок выходит раньше, чем закончится поездка.").foregroundStyle(DS.mut) }
+            if docs.isEmpty { Text(L("Добавь паспорт, страховку, билеты и брони. Приложение подскажет, если срок выходит раньше, чем закончится поездка.")).foregroundStyle(DS.mut) }
             Menu {
                 ForEach(DocKind.allCases) { k in Button { editing = Doc(kind: k, tripID: k.personal ? nil : trip?.id) } label: { Label(k.title, systemImage: k.icon) } }
-            } label: { Label("Добавить документ", systemImage: "plus") }
+            } label: { Label(L("Добавить документ"), systemImage: "plus") }
                 .menuStyle(.button).buttonStyle(Pill(look: .dark, wide: true)).padding(.top, 6)
-            Text("На новый телефон документы не переносятся: ключ к ним есть только на этом.").font(.footnote).foregroundStyle(DS.mut)
+            Text(L("На новый телефон документы не переносятся: ключ к ним есть только на этом.")).font(.footnote).foregroundStyle(DS.mut)
         }
         .padding(.horizontal, 18).padding(.top, 30).padding(.bottom, 30)
     }
@@ -109,7 +109,7 @@ private struct DocCard: View {
             HStack(alignment: .top) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(doc.name).font(.title3.bold()).multilineTextAlignment(.leading)
-                    if let d = doc.date { Text(doc.kind.expires ? "Действует до \(day(d))" : day(d)).font(.subheadline) }
+                    if let d = doc.date { Text(doc.kind.expires ? L("Действует до \(day(d))") : day(d)).font(.subheadline) }
                 }
                 Spacer()
                 Image(systemName: doc.kind.icon).font(.title2)
@@ -117,9 +117,9 @@ private struct DocCard: View {
             if !doc.number.isEmpty { Text(doc.number).font(.system(.body, design: .monospaced).weight(.medium)).privacySensitive() }
             let w = trip.flatMap { doc.warning(tripEnd: $0.dateText(ofDay: $0.days.count - 1), today: today) }
             if !doc.files.isEmpty || w != nil { HStack(spacing: 6) {
-                if !doc.files.isEmpty { Tag(text: Fmt.plural(doc.files.count, "файл", "файла", "файлов"), icon: "paperclip", bg: .white.opacity(0.2), fg: .white) }
+                if !doc.files.isEmpty { Tag(text: Fmt.plural(doc.files.count, L("файл"), L("файла"), L("файлов")), icon: "paperclip", bg: .white.opacity(0.2), fg: .white) }
                 if let w {
-                    Tag(text: w == .expired ? "Срок вышел" : w == .beforeTripEnds ? "Кончится до конца поездки" : "Меньше 3 месяцев после поездки", icon: "exclamationmark.triangle.fill", bg: DS.badBG, fg: DS.bad)
+                    Tag(text: w == .expired ? L("Срок вышел") : w == .beforeTripEnds ? L("Кончится до конца поездки") : L("Меньше 3 месяцев после поездки"), icon: "exclamationmark.triangle.fill", bg: DS.badBG, fg: DS.bad)
                 }
             } }
         }
@@ -133,7 +133,7 @@ private struct DocCard: View {
 enum DocDate {
     static func text(_ s: String) -> String {
         let (y, m, d) = DayText.parts(s)
-        let months = ["января", "февраля", "марта", "апреля", "мая", "июня", "июля", "августа", "сентября", "октября", "ноября", "декабря"]
+        let months = [L("января"), L("февраля"), L("марта"), L("апреля"), L("мая"), L("июня"), L("июля"), L("августа"), L("сентября"), L("октября"), L("ноября"), L("декабря")]
         return "\(d) \(months[max(0, min(11, m - 1))]) \(y)"
     }
 }
@@ -158,57 +158,57 @@ struct DocEditor: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 HStack {
-                    Button("Отмена") { dismiss() }.frame(minHeight: 44)
+                    Button(L("Отмена")) { dismiss() }.frame(minHeight: 44)
                     Spacer()
                     Text(doc.kind.title).font(.headline)
                     Spacer()
-                    Button("Готово") { save() }.fontWeight(.bold).frame(minHeight: 44)
+                    Button(L("Готово")) { save() }.fontWeight(.bold).frame(minHeight: 44)
                 }
                 VStack(spacing: 0) {
                     TextField(doc.kind.title, text: $doc.title).frame(minHeight: 52)
                     Divider()
                     HStack {
                         TextField(doc.kind.numberTitle, text: $doc.number).autocorrectionDisabled().textInputAutocapitalization(.characters).font(.system(.body, design: .monospaced))
-                        if !doc.number.isEmpty { Button { UIPasteboard.general.setItems([[UTType.plainText.identifier: doc.number]], options: [.expirationDate: Date().addingTimeInterval(120), .localOnly: true]) } label: { Image(systemName: "doc.on.doc").frame(width: 44, height: 44) }.accessibilityLabel("Скопировать номер на 2 минуты") }
+                        if !doc.number.isEmpty { Button { UIPasteboard.general.setItems([[UTType.plainText.identifier: doc.number]], options: [.expirationDate: Date().addingTimeInterval(120), .localOnly: true]) } label: { Image(systemName: "doc.on.doc").frame(width: 44, height: 44) }.accessibilityLabel(L("Скопировать номер на 2 минуты")) }
                     }
                     .frame(minHeight: 52)
                     Divider()
-                    Toggle(doc.kind.expires ? "Срок действия" : "Дата", isOn: Binding(get: { doc.date != nil }, set: { on in
+                    Toggle(doc.kind.expires ? L("Срок действия") : L("Дата"), isOn: Binding(get: { doc.date != nil }, set: { on in
                         withAnimation(DS.quick) { doc.date = on ? (doc.kind.expires ? DayText.text(store.now, tz: Self.utc) : store.trip?.start ?? DayText.text(store.now, tz: Self.utc)) : nil }
                     })).tint(Color(hex: 0x16A35F)).frame(minHeight: 52)
                     if let d = doc.date {
-                        DatePicker(doc.kind.expires ? "До" : "День", selection: Binding(get: { DayText.date(d, tz: Self.utc) }, set: { doc.date = DayText.text($0, tz: Self.utc) }), displayedComponents: .date).environment(\.timeZone, Self.utc).frame(minHeight: 52)
+                        DatePicker(doc.kind.expires ? L("До") : L("День"), selection: Binding(get: { DayText.date(d, tz: Self.utc) }, set: { doc.date = DayText.text($0, tz: Self.utc) }), displayedComponents: .date).environment(\.timeZone, Self.utc).frame(minHeight: 52)
                     }
                     Divider()
-                    Toggle("Для всех поездок", isOn: Binding(get: { doc.tripID == nil }, set: { doc.tripID = $0 ? nil : store.trip?.id })).tint(Color(hex: 0x16A35F)).frame(minHeight: 52)
+                    Toggle(L("Для всех поездок"), isOn: Binding(get: { doc.tripID == nil }, set: { doc.tripID = $0 ? nil : store.trip?.id })).tint(Color(hex: 0x16A35F)).frame(minHeight: 52)
                 }
                 .padding(.horizontal, 16).card()
-                TextField("Заметка: место, выход, код двери", text: $doc.note, axis: .vertical).lineLimit(2...8).padding(16).background(DS.fill, in: .rect(cornerRadius: 20))
+                TextField(L("Заметка: место, выход, код двери"), text: $doc.note, axis: .vertical).lineLimit(2...8).padding(16).background(DS.fill, in: .rect(cornerRadius: 20))
                 ForEach(doc.files) { f in
                     HStack(spacing: 12) {
                         Button { viewing = f } label: {
                             HStack(spacing: 12) {
                                 Image(systemName: f.pdf ? "doc.richtext.fill" : "photo.fill").foregroundStyle(DS.blue).frame(width: 46, height: 46).background(Color(hex: 0xE6F1FC), in: .rect(cornerRadius: 15))
-                                Text(f.pdf ? "PDF" : "Снимок").font(.callout.weight(.semibold)).foregroundStyle(DS.ink)
+                                Text(f.pdf ? "PDF" : L("Снимок")).font(.callout.weight(.semibold)).foregroundStyle(DS.ink)
                                 Spacer()
                             }
                             .contentShape(.rect)
                         }
                         .buttonStyle(Press())
-                        Button { withAnimation(DS.quick) { doc.files.removeAll { $0 == f }; new[f.id] = nil } } label: { Image(systemName: "minus.circle.fill").foregroundStyle(DS.bad).frame(width: 44, height: 44) }.accessibilityLabel("Убрать файл")
+                        Button { withAnimation(DS.quick) { doc.files.removeAll { $0 == f }; new[f.id] = nil } } label: { Image(systemName: "minus.circle.fill").foregroundStyle(DS.bad).frame(width: 44, height: 44) }.accessibilityLabel(L("Убрать файл"))
                     }
                 }
                 Menu {
-                    if Scanner.available { Button { scanning = true } label: { Label("Сканировать", systemImage: "doc.viewfinder") } }
-                    Button { picking = true } label: { Label("Из фото", systemImage: "photo") }
-                    Button { importing = true } label: { Label("Файл или PDF", systemImage: "folder") }
-                } label: { Label("Прикрепить", systemImage: "paperclip") }.menuStyle(.button).buttonStyle(Pill(wide: true))
+                    if Scanner.available { Button { scanning = true } label: { Label(L("Сканировать"), systemImage: "doc.viewfinder") } }
+                    Button { picking = true } label: { Label(L("Из фото"), systemImage: "photo") }
+                    Button { importing = true } label: { Label(L("Файл или PDF"), systemImage: "folder") }
+                } label: { Label(L("Прикрепить"), systemImage: "paperclip") }.menuStyle(.button).buttonStyle(Pill(wide: true))
                 if let problem { Text(problem).font(.subheadline).foregroundStyle(DS.bad) }
                 if vault.docs.contains(where: { $0.id == doc.id }) {
-                    Button { asking = true } label: { Text("Удалить документ").font(.callout.weight(.semibold)).foregroundStyle(DS.bad).frame(maxWidth: .infinity, minHeight: 44) }
-                        .confirmationDialog("Удалить «\(doc.name)»?", isPresented: $asking, titleVisibility: .visible) {
-                            Button("Удалить", role: .destructive) { if vault.delete(doc) { dismiss() } else { problem = "Не удалось удалить. Попробуй ещё раз." } }
-                        } message: { Text("Вернуть документ будет нельзя.") }
+                    Button { asking = true } label: { Text(L("Удалить документ")).font(.callout.weight(.semibold)).foregroundStyle(DS.bad).frame(maxWidth: .infinity, minHeight: 44) }
+                        .confirmationDialog(L("Удалить «\(doc.name)»?"), isPresented: $asking, titleVisibility: .visible) {
+                            Button(L("Удалить"), role: .destructive) { if vault.delete(doc) { dismiss() } else { problem = L("Не удалось удалить. Попробуй ещё раз.") } }
+                        } message: { Text(L("Вернуть документ будет нельзя.")) }
                 }
             }
             .padding(.horizontal, 18).padding(.top, 16).padding(.bottom, 30)
@@ -235,14 +235,14 @@ struct DocEditor: View {
     }
 
     private func add(_ d: Data?, pdf: Bool) {
-        guard let d else { problem = "Файл не открылся. Попробуй другой."; return }
+        guard let d else { problem = L("Файл не открылся. Попробуй другой."); return }
         let f = DocFile(pdf: pdf)
         problem = nil
         new[f.id] = d
         withAnimation(DS.quick) { doc.files.append(f) }
     }
     private func save() {
-        if vault.save(doc, adding: new) { dismiss() } else { problem = "Не удалось сохранить. Проверь свободное место на телефоне." }
+        if vault.save(doc, adding: new) { dismiss() } else { problem = L("Не удалось сохранить. Проверь свободное место на телефоне.") }
     }
 }
 
@@ -254,11 +254,11 @@ private struct DocViewer: View {
     var body: some View {
         ZStack {
             Color.black
-            if let data, pdf { PDFPages(data: data) } else if let i = data.flatMap(UIImage.init(data:)) { ZoomImage(image: i) } else { Text("Файл не открывается").foregroundStyle(.white) }
+            if let data, pdf { PDFPages(data: data) } else if let i = data.flatMap(UIImage.init(data:)) { ZoomImage(image: i) } else { Text(L("Файл не открывается")).foregroundStyle(.white) }
         }
         .ignoresSafeArea()
         .overlay(alignment: .topTrailing) {
-            Button { dismiss() } label: { Image(systemName: "xmark").font(.body.bold()).foregroundStyle(.white).frame(width: 48, height: 48).background(.black.opacity(0.6), in: .circle) }.padding(16).accessibilityLabel("Закрыть")
+            Button { dismiss() } label: { Image(systemName: "xmark").font(.body.bold()).foregroundStyle(.white).frame(width: 48, height: 48).background(.black.opacity(0.6), in: .circle) }.padding(16).accessibilityLabel(L("Закрыть"))
         }
         .overlay { if phase != .active { Cover() } }
     }

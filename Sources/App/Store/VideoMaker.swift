@@ -20,7 +20,7 @@ enum VideoMaker {
         for d in t.days.indices.prefix(7) {
             let items = t.items(d)
             if items.count > 1, let s = try? await map(items) {
-                scenes.append(.day(s.0, s.1, "День \(d + 1)", items.filter { $0.place.kind != .move && $0.place.kind != .stay }.prefix(4).map(\.place.name).joined(separator: "\n"), UIColor(DS.day(d))))
+                scenes.append(.day(s.0, s.1, L("День \(d + 1)"), items.filter { $0.place.kind != .move && $0.place.kind != .stay }.prefix(4).map(\.place.name).joined(separator: "\n"), UIColor(DS.day(d))))
             }
             for e in t.entries.filter({ $0.date == t.dateText(ofDay: d) }).sorted(by: { ($0.minute ?? 0) < ($1.minute ?? 0) }) {
                 var images: [UIImage] = []
@@ -117,8 +117,8 @@ enum VideoMaker {
         case .end:
             Globe.draw(g, center: CGPoint(x: size.width / 2, y: size.height * 0.52), r: 430, look: .init(lat: t.center.lat * 0.7, lon: t.center.lon + 25 * k), marks: marks, pin: t.center)
             let places = Set(t.days.indices.flatMap { t.items($0) }.map(\.place.id)).count
-            text("\(Fmt.plural(t.days.count, "день", "дня", "дней")), \(Fmt.plural(places, "место", "места", "мест"))", 190, 84, .heavy)
-            text("Список мест в описании", 1560, 56, .semibold)
+            text("\(Fmt.plural(t.days.count, L("день"), L("дня"), L("дней"))), \(Fmt.plural(places, L("место"), L("места"), L("мест")))", 190, 84, .heavy)
+            text(L("Список мест в описании"), 1560, 56, .semibold)
         }
     }
 

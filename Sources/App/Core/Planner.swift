@@ -9,9 +9,9 @@ struct Leg: Equatable {
     var exact = false
     var text: String {
         switch mode {
-        case .walk: "\(Fmt.span(minutes)) пешком"
-        case .transit: "\(Fmt.span(minutes)) на транспорте"
-        case .ride: "\(Fmt.span(minutes)) в дороге"
+        case .walk: L("\(Fmt.span(minutes)) пешком")
+        case .transit: L("\(Fmt.span(minutes)) на транспорте")
+        case .ride: L("\(Fmt.span(minutes)) в дороге")
         }
     }
 }
@@ -20,9 +20,9 @@ enum Conflict: Equatable {
     case opensLater(Int), closesEarlier(Int), noTime(Int)
     var text: String {
         switch self {
-        case .opensLater(let m): "Откроется в \(Fmt.time(m))"
-        case .closesEarlier(let m): "Закроется в \(Fmt.time(m))"
-        case .noTime(let m): "Не успеть: дорога \(Fmt.span(m))"
+        case .opensLater(let m): L("Откроется в \(Fmt.time(m))")
+        case .closesEarlier(let m): L("Закроется в \(Fmt.time(m))")
+        case .noTime(let m): L("Не успеть: дорога \(Fmt.span(m))")
         }
     }
 }

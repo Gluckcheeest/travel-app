@@ -20,8 +20,8 @@ final class Outside: NSObject, WCSessionDelegate {
                 stops.append(.init(id: e.id, name: e.place.name, icon: e.place.kind.icon, start: at(e.stop.start), end: at(e.stop.end), leave: at(e.stop.start - (leg?.minutes ?? 0)), leg: leg?.text ?? ""))
             }
         }
-        let money = live.flatMap { Money.today(t, day: $0) }.map { $0.left >= 0 ? "Осталось \(Money.text($0.left.rounded(), t.currency))" : "Перерасход \(Money.text(-$0.left.rounded(), t.currency))" }
-        return Glance(trip: t.title, day: live.map { "День \($0 + 1)" } ?? "", tz: t.timeZoneID, stops: stops, money: money, sos: t.sos ?? Emergency.info(t.code)?.main, firstDay: t.date(ofDay: 0))
+        let money = live.flatMap { Money.today(t, day: $0) }.map { $0.left >= 0 ? L("Осталось \(Money.text($0.left.rounded(), t.currency))") : L("Перерасход \(Money.text(-$0.left.rounded(), t.currency))") }
+        return Glance(trip: t.title, day: live.map { L("День \($0 + 1)") } ?? "", tz: t.timeZoneID, stops: stops, money: money, sos: t.sos ?? Emergency.info(t.code)?.main, firstDay: t.date(ofDay: 0), lang: Lang.current)
     }
 
     func push(_ t: Trip?, now: Date) {

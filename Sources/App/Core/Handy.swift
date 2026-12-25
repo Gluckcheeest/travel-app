@@ -25,14 +25,14 @@ enum ShotIdeas {
         var seen = Set<UUID>()
         return t.days.indices.flatMap { t.items($0) }.filter { seen.insert($0.place.id).inserted }.compactMap { e -> Shot? in
             let s: String? = switch e.place.kind {
-            case .view: "Панорама с человеком спиной, потом таймлапс, пока гаснет небо"
-            case .sight: "Снизу вверх с широким углом, потом одна деталь крупно"
-            case .food, .cafe: "Крупно: руки, еда, пар. Камера на столе"
-            case .museum: "Проход по залу со спины, без вспышки"
-            case .nature: "Шаги и трава крупно, потом общий план"
-            case .shop: "Ряды и руки продавца"
-            case .stay: "Открывается дверь номера, вид из окна"
-            case .move: "Табло, крыло в окне"
+            case .view: L("Панорама с человеком спиной, потом таймлапс, пока гаснет небо")
+            case .sight: L("Снизу вверх с широким углом, потом одна деталь крупно")
+            case .food, .cafe: L("Крупно: руки, еда, пар. Камера на столе")
+            case .museum: L("Проход по залу со спины, без вспышки")
+            case .nature: L("Шаги и трава крупно, потом общий план")
+            case .shop: L("Ряды и руки продавца")
+            case .stay: L("Открывается дверь номера, вид из окна")
+            case .move: L("Табло, крыло в окне")
             case .other: nil
             }
             return s.map { Shot(title: $0, placeID: e.place.id) }
@@ -46,7 +46,7 @@ struct Packing: Codable, Hashable {
     enum Plan: String, Codable, CaseIterable, Identifiable {
         case walk, swim, dinner, vlog, pet, work
         var id: String { rawValue }
-        var title: String { switch self { case .walk: "Много ходить"; case .swim: "Бассейн или море"; case .dinner: "Ужин"; case .vlog: "Снимаю влог"; case .pet: "С питомцем"; case .work: "Работаю" } }
+        var title: String { switch self { case .walk: L("Много ходить"); case .swim: L("Бассейн или море"); case .dinner: L("Ужин"); case .vlog: L("Снимаю влог"); case .pet: L("С питомцем"); case .work: L("Работаю") } }
     }
     var plans: Set<Plan> = [.walk]
     var done: Set<String> = []
@@ -65,24 +65,24 @@ struct Packing: Codable, Hashable {
     /// Список вещей по дням, погоде и планам. Без прогноза одежда на обе погоды.
     func groups(days: Int, low: Int?, high: Int?, rain: Bool, abroad: Bool) -> [Group] {
         let n = min(days, 8)
-        var w = ["Футболки × \(n)", "Бельё × \(n + 1)", "Носки × \(n + 1)", days > 4 ? "Брюки × 2" : "Брюки"]
-        if low ?? 10 < 14 { w.append("Тёплая кофта") }
-        if low ?? 10 < 10 { w.append("Куртка") }
-        if low ?? 10 < 3 { w += ["Шапка и перчатки", "Термобельё"] }
-        if high ?? 20 >= 24 { w += ["Шорты", "Головной убор", "Крем от солнца"] }
-        if rain { w.append("Дождевик или зонт") }
-        if plans.contains(.walk) { w.append("Удобная обувь") }
-        if plans.contains(.dinner) { w.append("Одежда для ужина") }
-        if plans.contains(.swim) { w += ["Купальник или плавки", "Шлёпанцы"] }
-        var t = ["Зарядка", "Пауэрбанк", "Наушники"]
-        if abroad { t.append("Переходник для розетки") }
-        if plans.contains(.vlog) { t += ["Камера", "Карты памяти", "Микрофон", "Мини-штатив", "Запасной аккумулятор"] }
-        if plans.contains(.work) { t += ["Ноутбук и зарядка"] }
-        var r = [Group(title: "Важное", items: [abroad ? "Паспорт" : "Документ", "Банковская карта", "Страховка", "Ключи от дома"]),
-                 Group(title: "Одежда", items: w), Group(title: "Техника", items: t),
-                 Group(title: "Гигиена и здоровье", items: ["Зубная щётка и паста", "Дезодорант", "Свои лекарства", "Пластыри"])]
-        if plans.contains(.pet) { r.append(Group(title: "Питомцу", items: ["Паспорт питомца", "Корм на \(Fmt.plural(days, "день", "дня", "дней"))", "Миска", "Поводок", "Намордник", "Пакеты"])) }
-        if !extra.isEmpty { r.append(Group(title: "Своё", items: extra)) }
+        var w = [L("Футболки × \(n)"), L("Бельё × \(n + 1)"), L("Носки × \(n + 1)"), days > 4 ? L("Брюки × 2") : L("Брюки")]
+        if low ?? 10 < 14 { w.append(L("Тёплая кофта")) }
+        if low ?? 10 < 10 { w.append(L("Куртка")) }
+        if low ?? 10 < 3 { w += [L("Шапка и перчатки"), L("Термобельё")] }
+        if high ?? 20 >= 24 { w += [L("Шорты"), L("Головной убор"), L("Крем от солнца")] }
+        if rain { w.append(L("Дождевик или зонт")) }
+        if plans.contains(.walk) { w.append(L("Удобная обувь")) }
+        if plans.contains(.dinner) { w.append(L("Одежда для ужина")) }
+        if plans.contains(.swim) { w += [L("Купальник или плавки"), L("Шлёпанцы")] }
+        var t = [L("Зарядка"), L("Пауэрбанк"), L("Наушники")]
+        if abroad { t.append(L("Переходник для розетки")) }
+        if plans.contains(.vlog) { t += [L("Камера"), L("Карты памяти"), L("Микрофон"), L("Мини-штатив"), L("Запасной аккумулятор")] }
+        if plans.contains(.work) { t += [L("Ноутбук и зарядка")] }
+        var r = [Group(title: L("Важное"), items: [abroad ? L("Паспорт") : L("Документ"), L("Банковская карта"), L("Страховка"), L("Ключи от дома")]),
+                 Group(title: L("Одежда"), items: w), Group(title: L("Техника"), items: t),
+                 Group(title: L("Гигиена и здоровье"), items: [L("Зубная щётка и паста"), L("Дезодорант"), L("Свои лекарства"), L("Пластыри")])]
+        if plans.contains(.pet) { r.append(Group(title: L("Питомцу"), items: [L("Паспорт питомца"), L("Корм на \(Fmt.plural(days, L("день"), L("дня"), L("дней")))"), L("Миска"), L("Поводок"), L("Намордник"), L("Пакеты")])) }
+        if !extra.isEmpty { r.append(Group(title: L("Своё"), items: extra)) }
         return r
     }
 }
@@ -132,7 +132,7 @@ enum Importer {
             }
             line = clean(line)
             for u in links {
-                if let p = link(u) { if case .place(let n, let c) = p { r.append(.place(n.isEmpty ? (line.isEmpty ? "Место" : line) : n, c)) } else { r.append(p) } } else if u.host()?.contains("goo.gl") == true || u.host()?.contains("maps.apple") == true { r.append(.short(u)) }
+                if let p = link(u) { if case .place(let n, let c) = p { r.append(.place(n.isEmpty ? (line.isEmpty ? L("Место") : line) : n, c)) } else { r.append(p) } } else if u.host()?.contains("goo.gl") == true || u.host()?.contains("maps.apple") == true { r.append(.short(u)) }
             }
             if links.isEmpty, line.filter(\.isLetter).count >= 3, line.count <= 90 { r.append(.name(line)) }
         }
@@ -220,10 +220,10 @@ enum Merger {
 
 enum Story {
     static func description(_ t: Trip) -> String {
-        var s = "\(t.title), \(Fmt.plural(t.days.count, "день", "дня", "дней"))\n"
+        var s = "\(t.title), \(Fmt.plural(t.days.count, L("день"), L("дня"), L("дней")))\n"
         for d in t.days.indices where !t.days[d].stops.isEmpty {
             let names = t.items(d).filter { $0.place.kind != .move && $0.place.kind != .stay }.map(\.place.name)
-            if !names.isEmpty { s += "\nДень \(d + 1): \(names.joined(separator: ", "))" }
+            if !names.isEmpty { s += L("\nДень \(d + 1): \(names.joined(separator: ", "))") }
         }
         let notes = t.entries.sorted { ($0.date, $0.minute ?? 0) < ($1.date, $1.minute ?? 0) }.compactMap { $0.text.isEmpty ? nil : $0.text }
         if let n = notes.first { s += "\n\n\(n)" }
@@ -237,15 +237,15 @@ enum Story {
     }
     /// Черновик ролика: время и что в кадре.
     static func script(_ t: Trip) -> [(String, String)] {
-        var r = [("0:00", "Глобус, перелёт к точке: \(t.title)")], at = 6
+        var r = [("0:00", L("Глобус, перелёт к точке: \(t.title)"))], at = 6
         for d in t.days.indices {
             let e = t.items(d).filter { $0.place.kind != .move && $0.place.kind != .stay }
             guard !e.isEmpty else { continue }
             let note = t.entries.first { $0.date == t.dateText(ofDay: d) }
-            r.append((String(format: "%d:%02d", at / 60, at % 60), "День \(d + 1): \(e.prefix(4).map(\.place.name).joined(separator: ", "))" + (note.map { $0.title.isEmpty ? "" : ". Голос за кадром: «\($0.title)»" } ?? "")))
+            r.append((String(format: "%d:%02d", at / 60, at % 60), L("День \(d + 1): \(e.prefix(4).map(\.place.name).joined(separator: ", "))") + (note.map { $0.title.isEmpty ? "" : L(". Голос за кадром: «\($0.title)»") } ?? "")))
             at += 12
         }
-        r.append((String(format: "%d:%02d", at / 60, at % 60), "Маршрут целиком и список мест в описании"))
+        r.append((String(format: "%d:%02d", at / 60, at % 60), L("Маршрут целиком и список мест в описании")))
         return r
     }
 }

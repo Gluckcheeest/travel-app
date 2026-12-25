@@ -48,11 +48,13 @@ final class Roads {
             }
         }
         guard !need.isEmpty else { return }
+        // Публикуем пачками: каждая правка перерисовывает карту.
+        var fresh: [String: Road] = [:]
         for (n, x) in need.enumerated() {
             if Task.isCancelled { break }
             do {
-                book[x.3] = try await Self.ask(x.0, x.1, x.2, t.timeZone)
-                if n % 8 == 7 { save() }
+                fresh[x.3] = try await Self.ask(x.0, x.1, x.2, t.timeZone)
+                if n % 12 == 11 { book.merge(fresh) { $1 }; fresh = [:]; save() }
             } catch {
                 let c = (error as? MKError)?.code
                 // Лимит запросов или нет сети: продолжим при следующей проверке.
@@ -62,6 +64,7 @@ final class Roads {
             // Apple пускает около 50 запросов в минуту.
             if n >= 20 { try? await Task.sleep(for: .milliseconds(1300)) }
         }
+        if !fresh.isEmpty { book.merge(fresh) { $1 } }
         save()
     }
 

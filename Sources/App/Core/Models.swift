@@ -7,16 +7,16 @@ enum PlaceKind: String, Codable, CaseIterable, Identifiable {
     var id: String { rawValue }
     var title: String {
         switch self {
-        case .sight: "Интересное"
-        case .food: "Еда"
-        case .cafe: "Кафе"
-        case .nature: "Природа"
-        case .museum: "Музей"
-        case .view: "Вид"
-        case .shop: "Магазин"
-        case .stay: "Отель"
-        case .move: "Дорога"
-        case .other: "Место"
+        case .sight: L("Интересное")
+        case .food: L("Еда")
+        case .cafe: L("Кафе")
+        case .nature: L("Природа")
+        case .museum: L("Музей")
+        case .view: L("Вид")
+        case .shop: L("Магазин")
+        case .stay: L("Отель")
+        case .move: L("Дорога")
+        case .other: L("Место")
         }
     }
     /// Сколько обычно проводят в таком месте, минут.
@@ -75,7 +75,7 @@ struct Hotel: Codable, Identifiable, Hashable {
     enum Kind: String, Codable, CaseIterable, Identifiable {
         case hotel, rental, friends
         var id: String { rawValue }
-        var title: String { switch self { case .hotel: "Отель"; case .rental: "Квартира"; case .friends: "У друзей" } }
+        var title: String { switch self { case .hotel: L("Отель"); case .rental: L("Квартира"); case .friends: L("У друзей") } }
         var icon: String { switch self { case .hotel: "bed.double.fill"; case .rental: "house.fill"; case .friends: "person.2.fill" } }
     }
     var id = UUID()
@@ -104,7 +104,7 @@ struct Trip: Codable, Identifiable, Hashable {
     var currency = "EUR"
     /// Бюджет на всех, в валюте поездки.
     var budget: Double?
-    var people: [Person] = [Person(name: "Я")]
+    var people: [Person] = [Person(name: Lang.en ? "Me" : "Я")]
     var expenses: [Expense] = []
     var transfers: [Transfer] = []
     var entries: [Entry] = []
@@ -151,7 +151,7 @@ extension Trip {
         isSample = try c.decodeIfPresent(Bool.self, forKey: .isSample) ?? false
         currency = try c.decodeIfPresent(String.self, forKey: .currency) ?? "EUR"
         budget = try c.decodeIfPresent(Double.self, forKey: .budget)
-        people = try c.decodeIfPresent([Person].self, forKey: .people) ?? [Person(name: "Я")]
+        people = try c.decodeIfPresent([Person].self, forKey: .people) ?? [Person(name: Lang.en ? "Me" : "Я")]
         expenses = try c.decodeIfPresent([Expense].self, forKey: .expenses) ?? []
         transfers = try c.decodeIfPresent([Transfer].self, forKey: .transfers) ?? []
         entries = try c.decodeIfPresent([Entry].self, forKey: .entries) ?? []
@@ -225,15 +225,15 @@ enum Fmt {
         return String(format: "%02d:%02d", x / 60, x % 60)
     }
     static func span(_ m: Int) -> String {
-        if m < 60 { return "\(m)\u{00A0}мин" }
-        return m % 60 == 0 ? "\(m / 60)\u{00A0}ч" : "\(m / 60)\u{00A0}ч \(m % 60)\u{00A0}мин"
+        if m < 60 { return L("\(m)\u{00A0}мин") }
+        return m % 60 == 0 ? L("\(m / 60)\u{00A0}ч") : L("\(m / 60)\u{00A0}ч \(m % 60)\u{00A0}мин")
     }
     static func km(_ v: Double) -> String {
         if Units.miles {
             let m = v * 0.621371
-            return m < 0.2 ? "\(Int((v * 3280.84 / 50).rounded()) * 50) фт" : (m < 100 ? String(format: "%.1f", m).replacingOccurrences(of: ".", with: ",") + " мили" : whole(m) + " миль")
+            return m < 0.2 ? L("\(Int((v * 3280.84 / 50).rounded()) * 50) фт") : (m < 100 ? String(format: "%.1f", m).replacingOccurrences(of: ".", with: Lang.decimal) + L(" мили") : whole(m) + L(" миль"))
         }
-        return v < 1 ? "\(Int((v * 100).rounded()) * 10) м" : (v < 100 ? String(format: "%.1f", v).replacingOccurrences(of: ".", with: ",") : whole(v)) + " км"
+        return v < 1 ? L("\(Int((v * 100).rounded()) * 10) м") : (v < 100 ? String(format: "%.1f", v).replacingOccurrences(of: ".", with: Lang.decimal) : whole(v)) + L(" км")
     }
     /// 12 400
     static func whole(_ v: Double) -> String {
@@ -242,6 +242,7 @@ enum Fmt {
         return String(s.dropLast(3)) + "\u{00A0}" + s.suffix(3)
     }
     static func plural(_ n: Int, _ one: String, _ few: String, _ many: String) -> String {
+        if Lang.en { return "\(n) \(n == 1 ? one : many)" }
         let x = abs(n) % 100, y = x % 10
         let w = (11...14).contains(x) ? many : y == 1 ? one : (2...4).contains(y) ? few : many
         return "\(n) \(w)"

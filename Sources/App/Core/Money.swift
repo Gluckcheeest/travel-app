@@ -7,13 +7,13 @@ enum Spend: String, Codable, CaseIterable, Identifiable {
     var id: String { rawValue }
     var title: String {
         switch self {
-        case .food: "Еда"
-        case .transport: "Дорога"
-        case .stay: "Жильё"
-        case .tickets: "Билеты"
-        case .shopping: "Покупки"
-        case .health: "Здоровье"
-        case .other: "Другое"
+        case .food: L("Еда")
+        case .transport: L("Дорога")
+        case .stay: L("Жильё")
+        case .tickets: L("Билеты")
+        case .shopping: L("Покупки")
+        case .health: L("Здоровье")
+        case .other: L("Другое")
         }
     }
 }
@@ -92,12 +92,12 @@ enum Money {
     private static let signs = ["EUR": "€", "USD": "$", "GBP": "£", "RON": "лей", "UAH": "₴", "PLN": "zł", "TRY": "₺", "JPY": "¥", "KZT": "₸", "GEL": "₾", "RUB": "₽", "ILS": "₪", "INR": "₹", "CZK": "Kč", "HUF": "Ft"]
     static let popular = ["EUR", "RON", "MDL", "UAH", "USD", "GBP", "PLN", "HUF", "CZK", "CHF", "TRY", "BGN", "GEL", "AED", "THB", "JPY"]
 
-    static func sign(_ code: String) -> String { signs[code] ?? code }
+    static func sign(_ code: String) -> String { code == "RON" ? L("лей") : signs[code] ?? code }
     static func text(_ v: Double, _ code: String) -> String {
         let cents = Int((abs(v) * 100).rounded())
         var whole = String(cents / 100), out = ""
         while whole.count > 3 { out = "\u{00A0}" + whole.suffix(3) + out; whole = String(whole.dropLast(3)) }
-        let tail = cents % 100 == 0 || cents >= 1_000_000 ? "" : String(format: ",%02d", cents % 100)
+        let tail = cents % 100 == 0 || cents >= 1_000_000 ? "" : Lang.decimal + String(format: "%02d", cents % 100)
         return (v < 0 && cents > 0 ? "−" : "") + whole + out + tail + "\u{00A0}" + sign(code)
     }
     /// Понимает и «12,50», и «1 234.5».
@@ -109,7 +109,7 @@ enum Money {
     /// Число для поля ввода.
     static func input(_ v: Double) -> String {
         let s = String(format: "%.2f", v)
-        return (s.hasSuffix(".00") ? String(s.dropLast(3)) : s).replacingOccurrences(of: ".", with: ",")
+        return (s.hasSuffix(".00") ? String(s.dropLast(3)) : s).replacingOccurrences(of: ".", with: Lang.decimal)
     }
 }
 

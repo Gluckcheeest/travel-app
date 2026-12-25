@@ -1,7 +1,7 @@
 import Foundation
 
 struct VisaCheck: Codable, Hashable {
-    enum Answer: String, Codable, CaseIterable { case free = "Не нужна", need = "Нужна", arrival = "По прибытии", online = "Онлайн" }
+    enum Answer: String, Codable, CaseIterable { case free = L("Не нужна"), need = L("Нужна"), arrival = L("По прибытии"), online = L("Онлайн") }
     var answer: Answer
     var source: String = ""
     var date: String

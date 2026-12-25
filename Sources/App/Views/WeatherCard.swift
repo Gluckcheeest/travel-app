@@ -28,13 +28,13 @@ struct WeatherCard: View {
                         Text(s.text).font(.footnote).foregroundStyle(DS.mut)
                     }
                     Spacer(minLength: 0)
-                    if s.rain >= 10 { Label("\(s.rain)%", systemImage: "drop.fill").font(.subheadline.weight(.semibold)).foregroundStyle(Color(hex: 0x1669C0)).monospacedDigit().accessibilityLabel("Вероятность осадков \(s.rain) процентов") }
+                    if s.rain >= 10 { Label("\(s.rain)%", systemImage: "drop.fill").font(.subheadline.weight(.semibold)).foregroundStyle(Color(hex: 0x1669C0)).monospacedDigit().accessibilityLabel(L("Вероятность осадков \(s.rain) процентов")) }
                 }
                 if let t = s.tip(trip.items(day), after: after) { Label(t, systemImage: "umbrella.fill").font(.footnote.weight(.semibold)).foregroundStyle(Color(hex: 0x155FB3)) }
                 Link(destination: weather.legal) {
                     HStack(spacing: 5) {
                         if let m = weather.mark { AsyncImage(url: m) { $0.resizable().scaledToFit() } placeholder: { Text("Apple Weather") }.frame(height: 11) } else { Text("Apple Weather") }
-                        Text("Источники данных").underline()
+                        Text(L("Источники данных")).underline()
                     }
                     .font(.caption2).foregroundStyle(DS.mut).frame(minHeight: 24).contentShape(.rect)
                 }
@@ -43,13 +43,13 @@ struct WeatherCard: View {
         } else {
             switch SkyRange.of(trip.dateText(ofDay: day), today: DayText.text(store.now, tz: trip.timeZone)) {
             case .past: EmptyView()
-            case .tooEarly(let n): note("Прогноз погоды появится через \(Fmt.plural(n, "день", "дня", "дней"))")
+            case .tooEarly(let n): note(L("Прогноз погоды появится через \(Fmt.plural(n, L("день"), L("дня"), L("дней")))"))
             case .ready:
                 if weather.failed {
                     HStack {
-                        note("Прогноз погоды не загрузился")
+                        note(L("Прогноз погоды не загрузился"))
                         Spacer()
-                        Button("Повторить") { Task { await weather.load(trip, now: store.now, force: true) } }.font(.footnote.bold()).frame(minHeight: 44)
+                        Button(L("Повторить")) { Task { await weather.load(trip, now: store.now, force: true) } }.font(.footnote.bold()).frame(minHeight: 44)
                     }
                 }
             }

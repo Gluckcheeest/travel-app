@@ -78,6 +78,17 @@ final class WorldTests: XCTestCase {
         defer { UserDefaults.standard.removeObject(forKey: "miles"); UserDefaults.standard.removeObject(forKey: "fahrenheit") }
         XCTAssertEqual(Fmt.km(10), "6,2 мили"); XCTAssertEqual(Sky.deg(20), "68°")
     }
+    func testEnglish() {
+        Lang.current = "en"
+        defer { Lang.current = "ru" }
+        XCTAssertEqual(L("До \(10) осталось \(4)"), "4 to go until 10")
+        XCTAssertEqual(L("День \(2)"), "Day 2")
+        XCTAssertEqual(Fmt.plural(21, L("место"), L("места"), L("мест")), "21 places")
+        XCTAssertEqual(Fmt.km(3.4), "3.4 km")
+        XCTAssertEqual(Heritage.all(.wonder)[2].title, "Colosseum")
+        XCTAssertNotNil(GuideBrain.answer("What's the weather?", trip: Sample.trip(start: "2027-01-14"), now: Date(), sky: nil))
+        for q in [L("Что дальше?"), L("Где встретить закат?"), L("Что поесть рядом?"), L("Сколько могу потратить?"), L("Что завтра?")] { XCTAssertNotNil(GuideBrain.answer(q, trip: Sample.trip(start: "2027-01-14"), now: Date(), sky: nil), q) }
+    }
     func testRegionShapes() {
         for c in ["RO", "RU", "FR", "US"] { XCTAssertGreaterThan(RegionMap.paths(Regions.of(c), CGSize(width: 300, height: 300)).count, 10, c) }
     }
