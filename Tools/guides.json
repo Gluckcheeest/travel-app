@@ -1,0 +1,1221 @@
+[
+ {
+  "city": "Париж",
+  "en": "Paris",
+  "country": "Франция",
+  "code": "FR",
+  "tz": "Europe/Paris",
+  "cur": "EUR",
+  "a": 48.8566,
+  "o": 2.3522,
+  "days": [
+   [
+    [
+     "Louvre",
+     "museum",
+     180
+    ],
+    [
+     "Tuileries Garden",
+     "nature",
+     45
+    ],
+    [
+     "Palais Garnier",
+     "sight",
+     60
+    ],
+    [
+     "Arc de Triomphe",
+     "view",
+     60
+    ],
+    [
+     "Eiffel Tower",
+     "view",
+     90
+    ]
+   ],
+   [
+    [
+     "Notre-Dame de Paris",
+     "sight",
+     60
+    ],
+    [
+     "Sainte-Chapelle",
+     "sight",
+     45
+    ],
+    [
+     "Shakespeare and Company (bookstore)",
+     "shop",
+     30,
+     "Книжный Shakespeare and Company"
+    ],
+    [
+     "Jardin du Luxembourg",
+     "nature",
+     60
+    ],
+    [
+     "Musée d'Orsay",
+     "museum",
+     120
+    ]
+   ],
+   [
+    [
+     "Sacré-Cœur, Paris",
+     "view",
+     60,
+     "Базилика Сакре-Кёр"
+    ],
+    [
+     "Place du Tertre",
+     "sight",
+     40
+    ],
+    [
+     "Moulin Rouge",
+     "sight",
+     20
+    ],
+    [
+     "Centre Pompidou",
+     "sight",
+     40
+    ],
+    [
+     "Place des Vosges",
+     "nature",
+     45
+    ]
+   ]
+  ]
+ },
+ {
+  "city": "Лондон",
+  "en": "London",
+  "country": "Великобритания",
+  "code": "GB",
+  "tz": "Europe/London",
+  "cur": "GBP",
+  "a": 51.5074,
+  "o": -0.1278,
+  "days": [
+   [
+    [
+     "Tower of London",
+     "sight",
+     150
+    ],
+    [
+     "Tower Bridge",
+     "view",
+     45
+    ],
+    [
+     "Borough Market",
+     "food",
+     60
+    ],
+    [
+     "Tate Modern",
+     "museum",
+     90
+    ],
+    [
+     "St Paul's Cathedral",
+     "sight",
+     60
+    ]
+   ],
+   [
+    [
+     "Westminster Abbey",
+     "sight",
+     90
+    ],
+    [
+     "Big Ben",
+     "sight",
+     20
+    ],
+    [
+     "St James's Park",
+     "nature",
+     40
+    ],
+    [
+     "Buckingham Palace",
+     "sight",
+     40
+    ],
+    [
+     "Hyde Park, London",
+     "nature",
+     60
+    ]
+   ],
+   [
+    [
+     "British Museum",
+     "museum",
+     150
+    ],
+    [
+     "Covent Garden",
+     "shop",
+     60
+    ],
+    [
+     "National Gallery",
+     "museum",
+     90
+    ],
+    [
+     "Trafalgar Square",
+     "sight",
+     20
+    ],
+    [
+     "Camden Market",
+     "food",
+     75
+    ]
+   ]
+  ]
+ },
+ {
+  "city": "Рим",
+  "en": "Rome",
+  "country": "Италия",
+  "code": "IT",
+  "tz": "Europe/Rome",
+  "cur": "EUR",
+  "a": 41.9028,
+  "o": 12.4964,
+  "days": [
+   [
+    [
+     "Colosseum",
+     "sight",
+     90
+    ],
+    [
+     "Roman Forum",
+     "sight",
+     75
+    ],
+    [
+     "Capitoline Museums",
+     "museum",
+     90
+    ],
+    [
+     "Altare della Patria",
+     "view",
+     40
+    ],
+    [
+     "Trevi Fountain",
+     "sight",
+     25
+    ]
+   ],
+   [
+    [
+     "Vatican Museums",
+     "museum",
+     180
+    ],
+    [
+     "St. Peter's Basilica",
+     "sight",
+     75
+    ],
+    [
+     "Castel Sant'Angelo",
+     "sight",
+     60
+    ],
+    [
+     "Piazza Navona",
+     "sight",
+     30
+    ],
+    [
+     "Pantheon, Rome",
+     "sight",
+     40
+    ]
+   ],
+   [
+    [
+     "Galleria Borghese",
+     "museum",
+     120
+    ],
+    [
+     "Villa Borghese gardens",
+     "nature",
+     45
+    ],
+    [
+     "Spanish Steps",
+     "sight",
+     25
+    ],
+    [
+     "Campo de' Fiori",
+     "food",
+     60
+    ],
+    [
+     "Santa Maria in Trastevere",
+     "sight",
+     30
+    ]
+   ]
+  ]
+ },
+ {
+  "city": "Барселона",
+  "en": "Barcelona",
+  "country": "Испания",
+  "code": "ES",
+  "tz": "Europe/Madrid",
+  "cur": "EUR",
+  "a": 41.3874,
+  "o": 2.1686,
+  "days": [
+   [
+    [
+     "Sagrada Família",
+     "sight",
+     100
+    ],
+    [
+     "Hospital de Sant Pau",
+     "sight",
+     60
+    ],
+    [
+     "Casa Milà",
+     "sight",
+     60
+    ],
+    [
+     "Casa Batlló",
+     "sight",
+     60
+    ],
+    [
+     "La Rambla, Barcelona",
+     "sight",
+     40
+    ]
+   ],
+   [
+    [
+     "Park Güell",
+     "sight",
+     90
+    ],
+    [
+     "La Boqueria",
+     "food",
+     50
+    ],
+    [
+     "Barcelona Cathedral",
+     "sight",
+     45
+    ],
+    [
+     "Museu Picasso",
+     "museum",
+     90
+    ],
+    [
+     "Parc de la Ciutadella",
+     "nature",
+     60
+    ]
+   ],
+   [
+    [
+     "Museu Nacional d'Art de Catalunya",
+     "museum",
+     120
+    ],
+    [
+     "Fundació Joan Miró",
+     "museum",
+     75
+    ],
+    [
+     "Montjuïc Castle",
+     "view",
+     60
+    ],
+    [
+     "La Barceloneta, Barcelona",
+     "nature",
+     75
+    ]
+   ]
+  ]
+ },
+ {
+  "city": "Флоренция",
+  "en": "Florence",
+  "country": "Италия",
+  "code": "IT",
+  "tz": "Europe/Rome",
+  "cur": "EUR",
+  "a": 43.7696,
+  "o": 11.2558,
+  "days": [
+   [
+    [
+     "Florence Cathedral",
+     "sight",
+     60
+    ],
+    [
+     "Giotto's Campanile",
+     "view",
+     45
+    ],
+    [
+     "Galleria dell'Accademia",
+     "museum",
+     75
+    ],
+    [
+     "Mercato Centrale (Florence)",
+     "food",
+     60,
+     "Центральный рынок"
+    ],
+    [
+     "Basilica of San Lorenzo, Florence",
+     "sight",
+     45
+    ]
+   ],
+   [
+    [
+     "Uffizi",
+     "museum",
+     150
+    ],
+    [
+     "Piazza della Signoria",
+     "sight",
+     30
+    ],
+    [
+     "Ponte Vecchio",
+     "sight",
+     25
+    ],
+    [
+     "Boboli Gardens",
+     "nature",
+     75
+    ],
+    [
+     "Piazzale Michelangelo",
+     "view",
+     60
+    ]
+   ]
+  ]
+ },
+ {
+  "city": "Стамбул",
+  "en": "Istanbul",
+  "country": "Турция",
+  "code": "TR",
+  "tz": "Europe/Istanbul",
+  "cur": "TRY",
+  "a": 41.0082,
+  "o": 28.9784,
+  "days": [
+   [
+    [
+     "Hagia Sophia",
+     "sight",
+     75
+    ],
+    [
+     "Blue Mosque, Istanbul",
+     "sight",
+     40
+    ],
+    [
+     "Basilica Cistern",
+     "sight",
+     45
+    ],
+    [
+     "Topkapı Palace",
+     "sight",
+     120
+    ],
+    [
+     "Gülhane Park",
+     "nature",
+     40
+    ]
+   ],
+   [
+    [
+     "Süleymaniye Mosque",
+     "sight",
+     45
+    ],
+    [
+     "Grand Bazaar, Istanbul",
+     "shop",
+     75
+    ],
+    [
+     "Spice Bazaar, Istanbul",
+     "food",
+     40
+    ],
+    [
+     "Galata Bridge",
+     "view",
+     25
+    ],
+    [
+     "Galata Tower",
+     "view",
+     50
+    ]
+   ],
+   [
+    [
+     "Dolmabahçe Palace",
+     "sight",
+     90
+    ],
+    [
+     "Ortaköy Mosque",
+     "sight",
+     30
+    ],
+    [
+     "Taksim Square",
+     "sight",
+     20
+    ],
+    [
+     "İstiklal Avenue",
+     "shop",
+     60
+    ],
+    [
+     "Maiden's Tower",
+     "view",
+     60
+    ]
+   ]
+  ]
+ },
+ {
+  "city": "Прага",
+  "en": "Prague",
+  "country": "Чехия",
+  "code": "CZ",
+  "tz": "Europe/Prague",
+  "cur": "CZK",
+  "a": 50.0755,
+  "o": 14.4378,
+  "days": [
+   [
+    [
+     "Prague Castle",
+     "sight",
+     120
+    ],
+    [
+     "St. Vitus Cathedral",
+     "sight",
+     45
+    ],
+    [
+     "Golden Lane",
+     "sight",
+     30
+    ],
+    [
+     "Charles Bridge",
+     "sight",
+     35
+    ],
+    [
+     "Prague astronomical clock",
+     "sight",
+     20
+    ]
+   ],
+   [
+    [
+     "Vyšehrad",
+     "view",
+     75
+    ],
+    [
+     "Dancing House",
+     "sight",
+     20
+    ],
+    [
+     "National Museum (Prague)",
+     "museum",
+     90
+    ],
+    [
+     "Wenceslas Square",
+     "sight",
+     30
+    ],
+    [
+     "Letná Park",
+     "view",
+     60
+    ]
+   ]
+  ]
+ },
+ {
+  "city": "Амстердам",
+  "en": "Amsterdam",
+  "country": "Нидерланды",
+  "code": "NL",
+  "tz": "Europe/Amsterdam",
+  "cur": "EUR",
+  "a": 52.3676,
+  "o": 4.9041,
+  "days": [
+   [
+    [
+     "Rijksmuseum",
+     "museum",
+     150
+    ],
+    [
+     "Van Gogh Museum",
+     "museum",
+     90
+    ],
+    [
+     "Vondelpark",
+     "nature",
+     60
+    ],
+    [
+     "Albert Cuyp Market",
+     "food",
+     50
+    ]
+   ],
+   [
+    [
+     "Anne Frank House",
+     "museum",
+     75
+    ],
+    [
+     "Westerkerk",
+     "sight",
+     30
+    ],
+    [
+     "Royal Palace of Amsterdam",
+     "sight",
+     60
+    ],
+    [
+     "Begijnhof, Amsterdam",
+     "sight",
+     25
+    ],
+    [
+     "NEMO (museum)",
+     "view",
+     60
+    ]
+   ]
+  ]
+ },
+ {
+  "city": "Лиссабон",
+  "en": "Lisbon",
+  "country": "Португалия",
+  "code": "PT",
+  "tz": "Europe/Lisbon",
+  "cur": "EUR",
+  "a": 38.7223,
+  "o": -9.1393,
+  "days": [
+   [
+    [
+     "Jerónimos Monastery",
+     "sight",
+     75
+    ],
+    [
+     "Belém Tower",
+     "sight",
+     45
+    ],
+    [
+     "Padrão dos Descobrimentos",
+     "view",
+     30
+    ],
+    [
+     "LX Factory",
+     "shop",
+     60
+    ],
+    [
+     "Museum of Art, Architecture and Technology",
+     "museum",
+     60
+    ]
+   ],
+   [
+    [
+     "São Jorge Castle",
+     "view",
+     75
+    ],
+    [
+     "Lisbon Cathedral",
+     "sight",
+     30
+    ],
+    [
+     "Praça do Comércio",
+     "sight",
+     25
+    ],
+    [
+     "Santa Justa Lift",
+     "view",
+     30
+    ],
+    [
+     "Carmo Convent",
+     "sight",
+     45
+    ]
+   ]
+  ]
+ },
+ {
+  "city": "Будапешт",
+  "en": "Budapest",
+  "country": "Венгрия",
+  "code": "HU",
+  "tz": "Europe/Budapest",
+  "cur": "HUF",
+  "a": 47.4979,
+  "o": 19.0402,
+  "days": [
+   [
+    [
+     "Buda Castle",
+     "sight",
+     75
+    ],
+    [
+     "Matthias Church",
+     "sight",
+     40
+    ],
+    [
+     "Fisherman's Bastion",
+     "view",
+     40
+    ],
+    [
+     "Széchenyi Chain Bridge",
+     "sight",
+     20
+    ],
+    [
+     "Hungarian Parliament Building",
+     "sight",
+     60
+    ]
+   ],
+   [
+    [
+     "Heroes' Square (Budapest)",
+     "sight",
+     20
+    ],
+    [
+     "Széchenyi thermal bath",
+     "nature",
+     150
+    ],
+    [
+     "Vajdahunyad Castle",
+     "sight",
+     45
+    ],
+    [
+     "St. Stephen's Basilica",
+     "view",
+     50
+    ],
+    [
+     "Dohány Street Synagogue",
+     "sight",
+     45
+    ]
+   ]
+  ]
+ },
+ {
+  "city": "Вена",
+  "en": "Vienna",
+  "country": "Австрия",
+  "code": "AT",
+  "tz": "Europe/Vienna",
+  "cur": "EUR",
+  "a": 48.2082,
+  "o": 16.3738,
+  "days": [
+   [
+    [
+     "Schönbrunn Palace",
+     "sight",
+     150
+    ],
+    [
+     "Naschmarkt",
+     "food",
+     60
+    ],
+    [
+     "Karlskirche",
+     "sight",
+     40
+    ],
+    [
+     "Vienna State Opera",
+     "sight",
+     40
+    ],
+    [
+     "Albertina",
+     "museum",
+     90
+    ]
+   ],
+   [
+    [
+     "St. Stephen's Cathedral, Vienna",
+     "sight",
+     45
+    ],
+    [
+     "Hofburg",
+     "sight",
+     90
+    ],
+    [
+     "Kunsthistorisches Museum",
+     "museum",
+     120
+    ],
+    [
+     "Belvedere, Vienna",
+     "museum",
+     90
+    ],
+    [
+     "Hundertwasserhaus",
+     "sight",
+     25
+    ]
+   ]
+  ]
+ },
+ {
+  "city": "Бухарест",
+  "en": "Bucharest",
+  "country": "Румыния",
+  "code": "RO",
+  "tz": "Europe/Bucharest",
+  "cur": "RON",
+  "a": 44.4268,
+  "o": 26.1025,
+  "days": [
+   [
+    [
+     "Palace of the Parliament",
+     "sight",
+     90
+    ],
+    [
+     "Stavropoleos Monastery",
+     "sight",
+     25
+    ],
+    [
+     "Lipscani",
+     "food",
+     60
+    ],
+    [
+     "Romanian Athenaeum",
+     "sight",
+     30
+    ],
+    [
+     "National Museum of Art of Romania",
+     "museum",
+     75
+    ]
+   ],
+   [
+    [
+     "Arcul de Triumf",
+     "sight",
+     20
+    ],
+    [
+     "Dimitrie Gusti National Village Museum",
+     "museum",
+     100
+    ],
+    [
+     "King Michael I Park",
+     "nature",
+     60
+    ],
+    [
+     "Cișmigiu Gardens",
+     "nature",
+     45
+    ]
+   ]
+  ]
+ },
+ {
+  "city": "Токио",
+  "en": "Tokyo",
+  "country": "Япония",
+  "code": "JP",
+  "tz": "Asia/Tokyo",
+  "cur": "JPY",
+  "a": 35.6762,
+  "o": 139.6503,
+  "days": [
+   [
+    [
+     "Sensō-ji",
+     "sight",
+     60
+    ],
+    [
+     "Tokyo Skytree",
+     "view",
+     75
+    ],
+    [
+     "Ueno Park",
+     "nature",
+     45
+    ],
+    [
+     "Tokyo National Museum",
+     "museum",
+     100
+    ],
+    [
+     "Akihabara",
+     "shop",
+     75
+    ]
+   ],
+   [
+    [
+     "Meiji Shrine",
+     "sight",
+     60
+    ],
+    [
+     "Takeshita Street",
+     "shop",
+     45
+    ],
+    [
+     "Shibuya Crossing",
+     "sight",
+     20,
+     "Перекрёсток Сибуя"
+    ],
+    [
+     "Shinjuku Gyo-en",
+     "nature",
+     60
+    ],
+    [
+     "Tokyo Metropolitan Government Building",
+     "view",
+     45
+    ]
+   ],
+   [
+    [
+     "Tsukiji",
+     "food",
+     60
+    ],
+    [
+     "Hama-rikyu Gardens",
+     "nature",
+     50
+    ],
+    [
+     "Tokyo Tower",
+     "view",
+     50
+    ],
+    [
+     "Imperial Palace, Tokyo",
+     "sight",
+     50
+    ],
+    [
+     "Ginza",
+     "shop",
+     60
+    ]
+   ]
+  ]
+ },
+ {
+  "city": "Нью-Йорк",
+  "en": "New York",
+  "country": "США",
+  "code": "US",
+  "tz": "America/New_York",
+  "cur": "USD",
+  "a": 40.758,
+  "o": -73.9855,
+  "days": [
+   [
+    [
+     "Statue of Liberty",
+     "sight",
+     150
+    ],
+    [
+     "National September 11 Memorial & Museum",
+     "museum",
+     90
+    ],
+    [
+     "Brooklyn Bridge",
+     "view",
+     45
+    ],
+    [
+     "Dumbo, Brooklyn",
+     "view",
+     45
+    ]
+   ],
+   [
+    [
+     "Empire State Building",
+     "view",
+     60
+    ],
+    [
+     "Grand Central Terminal",
+     "sight",
+     30
+    ],
+    [
+     "New York Public Library Main Branch",
+     "sight",
+     30
+    ],
+    [
+     "Museum of Modern Art",
+     "museum",
+     110
+    ],
+    [
+     "Times Square",
+     "sight",
+     25
+    ]
+   ],
+   [
+    [
+     "Metropolitan Museum of Art",
+     "museum",
+     150
+    ],
+    [
+     "Central Park",
+     "nature",
+     90
+    ],
+    [
+     "High Line",
+     "nature",
+     50
+    ],
+    [
+     "Chelsea Market",
+     "food",
+     50
+    ]
+   ]
+  ]
+ },
+ {
+  "city": "Дубай",
+  "en": "Dubai",
+  "country": "ОАЭ",
+  "code": "AE",
+  "tz": "Asia/Dubai",
+  "cur": "AED",
+  "a": 25.2048,
+  "o": 55.2708,
+  "days": [
+   [
+    [
+     "Al Fahidi Historical Neighbourhood",
+     "sight",
+     60
+    ],
+    [
+     "Dubai Creek",
+     "sight",
+     40
+    ],
+    [
+     "Dubai Frame",
+     "view",
+     60
+    ],
+    [
+     "The Dubai Mall",
+     "shop",
+     75
+    ],
+    [
+     "Burj Khalifa",
+     "view",
+     75
+    ]
+   ],
+   [
+    [
+     "Jumeirah Mosque",
+     "sight",
+     60
+    ],
+    [
+     "Burj Al Arab",
+     "sight",
+     20
+    ],
+    [
+     "Palm Jumeirah",
+     "view",
+     60
+    ],
+    [
+     "Dubai Marina",
+     "sight",
+     75
+    ]
+   ]
+  ]
+ },
+ {
+  "city": "Афины",
+  "en": "Athens",
+  "country": "Греция",
+  "code": "GR",
+  "tz": "Europe/Athens",
+  "cur": "EUR",
+  "a": 37.9838,
+  "o": 23.7275,
+  "days": [
+   [
+    [
+     "Acropolis of Athens",
+     "sight",
+     110
+    ],
+    [
+     "Acropolis Museum",
+     "museum",
+     90
+    ],
+    [
+     "Plaka",
+     "food",
+     60
+    ],
+    [
+     "Ancient Agora of Athens",
+     "sight",
+     60
+    ],
+    [
+     "Monastiraki",
+     "shop",
+     45
+    ]
+   ],
+   [
+    [
+     "National Archaeological Museum, Athens",
+     "museum",
+     120
+    ],
+    [
+     "Syntagma Square",
+     "sight",
+     20
+    ],
+    [
+     "National Garden, Athens",
+     "nature",
+     40
+    ],
+    [
+     "Panathenaic Stadium",
+     "sight",
+     40
+    ],
+    [
+     "Mount Lycabettus",
+     "view",
+     60
+    ]
+   ]
+  ]
+ }
+]

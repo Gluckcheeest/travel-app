@@ -1,0 +1,21 @@
+name: Data
+on:
+  push:
+    paths: [Tools/**, .github/workflows/data.yml]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  data:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - run: mkdir -p out && python3 Tools/atlas.py 2>&1 | tee out/data.txt
+      - name: Publish
+        if: always()
+        run: |
+          cd out && git init -q -b data
+          git config user.name ci && git config user.email ci@example.com
+          git add . && git commit -q -m "${{ github.sha }}"
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" data
