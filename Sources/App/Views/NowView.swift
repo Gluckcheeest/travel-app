@@ -200,7 +200,7 @@ struct NowCard: View {
                     Menu {
                         ForEach([15, 30, 45, 60], id: \.self) { x in Button("На \(Fmt.span(x))") { late(x) } }
                     } label: { Label("Опаздываю", systemImage: "clock.arrow.circlepath") }
-                        .buttonStyle(Pill(look: .clear, wide: true))
+                        .menuStyle(.button).buttonStyle(Pill(look: .clear, wide: true))
                 }
                 .padding(.top, 14)
             } else {
