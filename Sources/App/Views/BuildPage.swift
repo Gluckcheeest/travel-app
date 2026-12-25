@@ -240,6 +240,16 @@ struct AtlasPage: View {
 }
 
 struct AtlasCard: View {
+    /// Долготы без скачка через 180°: соседние точки контура всегда рядом.
+    static func unwrap(_ r: [Double]) -> [Double] {
+        var out: [Double] = []
+        for i in stride(from: 0, to: r.count - 1, by: 2) {
+            var x = r[i]
+            if let last = out.last { while x - last > 180 { x -= 360 }; while last - x > 180 { x += 360 } }
+            out.append(x)
+        }
+        return out
+    }
     var marks: [String: Mark]
     var legend: Bool
     var body: some View {
@@ -255,14 +265,23 @@ struct AtlasCard: View {
                 func pt(_ lon: Double, _ lat: Double) -> CGPoint { CGPoint(x: (lon + 180) / 360 * z.width, y: (84 - lat) / 141 * z.height) }
                 for x in Atlas.countries where x.i != "AQ" {
                     let m = marks[x.i]
-                    let path = Path { p in for r in x.p { for i in stride(from: 0, to: r.count - 1, by: 2) { let q = pt(r[i], r[i + 1]); if i == 0 { p.move(to: q) } else { p.addLine(to: q) } }; p.closeSubpath() } }
+                    let path = Path { p in
+                        for r in x.p {
+                            let l = Self.unwrap(r)
+                            // Контур через 180-й меридиан рисуем у обоих краёв карты.
+                            for d in l.contains(where: { $0 > 180 }) ? [0.0, -360] : l.contains(where: { $0 < -180 }) ? [0.0, 360] : [0.0] {
+                                for (n, i) in stride(from: 0, to: r.count - 1, by: 2).enumerated() { let q = pt(l[n] + d, r[i + 1]); if n == 0 { p.move(to: q) } else { p.addLine(to: q) } }
+                                p.closeSubpath()
+                            }
+                        }
+                    }
                     c.fill(path, with: .color(m == nil ? Color(hex: 0x35507C) : Color(cgColor: Globe.color(m))))
                     c.stroke(path, with: .color(Color(hex: 0x0D1B3A)), lineWidth: 0.5)
                     if x.p.isEmpty, m != nil { let q = pt(x.o[0], x.o[1]); c.fill(Path(ellipseIn: CGRect(x: q.x - 2.5, y: q.y - 2.5, width: 5, height: 5)), with: .color(Color(cgColor: Globe.color(m)))) }
                 }
             }
             .aspectRatio(360 / 141, contentMode: .fit).clipped()
-            if legend, !been.isEmpty { Text(been.map { "\(Atlas.flag($0)) \(Atlas.name($0))" }.joined(separator: "   ")).font(.footnote).opacity(0.9) }
+            if legend, !been.isEmpty { Text(been.map { "\(Atlas.flag($0))\u{00A0}\(Atlas.name($0).replacingOccurrences(of: " ", with: "\u{00A0}"))" }.joined(separator: "   ")).font(.footnote).opacity(0.9) }
         }
         .foregroundStyle(.white).padding(18).background(LinearGradient(colors: [Color(hex: 0x1B2C57), Color(hex: 0x070B1C)], startPoint: .top, endPoint: .bottom))
         .accessibilityElement(children: .combine)

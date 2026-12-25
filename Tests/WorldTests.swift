@@ -109,6 +109,10 @@ final class WorldTests: XCTestCase {
         XCTAssertTrue(two.restore(from: dir, replace: true))
         XCTAssertEqual(two.trips.map(\.title), ["Барселона"])
     }
+    func testMapSeam() {
+        XCTAssertEqual(AtlasCard.unwrap([170, 60, -175, 60, -170, 65, 175, 66]), [170, 185, 190, 175])
+        for c in Atlas.countries where c.i != "AQ" { for r in c.p { let l = AtlasCard.unwrap(r); XCTAssertLessThanOrEqual(zip(l, l.dropFirst()).map { abs($0 - $1) }.max() ?? 0, 180, c.i) } }
+    }
     func testBuilder() {
         let g = CityGuide.all[0], all = g.days.flatMap { $0 }.map(g.place), s = TripBuilder.split(all.shuffled(), days: 3)
         XCTAssertEqual(s.map(\.count).reduce(0, +), all.count); XCTAssertEqual(Set(s.flatMap { $0 }.map(\.id)).count, all.count)
