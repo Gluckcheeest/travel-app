@@ -45,6 +45,7 @@ struct NowView: View {
         ToolsGrid()
         if let b = Money.today(trip, day: d) { DayBudgetCard(budget: b, currency: trip.currency) }
         remindersToggle
+        LiveToggle(trip: trip)
     }
 
     private var before: some View {
@@ -108,6 +109,19 @@ struct NowView: View {
             }
         }
         .tint(Color(hex: 0x16A35F)).padding(16).card()
+    }
+}
+
+struct LiveToggle: View {
+    var trip: Trip
+    @Environment(Store.self) private var store
+    @State private var on = Outside.liveOn
+    var body: some View {
+        Toggle(isOn: $on) {
+            VStack(alignment: .leading, spacing: 2) { Text("План на экране блокировки").font(.callout.weight(.semibold)); Text("Следующее место и сколько до выхода").font(.footnote).foregroundStyle(DS.mut) }
+        }
+        .tint(Color(hex: 0x16A35F)).padding(16).card()
+        .onChange(of: on) { Outside.liveOn = on; Outside.shared.push(trip, now: store.now) }
     }
 }
 

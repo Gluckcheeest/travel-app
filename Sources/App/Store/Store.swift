@@ -40,7 +40,10 @@ final class Store {
 
     var trip: Trip? { trips.first { $0.id == currentID } ?? trips.first }
 
-    func tick() { now = fixedNow ?? Date() }
+    func tick() {
+        now = fixedNow ?? Date()
+        if !memoryOnly { Outside.shared.push(trip, now: now) }
+    }
 
     // MARK: изменения
 
@@ -52,6 +55,7 @@ final class Store {
             toast = Toast(text: "Не удалось сохранить. Проверь свободное место на телефоне", undo: false)
         }
         Reminders.schedule(trip, now: now)
+        Outside.shared.push(trip, now: now)
     }
 
     func change(_ message: String?, _ body: (inout Trip) -> Void) {

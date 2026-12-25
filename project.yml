@@ -13,10 +13,15 @@ targets:
     platform: iOS
     sources:
       - path: Sources/App
+      - path: Sources/Shared
+    dependencies:
+      - target: TravelWidgets
+      - target: TravelWatch
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.stanislav.travelapp
         PRODUCT_NAME: Travel
+        CODE_SIGN_ENTITLEMENTS: Entitlements/Travel.entitlements
         TARGETED_DEVICE_FAMILY: "1"
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
@@ -31,6 +36,7 @@ targets:
         UILaunchScreen: {}
         UIUserInterfaceStyle: Light
         ITSAppUsesNonExemptEncryption: false
+        NSSupportsLiveActivities: true
         NSLocationWhenInUseUsageDescription: Чтобы показать тебя на карте поездки
         NSFaceIDUsageDescription: Чтобы открывать документы только тебе
         NSCameraUsageDescription: Чтобы сканировать чеки и документы
@@ -50,6 +56,46 @@ targets:
             CFBundleTypeRole: Editor
             LSItemContentTypes: [com.stanislav.travelapp.trip]
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+  TravelWidgets:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: Sources/Widgets
+      - path: Sources/Shared
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.stanislav.travelapp.widgets
+        CODE_SIGN_ENTITLEMENTS: Entitlements/Widgets.entitlements
+        TARGETED_DEVICE_FAMILY: "1"
+    info:
+      path: Sources/Widgets/Info.plist
+      properties:
+        CFBundleDisplayName: Поездки
+        CFBundleShortVersionString: "0.3.0"
+        CFBundleVersion: "1"
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+  TravelWatch:
+    type: application
+    platform: watchOS
+    deploymentTarget: "10.0"
+    sources:
+      - path: Sources/Watch
+      - path: Sources/Shared
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.stanislav.travelapp.watchkitapp
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        TARGETED_DEVICE_FAMILY: "4"
+        SKIP_INSTALL: YES
+    info:
+      path: Sources/Watch/Info.plist
+      properties:
+        CFBundleDisplayName: Поездки
+        CFBundleShortVersionString: "0.3.0"
+        CFBundleVersion: "1"
+        WKApplication: true
+        WKCompanionAppBundleIdentifier: com.stanislav.travelapp
   TravelTests:
     type: bundle.unit-test
     platform: iOS

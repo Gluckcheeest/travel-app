@@ -1,0 +1,64 @@
+import SwiftUI
+import WatchConnectivity
+
+@main
+struct WatchApp: App {
+    @State private var model = WatchModel()
+    var body: some Scene { WindowGroup { WatchHome(model: model) } }
+}
+
+@Observable
+final class WatchModel: NSObject, WCSessionDelegate {
+    var glance: Glance?
+    override init() {
+        super.init()
+        glance = UserDefaults.standard.data(forKey: "glance").flatMap { try? JSONDecoder().decode(Glance.self, from: $0) }
+        WCSession.default.delegate = self
+        WCSession.default.activate()
+    }
+    private func take(_ c: [String: Any]) {
+        guard let d = c["glance"] as? Data, let g = try? JSONDecoder().decode(Glance.self, from: d) else { return }
+        UserDefaults.standard.set(d, forKey: "glance")
+        DispatchQueue.main.async { self.glance = g }
+    }
+    func session(_ s: WCSession, activationDidCompleteWith state: WCSessionActivationState, error: Error?) { take(s.receivedApplicationContext) }
+    func session(_ s: WCSession, didReceiveApplicationContext c: [String: Any]) { take(c) }
+}
+
+struct WatchHome: View {
+    var model: WatchModel
+    var body: some View {
+        TimelineView(.everyMinute) { t in
+            if let g = model.glance {
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 8) {
+                        card(g, t.date)
+                        ForEach(g.stops.filter { $0.end > t.date }.prefix(8)) { s in
+                            HStack { Text(g.time(s.start)).font(.footnote.bold()).monospacedDigit(); Text(s.name).font(.footnote).lineLimit(2); Spacer() }.padding(8).background(.white.opacity(0.1), in: .rect(cornerRadius: 12))
+                        }
+                        if let m = g.money { Label(m, systemImage: "creditcard.fill").font(.footnote) }
+                        if let n = g.sos, let u = URL(string: "tel:\(n)") { Link(destination: u) { Label("SOS \(n)", systemImage: "phone.fill").font(.headline).frame(maxWidth: .infinity, minHeight: 44).background(.red, in: .capsule) }.buttonStyle(.plain) }
+                    }
+                }
+                .navigationTitle(g.trip)
+            } else {
+                VStack(spacing: 8) { Image(systemName: "iphone.gen3").font(.title); Text("Открой «Поездки» на iPhone, и план появится здесь").font(.footnote).multilineTextAlignment(.center) }
+            }
+        }
+    }
+    @ViewBuilder private func card(_ g: Glance, _ now: Date) -> some View {
+        let (top, name, until): (String, String, Date?) = switch g.state(at: now) {
+        case .before(let d): ("До поездки", g.trip, d)
+        case .go(let s): ("Пора выходить", s.name, s.start)
+        case .wait(let s): ("Выходи через", s.name, s.leave)
+        case .stay(let c, let n): n.map { ("Выходи через", $0.name, $0.leave) } ?? ("Ты здесь до \(g.time(c.end))", c.name, nil)
+        case .done: (g.trip, "На сегодня всё", nil)
+        }
+        VStack(alignment: .leading, spacing: 2) {
+            Text(top).font(.footnote)
+            if let until { Text(until, style: .relative).font(.title2.bold()).monospacedDigit().minimumScaleFactor(0.6).lineLimit(1) }
+            Text(name).font(.headline).lineLimit(2)
+        }
+        .padding(12).frame(maxWidth: .infinity, alignment: .leading).background(LinearGradient(colors: [Color(red: 0.09, green: 0.41, blue: 0.75), Color(red: 0.09, green: 0.44, blue: 0.55)], startPoint: .topLeading, endPoint: .bottomTrailing), in: .rect(cornerRadius: 18))
+    }
+}

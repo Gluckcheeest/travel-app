@@ -141,3 +141,19 @@ final class GuideAndVideoTests: XCTestCase {
         }
     }
 }
+
+final class GlanceTests: XCTestCase {
+    func testStates() {
+        let t = Sample.trip(start: "2027-01-14")
+        func at(_ m: Int) -> Date { DayText.date("2027-01-15", tz: t.timeZone, minute: m) }
+        let g = Outside.glance(t, now: at(970))
+        guard case .wait(let s) = g.state(at: at(975)) else { return XCTFail("\(g.state(at: at(975)))") }
+        XCTAssertEqual(s.name, "Бункеры Кармель"); XCTAssertEqual(s.leave, at(994))
+        guard case .go = g.state(at: at(1000)) else { return XCTFail() }
+        guard case .stay(let c, _) = g.state(at: at(1030)) else { return XCTFail() }
+        XCTAssertEqual(c.name, "Бункеры Кармель")
+        XCTAssertEqual(g.sos, "112"); XCTAssertEqual(g.time(s.start), "17:00")
+        let early = Outside.glance(t, now: DayText.date("2027-01-01", tz: t.timeZone))
+        guard case .before = early.state(at: DayText.date("2027-01-01", tz: t.timeZone)) else { return XCTFail() }
+    }
+}
