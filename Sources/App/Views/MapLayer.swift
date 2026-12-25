@@ -50,14 +50,14 @@ struct MapLayer: View {
     }
 
     private var isDark: Bool {
-        if ui.tab == .world, store.trip != nil { return true }
+        if ui.tab == .world || ui.tab == .feed, store.trip != nil { return true }
         guard ui.tab == .now, let t = store.trip, case .during(let d) = t.phase(at: store.now), d == ui.day,
               let sun = Sun(t.center, day: t.date(ofDay: d), tz: t.timeZone) else { return false }
         return sun.isDark(ui.preview ?? DayText.minute(store.now, tz: t.timeZone))
     }
 
     private func fit() {
-        guard ui.tab != .world, let t = store.trip else { return }
+        guard ui.tab != .world, ui.tab != .feed, let t = store.trip else { return }
         ui.focus = nil
         let day = t.items(ui.day).map(\.place)
         ui.fit(ui.tab == .places || day.isEmpty ? t.places : day)

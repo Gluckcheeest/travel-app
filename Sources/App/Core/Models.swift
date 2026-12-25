@@ -49,6 +49,8 @@ struct Place: Codable, Identifiable, Hashable {
     var art: String?
     /// Свой список: «Кофейни», «С собакой».
     var list: String?
+    /// Своё фото: имя файла в папке Media.
+    var photo: String?
 }
 
 struct Stop: Codable, Identifiable, Hashable {

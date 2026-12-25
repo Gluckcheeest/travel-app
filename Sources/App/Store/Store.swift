@@ -10,6 +10,7 @@ final class Store {
     private(set) var world = World()
     /// Поездка, которую открыли из файла друга.
     var incoming: Trip?
+    private(set) var clips: [Clip] = []
     /// Присланное через «Поделиться».
     var inbox: String?
     var toast: Toast?
@@ -18,7 +19,7 @@ final class Store {
     @ObservationIgnored private var previous: ([Trip], UUID?, World)?
     @ObservationIgnored private let memoryOnly: Bool
 
-    private struct Saved: Codable { var trips: [Trip]; var current: UUID?; var world: World? }
+    private struct Saved: Codable { var trips: [Trip]; var current: UUID?; var world: World?; var clips: [Clip]? }
     private static var file: URL {
         let dir = URL.applicationSupportDirectory
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
@@ -32,7 +33,8 @@ final class Store {
             trips = s.trips
             currentID = s.current
             world = s.world ?? World()
-            Media.clean(keeping: Set(trips.flatMap(\.entries).flatMap(\.photos)))
+            clips = s.clips ?? []
+            Media.clean(keeping: Set(trips.flatMap(\.entries).flatMap(\.photos) + trips.flatMap(\.places).compactMap(\.photo) + clips.filter { $0.source == .own }.map(\.ref)))
         } else {
             // Файл не читается: откладываем копию, чтобы новая запись его не стёрла.
             let copy = Self.file.deletingLastPathComponent().appending(path: "trips-\(Int(Date().timeIntervalSince1970)).json")
@@ -52,7 +54,7 @@ final class Store {
     private func save() {
         guard !memoryOnly else { return }
         do {
-            try JSONEncoder().encode(Saved(trips: trips, current: currentID, world: world)).write(to: Self.file, options: .atomic)
+            try JSONEncoder().encode(Saved(trips: trips, current: currentID, world: world, clips: clips)).write(to: Self.file, options: .atomic)
         } catch {
             toast = Toast(text: "Не удалось сохранить. Проверь свободное место на телефоне", undo: false)
         }
@@ -190,6 +192,28 @@ final class Store {
             if t.days.count > count { t.days.removeLast(t.days.count - count) }
             while t.days.count < count { t.days.append(TripDay()) }
         }
+    }
+
+    // MARK: лента
+
+    func addClip(_ c: Clip) { clips.removeAll { $0.source == c.source && $0.ref == c.ref }; clips.insert(c, at: 0); toast = Toast(text: "Видео в ленте", undo: false); save() }
+    func changeClip(_ id: UUID, _ body: (inout Clip) -> Void) { if let i = clips.firstIndex(where: { $0.id == id }) { body(&clips[i]); save() } }
+    func removeClip(_ id: UUID) { clips.removeAll { $0.id == id }; toast = Toast(text: "Видео убрано из ленты", undo: false); save() }
+    /// Сколько ссылок оказались роликами.
+    @MainActor
+    func addClips(_ links: [URL], trip: Trip) async -> Int {
+        var n = 0
+        for u in links.prefix(10) {
+            guard var c = await ClipLoader.load(u) else { continue }
+            c.code = trip.code
+            c.date = DayText.text(now, tz: .current)
+            if let old = clips.first(where: { $0.source == c.source && $0.ref == c.ref }) { c.places = old.places }
+            addClip(c); n += 1
+        }
+        return n
+    }
+    func savePlaces(_ list: [Place]) {
+        change("Добавлено: \(Fmt.plural(list.count, "место", "места", "мест"))") { t in t.places += list.filter { n in !t.places.contains { $0.name == n.name && Planner.distance($0.coord, n.coord) < 0.05 } } }
     }
 
     // MARK: бюджет

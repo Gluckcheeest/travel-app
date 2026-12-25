@@ -75,7 +75,7 @@ struct AddPlaceView: View {
             ForEach(found) { p in
                 let saved = store.trip?.places.contains { $0.name == p.name && Planner.distance($0.coord, p.coord) < 0.05 } ?? false
                 HStack(spacing: 12) {
-                    PlacePicture(place: p).frame(width: 52, height: 52).clipShape(.rect(cornerRadius: 16))
+                    PlacePicture(place: p, fetch: false).frame(width: 52, height: 52).clipShape(.rect(cornerRadius: 16))
                     VStack(alignment: .leading, spacing: 3) {
                         Text(p.name).font(.callout.weight(.semibold))
                         Text(p.address).font(.footnote).foregroundStyle(DS.mut).lineLimit(2)
@@ -169,6 +169,16 @@ enum PlaceSearch {
         r.resultTypes = .pointOfInterest
         return try await MKLocalSearch(request: r).start().mapItems.map { m in
             Place(name: m.name ?? q, kind: .other, coord: Coord(lat: m.placemark.coordinate.latitude, lon: m.placemark.coordinate.longitude), address: m.placemark.title ?? "", phone: m.phoneNumber, url: m.url?.absoluteString)
+        }
+    }
+
+    static func anywhere(_ q: String) async throws -> [Place] {
+        let r = MKLocalSearch.Request()
+        r.naturalLanguageQuery = q
+        r.region = MKCoordinateRegion(.world)
+        r.resultTypes = .pointOfInterest
+        return try await MKLocalSearch(request: r).start().mapItems.map { m in
+            Place(name: m.name ?? q, kind: kind(m.pointOfInterestCategory), coord: Coord(lat: m.placemark.coordinate.latitude, lon: m.placemark.coordinate.longitude), address: m.placemark.title ?? "", phone: m.phoneNumber, url: m.url?.absoluteString)
         }
     }
 

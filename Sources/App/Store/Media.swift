@@ -28,9 +28,12 @@ enum Media {
     }
 
     static func image(_ name: String, size: Int) async -> UIImage? {
-        let key = "\(name)-\(size)" as NSString
+        await image(at: dir.appending(path: name), size: size)
+    }
+
+    static func image(at url: URL, size: Int) async -> UIImage? {
+        let key = "\(url.lastPathComponent)-\(size)" as NSString
         if let i = cache.object(forKey: key) { return i }
-        let url = dir.appending(path: name)
         let i = await Task.detached(priority: .userInitiated) { CGImageSourceCreateWithURL(url as CFURL, nil).flatMap { shrink($0, to: size) } }.value
         if let i { cache.setObject(i, forKey: key) }
         return i

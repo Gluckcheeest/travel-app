@@ -176,6 +176,7 @@ enum Merger {
         if let i = x.people.firstIndex(where: { $0.id == t.myID }) { x.people[i].name = name }
         x.me = nil
         x.entries = []
+        for i in x.places.indices { x.places[i].photo = nil }
         x.pack = Packing()
         x.visa = nil
         x.reminders = false
@@ -187,6 +188,7 @@ enum Merger {
         var r = mine
         func join<T: Identifiable>(_ a: [T], _ b: [T]) -> [T] { a.map { x in b.first { $0.id == x.id } ?? x } + b.filter { x in !a.contains { $0.id == x.id } } }
         r.places = join(mine.places, file.places)
+        for i in r.places.indices where r.places[i].photo == nil { r.places[i].photo = mine.place(r.places[i].id)?.photo }
         r.expenses = file.currency == mine.currency ? join(mine.expenses, file.expenses) : mine.expenses
         r.transfers = file.currency == mine.currency ? join(mine.transfers, file.transfers) : mine.transfers
         r.shots = join(mine.shots, file.shots)

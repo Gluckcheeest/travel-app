@@ -20,13 +20,29 @@ extension PlaceKind {
     }
 }
 
-/// Рисунок места. Настоящие снимки улиц открываются на странице места.
+/// Своё фото, настоящее фото места или рисунок, пока фото не нашлось.
 struct PlacePicture: View {
     var place: Place
+    var size = 420
+    /// В поиске фото не качаем: результатов много, а нужны из них единицы.
+    var fetch = true
+    @State private var image: UIImage?
+
     var body: some View {
+        let rec = PhotoStore.shared.rec(place)
         Color.clear
-            .overlay { Image("art-" + (place.art ?? place.kind.art)).resizable().scaledToFill() }
+            .overlay {
+                Image("art-" + (place.art ?? place.kind.art)).resizable().scaledToFill()
+                if let image { Image(uiImage: image).resizable().scaledToFill().transition(.opacity) }
+            }
             .clipped()
             .accessibilityHidden(true)
+            .onAppear { if fetch, place.photo == nil { PhotoStore.shared.want(place) } }
+            .task(id: "\(place.photo ?? "")|\(rec?.file ?? "")") {
+                let url: URL? = place.photo.map { Media.dir.appending(path: $0) } ?? rec?.file.map { PhotoStore.dir.appending(path: $0) }
+                guard let url else { image = nil; return }
+                let i = await Media.image(at: url, size: size)
+                withAnimation(.easeOut(duration: 0.25)) { image = i }
+            }
     }
 }

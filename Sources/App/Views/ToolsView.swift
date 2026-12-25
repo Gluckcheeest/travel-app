@@ -578,7 +578,7 @@ struct ImportPage: View {
             ForEach(found) { p in
                 let on = chosen.contains(p.id)
                 Button { if on { chosen.remove(p.id) } else { chosen.insert(p.id) } } label: {
-                    HStack(spacing: 12) { PlacePicture(place: p).frame(width: 50, height: 50).clipShape(.rect(cornerRadius: 16)); VStack(alignment: .leading, spacing: 2) { Text(p.name).font(.callout.weight(.semibold)).foregroundStyle(DS.ink); Text(p.address).font(.footnote).foregroundStyle(DS.mut).lineLimit(1) }; Spacer(); Image(systemName: on ? "checkmark.circle.fill" : "circle").font(.title2).foregroundStyle(on ? DS.blue : DS.mut) }.contentShape(.rect)
+                    HStack(spacing: 12) { PlacePicture(place: p, fetch: false).frame(width: 50, height: 50).clipShape(.rect(cornerRadius: 16)); VStack(alignment: .leading, spacing: 2) { Text(p.name).font(.callout.weight(.semibold)).foregroundStyle(DS.ink); Text(p.address).font(.footnote).foregroundStyle(DS.mut).lineLimit(1) }; Spacer(); Image(systemName: on ? "checkmark.circle.fill" : "circle").font(.title2).foregroundStyle(on ? DS.blue : DS.mut) }.contentShape(.rect)
                 }
                 .buttonStyle(Press()).accessibilityAddTraits(on ? .isSelected : [])
             }

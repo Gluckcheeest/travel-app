@@ -1,4 +1,5 @@
 import MapKit
+import PhotosUI
 import SwiftUI
 
 struct PlaceView: View {
@@ -13,6 +14,7 @@ struct PlaceView: View {
     @State private var stop: Stop?
     @State private var toDay = 0
     @State private var scene: MKLookAroundScene?
+    @State private var own: PhotosPickerItem?
 
     var body: some View {
         ScrollView {
@@ -52,10 +54,22 @@ struct PlaceView: View {
 
     @ViewBuilder private func content(_ p: Place, _ trip: Trip) -> some View {
         VStack(alignment: .leading, spacing: 16) {
-            Group {
-                if let scene { LookAroundPreview(initialScene: scene, allowsNavigation: true, badgePosition: .topTrailing) } else { PlacePicture(place: p) }
+            VStack(alignment: .leading, spacing: 6) {
+                PlacePicture(place: p, size: 1200).frame(height: 230).clipShape(.rect(cornerRadius: 26))
+                    .overlay(alignment: .bottomTrailing) {
+                        PhotosPicker(selection: $own, matching: .images) { Label(p.photo == nil ? "Своё фото" : "Другое фото", systemImage: "camera.fill").font(.footnote.weight(.semibold)).foregroundStyle(DS.ink).padding(.horizontal, 14).frame(minHeight: 40).background(.white.opacity(0.92), in: .capsule) }.buttonStyle(Press()).padding(10)
+                    }
+                if p.photo != nil { Button("Вернуть найденное фото") { place?.photo = nil }.font(.footnote.weight(.semibold)).frame(minHeight: 36) } else if let r = PhotoStore.shared.rec(p), r.file != nil, let u = URL(string: r.page) {
+                    Link("Фото: \(r.credit)\(r.license.isEmpty ? "" : ", \(r.license), Wikimedia Commons")", destination: u).font(.caption).foregroundStyle(DS.mut).lineLimit(2)
+                }
             }
-            .frame(height: 210).clipShape(.rect(cornerRadius: 26))
+            .onChange(of: own) {
+                guard let own else { return }
+                Task { @MainActor in
+                    if let d = try? await own.loadTransferable(type: Data.self), let n = await Task.detached(operation: { Media.save(d) }).value { withAnimation { place?.photo = n } }
+                    self.own = nil
+                }
+            }
             HStack(alignment: .firstTextBaseline) {
                 TextField("Название", text: bind(\.name), axis: .vertical).font(.title.bold()).tracking(-0.6)
                 Menu {
@@ -91,6 +105,7 @@ struct PlaceView: View {
                 }
                 .scrollIndicators(.hidden).padding(.horizontal, -18)
             }
+            if let scene { LookAroundPreview(initialScene: scene, allowsNavigation: true, badgePosition: .topTrailing).frame(height: 190).clipShape(.rect(cornerRadius: 26)) }
             hours
             HStack {
                 Image(systemName: "folder.fill").foregroundStyle(DS.mut)

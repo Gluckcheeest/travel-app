@@ -71,6 +71,11 @@ enum Shots {
         case "entry": ui.tab = .plan; ui.segment = .diary; ui.page = .entry(t.entries[0].id)
         case "locked": ui.page = .docs
         case "docs": vault.openDemo(t); ui.page = .docs
+        case "feed": ui.tab = .feed
+        case "feedtiktok": ui.tab = .feed
+            Task { @MainActor in _ = await store.addClips([URL(string: "https://www.tiktok.com/@scout2015/video/6718335390845095173")!], trip: t) }
+        case "feedyoutube": ui.tab = .feed
+            Task { @MainActor in _ = await store.addClips([URL(string: "https://www.youtube.com/watch?v=M7lc1UVf-VE")!], trip: t) }
         case "world": ui.tab = .world
             store.changeWorld(nil) { w in for c in ["ES", "HU", "CY", "MD", "RO", "UA"] { w.marks[c] = .been }; w.marks["IT"] = .plan; w.marks["JP"] = .dream }
         case "country": ui.tab = .world; ui.page = .country("ES")

@@ -20,11 +20,14 @@ struct RootView: View {
                 LinearGradient(colors: [(ui.night ? Color(hex: 0x141C33) : .white).opacity(0.85), .clear], startPoint: .top, endPoint: .bottom)
                     .frame(height: g.safeAreaInsets.top + 26).frame(maxHeight: .infinity, alignment: .top)
                     .ignoresSafeArea().allowsHitTesting(false)
-                if store.trip != nil {
+                if store.trip != nil, ui.tab != .feed {
                     TopBar().environment(\.colorScheme, ui.night ? .dark : .light).frame(maxHeight: .infinity, alignment: .top)
                 }
                 Group {
-                    if let trip = store.trip {
+                    if let trip = store.trip, ui.tab == .feed {
+                        FeedView(trip: trip).transition(.opacity)
+                        NavBar()
+                    } else if let trip = store.trip {
                         BottomSheet(detent: $ui.detent, heights: heights) {
                             SheetHeader(trip: trip)
                         } content: {
@@ -37,6 +40,7 @@ struct RootView: View {
                                 case .money: MoneyView(trip: trip)
                                 }
                             case .places: PlacesView(trip: trip)
+                            case .feed: EmptyView()
                             case .world: WorldView()
                             }
                         }
@@ -93,12 +97,21 @@ struct RootView: View {
             defer { if ok { u.stopAccessingSecurityScopedResource() } }
             if let d = try? Data(contentsOf: u), let t = try? JSONDecoder().decode(Trip.self, from: d) { store.incoming = t; ui.page = .incoming } else if u.isFileURL { store.toast = Toast(text: "Файл поездки не открылся", undo: false) }
         }
-        .onChange(of: phase, initial: true) { if phase == .active, store.trip != nil, let s = Inbox.take() { store.inbox = s; ui.page = .tool(.importer) } }
+        .onChange(of: phase, initial: true) { if phase == .active, store.trip != nil, let s = Inbox.take() { received(s) } }
         .onAppear { resetDay() }
         .onChange(of: store.trip?.id) { resetDay() }
         .onChange(of: store.trip?.days.count) { if let t = store.trip { ui.day = min(ui.day, t.days.count - 1) } }
         .onChange(of: ui.page) { if ui.page != .docs { vault.lock() } }
         .sensoryFeedback(.selection, trigger: ui.tab)
+    }
+
+    /// Ролики идут в ленту, всё остальное в импорт мест.
+    private func received(_ s: String) {
+        guard let t = store.trip else { return }
+        let links = ClipLink.links(in: s).filter { ClipLink.parse($0) != nil }
+        guard !links.isEmpty else { store.inbox = s; ui.page = .tool(.importer); return }
+        ui.page = nil; ui.tab = .feed
+        Task { @MainActor in _ = await store.addClips(links, trip: t) }
     }
 
     private func resetDay() {
@@ -182,6 +195,7 @@ struct SheetHeader: View {
                     .font(.subheadline).foregroundStyle(DS.mut)
             case .plan: SegmentBar()
             case .places: Text(trip.places.isEmpty ? "Места" : Fmt.plural(trip.places.count, "место", "места", "мест")).title()
+            case .feed: EmptyView()
             case .world: WorldHeader()
             }
         }
@@ -295,11 +309,11 @@ struct NavBar: View {
                     } label: {
                         VStack(spacing: 3) {
                             Image(systemName: t.icon).font(.system(size: 21, weight: .semibold))
-                            Text(t.title).font(.system(size: 12, weight: .semibold))
+                            Text(t.title).font(.system(size: 11, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.8)
                         }
                         .frame(maxWidth: .infinity).frame(height: 56)
-                        .foregroundStyle(ui.tab == t ? DS.blue : Color(hex: 0x50555E))
-                        .background { if ui.tab == t { Capsule().fill(DS.blue.opacity(0.1)).matchedGeometryEffect(id: "t", in: ns) } }
+                        .foregroundStyle(ui.tab == .feed ? .white.opacity(ui.tab == t ? 1 : 0.7) : ui.tab == t ? DS.blue : Color(hex: 0x50555E))
+                        .background { if ui.tab == t { Capsule().fill(ui.tab == .feed ? Color.white.opacity(0.18) : DS.blue.opacity(0.1)).matchedGeometryEffect(id: "t", in: ns) } }
                         .contentShape(.rect)
                     }
                     .buttonStyle(Press())
@@ -311,15 +325,17 @@ struct NavBar: View {
                 Button { ui.page = .entry(nil) } label: { Label("Запись в дневник", systemImage: "book.fill") }
                 Button { ui.page = .expense(nil, scan: true) } label: { Label("Трата по чеку", systemImage: "doc.text.viewfinder") }
                 Button { ui.page = .expense(nil, scan: false) } label: { Label("Трата", systemImage: "creditcard.fill") }
+                Button { ui.tab = .feed } label: { Label("Видео", systemImage: "play.rectangle.fill") }
                 Button { ui.page = .add } label: { Label("Место", systemImage: "mappin.and.ellipse") }
             } label: {
                 Image(systemName: "plus").font(.title2.weight(.semibold)).foregroundStyle(.white)
-                    .frame(width: 62, height: 62).background(DS.ink, in: .circle)
+                    .frame(width: 60, height: 60).background(ui.tab == .feed ? Color.white.opacity(0.2) : DS.ink, in: .circle)
             }
             .buttonStyle(Press()).accessibilityLabel("Добавить")
         }
+        .environment(\.colorScheme, ui.tab == .feed ? .dark : .light)
         .dynamicTypeSize(...DynamicTypeSize.xLarge)
-        .padding(.horizontal, 18).padding(.bottom, 4)
+        .padding(.horizontal, 14).padding(.bottom, 4)
     }
 }
 

@@ -3,10 +3,10 @@ import Observation
 import SwiftUI
 
 enum Tab: String, CaseIterable, Identifiable {
-    case now, plan, places, world
+    case now, plan, places, feed, world
     var id: String { rawValue }
-    var title: String { switch self { case .now: "Сейчас"; case .plan: "Поездка"; case .places: "Места"; case .world: "Мир" } }
-    var icon: String { switch self { case .now: "safari.fill"; case .plan: "point.topleft.down.to.point.bottomright.curvepath.fill"; case .places: "mappin.and.ellipse"; case .world: "globe.europe.africa.fill" } }
+    var title: String { switch self { case .now: "Сейчас"; case .plan: "Поездка"; case .places: "Места"; case .feed: "Лента"; case .world: "Мир" } }
+    var icon: String { switch self { case .now: "safari.fill"; case .plan: "point.topleft.down.to.point.bottomright.curvepath.fill"; case .places: "mappin.and.ellipse"; case .feed: "play.rectangle.fill"; case .world: "globe.europe.africa.fill" } }
 }
 
 enum Segment: String, CaseIterable, Identifiable {

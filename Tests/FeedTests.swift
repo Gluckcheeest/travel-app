@@ -1,0 +1,53 @@
+import UIKit
+import XCTest
+@testable import Travel
+
+final class FeedTests: XCTestCase {
+    func testLinks() {
+        func p(_ s: String) -> ClipLink.Result? { ClipLink.parse(URL(string: s)!) }
+        XCTAssertEqual(p("https://youtu.be/M7lc1UVf-VE?si=x"), .clip(.youtube, "M7lc1UVf-VE", tall: false))
+        XCTAssertEqual(p("https://m.youtube.com/watch?v=M7lc1UVf-VE&t=3"), .clip(.youtube, "M7lc1UVf-VE", tall: false))
+        XCTAssertEqual(p("https://www.youtube.com/shorts/abc_123-x"), .clip(.youtube, "abc_123-x", tall: true))
+        XCTAssertEqual(p("https://www.tiktok.com/@a.b/video/6718335390845095173?lang=en"), .clip(.tiktok, "6718335390845095173", tall: true))
+        XCTAssertEqual(p("https://vm.tiktok.com/ZM123/"), .short)
+        XCTAssertEqual(p("https://www.instagram.com/reel/C1a_b-2/?igsh=1"), .clip(.instagram, "C1a_b-2", tall: true))
+        XCTAssertNil(p("https://www.youtube.com/results?search_query=x")); XCTAssertNil(p("https://notyoutube.com/watch?v=abc")); XCTAssertNil(p("https://www.youtube.com/watch?v=a%22b"))
+    }
+    func testNamesFromCaption() {
+        XCTAssertEqual(ClipLink.names(in: "Best spots 😍 📍 Casa Vicens ✨ #barcelona\n1. El Xampanyet - tapas\n2) Bunkers del Carmel\nИ ещё «Кафе Опера»"), ["Casa Vicens", "El Xampanyet", "Bunkers del Carmel", "Кафе Опера"])
+        XCTAssertEqual(ClipLink.names(in: "Просто красивый закат #sunset"), [])
+    }
+    func testMatch() {
+        XCTAssertGreaterThanOrEqual(PhotoMatch.score("Рынок Бокерия", "Бокерия"), 0.6)
+        XCTAssertGreaterThanOrEqual(PhotoMatch.score("Casa Vicens Gaudí", "Casa Vicens"), 0.6)
+        XCTAssertEqual(PhotoMatch.score("Отель", "Отель Артс"), 0)
+        XCTAssertEqual(PhotoMatch.score("Кофе у отеля", "Кофейня"), 0)
+        XCTAssertLessThan(PhotoMatch.score("Музей Пикассо", "Музей истории Барселоны"), 0.6)
+        XCTAssertEqual(PhotoMatch.plain("<a href=\"x\">Anna &amp; Co</a>  2"), "Anna & Co 2")
+    }
+    func testMergeKeepsMyPhoto() {
+        var a = Sample.trip(start: "2027-01-14"); a.places[0].photo = "mine.jpg"
+        let f = Merger.outgoing(a, name: "С")
+        XCTAssertNil(f.places[0].photo)
+        XCTAssertEqual(Merger.merge(a, with: f).places[0].photo, "mine.jpg")
+    }
+    /// Живая проверка: фото Саграды с лицензией. Без сети пропускаем.
+    func testRealPhoto() async throws {
+        let t = Sample.trip(start: "2027-01-14")
+        var log = ""
+        var hits = 0
+        for p in t.places {
+            do {
+                let r = try await PhotoStore.find(p)
+                log += "\(p.name): \(r?.credit ?? "нет") | \(r?.license ?? "") | \(r?.page ?? "")\n"
+                if let r, let f = r.file { hits += 1; XCTAssertFalse(r.license.isEmpty); XCTAssertNotNil(UIImage(contentsOfFile: PhotoStore.dir.appending(path: f).path)) }
+            } catch let e as URLError { log += "\(p.name): \(e.code.rawValue)\n" }
+        }
+        if let d = ProcessInfo.processInfo.environment["SHOTS_DIR"] { try? log.write(toFile: d + "/photos.txt", atomically: true, encoding: .utf8) }
+        if hits == 0 { throw XCTSkip("нет сети: \(log)") }
+        XCTAssertGreaterThan(hits, 6, log)
+        let hotel = t.places.first { $0.kind == .stay }!
+        let none = try await PhotoStore.find(hotel)
+        XCTAssertNil(none)
+    }
+}
