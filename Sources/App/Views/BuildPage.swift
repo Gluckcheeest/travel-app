@@ -281,9 +281,42 @@ struct AtlasCard: View {
                 }
             }
             .aspectRatio(360 / 141, contentMode: .fit).clipped()
-            if legend, !been.isEmpty { Text(been.map { "\(Atlas.flag($0))\u{00A0}\(Atlas.name($0).replacingOccurrences(of: " ", with: "\u{00A0}"))" }.joined(separator: "   ")).font(.footnote).opacity(0.9) }
+            if legend, !been.isEmpty {
+                Wrap(gap: 12, line: 5) { ForEach(been, id: \.self) { Text(verbatim: "\(Atlas.flag($0)) \(Atlas.name($0))") } }
+                    .font(.footnote).opacity(0.9)
+            }
         }
         .foregroundStyle(.white).padding(18).background(LinearGradient(colors: [Color(hex: 0x1B2C57), Color(hex: 0x070B1C)], startPoint: .top, endPoint: .bottom))
         .accessibilityElement(children: .combine)
+    }
+}
+
+/// Элементы в строку с переносом целиком: название не рвётся посередине.
+struct Wrap: Layout {
+    var gap: CGFloat = 8
+    var line: CGFloat = 8
+
+    private func place(_ views: Subviews, _ width: CGFloat) -> (spots: [CGRect], size: CGSize) {
+        var out: [CGRect] = []
+        var x: CGFloat = 0, y: CGFloat = 0, high: CGFloat = 0, wide: CGFloat = 0
+        for v in views {
+            let s = v.sizeThatFits(ProposedViewSize(width: width, height: nil))
+            if x > 0, x + s.width > width { x = 0; y += high + line; high = 0 }
+            out.append(CGRect(x: x, y: y, width: s.width, height: s.height))
+            x += s.width + gap
+            high = max(high, s.height)
+            wide = max(wide, x - gap)
+        }
+        return (out, CGSize(width: wide, height: y + high))
+    }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        place(subviews, proposal.width ?? .infinity).size
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        for (v, r) in zip(subviews, place(subviews, bounds.width + 0.5).spots) {
+            v.place(at: CGPoint(x: bounds.minX + r.minX, y: bounds.minY + r.minY), proposal: ProposedViewSize(r.size))
+        }
     }
 }
