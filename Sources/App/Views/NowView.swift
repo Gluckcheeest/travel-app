@@ -41,6 +41,7 @@ struct NowView: View {
                 .buttonStyle(Press())
             }
         }
+        WeatherCard(trip: trip, day: d, after: minute)
         if let b = Money.today(trip, day: d) { DayBudgetCard(budget: b, currency: trip.currency) }
         remindersToggle
     }
@@ -61,6 +62,7 @@ struct NowView: View {
             }
             .foregroundStyle(.white).padding(18).frame(maxWidth: .infinity, alignment: .leading)
             .background(LinearGradient(colors: [Color(hex: 0x1669C0), Color(hex: 0x1D7F9E)], startPoint: .topLeading, endPoint: .bottomTrailing), in: .rect(cornerRadius: 28))
+            WeatherCard(trip: trip, day: 0)
             if let sun = Sun(trip.center, day: trip.date(ofDay: 0), tz: trip.timeZone) {
                 HStack(spacing: 10) {
                     fact("sunrise.fill", Fmt.time(sun.rise), "восход")

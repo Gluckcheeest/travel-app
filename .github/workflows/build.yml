@@ -46,7 +46,7 @@ jobs:
           APP=build/Build/Products/Debug-iphonesimulator/Travel.app
           xcrun simctl install "$UDID" "$APP"
           xcrun simctl status_bar "$UDID" override --time 9:41 --batteryState charged --batteryLevel 100 --wifiBars 3 || true
-          for s in first now late night before plan planfull conflict empty places place add find trips new money expense budget diary entry locked docs; do
+          for s in first now nowfull late night before plan planfull conflict empty places place add find trips new money expense budget diary entry locked docs; do
             xcrun simctl terminate "$UDID" com.stanislav.travelapp 2>/dev/null || true
             xcrun simctl launch "$UDID" com.stanislav.travelapp -shot $s -AppleLanguages "(ru)"
             [ $s = late ] && sleep 4 || sleep 10

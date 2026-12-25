@@ -32,6 +32,8 @@ jobs:
           set -o pipefail
           xcodebuild archive -project Travel.xcodeproj -scheme Travel -destination "generic/platform=iOS" -archivePath build/Travel.xcarchive \
             DEVELOPMENT_TEAM="$APPLE_TEAM_ID" CODE_SIGNING_ALLOWED=NO | tail -5
+          # Без этого шага при подписи теряется доступ к WeatherKit.
+          codesign --force --sign - --entitlements Travel.entitlements build/Travel.xcarchive/Products/Applications/Travel.app
       - name: Sign and upload
         run: |
           cat > export.plist <<PLIST
@@ -45,8 +47,14 @@ jobs:
           <key>manageAppVersionAndBuildNumber</key><false/>
           </dict></plist>
           PLIST
-          xcodebuild -exportArchive -archivePath build/Travel.xcarchive -exportOptionsPlist export.plist -exportPath build/out -allowProvisioningUpdates \
-            -authenticationKeyPath "$RUNNER_TEMP/key.p8" -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID"
+          sed 's/>upload</>export</' export.plist > check.plist
+          run() { xcodebuild -exportArchive -archivePath build/Travel.xcarchive -exportOptionsPlist "$1" -exportPath "$2" -allowProvisioningUpdates \
+            -authenticationKeyPath "$RUNNER_TEMP/key.p8" -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID"; }
+          run check.plist build/check
+          unzip -q build/check/*.ipa -d build/ipa
+          codesign -d --entitlements - --xml build/ipa/Payload/Travel.app > ent.plist
+          grep -q "com.apple.developer.weatherkit" ent.plist || { echo "::error::В подписи нет WeatherKit. Включи его у App ID на вкладках Capabilities и App Services"; exit 1; }
+          run export.plist build/out
       - name: Forget key
         if: always()
         run: rm -f "$RUNNER_TEMP/key.p8"

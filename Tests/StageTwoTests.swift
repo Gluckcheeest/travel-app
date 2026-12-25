@@ -136,3 +136,20 @@ final class TextReaderTests: XCTestCase {
         XCTAssertEqual(r.currency, "EUR")
     }
 }
+
+final class SkyTests: XCTestCase {
+    func testRange() {
+        XCTAssertEqual(SkyRange.of("2027-01-14", today: "2027-01-15"), .past)
+        XCTAssertEqual(SkyRange.of("2027-01-24", today: "2027-01-15"), .ready)
+        XCTAssertEqual(SkyRange.of("2027-01-25", today: "2027-01-15"), .tooEarly(1))
+    }
+    func testTipOnlyForOpenPlacesAhead() {
+        let t = Sample.trip(start: "2027-01-14")
+        let wet = Sky(date: "", icon: "cloud.rain", text: "", low: -2, high: 5, rain: 60)
+        XCTAssertTrue(wet.tip(t.items(1))!.contains("Парк Сьютаделья, Бункеры Кармель"))
+        XCTAssertFalse(wet.tip(t.items(1), after: 1000)!.contains("Парк"))
+        XCTAssertNil(wet.tip(t.items(1), after: 1100))
+        XCTAssertNil(Sky(date: "", icon: "", text: "", low: 1, high: 2, rain: 40).tip(t.items(1)))
+        XCTAssertEqual(wet.range, "−2°…5°")
+    }
+}

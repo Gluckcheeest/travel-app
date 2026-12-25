@@ -4,6 +4,7 @@ struct PlanView: View {
     var trip: Trip
     @Environment(Store.self) private var store
     @Environment(UIState.self) private var ui
+    @Environment(WeatherStore.self) private var weather
 
     var body: some View {
         let items = trip.items(ui.day)
@@ -12,7 +13,7 @@ struct PlanView: View {
                 ScrollView(.horizontal) {
                     HStack(spacing: 8) {
                         ForEach(trip.days.indices, id: \.self) { i in
-                            Chip(title: RuDate.short(trip.date(ofDay: i), trip.timeZone), dot: DS.day(i), on: ui.day == i) {
+                            Chip(title: RuDate.short(trip.date(ofDay: i), trip.timeZone), dot: DS.day(i), sky: weather.sky(trip, day: i), on: ui.day == i) {
                                 withAnimation(DS.quick) { ui.day = i }
                             }
                             .id(i)
@@ -23,6 +24,7 @@ struct PlanView: View {
                 .scrollIndicators(.hidden).padding(.horizontal, -18)
                 .onAppear { r.scrollTo(ui.day, anchor: .center) }
             }
+            WeatherCard(trip: trip, day: ui.day)
             if items.isEmpty { empty } else { timeline(items) }
         }
     }

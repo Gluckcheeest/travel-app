@@ -5,6 +5,7 @@ struct RootView: View {
     @Environment(Store.self) private var store
     @Environment(UIState.self) private var ui
     @Environment(Vault.self) private var vault
+    @Environment(WeatherStore.self) private var weather
     @Environment(\.accessibilityReduceMotion) private var calm
 
     var body: some View {
@@ -76,6 +77,7 @@ struct RootView: View {
         .task {
             while !Task.isCancelled {
                 store.tick()
+                if let t = store.trip { await weather.load(t, now: store.now) }
                 try? await Task.sleep(for: .seconds(15))
             }
         }
@@ -147,6 +149,7 @@ struct BottomSheet<Header: View, Content: View>: View {
 
 struct SheetHeader: View {
     var trip: Trip
+    @Environment(WeatherStore.self) private var weather
     @Environment(Store.self) private var store
     @Environment(UIState.self) private var ui
 
@@ -154,7 +157,14 @@ struct SheetHeader: View {
         VStack(alignment: .leading, spacing: 2) {
             switch ui.tab {
             case .now:
-                Text(nowTitle).title().contentTransition(.numericText())
+                HStack(spacing: 6) {
+                    Text(nowTitle).title().contentTransition(.numericText())
+                    Spacer(minLength: 4)
+                    if case .during(let d) = trip.phase(at: store.now), let s = weather.sky(trip, day: d) {
+                        SkyIcon(sky: s).font(.title3)
+                        Text(Sky.deg(s.high)).font(.title3.bold()).monospacedDigit().accessibilityLabel("днём \(Sky.deg(s.high))")
+                    }
+                }
                 Text(trip.isSample ? (isLive ? "Поездка-пример. Подвинь солнце по шкале" : "Поездка-пример") : trip.country.isEmpty ? trip.title : "\(trip.title), \(trip.country)")
                     .font(.subheadline).foregroundStyle(DS.mut)
             case .plan: SegmentBar()

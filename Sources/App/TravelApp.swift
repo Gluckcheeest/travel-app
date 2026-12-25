@@ -5,13 +5,16 @@ struct TravelApp: App {
     @State private var store: Store
     @State private var ui = UIState()
     @State private var vault = Vault()
+    @State private var weather: WeatherStore
 
     init() {
         #if DEBUG
         let shot = UserDefaults.standard.string(forKey: "shot")
         _store = State(initialValue: Store(memoryOnly: shot != nil))
+        _weather = State(initialValue: WeatherStore(demo: shot != nil))
         #else
         _store = State(initialValue: Store())
+        _weather = State(initialValue: WeatherStore())
         #endif
     }
 
@@ -21,11 +24,12 @@ struct TravelApp: App {
                 .environment(store)
                 .environment(ui)
                 .environment(vault)
+                .environment(weather)
                 .environment(\.locale, Locale(identifier: "ru_RU"))
                 .tint(DS.blue)
                 .onAppear {
                     #if DEBUG
-                    if let s = UserDefaults.standard.string(forKey: "shot") { Shots.prepare(s, store, ui, vault) }
+                    if let s = UserDefaults.standard.string(forKey: "shot") { Shots.prepare(s, store, ui, vault, weather) }
                     #endif
                 }
         }
@@ -35,7 +39,7 @@ struct TravelApp: App {
 #if DEBUG
 /// Готовит экран для автоматического снимка в GitHub Actions.
 enum Shots {
-    static func prepare(_ s: String, _ store: Store, _ ui: UIState, _ vault: Vault) {
+    static func prepare(_ s: String, _ store: Store, _ ui: UIState, _ vault: Vault, _ weather: WeatherStore) {
         guard s != "first" else { return }
         let tz = TimeZone(identifier: "Europe/Madrid")!
         let minute = s == "night" ? 1175 : s == "late" || s == "now" ? 970 : 700
@@ -45,10 +49,12 @@ enum Shots {
         if s == "empty" { store.add(Trip(title: "Рим", country: "Италия", center: Coord(lat: 41.9, lon: 12.49), timeZoneID: "Europe/Rome", start: "2027-02-05", days: Array(repeating: TripDay(), count: 3))) }
         ui.day = s == "empty" ? 0 : 1
         let t = store.trip!
+        if s != "before", s != "empty" { weather.openDemo(t) }
         switch s {
         case "late":
             if case .moved(let r) = Planner.late(t.items(1), now: minute, by: 20) { store.setStops(r, day: 1, message: "План сдвинут на 20 мин") }
         case "plan", "empty": ui.tab = .plan
+        case "nowfull": ui.detent = .full
         case "planfull": ui.tab = .plan; ui.detent = .full
         case "conflict":
             var x = t.items(1); x[2].stop.start = 640

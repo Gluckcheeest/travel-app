@@ -97,6 +97,7 @@ struct Chip: View {
     var title: String
     var icon: String?
     var dot: Color?
+    var sky: Sky?
     var on: Bool
     var action: () -> Void
     var body: some View {
@@ -105,6 +106,10 @@ struct Chip: View {
                 if let dot { Circle().fill(dot).frame(width: 10, height: 10) }
                 if let icon { Image(systemName: icon).font(.footnote.weight(.semibold)) }
                 Text(title).font(.subheadline.weight(.semibold))
+                if let sky {
+                    SkyIcon(sky: sky).font(.footnote)
+                    Text(Sky.deg(sky.high)).font(.subheadline).monospacedDigit().accessibilityLabel("днём \(Sky.deg(sky.high))")
+                }
             }
             .padding(.horizontal, 15).frame(minHeight: 44)
             .foregroundStyle(on ? .white : Color(hex: 0x50555E))
