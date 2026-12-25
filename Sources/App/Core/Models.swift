@@ -1,0 +1,142 @@
+import Foundation
+
+struct Coord: Codable, Hashable { var lat: Double; var lon: Double }
+
+enum PlaceKind: String, Codable, CaseIterable, Identifiable {
+    case sight, food, cafe, nature, museum, view, shop, stay, move, other
+    var id: String { rawValue }
+    var title: String {
+        switch self {
+        case .sight: "Интересное"
+        case .food: "Еда"
+        case .cafe: "Кафе"
+        case .nature: "Природа"
+        case .museum: "Музей"
+        case .view: "Вид"
+        case .shop: "Магазин"
+        case .stay: "Отель"
+        case .move: "Дорога"
+        case .other: "Место"
+        }
+    }
+    /// Сколько обычно проводят в таком месте, минут.
+    var usualStay: Int {
+        switch self {
+        case .museum: 120
+        case .sight, .nature: 90
+        case .food: 75
+        case .view: 60
+        case .move: 120
+        case .cafe, .shop, .other: 45
+        case .stay: 30
+        }
+    }
+}
+
+struct Place: Codable, Identifiable, Hashable {
+    var id = UUID()
+    var name: String
+    var kind: PlaceKind
+    var coord: Coord
+    var address: String = ""
+    /// Часы работы вписывает владелец поездки, минуты от полуночи.
+    var opens: Int?
+    var closes: Int?
+    var note: String = ""
+    var phone: String?
+    var url: String?
+}
+
+struct Stop: Codable, Identifiable, Hashable {
+    var id = UUID()
+    var placeID: UUID
+    var start: Int
+    var duration: Int
+    var locked = false
+    var end: Int { start + duration }
+}
+
+struct TripDay: Codable, Hashable { var stops: [Stop] = [] }
+
+struct Trip: Codable, Identifiable, Hashable {
+    var id = UUID()
+    var title: String
+    var country: String = ""
+    var center: Coord
+    var timeZoneID: String
+    /// Первый день, ГГГГ-ММ-ДД. Хранится текстом, чтобы день не съезжал при смене пояса.
+    var start: String
+    var days: [TripDay]
+    var places: [Place] = []
+    var reminders = false
+    var isSample = false
+
+    var timeZone: TimeZone { TimeZone(identifier: timeZoneID) ?? .current }
+    func place(_ id: UUID) -> Place? { places.first { $0.id == id } }
+    func items(_ day: Int) -> [Item] {
+        guard days.indices.contains(day) else { return [] }
+        return days[day].stops.compactMap { s in place(s.placeID).map { Item(stop: s, place: $0) } }
+    }
+    func dayIndex(of placeID: UUID) -> Int? {
+        days.firstIndex { $0.stops.contains { $0.placeID == placeID } }
+    }
+    func date(ofDay i: Int) -> Date { DayText.date(start, tz: timeZone, plus: i) }
+    func phase(at now: Date) -> TripPhase {
+        let d = DayText.days(from: start, to: DayText.text(now, tz: timeZone))
+        if d < 0 { return .before(-d) }
+        return d < days.count ? .during(d) : .after
+    }
+}
+
+enum TripPhase: Equatable { case before(Int), during(Int), after }
+
+struct Item: Identifiable, Hashable {
+    var stop: Stop
+    var place: Place
+    var id: UUID { stop.id }
+}
+
+enum DayText {
+    static func calendar(_ tz: TimeZone) -> Calendar {
+        var c = Calendar(identifier: .gregorian); c.timeZone = tz; return c
+    }
+    static func parts(_ s: String) -> (Int, Int, Int) {
+        let p = s.split(separator: "-").compactMap { Int($0) }
+        return p.count == 3 ? (p[0], p[1], p[2]) : (2026, 1, 1)
+    }
+    static func text(_ d: Date, tz: TimeZone) -> String {
+        let c = calendar(tz).dateComponents([.year, .month, .day], from: d)
+        return String(format: "%04d-%02d-%02d", c.year ?? 2026, c.month ?? 1, c.day ?? 1)
+    }
+    static func date(_ s: String, tz: TimeZone, plus: Int = 0, minute: Int = 0) -> Date {
+        let (y, m, d) = parts(s)
+        return calendar(tz).date(from: DateComponents(year: y, month: m, day: d + plus, hour: minute / 60, minute: minute % 60)) ?? .distantPast
+    }
+    static func days(from a: String, to b: String) -> Int {
+        let utc = TimeZone(secondsFromGMT: 0)!
+        return Int((date(b, tz: utc).timeIntervalSince(date(a, tz: utc)) / 86400).rounded())
+    }
+    static func minute(_ d: Date, tz: TimeZone) -> Int {
+        let c = calendar(tz).dateComponents([.hour, .minute], from: d)
+        return (c.hour ?? 0) * 60 + (c.minute ?? 0)
+    }
+}
+
+enum Fmt {
+    static func time(_ m: Int) -> String {
+        let x = ((m % 1440) + 1440) % 1440
+        return String(format: "%02d:%02d", x / 60, x % 60)
+    }
+    static func span(_ m: Int) -> String {
+        if m < 60 { return "\(m) мин" }
+        return m % 60 == 0 ? "\(m / 60) ч" : "\(m / 60) ч \(m % 60) мин"
+    }
+    static func km(_ v: Double) -> String {
+        v < 1 ? "\(Int((v * 100).rounded()) * 10) м" : String(format: "%.1f", v).replacingOccurrences(of: ".", with: ",") + " км"
+    }
+    static func plural(_ n: Int, _ one: String, _ few: String, _ many: String) -> String {
+        let x = abs(n) % 100, y = x % 10
+        let w = (11...14).contains(x) ? many : y == 1 ? one : (2...4).contains(y) ? few : many
+        return "\(n) \(w)"
+    }
+}

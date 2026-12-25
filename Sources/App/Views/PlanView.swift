@@ -1,0 +1,129 @@
+import SwiftUI
+
+struct PlanView: View {
+    var trip: Trip
+    @Environment(Store.self) private var store
+    @Environment(UIState.self) private var ui
+
+    var body: some View {
+        let items = trip.items(ui.day)
+        VStack(alignment: .leading, spacing: 14) {
+            ScrollViewReader { r in
+                ScrollView(.horizontal) {
+                    HStack(spacing: 8) {
+                        ForEach(trip.days.indices, id: \.self) { i in
+                            Chip(title: RuDate.short(trip.date(ofDay: i), trip.timeZone), dot: DS.day(i), on: ui.day == i) {
+                                withAnimation(DS.quick) { ui.day = i }
+                            }
+                            .id(i)
+                        }
+                    }
+                    .padding(.horizontal, 18)
+                }
+                .scrollIndicators(.hidden).padding(.horizontal, -18)
+                .onAppear { r.scrollTo(ui.day, anchor: .center) }
+            }
+            if items.isEmpty { empty } else { timeline(items) }
+        }
+    }
+
+    private var empty: some View {
+        VStack(spacing: 12) {
+            Image(systemName: "map.fill").font(.system(size: 40)).foregroundStyle(DS.day(ui.day)).padding(.top, 18)
+            Text("День пока пустой").font(.title3.bold())
+            Text("Добавь место, а свободное время с учётом дороги подберётся само.").foregroundStyle(DS.mut).multilineTextAlignment(.center)
+            Button { ui.page = .add } label: { Label("Найти место", systemImage: "magnifyingglass") }.buttonStyle(Pill(look: .dark, wide: true)).padding(.top, 6)
+        }
+        .frame(maxWidth: .infinity)
+    }
+
+    @ViewBuilder private func timeline(_ items: [Item]) -> some View {
+        Text("\(Fmt.plural(items.count, "место", "места", "мест")), \(Fmt.km(Planner.totalKm(items))) пути").font(.headline)
+        if Planner.hasConflicts(items) {
+            HStack(spacing: 12) {
+                Image(systemName: "exclamationmark.triangle.fill")
+                Text("Время не сходится").font(.callout.weight(.semibold)).frame(maxWidth: .infinity, alignment: .leading)
+                Button("Исправить") {
+                    let r = Planner.settle(items, from: 0)
+                    withAnimation(DS.move) { store.setStops(r, day: ui.day, message: Planner.hasConflicts(r) ? "Стало лучше, но не всё помещается. Убери место или сними замок" : "Время исправлено") }
+                }
+                .font(.callout.bold()).frame(minHeight: 44)
+            }
+            .foregroundStyle(DS.bad).padding(.horizontal, 16).padding(.vertical, 4).background(DS.badBG, in: .rect(cornerRadius: 20))
+        }
+        let now: Int? = if case .during(let d) = trip.phase(at: store.now), d == ui.day { DayText.minute(store.now, tz: trip.timeZone) } else { nil }
+        VStack(alignment: .leading, spacing: 0) {
+            ForEach(Array(items.enumerated()), id: \.element.id) { i, e in
+                if i > 0 { LegRow(leg: Planner.leg(items[i - 1].place, e.place)) }
+                StopRow(item: e, day: ui.day, conflict: Planner.conflict(items, i), past: now.map { e.stop.end <= $0 } ?? false,
+                        current: now.map { e.stop.start <= $0 && $0 < e.stop.end } ?? false)
+            }
+        }
+        Text("Замок держит время: сдвигаются только открытые места.").font(.footnote).foregroundStyle(DS.mut)
+    }
+}
+
+private struct LegRow: View {
+    var leg: Leg
+    var body: some View {
+        HStack(spacing: 8) {
+            Line().stroke(Color(hex: 0xC4C9D0), style: StrokeStyle(lineWidth: 2, lineCap: .round, dash: [1, 5])).frame(width: 2, height: 34)
+            Image(systemName: leg.mode == .walk ? "figure.walk" : leg.mode == .transit ? "tram.fill" : "car.fill")
+            Text(leg.minutes == 0 ? "рядом" : leg.text)
+        }
+        .font(.footnote).foregroundStyle(DS.mut).padding(.leading, 96)
+    }
+    private struct Line: Shape {
+        func path(in r: CGRect) -> Path { Path { $0.move(to: CGPoint(x: r.midX, y: r.minY)); $0.addLine(to: CGPoint(x: r.midX, y: r.maxY)) } }
+    }
+}
+
+struct StopRow: View {
+    var item: Item
+    var day: Int
+    var conflict: Conflict?
+    var past: Bool
+    var current: Bool
+    @Environment(Store.self) private var store
+    @Environment(UIState.self) private var ui
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Text(Fmt.time(item.stop.start)).font(.subheadline.bold()).monospacedDigit().contentTransition(.numericText())
+                .lineLimit(1).minimumScaleFactor(0.7).frame(width: 48, alignment: .leading)
+            HStack(spacing: 0) {
+                Button { ui.page = .place(item.place.id, day: day, stop: item.id) } label: {
+                    HStack(spacing: 12) {
+                        PlacePicture(place: item.place).frame(width: 62, height: 62).clipShape(.rect(cornerRadius: 17))
+                        VStack(alignment: .leading, spacing: 6) {
+                            Text(item.place.name).font(.callout.bold()).foregroundStyle(DS.ink).multilineTextAlignment(.leading)
+                            if let conflict {
+                                Tag(text: conflict.text, icon: "exclamationmark.triangle.fill", bg: DS.badBG, fg: DS.bad)
+                            } else {
+                                Tag(text: Fmt.span(item.stop.duration), icon: "clock.fill")
+                            }
+                        }
+                        Spacer(minLength: 0)
+                    }
+                    .contentShape(.rect)
+                }
+                .buttonStyle(Press())
+                Button { store.toggleLock(item.id, day: day) } label: {
+                    Image(systemName: item.stop.locked ? "lock.fill" : "lock.open").contentTransition(.symbolEffect(.replace))
+                        .foregroundStyle(item.stop.locked ? DS.blue : Color(hex: 0x737882)).frame(width: 44, height: 44).contentShape(.rect)
+                }
+                .buttonStyle(Press())
+                .sensoryFeedback(.selection, trigger: item.stop.locked)
+                .accessibilityLabel(item.stop.locked ? "Открепить время" : "Закрепить время")
+            }
+            .padding(9).card(22)
+            .overlay { if current { RoundedRectangle(cornerRadius: 22).stroke(DS.day(day), lineWidth: 2) } }
+            .contextMenu {
+                Button { ui.focus = item.place.id; ui.detent = .low; ui.show(item.place.coord) } label: { Label("На карте", systemImage: "map") }
+                Button { Directions.open(item.place, walk: false) } label: { Label("Маршрут", systemImage: "location.north") }
+                Button(role: .destructive) { withAnimation(DS.move) { store.removeStop(item.id, day: day) } } label: { Label("Убрать из плана", systemImage: "minus.circle") }
+            }
+        }
+        .opacity(past ? 0.55 : 1)
+    }
+}

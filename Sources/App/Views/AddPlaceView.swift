@@ -1,0 +1,168 @@
+import MapKit
+import SwiftUI
+
+struct AddPlaceView: View {
+    @Environment(Store.self) private var store
+    @Environment(UIState.self) private var ui
+    @Environment(\.dismiss) private var dismiss
+    @State private var text = ""
+    @State private var found: [Place] = []
+    @State private var state: Search = .idle
+    @FocusState private var typing: Bool
+    private enum Search { case idle, loading, done, failed }
+
+    private let ideas: [(String, String, PlaceKind)] = [
+        ("Кофе", "cup.and.saucer.fill", .cafe), ("Ресторан", "fork.knife", .food), ("Музей", "building.columns.fill", .museum), ("Парк", "tree.fill", .nature),
+        ("Смотровая площадка", "binoculars.fill", .view), ("Супермаркет", "cart.fill", .shop), ("Аптека", "cross.fill", .other), ("Отель", "bed.double.fill", .stay)]
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text(store.trip.map { "Найти: \($0.title)" } ?? "Найти").title().padding(.top, 28)
+            HStack(spacing: 10) {
+                Image(systemName: "magnifyingglass").foregroundStyle(DS.mut)
+                TextField("Название или адрес", text: $text).focused($typing).submitLabel(.search).autocorrectionDisabled()
+                if !text.isEmpty {
+                    Button { text = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(DS.mut).frame(width: 44, height: 44) }.accessibilityLabel("Очистить")
+                }
+            }
+            .padding(.leading, 16).padding(.trailing, 4).frame(minHeight: 52).background(DS.fill, in: .rect(cornerRadius: 18))
+            if let t = store.trip {
+                HStack {
+                    Text("Добавлять в").foregroundStyle(DS.mut)
+                    Picker("День", selection: Binding(get: { min(ui.day, t.days.count - 1) }, set: { ui.day = $0 })) {
+                        ForEach(t.days.indices, id: \.self) { i in Text("День \(i + 1), \(RuDate.short(t.date(ofDay: i), t.timeZone))").tag(i) }
+                    }
+                    .labelsHidden()
+                }
+                .font(.subheadline)
+            }
+            ScrollView {
+                switch state {
+                case .idle: suggestions
+                case .loading where found.isEmpty: ProgressView().frame(maxWidth: .infinity).padding(40)
+                case .failed: message("Поиск не ответил", "Проверь интернет и попробуй ещё раз.")
+                case .done where found.isEmpty: message("Ничего не нашлось", "Попробуй название на местном языке или адрес.")
+                default: results
+                }
+            }
+            .scrollIndicators(.hidden).scrollDismissesKeyboard(.immediately)
+        }
+        .padding(.horizontal, 18)
+        .onAppear { if ui.searchText.isEmpty { typing = true } else { text = ui.searchText; ui.searchText = "" } }
+        .task(id: text) { await search() }
+        .overlay(alignment: .bottom) { if let t = store.toast { ToastView(toast: t).padding(.bottom, -70) } }
+        .animation(DS.move, value: store.toast)
+    }
+
+    private var suggestions: some View {
+        LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible())], spacing: 10) {
+            ForEach(ideas, id: \.0) { t, icon, k in
+                Button { typing = false; text = t } label: {
+                    VStack(alignment: .leading, spacing: 10) {
+                        Image(systemName: icon).font(.title2)
+                        Text(t).font(.callout.weight(.semibold)).multilineTextAlignment(.leading)
+                    }
+                    .foregroundStyle(k.tint).padding(16).frame(maxWidth: .infinity, minHeight: 96, alignment: .leading)
+                    .background(k.soft, in: .rect(cornerRadius: 24))
+                }
+                .buttonStyle(Press())
+            }
+        }
+    }
+
+    private var results: some View {
+        LazyVStack(spacing: 4) {
+            ForEach(found) { p in
+                let saved = store.trip?.places.contains { $0.name == p.name && Planner.distance($0.coord, p.coord) < 0.05 } ?? false
+                HStack(spacing: 12) {
+                    Image(systemName: p.kind.icon).font(.title3).foregroundStyle(p.kind.tint).frame(width: 50, height: 50).background(p.kind.soft, in: .rect(cornerRadius: 16))
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(p.name).font(.callout.weight(.semibold))
+                        Text(p.address).font(.footnote).foregroundStyle(DS.mut).lineLimit(2)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    if saved {
+                        Image(systemName: "checkmark.circle.fill").font(.title2).foregroundStyle(Color(hex: 0x16834F)).frame(width: 44, height: 44).accessibilityLabel("Уже в поездке")
+                    } else {
+                        Button { store.plan(p, day: nil) } label: { Image(systemName: "bookmark").frame(width: 44, height: 44) }.foregroundStyle(DS.ink).accessibilityLabel("Сохранить без дня")
+                        Button { store.plan(p, day: ui.day) } label: {
+                            Image(systemName: "plus").font(.body.bold()).foregroundStyle(.white).frame(width: 44, height: 44).background(DS.ink, in: .circle)
+                        }
+                        .accessibilityLabel("Добавить в день \(ui.day + 1)")
+                    }
+                }
+                .buttonStyle(Press()).padding(.vertical, 8)
+            }
+        }
+        .padding(.bottom, 80)
+        .sensoryFeedback(.success, trigger: store.trip?.places.count)
+    }
+
+    private func message(_ a: String, _ b: String) -> some View {
+        VStack(spacing: 6) { Text(a).font(.headline); Text(b).foregroundStyle(DS.mut).multilineTextAlignment(.center) }.frame(maxWidth: .infinity).padding(40)
+    }
+
+    private func search() async {
+        let q = text.trimmingCharacters(in: .whitespaces)
+        guard q.count > 1, let t = store.trip else { state = .idle; found = []; return }
+        state = .loading
+        try? await Task.sleep(for: .milliseconds(350))
+        guard !Task.isCancelled else { return }
+        do {
+            let r = try await PlaceSearch.places(q, near: t.center)
+            guard !Task.isCancelled else { return }
+            found = r; state = .done
+        } catch {
+            guard !Task.isCancelled else { return }
+            found = []
+            state = (error as? MKError)?.code == .placemarkNotFound ? .done : .failed
+        }
+    }
+}
+
+struct City: Identifiable, Hashable { let id = UUID(); var name: String; var country: String; var region: String; var coord: Coord; var tz: String }
+
+@MainActor
+enum PlaceSearch {
+    static func places(_ q: String, near c: Coord) async throws -> [Place] {
+        let r = MKLocalSearch.Request()
+        r.naturalLanguageQuery = q
+        r.region = MKCoordinateRegion(center: c.cl, latitudinalMeters: 24000, longitudinalMeters: 24000)
+        r.resultTypes = [.pointOfInterest, .address]
+        return try await MKLocalSearch(request: r).start().mapItems.map { m in
+            let l = m.placemark.coordinate
+            let a = [m.placemark.thoroughfare, m.placemark.subThoroughfare, m.placemark.locality].compactMap { $0 }.joined(separator: ", ")
+            return Place(name: m.name ?? q, kind: kind(m.pointOfInterestCategory), coord: Coord(lat: l.latitude, lon: l.longitude),
+                         address: a.isEmpty ? m.placemark.title ?? "" : a, phone: m.phoneNumber, url: m.url?.absoluteString)
+        }
+    }
+
+    static func cities(_ q: String) async throws -> [City] {
+        let r = MKLocalSearch.Request()
+        r.naturalLanguageQuery = q
+        r.resultTypes = .address
+        r.region = MKCoordinateRegion(.world)
+        var seen = Set<String>()
+        return try await MKLocalSearch(request: r).start().mapItems.compactMap { m in
+            let p = m.placemark
+            guard let name = p.locality ?? p.administrativeArea ?? m.name, seen.insert(name + (p.country ?? "") + (p.administrativeArea ?? "")).inserted else { return nil }
+            return City(name: name, country: p.country ?? "", region: p.administrativeArea ?? "", coord: Coord(lat: p.coordinate.latitude, lon: p.coordinate.longitude),
+                        tz: (m.timeZone ?? p.timeZone)?.identifier ?? "")
+        }
+    }
+
+    static func kind(_ c: MKPointOfInterestCategory?) -> PlaceKind {
+        switch c {
+        case .restaurant?, .foodMarket?, .brewery?, .winery?, .nightlife?: .food
+        case .cafe?, .bakery?: .cafe
+        case .park?, .nationalPark?, .beach?, .campground?, .marina?: .nature
+        case .museum?, .library?: .museum
+        case .hotel?: .stay
+        case .airport?, .publicTransport?, .carRental?: .move
+        case .store?, .pharmacy?: .shop
+        case .theater?, .movieTheater?, .aquarium?, .zoo?, .amusementPark?, .stadium?: .sight
+        case nil: .other
+        default: .other
+        }
+    }
+}

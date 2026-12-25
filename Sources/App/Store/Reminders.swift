@@ -1,0 +1,35 @@
+import Foundation
+import UserNotifications
+
+enum Reminders {
+    static func ask() async -> Bool {
+        (try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound])) ?? false
+    }
+
+    /// За 10 минут до выхода к каждому месту. iOS хранит до 64 напоминаний, берём ближайшие.
+    static func schedule(_ trip: Trip?, now: Date) {
+        let c = UNUserNotificationCenter.current()
+        c.removeAllPendingNotificationRequests()
+        guard let trip, trip.reminders else { return }
+        var list: [(Date, Item, Leg?)] = []
+        for d in trip.days.indices {
+            let items = trip.items(d)
+            for (i, e) in items.enumerated() {
+                let leg = i > 0 ? Planner.leg(items[i - 1].place, e.place) : nil
+                let leave = DayText.date(trip.start, tz: trip.timeZone, plus: d, minute: e.stop.start - (leg?.minutes ?? 0))
+                let at = leave.addingTimeInterval(-600)
+                if at > now { list.append((at, e, leg)) }
+            }
+        }
+        for (at, e, leg) in list.sorted(by: { $0.0 < $1.0 }).prefix(60) {
+            let n = UNMutableNotificationContent()
+            n.title = "Выходи через 10 минут"
+            n.body = "\(e.place.name), \(Fmt.time(e.stop.start))" + (leg.map { ". \($0.text), примерно" } ?? "")
+            n.sound = .default
+            var parts = DayText.calendar(trip.timeZone).dateComponents([.year, .month, .day, .hour, .minute], from: at)
+            parts.timeZone = trip.timeZone
+            c.add(UNNotificationRequest(identifier: e.stop.id.uuidString, content: n,
+                                        trigger: UNCalendarNotificationTrigger(dateMatching: parts, repeats: false)))
+        }
+    }
+}
