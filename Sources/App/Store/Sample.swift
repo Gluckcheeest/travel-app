@@ -41,11 +41,14 @@ enum Sample {
         var trip = Trip(title: "Барселона", country: "Испания", center: Coord(lat: 41.3950, lon: 2.1700), timeZoneID: "Europe/Madrid",
                     start: start, days: days, places: order.map { places[$0]! }, isSample: true)
         trip.budget = 1200
+        trip.code = "ES"
         trip.people = [me, anya, max]
         trip.expenses = [e("Отель, 4 ночи", 420, .stay, 0, me, true), e("Билеты в Саграду", 78, .tickets, 0, anya, true), e("Аэробус", 21.75, .transport, 0, max),
                          e("Рынок Бокерия", 34.5, .food, 0, me), e("Кофе у отеля", 11.4, .food, 1, anya), e("Билеты на метро", 24.3, .transport, 1, me)]
         trip.entries = [Entry(date: date(0), minute: 1090, title: "Первый вечер", text: "Гуляли по Готическому кварталу и случайно вышли к маленькой площади с апельсиновыми деревьями.", placeID: places["gothic"]!.id, art: "gothic"),
                         Entry(date: date(1), minute: 640, title: "Свет в Саграде", text: "Утром витражи синие и зелёные, к обеду всё становится красным.", placeID: places["sagrada"]!.id, art: "sagrada")]
+        trip.polls = [Poll(question: "Где ужинаем в субботу?", options: [
+            PollOption(title: "Ужин в Грасии", placeID: places["tapas"]!.id, votes: [anya.id, max.id]), PollOption(title: "Рынок Бокерия", placeID: places["market"]!.id, votes: [me.id])])]
         return trip
     }
 }

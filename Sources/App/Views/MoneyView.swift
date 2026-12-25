@@ -253,7 +253,7 @@ struct ExpenseView: View {
             rate = e.currency == t.currency ? "" : String(format: "%.5g", e.rate).replacingOccurrences(of: ".", with: ",")
         } else {
             let today = DayText.text(store.now, tz: t.timeZone)
-            draft = Expense(title: "", amount: 0, currency: t.expenses.last?.currency ?? t.currency, kind: .food, date: today, payer: t.expenses.last?.payer ?? t.people[0].id, split: t.people.map(\.id))
+            draft = Expense(title: "", amount: 0, currency: t.expenses.last?.currency ?? t.currency, kind: .food, date: today, payer: t.expenses.last?.payer ?? t.myID, split: t.people.map(\.id))
             fillRate()
             if scan { choosing = true } else { typing = true }
         }

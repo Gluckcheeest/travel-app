@@ -92,6 +92,13 @@ struct PlaceView: View {
                 .scrollIndicators(.hidden).padding(.horizontal, -18)
             }
             hours
+            HStack {
+                Image(systemName: "folder.fill").foregroundStyle(DS.mut)
+                TextField("Список, например «Кофейни»", text: Binding(get: { place?.list ?? "" }, set: { place?.list = $0.isEmpty ? nil : $0 }))
+                let lists = Set(trip.places.compactMap(\.list)).sorted()
+                if !lists.isEmpty { Menu { ForEach(lists, id: \.self) { l in Button(l) { place?.list = l } } } label: { Image(systemName: "chevron.up.chevron.down").frame(width: 44, height: 44) }.accessibilityLabel("Выбрать список") }
+            }
+            .padding(.leading, 16).frame(minHeight: 52).background(DS.fill, in: .rect(cornerRadius: 20))
             TextField("Заметка", text: bind(\.note), axis: .vertical).lineLimit(3...8).padding(16).background(DS.fill, in: .rect(cornerRadius: 20))
             if let day, let stopID {
                 Button { store.removeStop(stopID, day: day); dismiss() } label: { Label("Убрать из плана", systemImage: "minus.circle") }.buttonStyle(Pill(wide: true))

@@ -7,13 +7,16 @@ struct Toast: Identifiable, Equatable { let id = UUID(); var text: String; var u
 final class Store {
     private(set) var trips: [Trip] = []
     private(set) var currentID: UUID?
+    private(set) var world = World()
+    /// Поездка, которую открыли из файла друга.
+    var incoming: Trip?
     var toast: Toast?
     var now = Date()
     @ObservationIgnored var fixedNow: Date?
-    @ObservationIgnored private var previous: ([Trip], UUID?)?
+    @ObservationIgnored private var previous: ([Trip], UUID?, World)?
     @ObservationIgnored private let memoryOnly: Bool
 
-    private struct Saved: Codable { var trips: [Trip]; var current: UUID? }
+    private struct Saved: Codable { var trips: [Trip]; var current: UUID?; var world: World? }
     private static var file: URL {
         let dir = URL.applicationSupportDirectory
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
@@ -26,6 +29,7 @@ final class Store {
         if let s = try? JSONDecoder().decode(Saved.self, from: data) {
             trips = s.trips
             currentID = s.current
+            world = s.world ?? World()
             Media.clean(keeping: Set(trips.flatMap(\.entries).flatMap(\.photos)))
         } else {
             // Файл не читается: откладываем копию, чтобы новая запись его не стёрла.
@@ -43,18 +47,40 @@ final class Store {
     private func save() {
         guard !memoryOnly else { return }
         do {
-            try JSONEncoder().encode(Saved(trips: trips, current: currentID)).write(to: Self.file, options: .atomic)
+            try JSONEncoder().encode(Saved(trips: trips, current: currentID, world: world)).write(to: Self.file, options: .atomic)
         } catch {
             toast = Toast(text: "Не удалось сохранить. Проверь свободное место на телефоне", undo: false)
         }
         Reminders.schedule(trip, now: now)
     }
 
-    private func change(_ message: String?, _ body: (inout Trip) -> Void) {
+    func change(_ message: String?, _ body: (inout Trip) -> Void) {
         guard let i = trips.firstIndex(where: { $0.id == trip?.id }) else { return }
-        previous = (trips, currentID)
+        previous = (trips, currentID, world)
         body(&trips[i])
         toast = message.map { Toast(text: $0, undo: true) }
+        save()
+    }
+
+    func changeWorld(_ message: String?, _ body: (inout World) -> Void) {
+        previous = (trips, currentID, world)
+        body(&world)
+        toast = message.map { Toast(text: $0, undo: true) }
+        save()
+    }
+
+    /// Обновляет такую же поездку или добавляет её отдельно.
+    func accept(_ t: Trip, merge: Bool, me: UUID) {
+        previous = (trips, currentID, world)
+        if merge, let i = trips.firstIndex(where: { $0.id == t.id }) { trips[i] = Merger.merge(trips[i], with: t); currentID = t.id } else {
+            var x = t
+            if trips.contains(where: { $0.id == t.id }) { x.id = UUID() }
+            x.me = me
+            x.isSample = false
+            trips.append(x)
+            currentID = x.id
+        }
+        toast = Toast(text: merge ? "План обновлён" : "«\(t.title)» добавлена", undo: true)
         save()
     }
 
@@ -62,6 +88,7 @@ final class Store {
         guard let p = previous else { return }
         trips = p.0
         currentID = p.1
+        world = p.2
         previous = nil
         toast = nil
         save()
@@ -77,7 +104,7 @@ final class Store {
     }
 
     func deleteTrip(_ id: UUID) {
-        previous = (trips, currentID)
+        previous = (trips, currentID, world)
         let name = trips.first { $0.id == id }?.title ?? ""
         trips.removeAll { $0.id == id }
         if currentID == id { currentID = trips.first?.id }

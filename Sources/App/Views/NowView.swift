@@ -42,6 +42,7 @@ struct NowView: View {
             }
         }
         WeatherCard(trip: trip, day: d, after: minute)
+        ToolsGrid()
         if let b = Money.today(trip, day: d) { DayBudgetCard(budget: b, currency: trip.currency) }
         remindersToggle
     }
@@ -64,6 +65,7 @@ struct NowView: View {
             .background(LinearGradient(colors: [Color(hex: 0x1669C0), Color(hex: 0x1D7F9E)], startPoint: .topLeading, endPoint: .bottomTrailing), in: .rect(cornerRadius: 28))
             WeatherCard(trip: trip, day: 0)
             if let sun = Sun(trip.center, day: trip.date(ofDay: 0), tz: trip.timeZone) {
+                ToolsGrid()
                 HStack(spacing: 10) {
                     fact("sunrise.fill", Fmt.time(sun.rise), "восход")
                     fact("sunset.fill", Fmt.time(sun.set), "закат")
@@ -86,6 +88,7 @@ struct NowView: View {
         let done = trip.days.indices.flatMap { trip.items($0) }
         return VStack(alignment: .leading, spacing: 12) {
             Text("В плане было \(Fmt.plural(Set(done.map(\.place.id)).count, "место", "места", "мест")) и \(Fmt.km(trip.days.indices.reduce(0) { $0 + Planner.totalKm(trip.items($1)) })) пути.")
+            ToolsGrid()
             Button("Новая поездка") { ui.page = .newTrip }.buttonStyle(Pill(look: .dark, wide: true))
         }
     }

@@ -3,10 +3,10 @@ import Observation
 import SwiftUI
 
 enum Tab: String, CaseIterable, Identifiable {
-    case now, plan, places
+    case now, plan, places, world
     var id: String { rawValue }
-    var title: String { switch self { case .now: "Сейчас"; case .plan: "Поездка"; case .places: "Места" } }
-    var icon: String { switch self { case .now: "safari.fill"; case .plan: "point.topleft.down.to.point.bottomright.curvepath.fill"; case .places: "mappin.and.ellipse" } }
+    var title: String { switch self { case .now: "Сейчас"; case .plan: "Поездка"; case .places: "Места"; case .world: "Мир" } }
+    var icon: String { switch self { case .now: "safari.fill"; case .plan: "point.topleft.down.to.point.bottomright.curvepath.fill"; case .places: "mappin.and.ellipse"; case .world: "globe.europe.africa.fill" } }
 }
 
 enum Segment: String, CaseIterable, Identifiable {
@@ -15,7 +15,7 @@ enum Segment: String, CaseIterable, Identifiable {
 }
 
 enum Page: Identifiable, Equatable {
-    case add, trips, newTrip, docs, budget, place(UUID, day: Int?, stop: UUID?), expense(UUID?, scan: Bool), entry(UUID?)
+    case add, trips, newTrip, docs, budget, place(UUID, day: Int?, stop: UUID?), expense(UUID?, scan: Bool), entry(UUID?), tool(Tool), country(String), countries, incoming
     var id: String {
         switch self {
         case .add: "add"
@@ -23,11 +23,70 @@ enum Page: Identifiable, Equatable {
         case .newTrip: "new"
         case .docs: "docs"
         case .budget: "budget"
+        case .tool(let t): "t\(t.rawValue)"
+        case .country(let c): "c\(c)"
+        case .countries: "countries"
+        case .incoming: "incoming"
         case .expense(let e, let s): "e\(e?.uuidString ?? "")\(s)"
         case .entry(let e): "d\(e?.uuidString ?? "")"
         case .place(let p, _, let s): "p\(p)\(s?.uuidString ?? "")"
         }
     }
+}
+
+enum Tool: String, CaseIterable, Identifiable {
+    case guide, sos, entry, pack, menu, planB, polls, blog, pet, importer, share, photos
+    var id: String { rawValue }
+    var title: String {
+        switch self {
+        case .guide: "Гид"
+        case .sos: "SOS"
+        case .entry: "Въезд"
+        case .pack: "Чемодан"
+        case .menu: "Меню"
+        case .planB: "План Б"
+        case .polls: "Голосование"
+        case .blog: "Блогер"
+        case .pet: "Питомец"
+        case .importer: "Импорт"
+        case .share: "Поделиться"
+        case .photos: "Из фото"
+        }
+    }
+    var icon: String {
+        switch self {
+        case .guide: "sparkles"
+        case .sos: "sos"
+        case .entry: "person.text.rectangle.fill"
+        case .pack: "suitcase.fill"
+        case .menu: "text.viewfinder"
+        case .planB: "umbrella.fill"
+        case .polls: "hand.thumbsup.fill"
+        case .blog: "video.fill"
+        case .pet: "pawprint.fill"
+        case .importer: "square.and.arrow.down.fill"
+        case .share: "person.2.fill"
+        case .photos: "photo.stack.fill"
+        }
+    }
+    var color: UInt32 {
+        switch self {
+        case .guide: 0x6A45C8
+        case .sos: 0xC4213A
+        case .entry: 0x1669C0
+        case .pack: 0xA35C00
+        case .menu: 0xB4470B
+        case .planB: 0x155FB3
+        case .polls: 0x16834F
+        case .blog: 0xC02860
+        case .pet: 0x187A3B
+        case .importer: 0x4338B8
+        case .share: 0x0F6170
+        case .photos: 0x9A2C8F
+        }
+    }
+    /// То, что лежит на «Сейчас». Остальное открывается со своих экранов.
+    static let handy: [Tool] = [.guide, .sos, .planB, .menu, .entry, .pack, .polls, .blog, .pet, .share]
 }
 
 enum Detent { case low, mid, full }
@@ -45,6 +104,7 @@ final class UIState {
     var camera: MapCameraPosition = .automatic
     var searchText = ""
     var night = false
+    var globe = Globe.Look()
 
     func fit(_ places: [Place]) {
         guard !places.isEmpty else { return }

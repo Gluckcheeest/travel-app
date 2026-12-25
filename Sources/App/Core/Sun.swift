@@ -6,6 +6,12 @@ struct Sun: Equatable {
     var set: Int
     /// Начало вечернего золотого часа: солнце ниже 6°.
     var golden: Int
+    /// Утренний золотой час кончается, когда солнце выше 6°.
+    var goldenEnd: Int
+    /// Конец синего часа: солнце 6° под горизонтом.
+    var blue: Int
+    /// Азимут заката, градусы от севера по часовой стрелке.
+    var setAzimuth: Int
 
     init?(_ c: Coord, day: Date, tz: TimeZone) {
         let cal = DayText.calendar(tz)
@@ -26,6 +32,15 @@ struct Sun: Equatable {
         rise = Int((noon - h).rounded())
         set = Int((noon + h).rounded())
         golden = half(84).map { Int((noon + $0).rounded()) } ?? rise
+        goldenEnd = half(84).map { Int((noon - $0).rounded()) } ?? set
+        blue = half(96).map { Int((noon + $0).rounded()) } ?? set
+        let z = 90.833 * r
+        let a = acos(max(-1, min(1, (sin(dec) - sin(lat) * cos(z)) / (cos(lat) * sin(z))))) / r
+        setAzimuth = Int((360 - a).rounded()) % 360
+    }
+
+    static func side(_ azimuth: Int) -> String {
+        ["север", "северо-восток", "восток", "юго-восток", "юг", "юго-запад", "запад", "северо-запад"][Int((Double(azimuth) / 45).rounded()) % 8]
     }
 
     func isDark(_ m: Int) -> Bool { m < rise - 25 || m > set + 35 }

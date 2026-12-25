@@ -119,6 +119,8 @@ struct EntryView: View {
     @State private var picked: [PhotosPickerItem] = []
     @State private var loading = false
     @State private var viewing: Shown?
+    @State private var mic = Dictation()
+    @State private var before = ""
     private struct Shown: Identifiable { var id: String }
 
     var body: some View {
@@ -138,6 +140,8 @@ struct EntryView: View {
                               placeID: live.flatMap { Moment(t.items($0), minute: minute).current?.place.id })
             }
             .onChange(of: picked) { if !picked.isEmpty { load() } }
+            .onChange(of: mic.text) { if !mic.text.isEmpty { draft?.text = before + (before.isEmpty ? "" : "\n") + mic.text } }
+            .onDisappear { mic.stop() }
             .fullScreenCover(item: $viewing) { PhotoViewer(names: draft?.photos ?? [], start: $0.id) }
     }
 
@@ -160,8 +164,20 @@ struct EntryView: View {
     private func form(_ t: Trip, _ d: Entry) -> some View {
         VStack(alignment: .leading, spacing: 16) {
             TextField("Заголовок", text: Binding(get: { d.title }, set: { draft?.title = $0 }), axis: .vertical).font(.title.bold()).tracking(-0.6)
-            TextField("Что запомнилось? Можно надиктовать: микрофон внизу клавиатуры", text: Binding(get: { d.text }, set: { draft?.text = $0 }), axis: .vertical).lineLimit(5...30).font(.body)
+            TextField("Что запомнилось?", text: Binding(get: { d.text }, set: { draft?.text = $0 }), axis: .vertical).lineLimit(5...30).font(.body)
                 .padding(16).background(DS.fill, in: .rect(cornerRadius: 22))
+            Button {
+                if mic.on { mic.stop() } else { before = d.text; Task { await mic.start() } }
+            } label: {
+                HStack(spacing: 10) {
+                    Image(systemName: mic.on ? "stop.fill" : "mic.fill").foregroundStyle(.white).frame(width: 40, height: 40).background(DS.bad, in: .circle).scaleEffect(1 + CGFloat(mic.level) * 0.25)
+                    Text(mic.on ? "Слушаю. Нажми, когда закончишь" : "Рассказать голосом").font(.callout.weight(.semibold))
+                    Spacer()
+                }
+                .foregroundStyle(DS.ink).padding(8).background(DS.fill, in: .capsule).animation(.easeOut(duration: 0.1), value: mic.level)
+            }
+            .buttonStyle(Press())
+            if let p = mic.problem { Text(p).font(.footnote).foregroundStyle(DS.bad) }
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 3), spacing: 8) {
                 ForEach(d.photos, id: \.self) { n in
                     Button { viewing = Shown(id: n) } label: { MediaPicture(name: n).aspectRatio(1, contentMode: .fit).clipShape(.rect(cornerRadius: 18)) }

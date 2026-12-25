@@ -15,6 +15,7 @@ struct RootView: View {
             let heights: [Detent: CGFloat] = [.low: 210, .mid: g.size.height * (store.trip != nil && ui.tab == .now ? 0.63 : 0.56), .full: full]
             ZStack(alignment: .bottom) {
                 MapLayer(bottom: heights[ui.detent == .full ? .mid : ui.detent] ?? 300)
+                if ui.tab == .world, let trip = store.trip { GlobeScreen(trip: trip, bottom: heights[ui.detent == .full ? .mid : ui.detent] ?? 300).transition(.opacity) }
                 LinearGradient(colors: [(ui.night ? Color(hex: 0x141C33) : .white).opacity(0.85), .clear], startPoint: .top, endPoint: .bottom)
                     .frame(height: g.safeAreaInsets.top + 26).frame(maxHeight: .infinity, alignment: .top)
                     .ignoresSafeArea().allowsHitTesting(false)
@@ -35,6 +36,7 @@ struct RootView: View {
                                 case .money: MoneyView(trip: trip)
                                 }
                             case .places: PlacesView(trip: trip)
+                            case .world: WorldView()
                             }
                         }
                         .transition(.move(edge: .bottom))
@@ -65,6 +67,10 @@ struct RootView: View {
                 case .budget: BudgetSettings()
                 case .expense(let id, let scan): ExpenseView(id: id, scan: scan)
                 case .entry(let id): EntryView(id: id)
+                case .tool(let t): ToolPage(tool: t)
+                case .country(let c): CountryPage(code: c)
+                case .countries: CountriesPage()
+                case .incoming: IncomingPage()
                 case .place(let id, let day, let stop): PlaceView(placeID: id, day: day, stopID: stop)
                 }
             }
@@ -80,6 +86,11 @@ struct RootView: View {
                 if let t = store.trip { await weather.load(t, now: store.now) }
                 try? await Task.sleep(for: .seconds(15))
             }
+        }
+        .onOpenURL { u in
+            let ok = u.startAccessingSecurityScopedResource()
+            defer { if ok { u.stopAccessingSecurityScopedResource() } }
+            if let d = try? Data(contentsOf: u), let t = try? JSONDecoder().decode(Trip.self, from: d) { store.incoming = t; ui.page = .incoming } else if u.isFileURL { store.toast = Toast(text: "Файл поездки не открылся", undo: false) }
         }
         .onAppear { resetDay() }
         .onChange(of: store.trip?.id) { resetDay() }
@@ -169,6 +180,7 @@ struct SheetHeader: View {
                     .font(.subheadline).foregroundStyle(DS.mut)
             case .plan: SegmentBar()
             case .places: Text(trip.places.isEmpty ? "Места" : Fmt.plural(trip.places.count, "место", "места", "мест")).title()
+            case .world: WorldHeader()
             }
         }
         .lineLimit(1).minimumScaleFactor(0.8)

@@ -178,6 +178,7 @@ struct NewTripForm: View {
             withAnimation(DS.move) {
                 var t = Trip(title: c.name, country: c.country, center: c.coord, timeZoneID: tz, start: a, days: Array(repeating: TripDay(), count: n))
                 t.currency = c.currency
+                t.code = c.code ?? Atlas.country(at: c.coord)
                 store.add(t)
                 ui.segment = .plan; ui.tab = .plan; ui.detent = .mid; ui.page = nil
             }

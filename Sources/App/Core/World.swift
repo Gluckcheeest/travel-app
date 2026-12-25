@@ -1,0 +1,122 @@
+import Foundation
+
+struct Country: Decodable, Identifiable, Hashable {
+    var i: String
+    /// Центр: долгота, широта.
+    var o: [Double]
+    var p: [[Double]]
+    var id: String { i }
+    var name: String { Atlas.name(i) }
+    var coord: Coord { Coord(lat: o[1], lon: o[0]) }
+}
+
+enum Atlas {
+    private struct File: Decodable { var un: [String]; var c: [Country] }
+    private static let file: File = {
+        guard let u = Bundle.main.url(forResource: "world", withExtension: "json"), let d = try? Data(contentsOf: u), let f = try? JSONDecoder().decode(File.self, from: d) else { return File(un: [], c: []) }
+        return f
+    }()
+    static var countries: [Country] { file.c }
+    /// 193 государства ООН.
+    static let un = Set(file.un)
+    static let byCode = Dictionary(uniqueKeysWithValues: file.c.map { ($0.i, $0) })
+
+    static func name(_ code: String) -> String { Locale(identifier: "ru_RU").localizedString(forRegionCode: code) ?? code }
+    static func flag(_ code: String) -> String { String(String.UnicodeScalarView(code.uppercased().unicodeScalars.compactMap { UnicodeScalar(127397 + $0.value) })) }
+
+    /// Страна по точке. Контуры упрощены, поэтому у берега берём ближайшую в пределах 60 км.
+    static func country(at c: Coord) -> String? {
+        for x in countries where x.p.contains(where: { inside($0, c) }) { return x.i }
+        var best: (String, Double)?
+        for x in countries {
+            for p in x.p {
+                for k in stride(from: 0, to: p.count - 1, by: 2) where abs(p[k + 1] - c.lat) < 0.6 {
+                    let d = Planner.distance(Coord(lat: p[k + 1], lon: p[k]), c)
+                    if d < best?.1 ?? 60 { best = (x.i, d) }
+                }
+            }
+            if x.p.isEmpty { let d = Planner.distance(x.coord, c); if d < best?.1 ?? 60 { best = (x.i, d) } }
+        }
+        return best?.0
+    }
+    private static func inside(_ p: [Double], _ c: Coord) -> Bool {
+        var r = false
+        let n = p.count / 2
+        var j = n - 1
+        for i in 0..<n {
+            let (xi, yi, xj, yj) = (p[i * 2], p[i * 2 + 1], p[j * 2], p[j * 2 + 1])
+            if (yi > c.lat) != (yj > c.lat), c.lon < (xj - xi) * (c.lat - yi) / (yj - yi) + xi { r.toggle() }
+            j = i
+        }
+        return r
+    }
+}
+
+enum Mark: String, Codable, CaseIterable, Identifiable {
+    case been, plan, dream
+    var id: String { rawValue }
+    var title: String { switch self { case .been: "Был"; case .plan: "Еду"; case .dream: "Мечтаю" } }
+}
+
+struct Stay: Codable, Identifiable, Hashable { var id = UUID(); var from: String; var to: String }
+struct PastTrip: Codable, Identifiable, Hashable { var id = UUID(); var code: String; var from: String; var to: String; var photos: Int }
+
+/// Всё, что не относится к одной поездке.
+struct World: Codable, Hashable {
+    var marks: [String: Mark] = [:]
+    var past: [PastTrip] = []
+    var stays: [Stay] = []
+    var citizenship: String?
+    /// Гражданин ЕС или есть ВНЖ/виза D: правило 90/180 не действует.
+    var euStatus = false
+    var passportIssued: String?
+    var passportExpires: String?
+
+    init() {}
+    init(from d: Decoder) throws {
+        let c = try d.container(keyedBy: CodingKeys.self)
+        marks = try c.decodeIfPresent([String: Mark].self, forKey: .marks) ?? [:]
+        past = try c.decodeIfPresent([PastTrip].self, forKey: .past) ?? []
+        stays = try c.decodeIfPresent([Stay].self, forKey: .stays) ?? []
+        citizenship = try c.decodeIfPresent(String.self, forKey: .citizenship)
+        euStatus = try c.decodeIfPresent(Bool.self, forKey: .euStatus) ?? false
+        passportIssued = try c.decodeIfPresent(String.self, forKey: .passportIssued)
+        passportExpires = try c.decodeIfPresent(String.self, forKey: .passportExpires)
+    }
+
+    /// Отметки руками, прошлые поездки и поездки из приложения вместе.
+    func all(_ trips: [Trip], today: String) -> [String: Mark] {
+        var r = marks
+        for t in trips where !t.isSample { if let c = t.code { if t.start <= today { r[c] = .been } else if r[c] != .been { r[c] = .plan } } }
+        for p in past { r[p.code] = .been }
+        return r
+    }
+}
+
+enum PastFinder {
+    struct Shot { var date: String; var coord: Coord }
+    /// Собирает поездки из точек съёмки: подряд в одной стране, перерыв не больше 4 дней, без домашней страны.
+    static func find(_ shots: [Shot], home: String?, country: (Coord) -> String?) -> [PastTrip] {
+        var cache: [String: String?] = [:]
+        var r: [PastTrip] = []
+        for s in shots.sorted(by: { $0.date < $1.date }) {
+            let k = String(format: "%.1f,%.1f", s.coord.lat, s.coord.lon)
+            let c: String?
+            if let x = cache[k] { c = x } else { c = country(s.coord); cache[k] = c }
+            guard let c, c != home else { continue }
+            if let i = r.lastIndex(where: { $0.code == c }), DayText.days(from: r[i].to, to: s.date) <= 4 { r[i].to = s.date; r[i].photos += 1 } else { r.append(PastTrip(code: c, from: s.date, to: s.date, photos: 1)) }
+        }
+        return r
+    }
+    /// Страна, где снимали в наибольшее число дней, скорее всего домашняя.
+    static func home(_ shots: [Shot], country: (Coord) -> String?) -> String? {
+        var days: [String: Set<String>] = [:], cache: [String: String?] = [:]
+        for s in shots {
+            let k = String(format: "%.1f,%.1f", s.coord.lat, s.coord.lon)
+            let c: String?
+            if let x = cache[k] { c = x } else { c = country(s.coord); cache[k] = c }
+            if let c { days[c, default: []].insert(s.date) }
+        }
+        return days.max { $0.value.count < $1.value.count }?.key
+    }
+}

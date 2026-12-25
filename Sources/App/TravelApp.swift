@@ -71,10 +71,18 @@ enum Shots {
         case "entry": ui.tab = .plan; ui.segment = .diary; ui.page = .entry(t.entries[0].id)
         case "locked": ui.page = .docs
         case "docs": vault.openDemo(t); ui.page = .docs
+        case "world": ui.tab = .world
+            store.changeWorld(nil) { w in for c in ["ES", "HU", "CY", "MD", "RO", "UA"] { w.marks[c] = .been }; w.marks["IT"] = .plan; w.marks["JP"] = .dream }
+        case "country": ui.tab = .world; ui.page = .country("ES")
+        case "entry90": store.changeWorld(nil) { w in w.stays = [Stay(from: "2026-10-01", to: "2026-11-20")]; w.passportIssued = "2018-05-01"; w.passportExpires = "2027-03-30" }; ui.page = .tool(.entry)
+        case "blog": store.change(nil) { $0.shots = ShotIdeas.make($0); $0.shots[0].done = true }; ui.page = .tool(.blog)
+        case "imports": ui.page = .tool(.importer)
+        case _ where Tool(rawValue: s) != nil: ui.page = .tool(Tool(rawValue: s)!)
         case "trips": ui.page = .trips
         case "new": ui.searchText = "Лиссабон"; ui.page = .newTrip
         default: break
         }
+        store.toast = s == "late" ? store.toast : nil
     }
 }
 #endif

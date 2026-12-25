@@ -120,7 +120,7 @@ struct AddPlaceView: View {
     }
 }
 
-struct City: Identifiable, Hashable { let id = UUID(); var name: String; var country: String; var region: String; var coord: Coord; var tz: String; var currency = "EUR" }
+struct City: Identifiable, Hashable { let id = UUID(); var name: String; var country: String; var region: String; var coord: Coord; var tz: String; var currency = "EUR"; var code: String? }
 
 @MainActor
 enum PlaceSearch {
@@ -161,6 +161,17 @@ enum PlaceSearch {
         .filter { Planner.distance($0.coord, c) < 150 }
     }
 
+    /// Поиск без ограничения расстояния: посольство бывает в другом городе.
+    static func far(_ q: String, near c: Coord) async throws -> [Place] {
+        let r = MKLocalSearch.Request()
+        r.naturalLanguageQuery = q
+        r.region = MKCoordinateRegion(center: c.cl, latitudinalMeters: 900_000, longitudinalMeters: 900_000)
+        r.resultTypes = .pointOfInterest
+        return try await MKLocalSearch(request: r).start().mapItems.map { m in
+            Place(name: m.name ?? q, kind: .other, coord: Coord(lat: m.placemark.coordinate.latitude, lon: m.placemark.coordinate.longitude), address: m.placemark.title ?? "", phone: m.phoneNumber, url: m.url?.absoluteString)
+        }
+    }
+
     static func cities(_ q: String) async throws -> [City] {
         let r = MKLocalSearch.Request()
         r.naturalLanguageQuery = q
@@ -172,7 +183,7 @@ enum PlaceSearch {
             guard let name = p.locality ?? p.administrativeArea ?? m.name, seen.insert(name + (p.country ?? "") + (p.administrativeArea ?? "")).inserted else { return nil }
             return City(name: name, country: p.country ?? "", region: p.administrativeArea ?? "", coord: Coord(lat: p.coordinate.latitude, lon: p.coordinate.longitude),
                         tz: (m.timeZone ?? p.timeZone)?.identifier ?? "",
-                        currency: p.isoCountryCode.flatMap { Locale(identifier: "und_\($0)").currency?.identifier } ?? "EUR")
+                        currency: p.isoCountryCode.flatMap { Locale(identifier: "und_\($0)").currency?.identifier } ?? "EUR", code: p.isoCountryCode)
         }
     }
 

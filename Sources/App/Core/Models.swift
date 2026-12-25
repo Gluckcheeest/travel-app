@@ -47,6 +47,8 @@ struct Place: Codable, Identifiable, Hashable {
     var url: String?
     /// Особый рисунок для мест из примера.
     var art: String?
+    /// Свой список: «Кофейни», «С собакой».
+    var list: String?
 }
 
 struct Stop: Codable, Identifiable, Hashable {
@@ -79,6 +81,16 @@ struct Trip: Codable, Identifiable, Hashable {
     var expenses: [Expense] = []
     var transfers: [Transfer] = []
     var entries: [Entry] = []
+    /// Код страны ISO, например ES.
+    var code: String?
+    var polls: [Poll] = []
+    var pack = Packing()
+    var shots: [Shot] = []
+    /// Кто из участников владелец телефона. nil: первый.
+    var me: UUID?
+    /// Номер экстренной службы, который владелец проверил сам.
+    var sos: String?
+    var visa: VisaCheck?
 
     var timeZone: TimeZone { TimeZone(identifier: timeZoneID) ?? .current }
     func place(_ id: UUID) -> Place? { places.first { $0.id == id } }
@@ -115,6 +127,13 @@ extension Trip {
         expenses = try c.decodeIfPresent([Expense].self, forKey: .expenses) ?? []
         transfers = try c.decodeIfPresent([Transfer].self, forKey: .transfers) ?? []
         entries = try c.decodeIfPresent([Entry].self, forKey: .entries) ?? []
+        code = try c.decodeIfPresent(String.self, forKey: .code)
+        polls = try c.decodeIfPresent([Poll].self, forKey: .polls) ?? []
+        pack = try c.decodeIfPresent(Packing.self, forKey: .pack) ?? Packing()
+        shots = try c.decodeIfPresent([Shot].self, forKey: .shots) ?? []
+        me = try c.decodeIfPresent(UUID.self, forKey: .me)
+        sos = try c.decodeIfPresent(String.self, forKey: .sos)
+        visa = try c.decodeIfPresent(VisaCheck.self, forKey: .visa)
     }
 
     /// Номер дня поездки для даты ГГГГ-ММ-ДД, если она внутри поездки.
@@ -122,6 +141,7 @@ extension Trip {
         let d = DayText.days(from: start, to: s)
         return days.indices.contains(d) ? d : nil
     }
+    var myID: UUID { me ?? people.first?.id ?? id }
     func dateText(ofDay i: Int) -> String { DayText.text(date(ofDay: i), tz: timeZone) }
 }
 

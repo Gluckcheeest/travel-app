@@ -12,7 +12,7 @@ struct MapLayer: View {
         let items = trip.map { $0.items(ui.day) } ?? []
         let route = ui.tab != .places
         Map(position: $ui.camera) {
-            if let trip {
+            if let trip, ui.tab != .world {
                 UserAnnotation()
                 if route {
                     if items.count > 1 {
@@ -50,13 +50,14 @@ struct MapLayer: View {
     }
 
     private var isDark: Bool {
+        if ui.tab == .world, store.trip != nil { return true }
         guard ui.tab == .now, let t = store.trip, case .during(let d) = t.phase(at: store.now), d == ui.day,
               let sun = Sun(t.center, day: t.date(ofDay: d), tz: t.timeZone) else { return false }
         return sun.isDark(ui.preview ?? DayText.minute(store.now, tz: t.timeZone))
     }
 
     private func fit() {
-        guard let t = store.trip else { return }
+        guard ui.tab != .world, let t = store.trip else { return }
         ui.focus = nil
         let day = t.items(ui.day).map(\.place)
         ui.fit(ui.tab == .places || day.isEmpty ? t.places : day)

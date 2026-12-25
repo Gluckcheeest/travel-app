@@ -93,3 +93,22 @@ struct FormRow<V: View>: View {
     @ViewBuilder var value: V
     var body: some View { HStack { Text(title); Spacer(); value }.frame(minHeight: 52) }
 }
+
+struct ScreenshotPicker: View {
+    var title = "Скриншоты"
+    var done: ([UIImage]) -> Void
+    @State private var items: [PhotosPickerItem] = []
+    var body: some View {
+        PhotosPicker(selection: $items, maxSelectionCount: 10, matching: .images) { Label(title, systemImage: "photo.on.rectangle") }.buttonStyle(Pill(wide: true))
+            .onChange(of: items) {
+                let x = items
+                guard !x.isEmpty else { return }
+                items = []
+                Task { @MainActor in
+                    var r: [UIImage] = []
+                    for i in x { if let d = try? await i.loadTransferable(type: Data.self), let u = Media.shrink(d, to: 2600) { r.append(u) } }
+                    done(r)
+                }
+            }
+    }
+}

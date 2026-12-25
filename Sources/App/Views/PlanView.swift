@@ -41,6 +41,7 @@ struct PlanView: View {
 
     @ViewBuilder private func timeline(_ items: [Item]) -> some View {
         Text("\(Fmt.plural(items.count, "место", "места", "мест")), \(Fmt.km(Planner.totalKm(items))) пути").font(.headline)
+        Button { ui.page = .tool(.planB) } label: { Label("Что-то пошло не так? План Б", systemImage: "umbrella.fill").font(.subheadline.weight(.semibold)).foregroundStyle(DS.blue).frame(minHeight: 36) }.buttonStyle(Press())
         if Planner.hasConflicts(items) {
             HStack(spacing: 12) {
                 Image(systemName: "exclamationmark.triangle.fill")
