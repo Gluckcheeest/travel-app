@@ -1,0 +1,12 @@
+** TEST FAILED **
+/Users/runner/work/travel-app/travel-app/Sources/App/Design/DS.swift:39:20: error: 'switch' may only be used as expression in return, throw, or as the source of an assignment
+/Users/runner/work/travel-app/travel-app/Sources/App/Design/DS.swift:52:20: error: 'switch' may only be used as expression in return, throw, or as the source of an assignment
+/Users/runner/work/travel-app/travel-app/Sources/App/Views/MapLayer.swift:41:10: error: value of type 'Map<MapContentView<Never, TupleMapContent<(UserAnnotation<DefaultUserAnnotationContent>, _ConditionalMapContent<TupleMapContent<(TupleMapContent<(some MapContent, some MapContent)>?, ForEach<Array<EnumeratedSequence<[Item]>.Element>, UUID, Annotation<Text, Pin>>)>, ForEach<[Place], UUID, Annotation<Text, Pin>>>)>?>>' (aka 'Map<MapContentView<Never, Optional<TupleMapContent<(UserAnnotation<DefaultUserAnnotationContent>, _ConditionalMapContent<TupleMapContent<(Optional<TupleMapContent<(some MapContent, some MapContent)>>, ForEach<Array<(offset: Int, element: Item)>, UUID, Annotation<Text, Pin>>)>, ForEach<Array<Place>, UUID, Annotation<Text, Pin>>>)>>>>') has no member 'annotationTitles'
+/Users/runner/work/travel-app/travel-app/Sources/App/Views/MapLayer.swift:41:46: error: cannot infer contextual base in reference to member 'hidden'
+/Users/runner/work/travel-app/travel-app/Sources/App/Views/MapLayer.swift:42:115: error: cannot infer contextual base in reference to member 'excludingAll'
+/Users/runner/work/travel-app/travel-app/Sources/App/Views/MapLayer.swift:42:20: error: cannot infer contextual base in reference to member 'standard'
+/Users/runner/work/travel-app/travel-app/Sources/App/Views/MapLayer.swift:42:55: error: cannot infer contextual base in reference to member 'realistic'
+/Users/runner/work/travel-app/travel-app/Sources/App/Views/MapLayer.swift:42:85: error: cannot infer contextual base in reference to member 'automatic'
+/Users/runner/work/travel-app/travel-app/Sources/App/Views/MapLayer.swift:43:32: error: cannot infer contextual base in reference to member 'hidden'
+/Users/runner/work/travel-app/travel-app/Sources/App/Views/MapLayer.swift:45:22: error: cannot infer key path type from context; consider explicitly specifying a root type
+/Users/runner/work/travel-app/travel-app/Sources/App/Views/MapLayer.swift:45:45: error: cannot infer contextual base in reference to member 'dark'
