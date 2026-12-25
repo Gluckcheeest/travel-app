@@ -27,6 +27,7 @@ struct MapLayer: View {
                             }
                         }
                     }
+                    .annotationTitles(ui.focus == nil ? .hidden : .automatic)
                 } else {
                     ForEach(trip.places) { p in
                         Annotation(p.name, coordinate: p.coord.cl) {
@@ -35,10 +36,10 @@ struct MapLayer: View {
                             }
                         }
                     }
+                    .annotationTitles(ui.focus == nil ? .hidden : .automatic)
                 }
             }
         }
-        .annotationTitles(ui.focus == nil ? .hidden : .automatic)
         .mapStyle(.standard(elevation: trip == nil ? .realistic : .flat, emphasis: .automatic, pointsOfInterest: .excludingAll))
         .mapControlVisibility(.hidden)
         .safeAreaPadding(EdgeInsets(top: 70, leading: 10, bottom: bottom, trailing: 10))

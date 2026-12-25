@@ -36,7 +36,7 @@ extension PlaceKind {
         }
     }
     var tint: Color {
-        Color(hex: switch self {
+        let hex: UInt32 = switch self {
         case .sight: 0xB91C47
         case .food: 0xA34A06
         case .cafe: 0x8A4F1D
@@ -46,10 +46,11 @@ extension PlaceKind {
         case .shop: 0x9A2C8F
         case .stay: 0x5B35B8
         case .move, .other: 0x475061
-        })
+        }
+        return Color(hex: hex)
     }
     var soft: Color {
-        Color(hex: switch self {
+        let hex: UInt32 = switch self {
         case .sight: 0xFFE3EA
         case .food: 0xFFECD6
         case .cafe: 0xF6E8D8
@@ -59,7 +60,8 @@ extension PlaceKind {
         case .shop: 0xFBE3F7
         case .stay: 0xE9E2FF
         case .move, .other: 0xE4E7EC
-        })
+        }
+        return Color(hex: hex)
     }
 }
 

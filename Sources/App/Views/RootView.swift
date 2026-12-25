@@ -114,7 +114,6 @@ struct BottomSheet<Header: View, Content: View>: View {
                 .fill(.white).ignoresSafeArea(edges: .bottom)
                 .shadow(color: Color(hex: 0x102030).opacity(0.13), radius: 22, y: -8)
         }
-        .clipShape(UnevenRoundedRectangle(topLeadingRadius: 36, topTrailingRadius: 36, style: .continuous).inset(by: 0).size(width: 2000, height: 3000))
         .sensoryFeedback(.impact(weight: .light), trigger: detent)
     }
 }
