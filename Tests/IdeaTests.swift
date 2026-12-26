@@ -163,6 +163,27 @@ final class IdeaTests: XCTestCase {
         XCTAssertEqual(GoogleReader.point("https://www.google.com/maps/place/x/@7.95,98.28,17z/data=!3d7.9512!4d98.2811")?.0, Coord(lat: 7.9512, lon: 98.2811))
         XCTAssertEqual(Tips.each(100, tip: 10, people: 3), 36.67)
     }
+    /// Список Google: названия, счётчик и дозагрузка при прокрутке на учебной странице с такой же разметкой.
+    @MainActor func testGoogleList() async throws {
+        let row = "'<button style=\\"height:90px;display:block\\"><img><div><div>Место '+i+'</div><div>4.7 (89)</div><div>Cafe</div></div></button>'"
+        let html = """
+        <html><body><div role="main"><h1>Phuket [ by TEST ]</h1><h2>Имя · 43 places · Shared list</h2><button>Save</button><button>Share</button>
+        <div id="b" style="height:300px;overflow:auto"></div></div>
+        <script>var i=0,b=document.getElementById('b');function more(){for(var k=0;k<20&&i<43;k++){i++;b.insertAdjacentHTML('beforeend',\(row))}}
+        more();b.addEventListener('scroll',function(){setTimeout(more,200)});</script></body></html>
+        """
+        let r = GoogleReader()
+        r.web.loadHTMLString(html, baseURL: URL(string: "https://example.com"))
+        var last = 0
+        for _ in 0..<40 {
+            try await Task.sleep(for: .milliseconds(400))
+            guard let x = await r.look(), let l = x.l else { continue }
+            last = l.count
+            XCTAssertEqual(x.t, "Phuket [ by TEST ]")
+            if last == 43 { XCTAssertEqual(l[0], ["Место 1", "Cafe"]); break }
+        }
+        XCTAssertEqual(last, 43)
+    }
     /// Старый файл без новых полей открывается, новые поля переживают запись.
     func testWorldFile() throws {
         XCTAssertEqual(try JSONDecoder().decode(World.self, from: Data(#"{"marks":{"ES":"been"}}"#.utf8)).goals, [])

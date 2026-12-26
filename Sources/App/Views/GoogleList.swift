@@ -84,7 +84,7 @@ final class GoogleReader: NSObject, WKNavigationDelegate {
     }()
     @ObservationIgnored private var task: Task<Void, Never>?
 
-    private struct Reply: Decodable { var u: String; var t: String?; var n: String?; var l: [[String]]? }
+    struct Reply: Decodable { var u: String; var t: String?; var n: String?; var l: [[String]]? }
     /// Берёт название списка, счётчик и видимые места, потом прокручивает дальше.
     private static let script = """
     (function(){
@@ -112,7 +112,7 @@ final class GoogleReader: NSObject, WKNavigationDelegate {
     }
     @MainActor func stop() { task?.cancel(); web.stopLoading() }
 
-    @MainActor private func look() async -> Reply? {
+    @MainActor func look() async -> Reply? {
         guard let s = try? await web.evaluateJavaScript(Self.script) as? String else { return nil }
         return try? JSONDecoder().decode(Reply.self, from: Data(s.utf8))
     }

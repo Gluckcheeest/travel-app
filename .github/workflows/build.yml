@@ -43,8 +43,6 @@ jobs:
           grep -E "error:|warning: .*(deprecated|unused|never)|Test Case.*(failed|passed)|TEST|Executed" build.log | sort -u | head -150 > out/log.txt || true
       - name: Screenshots
         if: success() || failure()
-        env:
-          LIST_URL: ${{ vars.LIST_URL }}
         run: |
           APP=build/Build/Products/Debug-iphonesimulator/Travel.app
           xcrun simctl install "$UDID" "$APP"
@@ -63,12 +61,6 @@ jobs:
             sleep 7
             xcrun simctl io "$UDID" screenshot out/dark_$s.png
           done
-          # Настоящий список Google по ссылке из настроек репозитория.
-          if [ -n "$LIST_URL" ]; then
-            xcrun simctl terminate "$UDID" com.stanislav.travelapp 2>/dev/null || true
-            xcrun simctl launch "$UDID" com.stanislav.travelapp -shot glist -listURL "$LIST_URL" -AppleLanguages "(ru)"
-            sleep 14; xcrun simctl io "$UDID" screenshot out/glist1.png; sleep 50; xcrun simctl io "$UDID" screenshot out/glist2.png; sleep 90; xcrun simctl io "$UDID" screenshot out/glist3.png
-          fi
           # То же на английском.
           for s in nowfull planfull whole places world menu settings entry90 backup build milestones photos kits country; do
             xcrun simctl terminate "$UDID" com.stanislav.travelapp 2>/dev/null || true
