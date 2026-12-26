@@ -67,6 +67,29 @@ final class FlowTests: XCTestCase {
         XCTAssertTrue(app.buttons["Поездка"].waitForExistence(timeout: 5))
     }
 
+    /// Быстрые нажатия подряд: раздел переключили и сразу нажали кнопку в нём, пока всё ещё движется.
+    func testFastTaps() {
+        continueAfterFailure = true
+        let app = XCUIApplication()
+        app.launchArguments = ["-AppleLanguages", "(ru)", "-shot", "plan"]
+        app.launch()
+        XCTAssertTrue(app.buttons["Бюджет"].waitForExistence(timeout: 20))
+        for i in 1...10 {
+            app.buttons["Дневник"].tap()
+            app.buttons["Бюджет"].tap()
+            app.buttons["Трата"].firstMatch.tap()
+            guard app.textFields["Сумма"].waitForExistence(timeout: 6) else {
+                let seen = app.staticTexts.allElementsBoundByIndex.prefix(14).map(\.label).joined(separator: " / ")
+                let b = app.buttons["Трата"].firstMatch
+                XCTFail("нажатие \(i) пропало. Кнопка: \(b.exists ? "\(b.frame) \(b.isHittable)" : "нет"). Видно: \(seen)")
+                if app.buttons["Закрыть"].exists { app.buttons["Закрыть"].tap() }
+                continue
+            }
+            app.buttons["Закрыть"].firstMatch.tap()
+            XCTAssertTrue(app.buttons["План"].waitForExistence(timeout: 6), "лист не закрылся: \(i)")
+        }
+    }
+
     private func close(_ app: XCUIApplication) {
         app.coordinate(withNormalizedOffset: .init(dx: 0.5, dy: 0.085)).press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: .init(dx: 0.5, dy: 0.95)))
     }
@@ -119,7 +142,7 @@ final class FlowTests: XCTestCase {
         app.buttons["Бюджет"].tap()
         app.buttons["Трата"].firstMatch.tap()
         let sum = app.textFields["Сумма"]
-        XCTAssertTrue(sum.waitForExistence(timeout: 10))
+        XCTAssertTrue(sum.waitForExistence(timeout: 10), "форма траты не открылась. Видно: \(app.staticTexts.allElementsBoundByIndex.prefix(14).map(\.label).joined(separator: " / "))")
         sum.tap(); sum.typeText("12,50")
         app.buttons["Записать трату"].tap()
         XCTAssertTrue(app.buttons.containing(NSPredicate(format: "label CONTAINS %@", "12,50")).firstMatch.waitForExistence(timeout: 10), "трата не появилась в списке")
