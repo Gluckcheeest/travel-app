@@ -328,7 +328,7 @@ struct RoutePage: View {
 private struct PanelLook: ViewModifier {
     func body(content: Content) -> some View {
         let r = RoundedRectangle(cornerRadius: 32, style: .continuous)
-        if #available(iOS 26, *) { content.background(DS.page.opacity(0.55), in: r).glassEffect(.regular, in: r) } else {
+        if true { content.background(DS.page, in: r).shadow(color: .black.opacity(0.16), radius: 22, y: -4) } else {
             content.background { r.fill(.regularMaterial).overlay { r.fill(DS.page.opacity(0.6)) }.overlay { r.strokeBorder(DS.rim, lineWidth: 1) }.shadow(color: .black.opacity(0.16), radius: 18, y: 6) }
         }
     }

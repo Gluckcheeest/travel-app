@@ -157,7 +157,7 @@ struct PassportData: View {
         .clipShape(.rect(cornerRadius: 22)).shadow(color: .black.opacity(0.18), radius: 14, y: 8)
     }
     private func field(_ a: String, _ b: String) -> some View {
-        VStack(alignment: .leading, spacing: 0) { Text(a).font(.system(size: 11)).opacity(0.65); Text(b).font(.system(size: 16, weight: .bold)).lineLimit(2).minimumScaleFactor(0.7) }
+        VStack(alignment: .leading, spacing: 0) { Text(a).font(.system(size: 11)).opacity(0.65); Text(b).font(.face(16, .bold)).lineLimit(2).minimumScaleFactor(0.7) }
     }
     private var code: String {
         let n = (world.name.applyingTransform(.toLatin, reverse: false) ?? "").folding(options: .diacriticInsensitive, locale: nil).uppercased().map { $0.isASCII && $0.isLetter ? String($0) : "<" }.joined()
@@ -285,7 +285,7 @@ struct StatsCard: View {
     var body: some View {
         VStack(spacing: 11) {
             Canvas { c, z in c.withCGContext { Globe.draw($0, center: CGPoint(x: z.width / 2, y: z.height / 2), r: min(z.width, z.height) * 0.43, look: .init(lat: 28, lon: 18), marks: marks) } }.frame(height: 180)
-            HStack(alignment: .firstTextBaseline, spacing: 8) { Text("\(stats.countries)").font(.system(size: 42, weight: .bold, design: .rounded)); Text(L("из 193 стран")).font(.subheadline.weight(.semibold)).opacity(0.8) }
+            HStack(alignment: .firstTextBaseline, spacing: 8) { Text("\(stats.countries)").font(.face(42, .bold)); Text(L("из 193 стран")).font(.subheadline.weight(.semibold)).opacity(0.8) }
             HStack {
                 cell("\(stats.continents)", L("континенты")); cell("\(stats.trips)", L("поездки")); cell("\(stats.days)", L("дни в пути"))
             }

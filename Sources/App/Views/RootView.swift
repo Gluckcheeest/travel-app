@@ -29,7 +29,7 @@ struct RootView: View {
                         FeedView(trip: trip).transition(.opacity)
                         NavBar()
                     } else if let trip = store.trip {
-                        BottomSheet(detent: $ui.detent, heights: heights, hex: ui.hue) {
+                        BottomSheet(detent: $ui.detent, heights: heights) {
                             SheetHeader(trip: trip)
                         } pinned: {
                             if ui.tab == .plan, ui.segment == .plan { DayBar(trip: trip).font(.subheadline).foregroundStyle(DS.ink).padding(.horizontal, 16).padding(.bottom, 10) }
@@ -169,8 +169,6 @@ private struct SheetPages: View {
 struct BottomSheet<Header: View, Pinned: View, Content: View>: View {
     @Binding var detent: Detent
     var heights: [Detent: CGFloat]
-    /// Цвет раздела: им светится верх панели.
-    var hex: UInt32 = 0x1669C0
     @ViewBuilder var header: Header
     /// Под шапкой, но не ездит со списком и не тянет панель.
     @ViewBuilder var pinned: Pinned
@@ -210,35 +208,22 @@ struct BottomSheet<Header: View, Pinned: View, Content: View>: View {
         .frame(height: height, alignment: .top)
         .frame(maxWidth: .infinity)
         .mask { shape.ignoresSafeArea(edges: .bottom) }
-        .background { PanelBack(shape: shape, hex: hex, full: detent == .full).ignoresSafeArea(edges: .bottom) }
+        .background { PanelBack(shape: shape).ignoresSafeArea(edges: .bottom) }
         .padding(.horizontal, detent == .full ? 0 : 6)
         .sensoryFeedback(.impact(weight: .light), trigger: detent)
     }
 }
 
 extension BottomSheet where Pinned == EmptyView {
-    init(detent: Binding<Detent>, heights: [Detent: CGFloat], hex: UInt32 = 0x1669C0, @ViewBuilder header: () -> Header, @ViewBuilder content: () -> Content) {
-        self.init(detent: detent, heights: heights, hex: hex, header: header, pinned: { EmptyView() }, content: content)
+    init(detent: Binding<Detent>, heights: [Detent: CGFloat], @ViewBuilder header: () -> Header, @ViewBuilder content: () -> Content) {
+        self.init(detent: detent, heights: heights, header: header, pinned: { EmptyView() }, content: content)
     }
 }
 
-/// Панель над картой: системное стекло. Развёрнутая до верха светлее, чтобы списки читались.
+/// Панель над картой: ровная и непрозрачная, поэтому карта не окрашивает списки.
 private struct PanelBack: View {
     var shape: UnevenRoundedRectangle
-    var hex: UInt32
-    var full: Bool
-    @Environment(\.accessibilityReduceTransparency) private var solid
-    var body: some View {
-        ZStack {
-            if solid { shape.fill(DS.page) } else if #available(iOS 26, *) { Color.clear.glassEffect(.regular, in: shape); shape.fill(DS.page.opacity(full ? 0.82 : 0.5)) } else {
-                shape.fill(.regularMaterial); shape.fill(DS.page.opacity(full ? 0.8 : 0.6))
-            }
-            SheetGlow(hex: hex).opacity(0.6).clipShape(shape)
-            shape.strokeBorder(DS.rim, lineWidth: 1)
-        }
-        .shadow(color: .black.opacity(0.12), radius: 20, y: -6)
-        .animation(.easeInOut(duration: 0.35), value: hex)
-    }
+    var body: some View { shape.fill(DS.page).overlay { shape.strokeBorder(DS.line, lineWidth: 0.7) }.shadow(color: .black.opacity(0.14), radius: 22, y: -4) }
 }
 
 struct SheetHeader: View {
@@ -333,7 +318,8 @@ struct TopBar: View {
                     HStack(spacing: 8) {
                         Group {
                             if let c = t.cover { StoredImage(file: c, size: 120).frame(width: 30, height: 30).clipShape(.circle) } else {
-                                Image(systemName: "suitcase.rolling.fill").font(.subheadline.weight(.semibold)).foregroundStyle(.white).frame(width: 30, height: 30).background(DS.day(ui.day), in: .circle)
+                                // Вместо значка: снимок самого заметного места поездки.
+                                if let p = t.places.first(where: { $0.kind == .sight }) ?? t.places.first { PlacePicture(place: p).frame(width: 30, height: 30).clipShape(.circle) } else { Image(systemName: "suitcase.rolling.fill").font(.footnote.weight(.semibold)).foregroundStyle(DS.onSolid).frame(width: 30, height: 30).background(DS.solid, in: .circle) }
                             }
                         }
                         VStack(alignment: .leading, spacing: 0) {
@@ -366,7 +352,7 @@ struct TopBar: View {
                 .buttonStyle(.plain).glass(.circle)
                 .accessibilityLabel(ui.tab == .world ? L("Показать весь мир") : L("Показать все места на карте"))
             }
-            .padding(.horizontal, 14).padding(.top, 6)
+            .padding(.horizontal, 14).padding(.top, 6).environment(\.onMap, true)
         }
     }
 }
@@ -384,11 +370,11 @@ struct NavBar: View {
                     } label: {
                         VStack(spacing: 2) {
                             Image(systemName: t.icon).font(.system(size: 17, weight: .semibold)).symbolEffect(.bounce, value: ui.tab == t)
-                            Text(t.title).font(.system(size: 10, weight: .medium)).lineLimit(1).minimumScaleFactor(0.8)
+                            Text(t.title).font(.face(10, .medium)).lineLimit(1).minimumScaleFactor(0.8)
                         }
                         .frame(maxWidth: .infinity).frame(height: 44)
-                        .foregroundStyle(ui.tab == .feed ? .white.opacity(ui.tab == t ? 1 : 0.7) : ui.tab == t ? DS.ink : DS.mut)
-                        .background { if ui.tab == t { Capsule().fill(ui.tab == .feed ? Color.white.opacity(0.18) : DS.ink.opacity(0.09)).matchedGeometryEffect(id: "t", in: ns) } }
+                        .foregroundStyle(ui.tab == .feed ? .white.opacity(ui.tab == t ? 1 : 0.7) : ui.tab == t ? DS.accent : DS.mut)
+                        .background { if ui.tab == t { Capsule().fill(ui.tab == .feed ? Color.white.opacity(0.18) : DS.ink.opacity(0.06)).matchedGeometryEffect(id: "t", in: ns) } }
                         .contentShape(.rect)
                     }
                     .buttonStyle(Press())
@@ -404,7 +390,7 @@ struct NavBar: View {
         }
         .environment(\.colorScheme, ui.tab == .feed || Prefs.shared.dark ? .dark : .light)
         .dynamicTypeSize(...DynamicTypeSize.xLarge)
-        .padding(.horizontal, 14).padding(.bottom, 4)
+        .padding(.horizontal, 14).padding(.bottom, 4).environment(\.onMap, true)
     }
 }
 
@@ -449,7 +435,7 @@ struct PlusPanel: View {
 private struct PanelGlass: View {
     var body: some View {
         let r = RoundedRectangle(cornerRadius: 32, style: .continuous)
-        if #available(iOS 26, *) { Color.clear.glassEffect(.regular, in: r) } else { r.fill(.regularMaterial).shadow(color: .black.opacity(0.15), radius: 24, y: 8) }
+        r.fill(DS.page).shadow(color: .black.opacity(0.18), radius: 28, y: 10)
     }
 }
 
@@ -460,11 +446,11 @@ struct ToastView: View {
         HStack(spacing: 12) {
             Text(toast.text).font(.footnote).foregroundStyle(.white).frame(maxWidth: .infinity, alignment: .leading)
             if toast.undo {
-                Button(L("Отменить")) { store.undo() }.font(.footnote.bold()).foregroundStyle(Color(hex: 0x8CC4FF)).frame(minHeight: 44)
+                Button(L("Отменить")) { store.undo() }.font(.footnote.bold()).foregroundStyle(Color(hex: 0xFF8A63)).frame(minHeight: 44)
             }
         }
         .padding(.horizontal, 16).padding(.vertical, 6).frame(minHeight: 48)
-        .background(Color(hex: 0x23272F).opacity(0.94), in: .rect(cornerRadius: 22, style: .continuous))
+        .background(Color(hex: 0x26262A), in: .rect(cornerRadius: 22, style: .continuous))
         .padding(.horizontal, 16).padding(.bottom, 68)
         .transition(.move(edge: .bottom).combined(with: .opacity))
         .id(toast.id)

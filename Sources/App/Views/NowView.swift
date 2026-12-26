@@ -67,7 +67,7 @@ struct NowView: View {
             }
             .foregroundStyle(.white).padding(16).padding(.top, 60).frame(maxWidth: .infinity, alignment: .leading)
             .background { Backdrop(trip: trip, colors: [Color(hex: 0x14508F), Color(hex: 0x1D7F9E)]) }
-            .clipShape(.rect(cornerRadius: 28, style: .continuous)).shadow(color: Color(hex: 0x14508F).opacity(0.28), radius: 16, y: 8)
+            .clipShape(.rect(cornerRadius: 28, style: .continuous))
             WeatherCard(trip: trip, day: 0)
             if trip.undated { Button { ui.page = .trips } label: { Label(L("Выбрать даты"), systemImage: "calendar") }.buttonStyle(Pill(look: .dark, wide: true)) }
             ToolsGrid()
@@ -114,7 +114,7 @@ struct NowView: View {
                 Text(L("За 10 минут, дорога считается примерно")).font(.caption).foregroundStyle(DS.mut)
             }
         }
-        .tint(Color(hex: 0x16A35F)).padding(.vertical, 9)
+        .padding(.vertical, 9)
     }
 }
 
@@ -126,7 +126,7 @@ struct LiveToggle: View {
         Toggle(isOn: $on) {
             VStack(alignment: .leading, spacing: 2) { Text(L("План на экране блокировки")).font(.subheadline.weight(.semibold)); Text(L("Следующее место и сколько до выхода")).font(.caption).foregroundStyle(DS.mut) }
         }
-        .tint(Color(hex: 0x16A35F)).padding(.vertical, 9)
+        .padding(.vertical, 9)
         .onChange(of: on) { Outside.liveOn = on; Outside.shared.push(trip, now: store.now) }
     }
 }
@@ -147,7 +147,7 @@ struct SunRibbon: View {
             GeometryReader { g in
                 let w = g.size.width
                 ZStack(alignment: .leading) {
-                    Capsule().fill(sky).frame(height: 18).overlay { Capsule().strokeBorder(.white.opacity(0.35), lineWidth: 0.8) }
+                    Capsule().fill(sky).frame(height: 18)
                     ForEach(Array(stops.enumerated()), id: \.offset) { _, m in
                         Circle().fill(.white).frame(width: 7, height: 7).overlay { Circle().stroke(DS.ink.opacity(0.5), lineWidth: 1.5) }
                             .offset(x: k(m) * w - 3.5)
@@ -201,7 +201,8 @@ struct Backdrop: View {
             LinearGradient(colors: colors, startPoint: .topLeading, endPoint: .bottomTrailing)
             if place != nil || trip != nil {
                 Group { if let trip { TripPhoto(trip: trip) } else if let place { PlacePicture(place: place, size: 900) } }
-                LinearGradient(stops: [.init(color: colors[0].opacity(0.15), location: 0), .init(color: colors[0].opacity(0.72), location: 0.5), .init(color: colors[0].opacity(0.94), location: 1)], startPoint: .top, endPoint: .bottom)
+                // Снимок остаётся своего цвета, темнеет только под текстом.
+                LinearGradient(stops: [.init(color: .black.opacity(0.12), location: 0), .init(color: .black.opacity(0.42), location: 0.4), .init(color: .black.opacity(0.78), location: 1)], startPoint: .top, endPoint: .bottom)
             }
         }
     }
@@ -221,7 +222,7 @@ struct NowCard: View {
             HStack(alignment: .top, spacing: 12) {
                 VStack(alignment: .leading, spacing: 4) {
                     Text("\(ui.preview == nil ? L("Сейчас") : L("Будет")) \(Fmt.time(minute))").font(.caption.weight(.medium)).opacity(0.8).monospacedDigit()
-                    Text(headline(m)).font(.title.bold()).tracking(-0.7).fixedSize(horizontal: false, vertical: true)
+                    Text(headline(m)).font(.title.weight(.semibold)).tracking(-0.7).fixedSize(horizontal: false, vertical: true)
                         .contentTransition(.numericText())
                     Text(detail(m)).font(.subheadline.weight(.medium))
                 }
@@ -255,7 +256,7 @@ struct NowCard: View {
         .foregroundStyle(.white).padding(15).padding(.top, m.next == nil && m.current == nil ? 0 : 26)
         .background { Backdrop(place: m.next?.place ?? m.current?.place, colors: colors) }
         .clipShape(.rect(cornerRadius: 28, style: .continuous))
-        .shadow(color: colors[0].opacity(0.28), radius: 16, y: 8)
+        
         .animation(.easeInOut(duration: 0.35), value: colors)
     }
 

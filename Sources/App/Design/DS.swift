@@ -23,25 +23,29 @@ extension Color {
 }
 
 enum DS {
-    static let ink = Color(0x14161B, 0xF3F5F9)
-    static let mut = Color(0x656B76, 0xA2AABA)
-    static let line = Color(0x0E1A33, 0xFFFFFF, 0.08, 0.11)
-    static let grab = Color(0x0E1A33, 0xFFFFFF, 0.2, 0.28)
-    /// Подложка кнопок и полей: полупрозрачная, чтобы сквозь неё шёл цвет стекла.
-    static let fill = Color(0x0E1A33, 0xFFFFFF, 0.055, 0.09)
-    static let page = Color(0xF4F6FA, 0x0B0D13)
-    static let card = Color(0xFFFFFF, 0xFFFFFF, 0.92, 0.085)
-    /// Блик по краю стекла.
-    static let rim = LinearGradient(colors: [Color(0xFFFFFF, 0xFFFFFF, 0.9, 0.22), Color(0xFFFFFF, 0xFFFFFF, 0.15, 0.04)], startPoint: .topLeading, endPoint: .bottomTrailing)
-    static let solid = Color(0x17191F, 0xF3F5F9)
-    static let onSolid = Color(0xFFFFFF, 0x14161B)
-    /// Линии на картах: единственное место, где синий остаётся.
+    static let ink = Color(0x161618, 0xF5F5F6)
+    static let mut = Color(0x6A6B70, 0xA1A2A8)
+    static let line = Color(0x000000, 0xFFFFFF, 0.075, 0.09)
+    static let grab = Color(0x000000, 0xFFFFFF, 0.16, 0.24)
+    /// Подложка чипов, полей и дорожек.
+    static let fill = Color(0x000000, 0xFFFFFF, 0.05, 0.085)
+    /// Фон листов и панели. Тёмная тема нейтральная: ни синевы, ни цвета раздела.
+    static let page = Color(0xF5F5F6, 0x101012)
+    static let card = Color(0xFFFFFF, 0x1C1C1F)
+    /// Непрозрачная круглая кнопка: читается и на карточке, и на фото.
+    static let knob = Color(0xEAEAEC, 0x2B2B2F)
+    static let rim = LinearGradient(colors: [line, line], startPoint: .top, endPoint: .bottom)
+    static let solid = Color(0x161618, 0xF5F5F6)
+    static let onSolid = Color(0xFFFFFF, 0x161618)
+    /// Единственный цвет интерфейса: нить маршрута. Всё остальное цветное приходит с фото и карты.
+    static let accent = Color(0xEB4E1F, 0xFF6B3D)
+    /// Прямые линии на картах без дня.
     static let route = Color(0x1669C0, 0x74B7FF)
     static let sun = Color(hex: 0xFFCF4D)
     static let bad = Color(0xB3213A, 0xFF8B9C), badBG = Color(0xB3213A, 0xFF8B9C, 0.11, 0.18)
     static let move = Animation.spring(duration: 0.42, bounce: 0.08)
     static let quick = Animation.snappy(duration: 0.25)
-    private static let dayColors: [UInt32] = [0x1B7FE6, 0xE8501F, 0x0E8A66, 0x8B3FD1, 0xD0326A, 0xB26A00, 0x2F6B8F]
+    private static let dayColors: [UInt32] = [0x2C7BE0, 0xEB4E1F, 0x12906A, 0x8450D6, 0xD63F74, 0xB87400, 0x3A7A9C]
     static func dayHex(_ i: Int) -> UInt32 { dayColors[((i % 7) + 7) % 7] }
     static func day(_ i: Int) -> Color { Color(hex: dayColors[((i % 7) + 7) % 7]) }
 }
@@ -94,37 +98,32 @@ struct Pill: ButtonStyle {
     var wide = false
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font((look == .dark ? Font.body : .subheadline).weight(.semibold))
+            .font((look == .dark ? Font.callout : .subheadline).weight(.semibold))
             .lineLimit(1).minimumScaleFactor(0.8)
             .padding(.horizontal, 16)
-            .frame(maxWidth: wide ? .infinity : nil, minHeight: look == .dark ? 50 : 44)
+            .frame(maxWidth: wide ? .infinity : nil, minHeight: look == .dark ? 48 : 44)
             .modifier(PillBack(look: look))
             .contentShape(.capsule)
             .scaleEffect(configuration.isPressed ? 0.97 : 1)
             .animation(.spring(duration: 0.28, bounce: 0.3), value: configuration.isPressed)
     }
 }
-/// Главная кнопка: стекло, окрашенное в цвет текста. Остальные: прозрачное стекло.
+/// Главная кнопка залита цветом текста, остальные тихие. Стекло остаётся тому, что лежит на карте.
 private struct PillBack: ViewModifier {
     var look: Pill.Look
     @Environment(\.isEnabled) private var enabled
     func body(content: Content) -> some View {
         // Главная кнопка, которую пока нельзя нажать: сплошная серая, под ней ничего не просвечивает.
         if look == .dark, !enabled {
-            content.foregroundStyle(DS.mut).background { Capsule().fill(DS.page).overlay { Capsule().fill(DS.fill) }.overlay { Capsule().strokeBorder(DS.rim, lineWidth: 0.7) } }
+            content.foregroundStyle(DS.mut).background(DS.knob, in: .capsule)
         } else { live(content.foregroundStyle(look == .dark ? DS.onSolid : look == .clear ? .white : look == .white ? Color(hex: 0x14161B) : DS.ink)) }
     }
     @ViewBuilder private func live(_ content: some View) -> some View {
-        if #available(iOS 26, *) {
-            switch look {
-            case .dark: content.glassEffect(.regular.tint(DS.solid), in: .capsule)
-            case .white: content.background(.white, in: .capsule)
-            case .clear: content.background(.white.opacity(0.2), in: .capsule).overlay { Capsule().strokeBorder(.white.opacity(0.35), lineWidth: 0.7) }
-            case .soft: content.glassEffect(.regular, in: .capsule)
-            }
-        } else {
-            content.background(look == .dark ? DS.solid : look == .soft ? DS.fill : look == .white ? .white : .white.opacity(0.2), in: .capsule)
-                .overlay { if look == .soft || look == .clear { Capsule().strokeBorder(DS.rim, lineWidth: 0.7) } }
+        switch look {
+        case .dark: content.background(DS.solid, in: .capsule)
+        case .soft: content.background(DS.fill, in: .capsule)
+        case .white: content.background(.white, in: .capsule)
+        case .clear: content.background(.white.opacity(0.2), in: .capsule)
         }
     }
 }
@@ -163,9 +162,11 @@ struct Tag: View {
     var icon: String?
     var bg = DS.fill
     var fg = DS.mut
+    /// Цвет только у значка, слово остаётся спокойным.
+    var hue: Color?
     var body: some View {
         HStack(spacing: 4) {
-            if let icon { Image(systemName: icon).font(.system(size: 9, weight: .bold)) }
+            if let icon { Image(systemName: icon).font(.system(size: 9, weight: .bold)).foregroundStyle(hue ?? fg) }
             Text(text).font(.caption2.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.75)
         }
         .padding(.horizontal, 7).padding(.vertical, 4)
@@ -174,20 +175,12 @@ struct Tag: View {
 }
 
 extension View {
-    /// Системное стекло для кнопок и панелей: Liquid Glass на iOS 26, матовое на старых.
-    @ViewBuilder func glass<S: Shape>(_ shape: S) -> some View {
-        if #available(iOS 26, *) {
-            glassEffect(.regular.interactive(), in: shape)
-        } else {
-            background(.regularMaterial, in: shape).overlay { shape.stroke(DS.line, lineWidth: 0.7) }.shadow(color: .black.opacity(0.08), radius: 12, y: 5)
-        }
-    }
-    /// Тихое стекло: дорожка переключателя, выключенный чип, поле ввода.
-    @ViewBuilder func track<S: Shape>(_ shape: S) -> some View {
-        if #available(iOS 26, *) { glassEffect(.regular, in: shape) } else { background(DS.fill, in: shape).overlay { shape.stroke(DS.line, lineWidth: 0.6) } }
-    }
-    /// Карточка: светлая плоскость с мягкой тенью. hex подсвечивает её снизу цветом смысла, такая одна на экран.
-    func card(_ radius: CGFloat = 22, glow: UInt32? = nil) -> some View { modifier(CardLook(radius: radius, glow: glow)) }
+    /// Кнопки на карте: системное стекло. В листах и на панели те же кнопки плоские и непрозрачные.
+    func glass<S: Shape>(_ shape: S) -> some View { modifier(Knob(shape: shape)) }
+    /// Тихая подложка: дорожка переключателя, выключенный чип, поле ввода.
+    func track<S: Shape>(_ shape: S) -> some View { background(DS.fill, in: shape) }
+    /// Карточка: ровная плоскость на тон светлее фона. Объём даёт разница тонов, а не блики и тени.
+    func card(_ radius: CGFloat = 22) -> some View { background(DS.card, in: .rect(cornerRadius: radius, style: .continuous)) }
     /// line заменяет подпись из урока, когда она зависит от данных.
     /// Подложка чипа: выбранный залит, остальные из стекла.
     func chipBack(_ on: Bool) -> some View { background { if on { Capsule().fill(DS.solid) } }.modifier(TrackIfOff(on: on)) }
@@ -200,19 +193,15 @@ private struct TrackIfOff: ViewModifier {
     var on: Bool
     func body(content: Content) -> some View { if on { content } else { content.track(.capsule) } }
 }
-private struct CardLook: ViewModifier {
-    var radius: CGFloat
-    var glow: UInt32?
-    @Environment(\.colorScheme) private var scheme
+private struct OnMapKey: EnvironmentKey { static let defaultValue = false }
+extension EnvironmentValues { var onMap: Bool { get { self[OnMapKey.self] } set { self[OnMapKey.self] = newValue } } }
+private struct Knob<S: Shape>: ViewModifier {
+    var shape: S
+    @Environment(\.onMap) private var map
     func body(content: Content) -> some View {
-        let r = RoundedRectangle(cornerRadius: radius, style: .continuous), dark = scheme == .dark
-        content
-            .background {
-                r.fill(DS.card)
-                    .overlay { if let glow { r.fill(LinearGradient(colors: [.clear, Color(hex: glow).opacity(dark ? 0.26 : 0.12)], startPoint: .init(x: 0.5, y: 0.35), endPoint: .bottom)) } }
-                    .overlay { r.strokeBorder(LinearGradient(colors: [dark ? .white.opacity(0.14) : .white, glow.map { Color(hex: $0).opacity(0.3) } ?? DS.line.opacity(0.6)], startPoint: .top, endPoint: .bottom), lineWidth: 0.8) }
-                    .shadow(color: Color(hex: 0x1E2440).opacity(dark ? 0 : 0.07), radius: 14, y: 5)
-            }
+        if !map { content.background(DS.knob, in: shape) } else if #available(iOS 26, *) { content.glassEffect(.regular.interactive(), in: shape) } else {
+            content.background(.regularMaterial, in: shape).overlay { shape.stroke(DS.line, lineWidth: 0.7) }.shadow(color: .black.opacity(0.08), radius: 12, y: 5)
+        }
     }
 }
 
@@ -249,9 +238,8 @@ struct Tile: View {
     var body: some View {
         Button(action: action) {
             VStack(spacing: 5) {
-                Image(systemName: icon).font(.title3.weight(.medium)).symbolRenderingMode(.hierarchical).foregroundStyle(Color.tint(hex)).frame(maxWidth: .infinity).frame(height: 50)
-                    .background(LinearGradient(colors: [Color(hex: hex).opacity(0.2), Color(hex: hex).opacity(0.08)], startPoint: .topLeading, endPoint: .bottomTrailing), in: .rect(cornerRadius: 17, style: .continuous))
-                    .overlay { RoundedRectangle(cornerRadius: 17, style: .continuous).strokeBorder(Color(hex: hex).opacity(0.14), lineWidth: 0.8) }
+                Image(systemName: icon).font(.system(size: 19, weight: .medium)).foregroundStyle(icon.hasPrefix("sos") ? DS.bad : DS.ink).frame(maxWidth: .infinity).frame(height: 52)
+                    .background(DS.card, in: .rect(cornerRadius: 18, style: .continuous))
                 Text(title).font(.caption2.weight(.medium)).foregroundStyle(DS.ink).lineLimit(1).minimumScaleFactor(0.75)
             }
             .contentShape(.rect)

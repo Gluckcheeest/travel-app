@@ -236,7 +236,7 @@ struct WelcomePage: View {
                             Button(L("Осмотреться")) { seen(); dismiss() }.buttonStyle(Pill(look: .clear, wide: true))
                         }
                     case 1:
-                        Text("\(Int((lib.progress ?? 0) * 100))%").font(.system(size: 46, weight: .bold, design: .rounded)).monospacedDigit().contentTransition(.numericText())
+                        Text("\(Int((lib.progress ?? 0) * 100))%").font(.face(46, .bold)).monospacedDigit().contentTransition(.numericText())
                         Text(L("Читаю даты и места")).font(.subheadline).opacity(0.75)
                     default:
                         Text(codes.isEmpty ? L("Снимков с геометками из других стран не нашлось.") : "\(Fmt.plural(codes.count, L("страна"), L("страны"), L("стран"))), \(Fmt.plural(lib.towns.filter { !$0.passing }.count, L("город"), L("города"), L("городов")))").font(.title2.bold()).multilineTextAlignment(.center)

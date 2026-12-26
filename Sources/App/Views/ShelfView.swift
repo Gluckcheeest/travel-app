@@ -77,7 +77,7 @@ struct ShelfView: View {
                     VStack(alignment: .leading, spacing: 1) { Text(L("Разобрать по спискам")).font(.subheadline.weight(.semibold)); Text(L("Без списка: \(left)")).font(.caption).foregroundStyle(DS.mut) }
                     Spacer(); Image(systemName: "chevron.right").font(.caption.bold())
                 }
-                .foregroundStyle(DS.ink).padding(12).card(22, glow: 0x6A45C8).contentShape(.rect)
+                .foregroundStyle(DS.ink).padding(12).card(22).contentShape(.rect)
             }
             .buttonStyle(Press())
         }

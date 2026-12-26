@@ -216,7 +216,7 @@ struct TimelinePage: View {
                 }
                 ForEach(years, id: \.key) { y, list in
                     HStack(alignment: .firstTextBaseline) {
-                        Text(y).font(.system(size: 24, weight: .bold, design: .rounded))
+                        Text(y).font(.face(24, .bold))
                         Spacer()
                         Text("\(Fmt.plural(list.count, L("поездка"), L("поездки"), L("поездок"))), \(Fmt.plural(Set(list.compactMap(\.code)).count, L("страна"), L("страны"), L("стран")))").font(.caption).foregroundStyle(DS.mut)
                     }

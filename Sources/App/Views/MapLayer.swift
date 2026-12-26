@@ -27,7 +27,7 @@ struct MapLayer: View {
                         Annotation(d.place.name, coordinate: d.place.coord.cl) {
                             Button { ui.page = .place(d.place.id, day: d.day, stop: d.id) } label: {
                                 if big {
-                                    Text("\(d.number)").font(.system(size: 12, weight: .bold)).foregroundStyle(.white).frame(width: 25, height: 25)
+                                    Text("\(d.number)").font(.face(12, .bold)).foregroundStyle(.white).frame(width: 25, height: 25)
                                         .background(DS.day(d.day), in: .circle).overlay { Circle().strokeBorder(.white, lineWidth: 2) }.shadow(color: .black.opacity(0.25), radius: 3, y: 1).frame(width: 36, height: 36).contentShape(.circle)
                                 } else { Circle().fill(DS.day(d.day)).frame(width: 10, height: 10).overlay { Circle().strokeBorder(.white, lineWidth: 1.5) }.frame(width: 24, height: 24).contentShape(.circle) }
                             }
@@ -60,7 +60,7 @@ struct MapLayer: View {
                 }
             }
         }
-        .mapStyle(.standard(elevation: trip == nil ? .realistic : .flat, emphasis: ui.night ? .muted : .automatic, pointsOfInterest: .excludingAll))
+        .mapStyle(.standard(elevation: trip == nil ? .realistic : .flat, emphasis: .muted, pointsOfInterest: .excludingAll))
         .mapControlVisibility(.hidden)
         .onMapCameraChange(frequency: .onEnd) { measure(proxy, $0.region) }
         .modifier(Try(bottom: bottom))
@@ -151,7 +151,7 @@ struct Pin: View {
                 .shadow(color: .black.opacity(0.22), radius: 6, y: 3)
                 .overlay(alignment: .bottomTrailing) {
                     if let number {
-                        Text("\(number)").font(.system(size: 12, weight: .bold)).foregroundStyle(.white)
+                        Text("\(number)").font(.face(12, .bold)).foregroundStyle(.white)
                             .frame(width: 21, height: 21).background(color, in: .circle)
                             .overlay { Circle().strokeBorder(.white, lineWidth: 1.5) }.offset(x: 6, y: 4)
                     }

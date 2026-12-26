@@ -111,7 +111,7 @@ struct Stamp: View {
     var body: some View {
         let ink = Color.tint([0x1F4E9E, 0x9A2340, 0x1E6B45, 0x5A3591, 0x8A4B10][seed % 5])
         VStack(spacing: 3) {
-            Text(Atlas.name(code).uppercased()).font(.system(size: 13, weight: .heavy)).lineLimit(2).minimumScaleFactor(0.6).multilineTextAlignment(.center)
+            Text(Atlas.name(code).uppercased()).font(.face(13, .heavy)).lineLimit(2).minimumScaleFactor(0.6).multilineTextAlignment(.center)
             Text(date.map { let p = DayText.parts($0); return String(format: "%02d.%02d.%04d", p.2, p.1, p.0) } ?? "✓").font(.system(size: 12, weight: .bold, design: .monospaced))
             Text(code).font(.system(size: 11, weight: .semibold, design: .monospaced))
         }
@@ -160,7 +160,7 @@ struct CountryPage: View {
                 if let place { PlacePicture(place: place, size: 1000) }
             }
         } over: {
-            HStack(spacing: 12) { Text(Atlas.flag(code)).font(.system(size: 42)); VStack(alignment: .leading, spacing: 0) { Text(Atlas.name(code)).font(.system(size: 32, weight: .bold)).tracking(-0.9).lineLimit(1).minimumScaleFactor(0.6); if let c = f?.capital { Text(L("Столица: \(c)")).font(.subheadline) } } }
+            HStack(spacing: 12) { Text(Atlas.flag(code)).font(.system(size: 42)); VStack(alignment: .leading, spacing: 0) { Text(Atlas.name(code)).font(.face(32, .bold)).tracking(-0.9).lineLimit(1).minimumScaleFactor(0.6); if let c = f?.capital { Text(L("Столица: \(c)")).font(.subheadline) } } }
         }
         .accessibilityElement(children: .combine)
     }

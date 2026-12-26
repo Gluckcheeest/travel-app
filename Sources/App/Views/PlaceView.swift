@@ -194,7 +194,7 @@ struct PlaceView: View {
                 Text(L("Сколько пробудешь")).font(.footnote).foregroundStyle(DS.mut)
                 HStack {
                     Round(icon: "minus", label: L("Меньше"), size: 42) { long.wrappedValue = max(15, long.wrappedValue - 15) }
-                    Text(Fmt.span(long.wrappedValue)).font(.system(size: 32, weight: .bold, design: .rounded)).monospacedDigit().contentTransition(.numericText(value: Double(long.wrappedValue))).lineLimit(1).minimumScaleFactor(0.6).frame(maxWidth: .infinity)
+                    Text(Fmt.span(long.wrappedValue)).font(.face(32, .bold)).monospacedDigit().contentTransition(.numericText(value: Double(long.wrappedValue))).lineLimit(1).minimumScaleFactor(0.6).frame(maxWidth: .infinity)
                     Round(icon: "plus", label: L("Больше"), size: 42) { long.wrappedValue = min(720, long.wrappedValue + 15) }
                 }
                 HStack(spacing: 6) { ForEach([30, 60, 120, 240], id: \.self) { m in Chip(title: m == 240 ? L("Полдня") : Fmt.span(m), on: long.wrappedValue == m) { long.wrappedValue = m } } }
@@ -218,7 +218,7 @@ struct PlaceView: View {
                 VStack(alignment: .leading, spacing: 1) { Text(L("Закрепить время")).font(.subheadline.weight(.semibold)); Text(stop?.locked == true ? L("План подстроится вокруг этого места") : L("Время сдвинется, если поменяется день")).font(.caption).foregroundStyle(DS.mut).contentTransition(.opacity) }
             }
         }
-        .padding(16).card(26, glow: DS.dayHex(toDay))
+        .padding(16).card(26)
     }
 
     private var hours: some View {

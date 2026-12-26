@@ -171,13 +171,13 @@ struct StopRow: View {
                 Button { ui.page = .place(item.place.id, day: day, stop: item.id) } label: {
                     HStack(spacing: 12) {
                         PlacePicture(place: item.place).frame(width: 66, height: 66).clipShape(.rect(cornerRadius: 16, style: .continuous))
-                            .overlay(alignment: .topLeading) { Text("\(number)").font(.system(size: 11, weight: .bold)).foregroundStyle(.white).frame(width: 21, height: 21).background(DS.day(day), in: .circle).overlay { Circle().strokeBorder(.white, lineWidth: 1.5) }.offset(x: -5, y: -5) }
+                            .overlay(alignment: .topLeading) { Text("\(number)").font(.face(11, .bold)).foregroundStyle(.white).frame(width: 21, height: 21).background(DS.day(day), in: .circle).overlay { Circle().strokeBorder(.white, lineWidth: 1.5) }.offset(x: -5, y: -5) }
                         VStack(alignment: .leading, spacing: 4) {
                             Text(item.place.name).font(.subheadline.weight(.semibold)).foregroundStyle(DS.ink).multilineTextAlignment(.leading).lineLimit(2)
                             if let conflict {
                                 Tag(text: conflict.text, icon: "exclamationmark.triangle.fill", bg: DS.badBG, fg: DS.bad)
                             } else {
-                                HStack(spacing: 5) { Tag(text: item.place.kind.title, icon: item.place.kind.icon, bg: Color.soft(item.place.kind.hex), fg: item.place.kind.tint).layoutPriority(1); Text(Fmt.span(item.stop.duration)).font(.caption).foregroundStyle(DS.mut).lineLimit(1).minimumScaleFactor(0.8) }
+                                HStack(spacing: 5) { Tag(text: item.place.kind.title, icon: item.place.kind.icon, hue: item.place.kind.tint).layoutPriority(1); Text(Fmt.span(item.stop.duration)).font(.caption).foregroundStyle(DS.mut).lineLimit(1).minimumScaleFactor(0.8) }
                             }
                         }
                         Spacer(minLength: 0)
@@ -193,7 +193,7 @@ struct StopRow: View {
                 .sensoryFeedback(.selection, trigger: item.stop.locked)
                 .accessibilityLabel(item.stop.locked ? L("Открепить время") : L("Закрепить время"))
             }
-            .padding(8).padding(.leading, 2).card(22, glow: current ? DS.dayHex(day) : nil)
+            .padding(8).padding(.leading, 2).card(22)
             .overlay { if current { RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(DS.day(day), lineWidth: 2) } }
             .overlay(alignment: .topTrailing) { if current { Text(L("сейчас")).font(.caption2.bold()).foregroundStyle(.white).padding(.horizontal, 8).padding(.vertical, 3).background(DS.day(day), in: .capsule).offset(x: -12, y: -8) } }
             .contextMenu {

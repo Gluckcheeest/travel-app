@@ -35,11 +35,11 @@ struct KitsPage: View {
         VStack(alignment: .leading, spacing: 10) {
             HStack { Plate(icon: i, hex: h, size: 32); Text(name).font(.footnote.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.8); Spacer(minLength: 0) }
             VStack(alignment: .leading, spacing: 0) {
-                Text(big).font(.system(size: 23, weight: .bold, design: .rounded)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.5).contentTransition(.numericText()).frame(height: 28)
+                Text(big).font(.face(23, .bold)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.5).contentTransition(.numericText()).frame(height: 28)
                 Text(small).font(.caption).foregroundStyle(DS.mut).lineLimit(1).minimumScaleFactor(0.75).frame(height: 17)
             }
         }
-        .foregroundStyle(DS.ink).padding(13).frame(maxWidth: .infinity, alignment: .leading).card(24, glow: h).contentShape(.rect).accessibilityElement(children: .combine)
+        .foregroundStyle(DS.ink).padding(13).frame(maxWidth: .infinity, alignment: .leading).card(24).contentShape(.rect).accessibilityElement(children: .combine)
     }
     /// Живой ответ инструмента: число и пояснение.
     private func live(_ k: Kit) -> (String, String) {
@@ -165,7 +165,7 @@ private struct FlightKit: View {
             }
             if let a, let b { times(a, b) }
         }
-        .card(28, glow: 0x1669C0)
+        .card(28)
         .onAppear { if a == nil { a = store.baseTown; b = store.tripTown; if a?.id == b?.id { b = nil } } }
         .sheet(item: $pick) { p in TownSearch { t in withAnimation(DS.quick) { switch p { case .from: a = t; case .to: b = t; case .stop: stops.append(t) } } }.sheetLook() }
         .sensoryFeedback(.impact(weight: .light), trigger: turn)
@@ -192,7 +192,7 @@ private struct FlightKit: View {
         Button(action: go) {
             VStack(alignment: side, spacing: 2) {
                 Text(hint).font(.caption).foregroundStyle(DS.mut)
-                Text(t.flatMap(port) ?? t.map { String($0.name.prefix(3)).uppercased() } ?? "?").font(.system(size: 34, weight: .bold, design: .rounded)).tracking(1).contentTransition(.numericText())
+                Text(t.flatMap(port) ?? t.map { String($0.name.prefix(3)).uppercased() } ?? "?").font(.face(34, .bold)).tracking(1).contentTransition(.numericText())
                 Text(t.map { "\(Atlas.flag($0.code)) \($0.name)" } ?? L("Выбрать")).font(.footnote.weight(.medium)).lineLimit(1).minimumScaleFactor(0.75)
             }
             .foregroundStyle(DS.ink).frame(maxWidth: .infinity, alignment: Alignment(horizontal: side, vertical: .center)).contentShape(.rect)
@@ -417,7 +417,7 @@ private struct CompassKit: View {
                 if let home = store.world.home, Planner.distance(home.coord, c) > 5 { mark("house.fill", Geo.bearing(c, home.coord) - h, DS.route) }
                 if let to { mark("mappin", Geo.bearing(c, to.coord) - h, DS.bad) }
             }
-            VStack(spacing: 0) { Text("\(Int(h.rounded()) % 360)°").font(.system(size: 38, weight: .bold, design: .rounded)).monospacedDigit(); Text(Sun.side(Int(h) % 360)).font(.footnote).foregroundStyle(DS.mut) }
+            VStack(spacing: 0) { Text("\(Int(h.rounded()) % 360)°").font(.face(38, .bold)).monospacedDigit(); Text(Sun.side(Int(h) % 360)).font(.footnote).foregroundStyle(DS.mut) }
             Image(systemName: "arrowtriangle.down.fill").font(.caption).foregroundStyle(DS.bad).offset(y: -146)
         }
         .frame(height: 300).frame(maxWidth: .infinity)
@@ -450,7 +450,7 @@ private struct MoneyKit: View {
     var body: some View {
         let v = Money.parse(text) ?? 0, mine = list
         HStack(spacing: 10) {
-            TextField("100", text: $text).keyboardType(.decimalPad).font(.system(size: 30, weight: .bold, design: .rounded)).accessibilityLabel(L("Сумма"))
+            TextField("100", text: $text).keyboardType(.decimalPad).font(.face(30, .bold)).accessibilityLabel(L("Сумма"))
             Menu { Picker("", selection: $from) { ForEach(all, id: \.self) { Text("\($0) \(name($0))").tag($0) } } } label: { HStack(spacing: 4) { Text(from).font(.headline); Image(systemName: "chevron.up.chevron.down").font(.caption2) }.padding(.horizontal, 12).frame(minHeight: 36).track(.capsule) }
         }
         .padding(13).card()

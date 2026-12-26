@@ -172,7 +172,7 @@ struct MoneyCard: View {
             HStack(alignment: .top) {
                 VStack(alignment: .leading, spacing: 0) {
                     Text(trip.budget == nil ? L("Потрачено") : left >= 0 ? L("Осталось") : L("Перерасход")).font(.caption).foregroundStyle(DS.mut)
-                    Text(Money.text(trip.budget == nil ? total : abs(left), trip.currency)).font(.system(size: 34, weight: .bold, design: .rounded)).tracking(-0.8).monospacedDigit().contentTransition(.numericText()).foregroundStyle(trip.budget != nil && left < 0 ? DS.bad : DS.ink).lineLimit(1).minimumScaleFactor(0.6)
+                    Text(Money.text(trip.budget == nil ? total : abs(left), trip.currency)).font(.face(34, .bold)).tracking(-0.8).monospacedDigit().contentTransition(.numericText()).foregroundStyle(trip.budget != nil && left < 0 ? DS.bad : DS.ink).lineLimit(1).minimumScaleFactor(0.6)
                 }
                 Spacer()
                 Button(action: setup) { Label(trip.budget.map { L("из \(Money.text($0, trip.currency))") } ?? L("Задать бюджет"), systemImage: "slider.horizontal.3").font(.caption.weight(.semibold)).foregroundStyle(DS.ink).padding(.horizontal, 11).frame(height: 32).track(.capsule).contentShape(Rectangle().inset(by: -6)) }.buttonStyle(Press()).accessibilityHint(L("Настроить бюджет, валюту и участников"))
@@ -202,7 +202,7 @@ struct MoneyCard: View {
             }
             if !trip.expenses.isEmpty || trip.budget != nil { days }
         }
-        .padding(16).card(28, glow: 0x16834F)
+        .padding(16).card(28)
         .onAppear { withAnimation(calm ? nil : .spring(duration: 0.8, bounce: 0.12)) { grown = true } }
         .sensoryFeedback(.selection, trigger: day).sensoryFeedback(.selection, trigger: kind)
     }
@@ -342,7 +342,7 @@ struct ExpenseView: View {
             VStack(spacing: 6) {
                 // Число и валюта стоят по центру вместе, а не по разным краям.
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
-                    TextField("0", text: $amount).keyboardType(.decimalPad).focused($typing).font(.system(size: 56, weight: .bold, design: .rounded)).monospacedDigit().fixedSize().frame(minWidth: 40).accessibilityLabel(L("Сумма"))
+                    TextField("0", text: $amount).keyboardType(.decimalPad).focused($typing).font(.face(56, .bold)).monospacedDigit().fixedSize().frame(minWidth: 40).accessibilityLabel(L("Сумма"))
                     Menu {
                         ForEach(codes(t), id: \.self) { c in Button(Money.sign(c) == c ? c : "\(c)  \(Money.sign(c))") { draft?.currency = c; fillRate() } }
                     } label: { HStack(spacing: 4) { Text(Money.sign(d.currency)); Image(systemName: "chevron.down").font(.caption.bold()) }.font(.title2.bold()).foregroundStyle(DS.mut).frame(minHeight: 44).contentShape(Rectangle().inset(by: -6)) }
@@ -366,14 +366,14 @@ struct ExpenseView: View {
                     }
                 }
             }
-            .padding(.horizontal, 14).padding(.vertical, 18).frame(maxWidth: .infinity).card(28, glow: d.kind.hex)
+            .padding(.horizontal, 14).padding(.vertical, 18).frame(maxWidth: .infinity).card(28)
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: 7), spacing: 6) {
                 ForEach(Spend.allCases) { k in
                     let on = d.kind == k
                     Button { withAnimation(DS.quick) { draft?.kind = k; if id == nil { draft?.oneOff = k == .stay } } } label: {
                         VStack(spacing: 5) {
-                            Plate(icon: k.icon, hex: k.hex, size: 40).saturation(on ? 1 : 0.55).opacity(on ? 1 : 0.6).scaleEffect(on ? 1.08 : 1)
-                            Text(k.title).font(.system(size: 10, weight: on ? .bold : .medium)).foregroundStyle(on ? DS.ink : DS.mut).lineLimit(1).minimumScaleFactor(0.7)
+                            Plate(icon: k.icon, hex: k.hex, size: 40, vivid: on).scaleEffect(on ? 1.08 : 1)
+                            Text(k.title).font(.face(10, on ? .bold : .medium)).foregroundStyle(on ? DS.ink : DS.mut).lineLimit(1).minimumScaleFactor(0.7)
                         }
                         .frame(maxWidth: .infinity).contentShape(Rectangle().inset(by: -3))
                     }

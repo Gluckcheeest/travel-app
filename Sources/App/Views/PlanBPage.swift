@@ -154,7 +154,7 @@ private struct FlightHelp: View {
         VStack(alignment: .leading, spacing: 12) {
             VStack(alignment: .leading, spacing: 10) {
                 HStack(alignment: .firstTextBaseline) {
-                    Text(late ? "\([250, 400, 600][far]) €" : "0 €").font(.system(size: 40, weight: .bold, design: .rounded)).contentTransition(.numericText())
+                    Text(late ? "\([250, 400, 600][far]) €" : "0 €").font(.face(40, .bold)).contentTransition(.numericText())
                     Text(late ? L("компенсация на человека") : L("но билет вернут или заменят")).font(.footnote).foregroundStyle(DS.mut)
                 }
                 Picker(L("Расстояние"), selection: $far.animation(DS.quick)) { Text(L("до 1500 км")).tag(0); Text(L("1500–3500")).tag(1); Text(L("дальше")).tag(2) }.pickerStyle(.segmented)

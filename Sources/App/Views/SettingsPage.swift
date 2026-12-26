@@ -91,7 +91,7 @@ struct SettingsPage: View {
                     number(w.shelf.spots.count, L("в коллекции"))
                 }
             }
-            .padding(14).card(28, glow: 0x4F6BD8).contentShape(.rect)
+            .padding(14).card(28).contentShape(.rect)
         }
         .buttonStyle(Press())
     }

@@ -65,7 +65,7 @@ struct PlacesView: View {
                             PlacePicture(place: p).aspectRatio(1.12, contentMode: .fit).clipShape(.rect(cornerRadius: 22, style: .continuous))
                                 .overlay(alignment: .topLeading) { if let d { Tag(text: L("День \(d + 1)"), bg: DS.day(d), fg: .white).padding(8) } }
                             Text(p.name).font(.subheadline.weight(.semibold)).foregroundStyle(DS.ink).multilineTextAlignment(.leading)
-                            Tag(text: p.kind.title, icon: p.kind.icon, bg: Color.soft(p.kind.hex), fg: p.kind.tint)
+                            Tag(text: p.kind.title, icon: p.kind.icon, hue: p.kind.tint)
                         }
                     }
                     .buttonStyle(Press())

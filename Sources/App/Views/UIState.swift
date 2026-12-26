@@ -115,8 +115,6 @@ final class UIState {
     func back() { popping = true; page = trail.popLast(); popping = false }
     /// Открыта панель «Добавить».
     var plus = false
-    /// Цвет раздела.
-    var hue: UInt32 { switch tab { case .now: 0xE08A00; case .plan: segment == .plan ? DS.dayHex(whole ? 0 : day) : segment == .diary ? 0xD0326A : 0x16834F; case .places: 0x0E8A66; case .feed: 0x14161B; case .world: 0x2F6BD8 } }
     /// Минута, которую показывает солнце, пока его двигают. nil: настоящее время.
     var preview: Int?
     var focus: UUID?

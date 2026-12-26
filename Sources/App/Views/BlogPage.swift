@@ -28,7 +28,7 @@ struct BlogPage: View {
         if trip.undated { Note(text: L("Выбери даты поездки, и здесь появится лучший свет на каждый день.")) } else if let s = Sun(trip.center, day: trip.date(ofDay: d), tz: trip.timeZone) {
             VStack(alignment: .leading, spacing: 5) {
                 Text(L("Лучший свет, \(RuDate.long(trip.date(ofDay: d), trip.timeZone))")).font(.footnote)
-                Text("\(Fmt.time(s.golden))–\(Fmt.time(s.set))").font(.system(size: 42, weight: .bold)).tracking(-1).monospacedDigit()
+                Text("\(Fmt.time(s.golden))–\(Fmt.time(s.set))").font(.face(42, .bold)).tracking(-1).monospacedDigit()
                 Text(L("Золотой час. Синий час до \(Fmt.time(s.blue)). Утром золотой свет \(Fmt.time(s.rise))–\(Fmt.time(s.goldenEnd)).")).font(.subheadline)
                 Label(L("Солнце сядет на \(Sun.side(s.setAzimuth)), \(s.setAzimuth)°"), systemImage: "location.north.line.fill").font(.footnote.weight(.semibold)).padding(.top, 4)
             }

@@ -87,7 +87,7 @@ struct PhotosPage: View {
     private var reading: some View {
         VStack(spacing: 10) {
             Voyage(icons: [("photo.fill", 0x9A2C8F), ("mappin", 0xE8501F), ("flag.fill", 0xC76A00)], hex: 0x9A2C8F)
-            Text("\(Int((lib.progress ?? 0) * 100))%").font(.system(size: 40, weight: .bold, design: .rounded)).contentTransition(.numericText()).monospacedDigit()
+            Text("\(Int((lib.progress ?? 0) * 100))%").font(.face(40, .bold)).contentTransition(.numericText()).monospacedDigit()
             Bar(part: lib.progress ?? 0, color: DS.ink)
             Text(L("Читаю геометки")).foregroundStyle(DS.mut)
         }

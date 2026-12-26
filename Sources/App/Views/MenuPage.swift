@@ -84,7 +84,7 @@ struct MenuPage: View {
         .fullScreenCover(item: $big) { p in
             ZStack(alignment: .topTrailing) {
                 DS.sun.ignoresSafeArea()
-                VStack(spacing: 18) { Text(p.text(lang)).font(.system(size: 54, weight: .bold)).minimumScaleFactor(0.4).multilineTextAlignment(.center); Text(p.own).font(.headline).opacity(0.7) }.foregroundStyle(Color(hex: 0x14161B)).padding(24).frame(maxWidth: .infinity, maxHeight: .infinity)
+                VStack(spacing: 18) { Text(p.text(lang)).font(.face(54, .bold)).minimumScaleFactor(0.4).multilineTextAlignment(.center); Text(p.own).font(.headline).opacity(0.7) }.foregroundStyle(Color(hex: 0x14161B)).padding(24).frame(maxWidth: .infinity, maxHeight: .infinity)
                 Image(systemName: "xmark").font(.headline).foregroundStyle(Color(hex: 0x14161B)).frame(width: 44, height: 44).background(.black.opacity(0.1), in: .circle).padding(16)
             }
             .onTapGesture { big = nil }.accessibilityAddTraits(.isButton).accessibilityHint(L("Закрыть"))

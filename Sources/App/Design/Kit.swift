@@ -2,21 +2,21 @@ import SwiftUI
 
 // Общие детали экранов: плитка значка, шапка листа, подсказки, пустые состояния, переключатели.
 
-/// Плитка со значком: цвет сверху ярче, снизу глубже.
+/// Плитка со значком. Обычно нейтральная; vivid красит её там, где цвет что-то значит: вид траты, вид места.
 struct Plate: View {
     var icon: String
     var hex: UInt32
     var size: CGFloat = 36
+    var vivid = false
     var body: some View {
-        Image(systemName: icon).font(.system(size: size * 0.44, weight: .semibold)).foregroundStyle(.white).lineLimit(1).minimumScaleFactor(0.5)
+        Image(systemName: icon).font(.system(size: size * 0.43, weight: .semibold)).foregroundStyle(vivid ? .white : DS.ink).lineLimit(1).minimumScaleFactor(0.5)
             .frame(width: size, height: size)
-            .background(LinearGradient(colors: [Color(hex: hex).opacity(0.78), Color(hex: hex)], startPoint: .topLeading, endPoint: .bottomTrailing), in: .rect(cornerRadius: size * 0.3, style: .continuous))
-            .overlay { RoundedRectangle(cornerRadius: size * 0.3, style: .continuous).strokeBorder(LinearGradient(colors: [.white.opacity(0.45), .clear], startPoint: .top, endPoint: .center), lineWidth: 0.8) }
+            .background(vivid ? Color(hex: hex) : DS.fill, in: .rect(cornerRadius: size * 0.3, style: .continuous))
             .accessibilityHidden(true)
     }
 }
 
-/// Круглая стеклянная кнопка: одна на всё приложение.
+/// Круглая кнопка: одна на всё приложение.
 struct Round: View {
     var icon: String
     var label: String
@@ -113,22 +113,23 @@ struct Voyage: View {
         GeometryReader { g in
             let s = g.size, road = Road(), path = road.path(in: CGRect(origin: .zero, size: s))
             ZStack {
-                Hills().stroke(Color(hex: hex).opacity(0.13), lineWidth: 1)
-                road.stroke(Color(hex: hex).opacity(0.22), style: StrokeStyle(lineWidth: 2.5, lineCap: .round, dash: [1, 8]))
-                road.trim(from: 0, to: t).stroke(Color.tint(hex), style: StrokeStyle(lineWidth: 2.5, lineCap: .round, dash: [7, 7]))
+                Hills().stroke(DS.line, lineWidth: 1)
+                road.stroke(DS.grab, style: StrokeStyle(lineWidth: 2.5, lineCap: .round, dash: [1, 8]))
+                road.trim(from: 0, to: t).stroke(DS.accent, style: StrokeStyle(lineWidth: 2.5, lineCap: .round, dash: [7, 7]))
                 ForEach(icons.indices, id: \.self) { i in
                     let at = stop(i), p = path.trimmedPath(from: 0, to: max(0.001, at)).currentPoint ?? .zero
-                    Plate(icon: icons[i].0, hex: icons[i].1, size: min(i == 1 ? 50 : 42, s.width * (i == 1 ? 0.24 : 0.2)))
-                        .shadow(color: Color(hex: icons[i].1).opacity(0.3), radius: 8, y: 5)
+                    let z = min(i == 1 ? 50 : 42, s.width * (i == 1 ? 0.24 : 0.2))
+                    Image(systemName: icons[i].0).font(.system(size: z * 0.43, weight: .semibold)).foregroundStyle(DS.ink).frame(width: z, height: z)
+                        .background(DS.card, in: .rect(cornerRadius: z * 0.32, style: .continuous)).shadow(color: .black.opacity(0.12), radius: 10, y: 5)
                         .scaleEffect(up ? 1 : 0.2).opacity(up ? 1 : 0).rotationEffect(.degrees(up ? [-6, 4, -3, 6][i % 4] : 30))
                         .animation(calm ? nil : .spring(duration: 0.5, bounce: 0.4).delay(0.1 + 1.1 * at), value: up)
                         .position(x: p.x, y: p.y)
                 }
-                Image(systemName: "airplane").font(.system(size: 17, weight: .semibold)).foregroundStyle(Color.tint(hex)).modifier(Along(t: t, road: road))
+                Image(systemName: "airplane").font(.system(size: 17, weight: .semibold)).foregroundStyle(DS.accent).modifier(Along(t: t, road: road))
             }
         }
         .frame(height: height).frame(maxWidth: .infinity)
-        .background(LinearGradient(colors: [Color(hex: hex).opacity(0.17), Color(hex: hex).opacity(0.04)], startPoint: .top, endPoint: .bottom))
+        .background(DS.page)
         .clipShape(.rect(cornerRadius: 22, style: .continuous))
         .onAppear { if calm { t = 0.97; up = true } else { up = true; withAnimation(.easeInOut(duration: 1.7)) { t = 0.97 } } }
         .accessibilityHidden(true)
@@ -209,7 +210,7 @@ extension View { func rise(_ i: Int = 0) -> some View { modifier(Rise(i: i)) } }
 extension View {
     func field(_ icon: String? = nil) -> some View {
         HStack(spacing: 10) { if let icon { Image(systemName: icon).font(.subheadline.weight(.semibold)).foregroundStyle(DS.mut) }; self }
-            .padding(.horizontal, 15).padding(.vertical, 11).frame(minHeight: 46).background(DS.fill, in: .rect(cornerRadius: 16, style: .continuous)).overlay { RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(DS.line, lineWidth: 0.6) }
+            .padding(.horizontal, 15).padding(.vertical, 11).frame(minHeight: 46).background(DS.fill, in: .rect(cornerRadius: 16, style: .continuous))
     }
 }
 
@@ -246,38 +247,21 @@ struct TitleLook: ViewModifier {
     func body(content: Content) -> some View {
         if sheet {
             HStack(spacing: 12) {
-                // Место значка занимает кнопка «Назад», когда есть куда вернуться.
-                if back { Color.clear.frame(width: 38, height: 38) } else if let lesson { Plate(icon: lesson.icon, hex: lesson.hex, size: 44).shadow(color: Color(hex: lesson.hex).opacity(0.3), radius: 8, y: 4) }
+                // Место для кнопки «Назад», когда есть куда вернуться.
+                if back { Color.clear.frame(width: 38, height: 38) }
                 VStack(alignment: .leading, spacing: 1) {
-                    content.font(.title2.weight(.bold)).tracking(-0.5).lineLimit(head ? 1 : 2).minimumScaleFactor(0.7)
+                    content.font(.title2.weight(.semibold)).tracking(-0.4).lineLimit(head ? 1 : 2).minimumScaleFactor(0.7)
                     if let l = line ?? (head ? nil : lesson?.line) { Text(l).font(.footnote).foregroundStyle(DS.mut).lineLimit(head ? 1 : 2).minimumScaleFactor(0.8).fixedSize(horizontal: false, vertical: true) }
                 }
             }
             .frame(minHeight: 44).padding(.trailing, head ? 0 : lesson.room).padding(.bottom, head ? 0 : 4)
-        } else { content.font(.title3.bold()).tracking(-0.3).foregroundStyle(DS.ink) }
+        } else { content.font(.title3.weight(.semibold)).tracking(-0.3).foregroundStyle(DS.ink) }
     }
 }
 struct HeadRow: ViewModifier {
     @Environment(\.lesson) private var lesson
     @Environment(\.inSheet) private var sheet
     func body(content: Content) -> some View { content.environment(\.inHead, true).frame(minHeight: sheet ? 44 : nil).padding(.trailing, sheet ? lesson.room : 0).padding(.bottom, sheet ? 4 : 0) }
-}
-
-/// Свет раздела в шапке листа, как в приложении для трат: цвет у верхнего края тает к середине.
-struct SheetGlow: View {
-    var hex: UInt32
-    @Environment(\.colorScheme) private var scheme
-    var body: some View {
-        let c = Color(hex: hex), dark = scheme == .dark
-        // Свечение выше низкой панели, поэтому лежит накладкой: само оно размер панели не меняет.
-        Color.clear.overlay(alignment: .top) { ZStack {
-            LinearGradient(stops: [.init(color: c.opacity(dark ? 0.36 : 0.25), location: 0), .init(color: c.opacity(dark ? 0.15 : 0.1), location: 0.45), .init(color: .clear, location: 1)], startPoint: .top, endPoint: .bottom)
-            EllipticalGradient(colors: [c.opacity(dark ? 0.34 : 0.28), .clear], center: .init(x: 0.7, y: -0.05), startRadiusFraction: 0, endRadiusFraction: 0.7)
-            EllipticalGradient(colors: [Color(hex: 0x2F86DE).opacity(0.16), .clear], center: .init(x: 0.05, y: 0), startRadiusFraction: 0, endRadiusFraction: 0.5)
-        }
-        .frame(height: 380) }
-        .allowsHitTesting(false).accessibilityHidden(true)
-    }
 }
 
 /// Прокрученное тает под «×» и полоской листа, а не лезет на них.
@@ -376,7 +360,7 @@ struct SheetLook: ViewModifier {
             .font(.subheadline).controlSize(.small).toggleStyle(Switch()).tint(DS.ink).scrollIndicators(.hidden)
             .overlay(alignment: .topTrailing) { if close { SheetTools(lesson: lesson).padding(.top, 27).padding(.trailing, 14) } }
             .presentationCornerRadius(36).presentationDragIndicator(.visible)
-            .presentationBackground { DS.page.overlay { SheetGlow(hex: lesson?.hex ?? 0x1669C0) }.ignoresSafeArea() }
+            .presentationBackground(DS.page)
             .preferredColorScheme(Prefs.shared.dark ? .dark : .light)
     }
 }
@@ -452,6 +436,6 @@ struct LessonSheet: View {
 struct GlassSheet: ViewModifier {
     var hex: UInt32 = 0x1669C0
     func body(content: Content) -> some View {
-        content.presentationCornerRadius(36).presentationBackground { DS.page.overlay { SheetGlow(hex: hex) }.ignoresSafeArea() }
+        content.presentationCornerRadius(36).presentationBackground(DS.page)
     }
 }

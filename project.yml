@@ -36,6 +36,7 @@ targets:
         CFBundleShortVersionString: "0.10.1"
         CFBundleVersion: "1"
         UILaunchScreen: {}
+        UIAppFonts: [Onest-Regular.ttf, Onest-Medium.ttf, Onest-SemiBold.ttf, Onest-Bold.ttf]
         ITSAppUsesNonExemptEncryption: false
         NSSupportsLiveActivities: true
         NSLocationWhenInUseUsageDescription: Чтобы показать тебя на карте и найти места рядом

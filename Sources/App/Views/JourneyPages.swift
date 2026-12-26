@@ -101,7 +101,7 @@ struct MilestonesPage: View {
                 Ring3(part: m.part, icon: m.icon, hex: m.hex, size: 54)
                 VStack(alignment: .leading, spacing: 1) { Text(m.title).font(.subheadline.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.8); Text(left(m)).font(.caption).foregroundStyle(DS.mut).lineLimit(2, reservesSpace: true).multilineTextAlignment(.leading) }
             }
-            .padding(14).frame(width: 148, alignment: .leading).card(24, glow: m.hex).contentShape(.rect)
+            .padding(14).frame(width: 148, alignment: .leading).card(24).contentShape(.rect)
         }
         .buttonStyle(Press()).accessibilityElement(children: .combine)
     }
@@ -186,7 +186,7 @@ struct MilestonePage: View {
     }
     private func ladder(_ m: Milestone) -> some View {
         VStack(alignment: .leading, spacing: 12) {
-            HStack(alignment: .firstTextBaseline, spacing: 6) { Text(Fmt.whole(m.now)).font(.system(size: 36, weight: .bold, design: .rounded)); if !m.done { Text(L("до следующей ступени \(Fmt.whole(m.goal - m.now))")).font(.footnote).foregroundStyle(DS.mut) } }
+            HStack(alignment: .firstTextBaseline, spacing: 6) { Text(Fmt.whole(m.now)).font(.face(36, .bold)); if !m.done { Text(L("до следующей ступени \(Fmt.whole(m.goal - m.now))")).font(.footnote).foregroundStyle(DS.mut) } }
             Bar(part: m.part, color: Color.tint(m.hex))
             Wrap(gap: 6, line: 6) {
                 ForEach(m.passed, id: \.self) { Tag(text: Fmt.whole(Double($0)), icon: "checkmark", bg: Color.soft(m.hex), fg: Color.tint(m.hex)) }
@@ -345,7 +345,7 @@ private struct GoalRings: View {
             }
             Spacer(minLength: 0)
         }
-        .padding(16).card(28, glow: 0xD0326A).onAppear { on = true }
+        .padding(16).card(28).onAppear { on = true }
     }
 }
 
@@ -460,7 +460,7 @@ struct CalendarPage: View {
                     ForEach(1...n, id: \.self) { d in
                         let k = String(format: "%04d-%02d-%02d", year, month, d), c = map[k], away = c != nil && c != home
                         Button { withAnimation(DS.quick) { day = day == k ? nil : k } } label: {
-                            Text("\(d)").font(.system(size: 9.5, weight: away ? .bold : .regular)).foregroundStyle(away ? .white : c != nil ? DS.ink : DS.mut.opacity(0.8))
+                            Text("\(d)").font(.face(9.5, away ? .bold : .regular)).foregroundStyle(away ? .white : c != nil ? DS.ink : DS.mut.opacity(0.8))
                                 .frame(maxWidth: .infinity, maxHeight: .infinity).aspectRatio(1, contentMode: .fit)
                                 .background(away ? CalendarPage.color(c!) : c != nil ? DS.fill : .clear, in: .rect(cornerRadius: 5))
                                 .overlay { if day == k { RoundedRectangle(cornerRadius: 5).strokeBorder(DS.ink, lineWidth: 1.5) } else if k == today { RoundedRectangle(cornerRadius: 5).strokeBorder(DS.ink, lineWidth: 1) } }

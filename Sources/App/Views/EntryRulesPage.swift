@@ -59,7 +59,7 @@ struct EntryRulesPage: View {
             HStack(alignment: .top) {
                 VStack(alignment: .leading, spacing: 0) {
                     HStack(alignment: .firstTextBaseline, spacing: 6) {
-                        Text("\(max(0, r.canStay))").font(.system(size: 46, weight: .bold, design: .rounded)).monospacedDigit().contentTransition(.numericText())
+                        Text("\(max(0, r.canStay))").font(.face(46, .bold)).monospacedDigit().contentTransition(.numericText())
                         Text(r.canStay == 0 ? L("дней не осталось") : L("дней можно пробыть")).font(.subheadline.weight(.medium))
                     }
                     Text(r.firstOver.map { L("Первый лишний день: \(DocDate.text($0))") } ?? r.until.map { L("если въехать \(DocDate.text(date)), то до \(DocDate.text($0))") } ?? L("Выбери дату въезда позже")).font(.caption).opacity(0.9)

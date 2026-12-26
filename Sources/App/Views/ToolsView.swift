@@ -119,7 +119,7 @@ struct SOSPage: View {
             Text("SOS\(trip.code.map { ", " + Atlas.name($0) } ?? "")").title()
             if let main {
                 Button { call(main) } label: {
-                    HStack { VStack(alignment: .leading, spacing: 0) { Text(main).font(.system(size: 60, weight: .bold, design: .rounded)); Text(L("Скорая, полиция, пожарные")).font(.subheadline.weight(.semibold)) }; Spacer(); Image(systemName: "phone.fill").font(.title) }
+                    HStack { VStack(alignment: .leading, spacing: 0) { Text(main).font(.face(60, .bold)); Text(L("Скорая, полиция, пожарные")).font(.subheadline.weight(.semibold)) }; Spacer(); Image(systemName: "phone.fill").font(.title) }
                         .foregroundStyle(.white).padding(16).background(LinearGradient(colors: [Color(hex: 0xE0405A), Color(hex: 0xB3172F)], startPoint: .topLeading, endPoint: .bottomTrailing), in: .rect(cornerRadius: 28, style: .continuous))
                 }
                 .buttonStyle(Press()).accessibilityLabel(L("Позвонить \(main)"))
@@ -150,7 +150,7 @@ struct SOSPage: View {
             .fullScreenCover(isPresented: $big) {
                 ZStack(alignment: .topTrailing) {
                     DS.sun.ignoresSafeArea()
-                    VStack(spacing: 16) { Text(Phrase.taxi.text(lang)).font(.title2.weight(.semibold)).opacity(0.7); Text(address).font(.system(size: 52, weight: .bold)).minimumScaleFactor(0.4) }.multilineTextAlignment(.center).padding(24).frame(maxWidth: .infinity, maxHeight: .infinity)
+                    VStack(spacing: 16) { Text(Phrase.taxi.text(lang)).font(.title2.weight(.semibold)).opacity(0.7); Text(address).font(.face(52, .bold)).minimumScaleFactor(0.4) }.multilineTextAlignment(.center).padding(24).frame(maxWidth: .infinity, maxHeight: .infinity)
                     Image(systemName: "xmark").font(.headline).frame(width: 44, height: 44).background(.black.opacity(0.1), in: .circle).padding(16)
                 }
                 .foregroundStyle(Color(hex: 0x14161B)).contentShape(.rect).onTapGesture { big = false }.accessibilityAddTraits(.isButton).accessibilityHint(L("Закрыть"))
@@ -387,7 +387,7 @@ struct SharePage: View {
             Label(t, systemImage: goes ? "paperplane.fill" : "lock.fill").font(.footnote.weight(.semibold))
             ForEach(l, id: \.1) { i, n in HStack(spacing: 8) { Image(systemName: i).font(.caption).foregroundStyle(DS.mut).frame(width: 18); Text(n).font(.footnote) } }
         }
-        .padding(13).frame(maxWidth: .infinity, alignment: .leading).card(22, glow: goes ? 0x0F6170 : nil).accessibilityElement(children: .combine)
+        .padding(13).frame(maxWidth: .infinity, alignment: .leading).card(22).accessibilityElement(children: .combine)
     }
     var body: some View {
         VStack(alignment: .leading, spacing: 11) {
@@ -501,7 +501,7 @@ struct ImportPage: View {
                     PhoneDemo()
                     PasteButton(payloadType: String.self) { s in Task { @MainActor in text = s.joined(separator: "\n"); search() } }.buttonBorderShape(.capsule).tint(DS.solid).controlSize(.large)
                 }
-                .padding(16).frame(maxWidth: .infinity).card(28, glow: 0x4338B8).rise()
+                .padding(16).frame(maxWidth: .infinity).card(28).rise()
                 if writing || !text.isEmpty {
                     VStack(spacing: 10) {
                         TextField(L("Каждое место с новой строки"), text: $text, axis: .vertical).lineLimit(4...10).autocorrectionDisabled().field()

@@ -23,7 +23,7 @@ struct Overview: View {
                     Spacer(minLength: 4)
                     Button(L("Да")) { withAnimation(DS.move) { store.saveHotel(Hotel(placeID: known.id, from: trip.start, to: trip.dateText(ofDay: trip.days.count - 1)), place: known) } }.buttonStyle(Pill(look: .dark)).disabled(trip.days.count < 2)
                 }
-                .foregroundStyle(DS.ink).padding(12).card(22, glow: 0x5B35B8)
+                .foregroundStyle(DS.ink).padding(12).card(22)
             }
             Button { ui.page = .hotel(nil) } label: {
                 HStack(spacing: 12) {
@@ -88,7 +88,7 @@ struct HotelRow: View {
                         Text(line(p)).font(.caption).foregroundStyle(DS.mut).lineLimit(2).multilineTextAlignment(.leading)
                     }
                     Spacer(minLength: 0)
-                    Tag(text: Fmt.plural(hotel.nights, L("ночь"), L("ночи"), L("ночей")), icon: "moon.fill", bg: PlaceKind.stay.soft, fg: PlaceKind.stay.tint)
+                    Tag(text: Fmt.plural(hotel.nights, L("ночь"), L("ночи"), L("ночей")), icon: "moon.fill", hue: PlaceKind.stay.tint)
                 }
                 .padding(11).card(22).contentShape(.rect)
             }

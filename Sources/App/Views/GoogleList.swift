@@ -50,7 +50,7 @@ struct GoogleListPage: View {
             if reader.stage == .ready, !use.isEmpty { Button(L("Сохранить: \(Fmt.plural(use.count, L("место"), L("места"), L("мест")))")) { save(use) }.buttonStyle(Pill(look: .dark, wide: true)).dock() }
         }
         // Страница работает за экраном: Google отдаёт список только открытому окну.
-        .background { ZStack { GoogleWeb(reader: reader).frame(width: 390, height: 640).allowsHitTesting(false).accessibilityHidden(true); DS.page.overlay { SheetGlow(hex: 0x16834F) }.ignoresSafeArea() } }
+        .background { ZStack { GoogleWeb(reader: reader).frame(width: 390, height: 640).allowsHitTesting(false).accessibilityHidden(true); DS.page.ignoresSafeArea() } }
         .onAppear { reader.start(url) }
         .onDisappear { reader.stop() }
     }
