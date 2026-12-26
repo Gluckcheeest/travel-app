@@ -92,6 +92,14 @@ enum Shots {
             store.change(nil) { $0.pack.done = Set((s == "packdone" ? all : Array(all.prefix(13))).map(\.id)) }; ui.page = .tool(.pack)
         case "imports": ui.page = .tool(.importer)
         case _ where Tool(rawValue: s) != nil: ui.page = .tool(Tool(rawValue: s)!)
+        case "low": ui.tab = .plan; ui.detent = .low
+        case _ where s.hasPrefix("panel"):
+            // Панель ездит сама: на записи видно, что делает карта под ней.
+            ui.tab = .plan; ui.detent = .full
+            Task { @MainActor in
+                try? await Task.sleep(for: .seconds(6))
+                for d in [Detent.low, .full, .low, .mid, .low, .mid, .full] { withAnimation(DS.move) { ui.detent = d }; try? await Task.sleep(for: .seconds(1.6)) }
+            }
         case "whole": ui.tab = .plan; ui.whole = true; hotel(store, t)
         case "wholefull": ui.tab = .plan; ui.whole = true; ui.detent = .full; hotel(store, t)
         case "hotel": hotel(store, t); ui.tab = .plan; ui.page = .hotel(store.trip!.hotels[0].id)

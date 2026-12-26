@@ -269,12 +269,14 @@ struct SheetGlow: View {
     @Environment(\.colorScheme) private var scheme
     var body: some View {
         let c = Color(hex: hex), dark = scheme == .dark
-        ZStack {
+        // Свечение выше низкой панели, поэтому лежит накладкой: само оно размер панели не меняет.
+        Color.clear.overlay(alignment: .top) { ZStack {
             LinearGradient(stops: [.init(color: c.opacity(dark ? 0.36 : 0.25), location: 0), .init(color: c.opacity(dark ? 0.15 : 0.1), location: 0.45), .init(color: .clear, location: 1)], startPoint: .top, endPoint: .bottom)
             EllipticalGradient(colors: [c.opacity(dark ? 0.34 : 0.28), .clear], center: .init(x: 0.7, y: -0.05), startRadiusFraction: 0, endRadiusFraction: 0.7)
             EllipticalGradient(colors: [Color(hex: 0x2F86DE).opacity(0.16), .clear], center: .init(x: 0.05, y: 0), startRadiusFraction: 0, endRadiusFraction: 0.5)
         }
-        .frame(height: 380).frame(maxHeight: .infinity, alignment: .top).allowsHitTesting(false).accessibilityHidden(true)
+        .frame(height: 380) }
+        .allowsHitTesting(false).accessibilityHidden(true)
     }
 }
 

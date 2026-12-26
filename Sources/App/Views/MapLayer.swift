@@ -63,7 +63,7 @@ struct MapLayer: View {
         .mapStyle(.standard(elevation: trip == nil ? .realistic : .flat, emphasis: ui.night ? .muted : .automatic, pointsOfInterest: .excludingAll))
         .mapControlVisibility(.hidden)
         .onMapCameraChange(frequency: .onEnd) { measure(proxy, $0.region) }
-        .safeAreaPadding(EdgeInsets(top: 116, leading: 14, bottom: bottom + 26, trailing: 14))
+        .modifier(Try(bottom: bottom))
         .environment(\.colorScheme, ui.night ? .dark : .light)
         .ignoresSafeArea()
         .onChange(of: isDark || Prefs.shared.dark, initial: true) { _, d in withAnimation { ui.night = d } }
@@ -120,6 +120,19 @@ struct MapLayer: View {
         if ui.tab == .places, ui.shown != .trip { ui.fit(loose(t)); return }
         let day = (ui.whole && ui.tab == .plan ? t.days.indices.flatMap { t.items($0) } : t.items(ui.day)).map(\.place)
         ui.fit(ui.tab == .places || day.isEmpty ? t.places : day)
+    }
+}
+
+private struct Try: ViewModifier {
+    var bottom: CGFloat
+    private var v: String { UserDefaults.standard.string(forKey: "shot") ?? "" }
+    func body(content: Content) -> some View {
+        switch v {
+        case "panel1": content.safeAreaPadding(EdgeInsets(top: 116, leading: 14, bottom: bottom + 26, trailing: 14)).transaction(value: bottom) { $0.animation = nil }
+        case "panel2": content.safeAreaPadding(EdgeInsets(top: 116, leading: 14, bottom: 500, trailing: 14))
+        case "panel3": content.safeAreaInset(edge: .bottom, spacing: 0) { Color.clear.frame(height: bottom + 26) }.safeAreaPadding(EdgeInsets(top: 116, leading: 14, bottom: 0, trailing: 14))
+        default: content.safeAreaPadding(EdgeInsets(top: 116, leading: 14, bottom: bottom + 26, trailing: 14))
+        }
     }
 }
 
