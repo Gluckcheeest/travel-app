@@ -23,7 +23,7 @@ struct CountryFacts: View {
                         ForEach(Array(g.prefix(4)), id: \.self) { k in VStack(spacing: 3) { Plug(kind: k).frame(width: 36, height: 36); Text(String(k)).font(.caption2.weight(.semibold)) } }
                         VStack(alignment: .leading, spacing: 1) {
                             Text(L("Розетки \(g.map(String.init).joined(separator: ", "))")).font(.subheadline.weight(.medium))
-                            Text([f.v.map { "\($0.map(String.init).joined(separator: "/")) В" }, adapter(g)].compactMap { $0 }.joined(separator: ", ")).font(.caption).foregroundStyle(DS.mut)
+                            Text([f.v.map { L("\($0.map(String.init).joined(separator: "/")) В") }, adapter(g)].compactMap { $0 }.joined(separator: ", ")).font(.caption).foregroundStyle(DS.mut)
                         }
                         Spacer(minLength: 0)
                     }
