@@ -44,6 +44,13 @@ jobs:
         if: always()
         run: |
           grep -E "error:|warning: .*(deprecated|unused|never)|Test Case.*(failed|passed)|TEST|Executed" build.log | sort -u | head -150 > out/log.txt || true
+      - name: Publish log
+        if: always()
+        run: |
+          cp -r out early && cd early && git init -q -b log-${{ matrix.os }}
+          git config user.name ci && git config user.email ci@example.com
+          git add . && git commit -q -m "${{ github.sha }}"
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" log-${{ matrix.os }}
       - name: Screenshots
         if: success() || failure()
         run: |

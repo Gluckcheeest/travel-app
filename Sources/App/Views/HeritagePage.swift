@@ -202,10 +202,13 @@ struct RegionsPage: View {
                 HStack(alignment: .firstTextBaseline) { Text(Atlas.name(code)).title(); Spacer(); Text(L("\(n) из \(list.count)")).font(.subheadline.bold()).contentTransition(.numericText()) }
                 RegionMap(regions: list, on: on) { r in hint = r.title; toggle(r) }.frame(height: 330).background(Color(0xEAF3FA, 0x16202F), in: .rect(cornerRadius: 18))
                 Text(hint ?? L("Нажми на регион, где был")).font(.footnote.weight(.semibold)).foregroundStyle(hint == nil ? DS.mut : DS.ink)
+                LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 0) {
                 ForEach(list) { r in
                     let x = on.contains(r.i)
-                    Button { toggle(r) } label: { HStack { Image(systemName: x ? "checkmark.circle.fill" : "circle").font(.body).foregroundStyle(x ? Color(hex: 0xF08C1B) : DS.mut).contentTransition(.symbolEffect(.replace)); Text(r.title); Spacer() }.frame(minHeight: 42).contentShape(.rect) }.buttonStyle(Press()).accessibilityAddTraits(x ? .isSelected : [])
+                    Button { toggle(r) } label: { HStack { Image(systemName: x ? "checkmark.circle.fill" : "circle").font(.body).foregroundStyle(x ? Color(hex: 0xF08C1B) : DS.mut).contentTransition(.symbolEffect(.replace)); Text(r.title).font(.footnote).lineLimit(2).multilineTextAlignment(.leading); Spacer(minLength: 0) }.frame(minHeight: 38).contentShape(.rect) }.buttonStyle(Press()).accessibilityAddTraits(x ? .isSelected : [])
                 }
+                }
+                .padding(.horizontal, 12).card()
                 Text(L("Контуры Natural Earth, упрощены. После недавних реформ границы могут отличаться.")).font(.caption).foregroundStyle(DS.mut)
             }
             .foregroundStyle(DS.ink).padding(.horizontal, 16).padding(.top, 24).padding(.bottom, 30)

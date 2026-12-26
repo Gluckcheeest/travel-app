@@ -47,7 +47,7 @@ final class IdeaTests: XCTestCase {
         XCTAssertEqual(t.from, "2025-05-10"); XCTAssertEqual(t.to, "2025-05-12"); XCTAssertEqual(t.codes, ["HU", "AT"])
         XCTAssertEqual(t.halts.map(\.passing), [false, true, false])
         XCTAssertEqual(t.title { Cities.shared.byKey($0)?.ru }, "Будапешт, Вена")
-        XCTAssertEqual(Set(s.compactMap(\.code)), ["RO", "HU", "AT", "SK"].intersection(Set(s.compactMap(\.code))))
+        XCTAssertTrue(Set(s.compactMap(\.code)).isSubset(of: ["RO", "HU", "AT", "SK"]))
         XCTAssertEqual(s.first { $0.d == "2025-05-10" }?.m, 720, "12:00 по Будапешту: 10:00 UTC и летнее время")
     }
     func testMemoriesAndCells() {

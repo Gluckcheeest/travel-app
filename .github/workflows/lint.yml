@@ -19,6 +19,15 @@ jobs:
           F=$(for f in Sources/App/Core/*.swift Sources/App/Store/Prefs.swift Sources/Shared/*.swift; do grep -hE '^import ' $f | grep -qvE 'Foundation|Observation' || echo $f; done)
           echo $F >> out/lint.txt
           swiftc -typecheck -D LINUX $F 2>&1 | grep -E 'error|warning' | sort -u >> out/lint.txt || true
+      - name: Core tests
+        run: |
+          # Модуль из Core без файла, которому нужен NSDataDetector, и типы в тестах.
+          F=$(for f in Sources/App/Core/*.swift Sources/Shared/*.swift; do grep -hE '^import ' $f | grep -qvE 'Foundation|Observation' || echo $f; done)
+          sed -i 's/static func links(in s: String) -> \[URL\] {/static func links(in s: String) -> [URL] { #if false/' Sources/App/Core/Clip.swift || true
+          mkdir -p m && swiftc -emit-module -enable-testing -module-name Travel -o m/Travel.swiftmodule $F > /dev/null 2>&1 || true
+          echo "== tests" >> out/lint.txt
+          sed 's/^import CoreLocation//; s/^import Vision//' Tests/IdeaTests.swift > T.swift
+          swiftc -typecheck -I m T.swift 2>&1 | grep -E "error" | grep -vE "Vision|VNClassify|GoogleReader|ChipKey|ChipChannel" | sort -u >> out/lint.txt || true
       - name: Publish
         if: always()
         run: |

@@ -48,7 +48,7 @@ struct SourceLink: View {
     var url: String
     var body: some View {
         if let u = URL(string: url) {
-            Link(destination: u) { HStack(spacing: 6) { Image(systemName: "checkmark.seal.fill"); Text(title).underline().multilineTextAlignment(.leading); Image(systemName: "arrow.up.right").font(.caption2.bold()) }.font(.caption.weight(.semibold)).foregroundStyle(DS.blue).frame(minHeight: 36) }
+            Link(destination: u) { HStack(spacing: 6) { Image(systemName: "checkmark.seal.fill"); Text(title).underline().multilineTextAlignment(.leading); Image(systemName: "arrow.up.right").font(.caption2.bold()) }.font(.caption.weight(.semibold)).foregroundStyle(DS.blue).frame(minHeight: 24).contentShape(Rectangle().inset(by: -6)) }
         }
     }
 }
@@ -292,17 +292,19 @@ struct PackingPage: View {
             .foregroundStyle(.white).padding(14).background(LinearGradient(colors: [Color(hex: 0x1669C0), Color(hex: 0x17708C)], startPoint: .topLeading, endPoint: .bottomTrailing), in: .rect(cornerRadius: 20))
             ScrollView(.horizontal) { HStack(spacing: 8) { ForEach(Packing.Plan.allCases) { p in Chip(title: p.title, on: trip.pack.plans.contains(p)) { store.change(nil) { if $0.pack.plans.remove(p) == nil { $0.pack.plans.insert(p) } } } } }.padding(.horizontal, 16) }.scrollIndicators(.hidden).padding(.horizontal, -16)
             ForEach(g, id: \.title) { s in
-                Text(s.title).font(.subheadline.bold()).padding(.top, 6)
-                ForEach(s.items, id: \.self) { x in
+                Head(s.title)
+                VStack(spacing: 0) { ForEach(s.items, id: \.self) { x in
+                    if x != s.items.first { Divider().padding(.leading, 32) }
                     let on = trip.pack.done.contains(x)
                     HStack {
                         Button { withAnimation(DS.quick) { store.change(nil) { if $0.pack.done.remove(x) == nil { $0.pack.done.insert(x) } } } } label: {
-                            HStack(spacing: 12) { Image(systemName: on ? "checkmark.circle.fill" : "circle").font(.title3).foregroundStyle(on ? Color.tint(0x16834F) : DS.mut).contentTransition(.symbolEffect(.replace)); Text(x).strikethrough(on).foregroundStyle(on ? DS.mut : DS.ink); Spacer() }.frame(minHeight: 44).contentShape(.rect)
+                            HStack(spacing: 12) { Image(systemName: on ? "checkmark.circle.fill" : "circle").font(.body).foregroundStyle(on ? Color.tint(0x16834F) : DS.mut).contentTransition(.symbolEffect(.replace)); Text(x).strikethrough(on).foregroundStyle(on ? DS.mut : DS.ink); Spacer() }.frame(minHeight: 40).contentShape(.rect)
                         }
                         .buttonStyle(Press()).accessibilityAddTraits(on ? .isSelected : [])
                         if trip.pack.extra.contains(x) { Button { store.change(L("Убрано")) { $0.pack.extra.removeAll { $0 == x } } } label: { Image(systemName: "minus.circle.fill").foregroundStyle(DS.bad).frame(width: 44, height: 44) }.accessibilityLabel(L("Убрать \(x)")) }
                     }
-                }
+                } }
+                .padding(.horizontal, 12).card()
             }
             HStack { TextField(L("Добавить своё"), text: $text).submitLabel(.done).onSubmit(add); Button(action: add) { Image(systemName: "plus.circle.fill").font(.title3).foregroundStyle(DS.blue).frame(width: 44, height: 44) }.accessibilityLabel(L("Добавить вещь")) }.padding(.leading, 16).frame(minHeight: 34).background(DS.fill, in: .rect(cornerRadius: 13))
         }
