@@ -265,7 +265,7 @@ struct ExpenseView: View {
         ScrollView { if let trip = store.trip, draft != nil { form(trip) } }
             .scrollDismissesKeyboard(.interactively)
             .safeAreaInset(edge: .bottom) {
-                Button(id == nil ? L("Записать трату") : L("Сохранить")) { save() }.buttonStyle(Pill(look: .dark, wide: true)).disabled(value == nil).opacity(value == nil ? 0.4 : 1)
+                Button(id == nil ? L("Записать трату") : L("Сохранить")) { save() }.buttonStyle(Pill(look: .dark, wide: true)).disabled(value == nil)
                     .dock()
             }
             .onAppear(perform: start)

@@ -122,7 +122,7 @@ struct EntryView: View {
         ScrollView { if let t = store.trip, let d = draft { form(t, d) } }
             .scrollDismissesKeyboard(.interactively)
             .safeAreaInset(edge: .bottom) {
-                Button(L("Сохранить")) { if let d = draft { store.saveEntry(d); dismiss() } }.buttonStyle(Pill(look: .dark, wide: true)).disabled(empty || loading).opacity(empty || loading ? 0.4 : 1)
+                Button(L("Сохранить")) { if let d = draft { store.saveEntry(d); dismiss() } }.buttonStyle(Pill(look: .dark, wide: true)).disabled(empty || loading)
                     .padding(.horizontal, 16).padding(.vertical, 8)
             }
             .onAppear {

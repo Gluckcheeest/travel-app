@@ -80,7 +80,7 @@ enum Shots {
         case "feedyoutube": ui.tab = .feed
             Task { @MainActor in _ = await store.addClips([URL(string: "https://www.youtube.com/watch?v=M7lc1UVf-VE")!], trip: t) }
         case "world": ui.tab = .world
-            store.changeWorld(nil) { w in for c in ["ES", "HU", "CY", "MD", "RO", "UA"] { w.marks[c] = .been }; w.marks["IT"] = .plan; w.marks["JP"] = .dream }
+            store.changeWorld(nil) { w in for c in ["ES", "HU", "CY", "MD", "RO", "UA", "AT", "SK"] { w.marks[c] = .been }; w.marks["IT"] = .plan; w.marks["JP"] = .dream }
         case "country": ui.tab = .world; ui.page = .country("ES")
         case "entry90": store.changeWorld(nil) { w in w.stays = [Stay(from: "2026-10-01", to: "2026-11-20")]; w.passportIssued = "2018-05-01"; w.passportExpires = "2027-03-30" }; ui.page = .tool(.entry)
         case "blog": store.change(nil) { $0.shots = ShotIdeas.make($0); $0.shots[0].done = true }; ui.page = .tool(.blog)
@@ -104,7 +104,7 @@ enum Shots {
         case "passport", "passportglow", "stats", "heritage", "regions", "visit":
             ui.tab = .world
             store.changeWorld(nil) { w in
-                for c in ["ES", "HU", "CY", "MD", "RO", "UA"] { w.marks[c] = .been }
+                for c in ["ES", "HU", "CY", "MD", "RO", "UA", "AT", "SK"] { w.marks[c] = .been }
                 w.name = "Stanislav D"; w.home = Home(name: L("Бухарест"), code: "RO", coord: Coord(lat: 44.4268, lon: 26.1025))
                 w.visits = [Visit(code: "HU", title: L("Выходные в Будапеште"), from: "2025-10-10", to: "2025-10-13", note: L("Купальни и мост ночью")), Visit(code: "CY", from: "2024-06-01", to: "2024-06-14")]
                 w.regions = Set(Regions.of("RO").prefix(9).map(\.i)); w.seen = Set(Heritage.all(.unesco).filter { $0.c == "ES" }.prefix(5).map(\.q))

@@ -31,7 +31,7 @@ struct PassportPage: View {
                 LazyHStack(spacing: 0) {
                     ForEach(0..<count, id: \.self) { i in
                         Group {
-                            if i == 0 { PassportCover(glow: glow) } else if i == 1 { PassportData(world: w, photo: photo, countries: been.count, glow: glow) } else if i < 2 + sheets { PassportStamps(codes: Array(been.dropFirst((i - 2) * 6).prefix(6)), dates: dates, number: i - 1, glow: glow) } else { PassportTotals(stats: stats, codes: been, glow: glow) }
+                            if i == 0 { PassportCover(glow: glow) } else if i == 1 { PassportData(world: w, photo: photo, countries: World.count(all), glow: glow) } else if i < 2 + sheets { PassportStamps(codes: Array(been.dropFirst((i - 2) * 6).prefix(6)), dates: dates, number: i - 1, glow: glow) } else { PassportTotals(stats: stats, codes: been, glow: glow) }
                         }
                         .aspectRatio(0.7, contentMode: .fit).padding(.horizontal, 26)
                         .containerRelativeFrame(.horizontal)
@@ -56,9 +56,9 @@ struct PassportPage: View {
         #endif
         .sensoryFeedback(.selection, trigger: page).sensoryFeedback(.impact(weight: .medium), trigger: glow)
         .sheet(isPresented: $editing) { PassportEdit().presentationDetents([.medium]).sheetLook() }
-        .task(id: "\(w.name)\(w.photo ?? "")\(glow)") {
+        .task(id: "\(w.name)\(w.photo ?? "")\(glow)\(World.count(all))") {
             photo = if let f = w.photo { await Media.image(f, size: 600) } else { nil }
-            let v = PassportData(world: w, photo: photo, countries: been.count, glow: glow).frame(width: 350, height: 500).padding(24).background(glow ? Color(hex: 0x1B0E48) : Color(hex: 0xDDE9E0)).environment(\.colorScheme, .light)
+            let v = PassportData(world: w, photo: photo, countries: World.count(all), glow: glow).frame(width: 350, height: 500).padding(24).background(glow ? Color(hex: 0x1B0E48) : Color(hex: 0xDDE9E0)).environment(\.colorScheme, .light)
             let r = ImageRenderer(content: v); r.scale = 3
             card = r.uiImage
         }
@@ -199,7 +199,7 @@ private struct PassportTotals: View {
             Paper(glow: glow, quiet: true)
             VStack(alignment: .leading, spacing: 14) {
                 Text(L("Итоги")).font(.system(size: 26, weight: .heavy, design: .serif))
-                line(Fmt.plural(stats.countries, L("страна"), L("страны"), L("стран")), Fmt.plural(stats.continents, L("континент"), L("континента"), L("континентов")))
+                line(Fmt.plural(stats.countries, L("страна"), L("страны"), L("стран")), Fmt.plural(stats.continents, L("континент"), L("континента"), L("континентов")) + (codes.count > stats.countries ? L(", ещё \(codes.count - stats.countries) вне списка ООН") : ""))
                 line(Fmt.plural(stats.trips, L("поездка"), L("поездки"), L("поездок")), Fmt.plural(stats.days, L("день в пути"), L("дня в пути"), L("дней в пути")))
                 if let k = stats.km { line(Fmt.km(k), String(format: "%.1f", k / 40075).replacingOccurrences(of: ".", with: Lang.decimal) + L(" оборота Земли")) }
                 if let f = stats.furthest { line(L("Дальше всего: \(f.name)"), L("\(Fmt.km(f.value)) от дома")) }

@@ -14,8 +14,8 @@ struct Stats: Equatable {
     static func make(_ trips: [Trip], _ w: World, today: String, center: (String) -> Coord?, continent: (String) -> String?) -> Stats {
         let j = Journey.all(trips, w, today: today, center: center)
         var r = Stats()
-        let been = w.all(trips, today: today).filter { $0.value == .been }.keys
-        r.countries = been.filter { Atlas.un.contains($0) }.count
+        let all = w.all(trips, today: today), been = all.filter { $0.value == .been }.keys
+        r.countries = World.count(all)
         r.continents = Set(been.compactMap(continent)).count
         r.trips = j.count
         let utc = TimeZone(secondsFromGMT: 0)!

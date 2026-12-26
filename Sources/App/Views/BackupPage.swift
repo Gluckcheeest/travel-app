@@ -67,7 +67,7 @@ struct BackupPage: View {
             Button { moving = true } label: { Label(L("Сохранить в Файлы"), systemImage: "folder.fill") }.buttonStyle(Pill(look: .dark, wide: true))
             ShareLink(item: file) { Label(L("Отправить"), systemImage: "square.and.arrow.up") }.buttonStyle(Pill(wide: true))
         } else {
-            Button(L("Создать копию, около \(ByteCountFormatter.string(fromByteCount: size, countStyle: .file))")) { create() }.buttonStyle(Pill(look: .dark, wide: true)).disabled(!ready).opacity(ready ? 1 : 0.4)
+            Button(L("Создать копию, около \(ByteCountFormatter.string(fromByteCount: size, countStyle: .file))")) { create() }.buttonStyle(Pill(look: .dark, wide: true)).disabled(!ready)
         }
         Head(L("Сама, раз в неделю"))
         VStack(alignment: .leading, spacing: 12) {

@@ -30,7 +30,7 @@ struct ChipPage: View {
                         DatePicker(L("Действует до"), selection: $expires, displayedComponents: .date).environment(\.timeZone, Self.utc).frame(minHeight: 44)
                     }
                     .padding(.horizontal, 13).card()
-                    Button { reader.read(key: MRZ.key(number: number, birth: short(birth), expires: short(expires))) } label: { Label(L("Приложить паспорт"), systemImage: "wave.3.right") }.buttonStyle(Pill(look: .dark, wide: true)).disabled(number.count < 6 || !ChipReader.available).opacity(number.count < 6 || !ChipReader.available ? 0.4 : 1)
+                    Button { reader.read(key: MRZ.key(number: number, birth: short(birth), expires: short(expires))) } label: { Label(L("Приложить паспорт"), systemImage: "wave.3.right") }.buttonStyle(Pill(look: .dark, wide: true)).disabled(number.count < 6 || !ChipReader.available)
                     if let m = reader.message { Text(m).foregroundStyle(DS.bad) }
                 }
             }

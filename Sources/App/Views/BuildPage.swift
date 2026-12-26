@@ -106,7 +106,7 @@ struct BuildPage: View {
         }
         .scrollDismissesKeyboard(.interactively)
         .safeAreaInset(edge: .bottom) {
-            if !use.isEmpty { Button { create(plan) } label: { if busy { ProgressView().tint(DS.onSolid) } else { Text(L("Создать поездку")) } }.buttonStyle(Pill(look: .dark, wide: true)).disabled(busy).dock() }
+            if !use.isEmpty { Button { create(plan) } label: { if busy { ProgressView() } else { Text(L("Создать поездку")) } }.buttonStyle(Pill(look: .dark, wide: true)).disabled(busy).dock() }
         }
         .onAppear {
             guard title.isEmpty else { return }

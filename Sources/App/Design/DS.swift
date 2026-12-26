@@ -98,7 +98,6 @@ struct Pill: ButtonStyle {
             .lineLimit(1).minimumScaleFactor(0.8)
             .padding(.horizontal, 16)
             .frame(maxWidth: wide ? .infinity : nil, minHeight: look == .dark ? 50 : 44)
-            .foregroundStyle(look == .dark ? DS.onSolid : look == .clear ? .white : look == .white ? Color(hex: 0x14161B) : DS.ink)
             .modifier(PillBack(look: look))
             .contentShape(.capsule)
             .scaleEffect(configuration.isPressed ? 0.97 : 1)
@@ -108,7 +107,14 @@ struct Pill: ButtonStyle {
 /// Главная кнопка: стекло, окрашенное в цвет текста. Остальные: прозрачное стекло.
 private struct PillBack: ViewModifier {
     var look: Pill.Look
+    @Environment(\.isEnabled) private var enabled
     func body(content: Content) -> some View {
+        // Главная кнопка, которую пока нельзя нажать: сплошная серая, под ней ничего не просвечивает.
+        if look == .dark, !enabled {
+            content.foregroundStyle(DS.mut).background { Capsule().fill(DS.page).overlay { Capsule().fill(DS.fill) }.overlay { Capsule().strokeBorder(DS.rim, lineWidth: 0.7) } }
+        } else { live(content.foregroundStyle(look == .dark ? DS.onSolid : look == .clear ? .white : look == .white ? Color(hex: 0x14161B) : DS.ink)) }
+    }
+    @ViewBuilder private func live(_ content: some View) -> some View {
         if #available(iOS 26, *) {
             switch look {
             case .dark: content.glassEffect(.regular.tint(DS.solid), in: .capsule)

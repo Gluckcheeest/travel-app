@@ -69,7 +69,7 @@ struct SettingsPage: View {
 
     /// Карточка владельца: лицо, имя и три числа. Ведёт в паспорт.
     private var traveller: some View {
-        let w = store.world, been = w.all(store.trips, today: store.today).filter { $0.value == .been }.count
+        let w = store.world, been = store.totals().countries
         return Button { ui.page = .passport } label: {
             VStack(spacing: 14) {
                 HStack(spacing: 13) {

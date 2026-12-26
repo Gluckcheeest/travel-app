@@ -164,6 +164,23 @@ struct World: Codable, Hashable {
         if let h = home?.code { r[h] = .been }
         return r
     }
+    /// Сколько стран посчитано. Одно правило на всё приложение: государства ООН, где ты был.
+    static func count(_ all: [String: Mark]) -> Int { all.filter { $0.value == .been && Atlas.un.contains($0.key) }.count }
+
+    /// Откуда страна взялась, если отметка поставлена не рукой.
+    enum Origin { case visit, photo, trip, home }
+    func origin(_ code: String, _ trips: [Trip]) -> Origin? {
+        if visits.contains(where: { $0.code == code }) { return .visit }
+        if Self.photographed.contains(code) || past.contains(where: { $0.code == code }) { return .photo }
+        if trips.contains(where: { !$0.isSample && $0.code == code }) { return .trip }
+        return home?.code == code ? .home : nil
+    }
+    /// Отметки после нажатия. nil: нажатие ничего не изменит, страну держат фото, визит, поездка или дом.
+    func toggled(_ code: String, _ m: Mark, _ trips: [Trip], today: String) -> [String: Mark]? {
+        let now = all(trips, today: today)[code]
+        var w = self; w.marks[code] = now == m ? nil : m
+        return w.all(trips, today: today)[code] == now ? nil : w.marks
+    }
 }
 
 enum PastFinder {

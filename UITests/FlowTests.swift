@@ -49,6 +49,8 @@ final class FlowTests: XCTestCase {
         let be = app.buttons["Албания: Был"].firstMatch
         XCTAssertTrue(be.waitForExistence(timeout: 15)); be.tap()
         XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label == %@ AND selected == true", "Албания: Был")).firstMatch.waitForExistence(timeout: 5), "страна не отметилась")
+        app.buttons["Румыния: Был"].firstMatch.tap()
+        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label == %@ AND selected == true", "Румыния: Был")).firstMatch.waitForExistence(timeout: 5), "дом снялся с карты")
         app.terminate()
         app.launchArguments = ["-AppleLanguages", "(ru)", "-shot", "polls"]
         app.launch()

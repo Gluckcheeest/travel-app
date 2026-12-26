@@ -196,7 +196,7 @@ struct ListPage: View {
                 if !spots.isEmpty { face(l, spots) }
                 if !spots.isEmpty {
                     HStack(spacing: 8) {
-                        Button { ui.draft = Draft(title: l?.title ?? "", places: spots.map(\.place)); ui.page = .build } label: { Label(L("План по дням"), systemImage: "wand.and.stars") }.buttonStyle(Pill(look: .dark, wide: true)).disabled(spots.count < 2).opacity(spots.count < 2 ? 0.4 : 1)
+                        Button { ui.draft = Draft(title: l?.title ?? "", places: spots.map(\.place)); ui.page = .build } label: { Label(L("План по дням"), systemImage: "wand.and.stars") }.buttonStyle(Pill(look: .dark, wide: true)).disabled(spots.count < 2)
                         Round(icon: "map.fill", label: L("На карте"), size: 48) { ui.tab = .places; ui.shown = .shelf; dismiss(); ui.detent = .low; ui.fit(spots.map(\.place)) }
                         Round(icon: "plus", label: L("Найти место"), size: 48) { ui.page = .find }
                     }
