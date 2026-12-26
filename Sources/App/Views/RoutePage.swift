@@ -195,7 +195,7 @@ struct RoutePage: View {
             Image(systemName: nav.off ? "arrow.triangle.2.circlepath" : nav.next?.turn.icon ?? "arrow.up").font(.system(size: 30, weight: .bold)).contentTransition(.symbolEffect(.replace)).frame(width: 46)
             VStack(alignment: .leading, spacing: 1) {
                 Text(nav.off ? L("Перестраиваю") : Fmt.km(nav.toNext / 1000)).font(.title2.bold()).monospacedDigit().contentTransition(.numericText())
-                Text(nav.off ? L("Ты свернул с пути") : nav.next?.text ?? "").font(.footnote.weight(.medium)).opacity(0.9).lineLimit(2)
+                Text(nav.off ? L("Ты свернул с пути") : nav.next?.text ?? L("Ты почти на месте")).font(.footnote.weight(.medium)).opacity(0.9).lineLimit(2)
             }
             Spacer(minLength: 0)
             if !nav.flying { Button { nav.voice.toggle() } label: { Image(systemName: nav.voice ? "speaker.wave.2.fill" : "speaker.slash.fill").font(.footnote).contentTransition(.symbolEffect(.replace)).frame(width: 38, height: 38).background(.white.opacity(0.16), in: .circle) }.accessibilityLabel(nav.voice ? L("Выключить голос") : L("Включить голос")) }

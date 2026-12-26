@@ -40,7 +40,7 @@ struct PlanView: View {
     }
 
     private var empty: some View {
-        Blank(icons: [("magnifyingglass", 0x1669C0), ("mappin", DS.dayHex(ui.day)), ("fork.knife", 0xA34A06)], hex: DS.dayHex(ui.day), title: L("День пока пустой"), text: L("Добавь место, а свободное время с учётом дороги подберётся само.")) {
+        Blank(icons: [("magnifyingglass", 0x1669C0), ("mappin", DS.dayHex(ui.day)), ("fork.knife", 0xA34A06)], hex: DS.dayHex(ui.day), title: L("День пока пустой"), text: L("Добавь место, а свободное время с учётом дороги подберётся само."), art: 84) {
             Button { ui.page = .add } label: { Label(L("Найти место"), systemImage: "magnifyingglass") }.buttonStyle(Pill(look: .dark, wide: true))
             HStack(spacing: 8) {
                 let loose = trip.places.filter { trip.dayIndex(of: $0.id) == nil && $0.kind != .stay }.count

@@ -21,7 +21,7 @@ final class Street {
         defer { running -= 1 }
         let size = big ? CGSize(width: 640, height: 400) : CGSize(width: 180, height: 180)
         var i: UIImage?
-        if p.kind != .nature, let s = try? await MKLookAroundSceneRequest(coordinate: p.coord.cl).scene {
+        if p.kind != .nature, p.kind != .view, let s = try? await MKLookAroundSceneRequest(coordinate: p.coord.cl).scene {
             let o = MKLookAroundSnapshotter.Options()
             o.size = size
             i = try? await MKLookAroundSnapshotter(scene: s, options: o).snapshot.image
@@ -30,7 +30,7 @@ final class Street {
             let o = MKMapSnapshotter.Options()
             o.size = size
             o.preferredConfiguration = MKImageryMapConfiguration()
-            let m = p.kind == .nature ? 420.0 : 160.0
+            let m = p.kind == .nature || p.kind == .view ? 420.0 : 160.0
             o.region = MKCoordinateRegion(center: p.coord.cl, latitudinalMeters: m, longitudinalMeters: m)
             i = try? await MKMapSnapshotter(options: o).start().image
         }

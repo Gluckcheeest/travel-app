@@ -111,7 +111,9 @@ final class Navigator: NSObject, CLLocationManagerDelegate {
         var at = 0.0, steps: [Step] = []
         for (i, s) in r.steps.enumerated() {
             let text = s.instructions.trimmingCharacters(in: .whitespaces)
-            if !text.isEmpty { steps.append(Step(id: i, text: text, at: min(at, t.length), length: s.distance, turn: i == r.steps.count - 1 ? .arrive : t.turn(at))) }
+            // Последняя фраза бывает и у самого финиша, и за сотни метров до него: финиш всегда в конце пути.
+            let last = i == r.steps.count - 1 && t.length - at < 30
+            if !text.isEmpty { steps.append(Step(id: i, text: text, at: last ? t.length : min(at, t.length), length: s.distance, turn: last ? .arrive : t.turn(at))) }
             at += s.distance * k
         }
         if steps.last?.turn != .arrive { steps.append(Step(id: 9999, text: L("Ты на месте"), at: t.length, length: 0, turn: .arrive)) }

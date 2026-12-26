@@ -174,10 +174,11 @@ struct Blank<Actions: View>: View {
     var hex: UInt32 = 0x1669C0
     var title: String
     var text: String
+    var art: CGFloat = 132
     @ViewBuilder var actions: Actions
     var body: some View {
         VStack(spacing: 12) {
-            Voyage(icons: icons, hex: hex)
+            Voyage(icons: icons, hex: hex, height: art)
             VStack(spacing: 4) {
                 Text(title).font(.title3.weight(.bold)).tracking(-0.3).multilineTextAlignment(.center)
                 Text(text).font(.subheadline).foregroundStyle(DS.mut).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)

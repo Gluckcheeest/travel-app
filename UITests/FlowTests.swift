@@ -57,7 +57,10 @@ final class FlowTests: XCTestCase {
         app.buttons["Место"].tap()
         XCTAssertTrue(app.buttons["Музей"].waitForExistence(timeout: 10))
         app.buttons["Музей"].tap()
+        // Под полем появляется перевод слова и сдвигает строку: ждём, пока всё встанет.
+        sleep(3)
         app.buttons["Куда добавлять"].tap()
+        if !app.buttons["Без дня"].waitForExistence(timeout: 4) { app.buttons["Куда добавлять"].tap() }
         app.buttons["Без дня"].tap()
         let save = app.buttons["Сохранить без дня"].firstMatch
         XCTAssertTrue(save.waitForExistence(timeout: 30), "поиск музеев ничего не вернул")
