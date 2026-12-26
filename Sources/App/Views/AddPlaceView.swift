@@ -117,7 +117,7 @@ struct AddPlaceView: View {
                         VStack(alignment: .leading, spacing: 5) {
                             PlacePicture(place: p).frame(height: 118).clipShape(.rect(cornerRadius: 20, style: .continuous))
                                 .overlay(alignment: .topTrailing) {
-                                    Button { withAnimation(DS.move) { store.plan(p, day: loose ? nil : ui.day) } } label: { RoundFace(icon: "plus", size: 34) }.buttonStyle(Press()).glass(.circle).padding(8).accessibilityLabel(L("Добавить «\(p.name)»"))
+                                    Button { withAnimation(DS.move) { _ = store.plan(p, day: loose ? nil : ui.day) } } label: { RoundFace(icon: "plus", size: 34) }.buttonStyle(Press()).glass(.circle).padding(8).accessibilityLabel(L("Добавить «\(p.name)»"))
                                 }
                             Text(p.name).font(.subheadline.weight(.semibold)).lineLimit(1)
                             Text("\(p.kind.title), \(Fmt.km(Planner.distance(t.center, p.coord)))").font(.caption).foregroundStyle(DS.mut).lineLimit(1)
