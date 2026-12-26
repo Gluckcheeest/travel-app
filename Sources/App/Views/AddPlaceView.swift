@@ -220,7 +220,7 @@ enum PlaceSearch {
             let word = await WikiPlaces.word(topic, lang)
             tell(word.flatMap(local))
             async let known: [(Place, String)] = topic.famous && word != nil ? ((try? await WikiPlaces.famous(word!, lang, topic, near: c)) ?? []) : []
-            let apple = try await natural(word ?? q, near: c, only: category(topic.id))
+            let apple = try await natural(word ?? q, near: c, only: only(topic.id))
             var r: [Place] = []
             for (p, photo) in await known.prefix(14) {
                 // У Apple то же место бывает с телефоном и адресом: берём его, а фото оставляем.
@@ -258,7 +258,7 @@ enum PlaceSearch {
         if let only { r.pointOfInterestFilter = MKPointOfInterestFilter(including: only) }
         do { return convert(try await run(MKLocalSearch(request: r)), q).filter { Planner.distance($0.coord, c) < 150 } } catch let e as MKError where e.code == .placemarkNotFound { return [] }
     }
-    private static func category(_ topic: String) -> [MKPointOfInterestCategory]? {
+    private static func only(_ topic: String) -> [MKPointOfInterestCategory]? {
         switch topic {
         case "park", "garden": [.park, .nationalPark]
         case "museum": [.museum]
