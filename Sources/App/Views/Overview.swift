@@ -207,7 +207,7 @@ struct HotelPage: View {
         }
         .padding(.horizontal, 16).card()
         TextField(L("Заметка: код двери, номер брони"), text: $h.note, axis: .vertical).lineLimit(2...6).field()
-        Button(L("Сохранить")) { h.placeID = p.id; store.saveHotel(h, place: p); dismiss() }.buttonStyle(Pill(look: .dark, wide: true)).disabled(n == 0).opacity(n == 0 ? 0.4 : 1)
+        Button(L("Сохранить")) { h.placeID = p.id; store.saveHotel(h, place: p); dismiss() }.buttonStyle(Pill(look: .dark, wide: true)).disabled(n == 0)
         if id != nil {
             HStack(spacing: 8) {
                 Button { Directions.open(p, walk: false) } label: { Label(L("Маршрут"), systemImage: "location.north.fill") }.buttonStyle(Pill(wide: true))

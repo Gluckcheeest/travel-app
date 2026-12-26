@@ -11,7 +11,7 @@ struct WorldHeader: View {
     var body: some View {
         let _ = Library.shared.towns.count
         let m = store.world.all(store.trips, today: DayText.text(store.now, tz: .current))
-        let n = m.filter { $0.value == .been && Atlas.un.contains($0.key) }.count
+        let n = World.count(m)
         Text(n == 0 ? L("Мир") : Fmt.plural(n, L("страна"), L("страны"), L("стран"))).title().contentTransition(.numericText())
         Text(n == 0 ? L("Отметь, где уже был") : L("\(max(1, Int((Double(n) / 193 * 100).rounded())))% из 193 государств ООН")).font(.footnote).foregroundStyle(DS.mut)
     }
@@ -27,7 +27,7 @@ struct WorldView: View {
         let photos = Dictionary(grouping: Library.shared.towns, by: \.code).mapValues { $0.reduce(0) { $0 + $1.count } }
         let all = store.world.all(store.trips, today: DayText.text(store.now, tz: .current)), own = store.world.home?.code ?? Library.shared.homeTown.map { String($0.prefix(2)) }
         let list = all.filter { $0.value == filter }.keys.sorted { Atlas.name($0) < Atlas.name($1) }
-        let been = all.filter { $0.value == .been && Atlas.un.contains($0.key) }.count
+        let been = World.count(all)
         VStack(alignment: .leading, spacing: 11) {
             if been > 0 {
                 let goal = [5, 10, 25, 50, 75, 100, 150, 193].first { $0 > been } ?? 193
@@ -122,8 +122,21 @@ struct Stamp: View {
     }
 }
 
+extension World.Origin {
+    var short: String { switch self { case .visit: L("визит"); case .photo: L("по фото"); case .trip: L("из поездки"); case .home: L("дом") } }
+    var why: String { switch self { case .visit: L("Здесь есть записанный визит. Удали его, и отметка снимется."); case .photo: L("Страна найдена по твоим фото, поэтому отметка останется."); case .trip: L("Сюда есть поездка в приложении, поэтому отметка останется."); case .home: L("Это твой дом, поэтому отметка останется.") } }
+}
+extension Store {
+    /// false: отметку держит что-то кроме руки, менять нечего.
+    func toggle(_ code: String, _ m: Mark) -> Bool {
+        guard let n = world.toggled(code, m, trips, today: today) else { return false }
+        changeWorld(nil) { $0.marks = n }; return true
+    }
+}
+
 struct CountryPage: View {
     var code: String
+    @State private var held = false
 
     /// Сколько пройдено: кольцо, число и переход.
     private func part(_ t: String, _ i: String, _ h: UInt32, _ n: Int, _ all: Int, _ go: @escaping () -> Void) -> some View {
@@ -162,15 +175,18 @@ struct CountryPage: View {
             VStack(alignment: .leading, spacing: 12) {
                 hero
                 HStack(spacing: 6) {
+                    let _ = Library.shared.towns.count
+                    let mark = store.world.all(store.trips, today: store.today)[code]
                     ForEach(Mark.allCases) { m in
-                        let on = store.world.marks[code] == m
-                        Button { withAnimation(DS.quick) { store.changeWorld(nil) { $0.marks[code] = on ? nil : m } } } label: {
+                        let on = mark == m
+                        Button { withAnimation(DS.quick) { held = !store.toggle(code, m) } } label: {
                             Label(m.title, systemImage: m.icon).labelStyle(.titleAndIcon).font(.footnote.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.8).foregroundStyle(on ? DS.onSolid : DS.ink).frame(maxWidth: .infinity, minHeight: 40).chipBack(on).contentShape(.capsule)
                         }
                         .buttonStyle(Press()).accessibilityAddTraits(on ? .isSelected : [])
                     }
                 }
-                .sensoryFeedback(.selection, trigger: store.world.marks[code])
+                .sensoryFeedback(.selection, trigger: store.world.marks[code]).sensoryFeedback(.warning, trigger: held) { _, n in n }
+                if held, let o = store.world.origin(code, store.trips) { Text(o.why).font(.footnote).foregroundStyle(DS.mut).transition(.opacity) }
                 HStack(spacing: 8) {
                     Button { ui.page = .visit(nil, code) } label: { Label(L("Записать визит"), systemImage: "plus") }.buttonStyle(Pill(look: .dark, wide: true))
                     if Library.shared.towns.contains(where: { $0.code == code }) { Round(icon: "photo.stack", label: L("Фото"), size: 48) { ui.page = .photoCountry(code, nil) } }
@@ -237,15 +253,19 @@ struct CountriesPage: View {
     @State private var text = ""
     @State private var mode = Mark.been
     @State private var part: String?
+    /// Страна, которую попробовали снять, но её держат фото или поездка: объясняем прямо в строке.
+    @State private var held: String?
     private static let all = Atlas.countries.map { ($0.i, $0.name) }.filter { $0.0 != "AQ" }.sorted { $0.1 < $1.1 }
     private static let parts = ["eu", "as", "af", "na", "sa", "oc"]
     private static func name(_ p: String) -> String { switch p { case "eu": L("Европа"); case "as": L("Азия"); case "af": L("Африка"); case "na": L("Северная Америка"); case "sa": L("Южная Америка"); default: L("Океания") } }
 
     var body: some View {
-        let marks = store.world.marks
+        // Те же отметки, что в паспорте: рукой, из фото, визитов, поездок и дома.
+        let _ = Library.shared.towns.count
+        let marks = store.world.all(store.trips, today: store.today)
         VStack(alignment: .leading, spacing: 12) {
             Text(L("Где был и куда хочешь")).title().padding(.top, 24)
-            Segments(Mark.allCases.map { m in (m, "\(m.title) \(marks.filter { $0.value == m }.count)") }, $mode)
+            Segments(Mark.allCases.map { m in (m, "\(m.title) \(m == .been ? World.count(marks) : marks.filter { $0.value == m }.count)") }, $mode)
             TextField(L("Страна"), text: $text).autocorrectionDisabled().field("magnifyingglass")
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
@@ -255,35 +275,40 @@ struct CountriesPage: View {
                         }
                         .scrollIndicators(.hidden).scrollClipDisabled().padding(.horizontal, -16)
                         let mine = Self.all.filter { marks[$0.0] == mode }
-                        if !mine.isEmpty, part == nil { group(mode.title, mine) }
+                        if !mine.isEmpty, part == nil { group(mode.title, mine, marks) }
                         ForEach(Self.parts.filter { part == nil || part == $0 }, id: \.self) { p in
                             let l = Self.all.filter { Regions.continent($0.0) == p }
-                            if !l.isEmpty { group(Self.name(p), l) }
+                            if !l.isEmpty { group(Self.name(p), l, marks) }
                         }
                         let rest = Self.all.filter { c in !Self.parts.contains { $0 == Regions.continent(c.0) } }
-                        if part == nil, !rest.isEmpty { group(L("Другие"), rest) }
+                        if part == nil, !rest.isEmpty { group(L("Другие"), rest, marks) }
                     } else {
                         let l = Self.all.filter { $0.1.localizedCaseInsensitiveContains(text) }
-                        if l.isEmpty { Text(L("Такой страны нет в списке.")).foregroundStyle(DS.mut).padding(.top, 12) } else { group(L("Нашлось"), l) }
+                        if l.isEmpty { Text(L("Такой страны нет в списке.")).foregroundStyle(DS.mut).padding(.top, 12) } else { group(L("Нашлось"), l, marks) }
                     }
                 }
                 .padding(.horizontal, 16).padding(.bottom, 40)
             }
             .scrollIndicators(.hidden).scrollDismissesKeyboard(.immediately).padding(.horizontal, -16)
         }
-        .foregroundStyle(DS.ink).padding(.horizontal, 16).sensoryFeedback(.selection, trigger: store.world.marks)
+        .foregroundStyle(DS.ink).padding(.horizontal, 16).sensoryFeedback(.selection, trigger: store.world.marks).sensoryFeedback(.warning, trigger: held) { _, n in n != nil }
     }
 
-    private func group(_ title: String, _ l: [(String, String)]) -> some View {
+    private func group(_ title: String, _ l: [(String, String)], _ marks: [String: Mark]) -> some View {
         VStack(alignment: .leading, spacing: 8) {
-            HStack { Text(title).font(.headline); Spacer(); Text(L("\(l.filter { store.world.marks[$0.0] == mode }.count) из \(l.count)")).font(.caption).foregroundStyle(DS.mut).monospacedDigit().contentTransition(.numericText()) }
+            HStack { Text(title).font(.headline); Spacer(); Text(L("\(l.filter { marks[$0.0] == mode }.count) из \(l.count)")).font(.caption).foregroundStyle(DS.mut).monospacedDigit().contentTransition(.numericText()) }
             LazyVStack(spacing: 0) {
                 ForEach(l, id: \.0) { c, n in
-                    let m = store.world.marks[c]
-                    Button { withAnimation(DS.quick) { store.changeWorld(nil) { $0.marks[c] = m == mode ? nil : mode } } } label: {
+                    let m = marks[c], o = m == nil || m == .dream ? nil : store.world.origin(c, store.trips)
+                    let sub = [o?.short, m == .been && !Atlas.un.contains(c) ? L("вне списка ООН") : nil].compactMap { $0 }.joined(separator: ", ")
+                    Button { withAnimation(DS.quick) { held = store.toggle(c, mode) ? nil : c } } label: {
                         HStack(spacing: 11) {
                             Text(Atlas.flag(c)).font(.title2)
-                            Text(n).font(.subheadline.weight(.medium)).multilineTextAlignment(.leading)
+                            VStack(alignment: .leading, spacing: 1) {
+                                Text(n).font(.subheadline.weight(.medium))
+                                if held == c, let o { Text(o.why).font(.caption).foregroundStyle(DS.mut).fixedSize(horizontal: false, vertical: true) } else if !sub.isEmpty { Text(sub).font(.caption).foregroundStyle(DS.mut) }
+                            }
+                            .multilineTextAlignment(.leading).padding(.vertical, 5)
                             Spacer(minLength: 4)
                             if let m, m != mode { Label(m.title, systemImage: m.icon).labelStyle(.titleAndIcon).font(.caption).foregroundStyle(DS.mut) }
                             Check(on: m == mode)

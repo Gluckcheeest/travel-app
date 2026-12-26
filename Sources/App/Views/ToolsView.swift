@@ -371,7 +371,7 @@ struct PollsPage: View {
                 store.change(nil) { $0.polls.insert(Poll(question: question.isEmpty ? L("Что выбираем?") : question, options: o), at: 0) }
                 question = ""; custom = ""; picked = []; adding = false
             }
-            .buttonStyle(Pill(look: .dark, wide: true)).disabled(picked.count + own.count < 2).opacity(picked.count + own.count < 2 ? 0.4 : 1)
+            .buttonStyle(Pill(look: .dark, wide: true)).disabled(picked.count + own.count < 2)
         }
     }
 }
@@ -505,7 +505,7 @@ struct ImportPage: View {
                 if writing || !text.isEmpty {
                     VStack(spacing: 10) {
                         TextField(L("Каждое место с новой строки"), text: $text, axis: .vertical).lineLimit(4...10).autocorrectionDisabled().field()
-                        Button { search() } label: { Label(L("Найти места"), systemImage: "sparkle.magnifyingglass") }.buttonStyle(Pill(look: .dark, wide: true)).disabled(text.isEmpty).opacity(text.isEmpty ? 0.4 : 1)
+                        Button { search() } label: { Label(L("Найти места"), systemImage: "sparkle.magnifyingglass") }.buttonStyle(Pill(look: .dark, wide: true)).disabled(text.isEmpty)
                     }
                     .transition(.opacity)
                 }

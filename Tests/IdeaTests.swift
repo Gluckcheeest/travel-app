@@ -281,4 +281,25 @@ final class IdeaTests: XCTestCase {
         XCTAssertGreaterThanOrEqual(Known.names(bal).map { PhotoMatch.score($0, "Каса-Батльо") }.max() ?? 0, 0.6)
         XCTAssertTrue(Known.vague(hotel)); XCTAssertFalse(Known.vague(bal))
     }
+    /// Номера на общей карте не касаются друг друга, точка не прячется под номер.
+    func testSpread() {
+        let a = Coord(lat: 41.40, lon: 2.17)
+        func east(_ km: Double) -> Coord { Coord(lat: 41.40, lon: 2.17 + km / (111.19 * cos(41.40 * .pi / 180))) }
+        XCTAssertEqual(Spread.looks([a, east(0.1), east(0.25), east(0.31), a], kmPerPoint: 0.01), [.number, .none, .none, .number, .none])
+        XCTAssertEqual(Spread.looks([a, east(0.25)], kmPerPoint: 0.01), [.number, .dot])
+        XCTAssertEqual(Spread.looks([a, east(0.25)], kmPerPoint: 0.005), [.number, .number])
+    }
+    /// Паспорт, настройки и список стран считают одинаково, откуда бы страна ни взялась.
+    func testCountryCount() {
+        var w = World(); World.photographed = ["AT"]; defer { World.photographed = [] }
+        w.marks = ["ES": .been, "JP": .dream]; w.visits = [Visit(code: "HU", from: "2025-10-10", to: "2025-10-13")]
+        let all = w.all([], today: "2026-12-26")
+        XCTAssertEqual(all.filter { $0.value == .been }.count, 3)
+        XCTAssertNil(w.toggled("AT", .been, [], today: "2026-12-26")); XCTAssertEqual(w.origin("AT", []), .photo)
+        XCTAssertNil(w.toggled("HU", .dream, [], today: "2026-12-26")); XCTAssertEqual(w.origin("HU", []), .visit)
+        XCTAssertEqual(w.toggled("ES", .been, [], today: "2026-12-26"), ["JP": .dream])
+        XCTAssertEqual(w.toggled("JP", .been, [], today: "2026-12-26")?["JP"], .been)
+        let s = Stats.make([], w, today: "2026-12-26", center: { _ in nil }, continent: { _ in nil })
+        XCTAssertEqual(s.countries, World.count(all))
+    }
 }

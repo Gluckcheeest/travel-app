@@ -5,14 +5,15 @@ struct MapLayer: View {
     var bottom: CGFloat
     @Environment(Store.self) private var store
     @Environment(UIState.self) private var ui
-    /// Высота видимого куска карты в градусах: от неё зависит, какие номера не налезут друг на друга.
-    @State private var span = 0.12
+    /// Сколько километров в одной точке экрана: от этого зависит, какие номера не налезут друг на друга.
+    @State private var scale = 0.02
 
     var body: some View {
         @Bindable var ui = ui
         let trip = store.trip
         let items = trip.map { $0.items(ui.day) } ?? []
         let route = ui.tab != .places, whole = ui.whole && ui.tab == .plan
+        MapReader { proxy in
         Map(position: $ui.camera) {
             if let trip, ui.tab != .world {
                 UserAnnotation()
@@ -21,12 +22,11 @@ struct MapLayer: View {
                     MapPolyline(coordinates: l.points).stroke(l.color, style: StrokeStyle(lineWidth: l.exact ? 4.5 : 3.5, lineCap: .round, lineJoin: .round, dash: l.exact ? [] : [2, 8]))
                 }
                 if whole {
-                    let all = dots(trip), shown = clear(all)
-                    // То же место в другой день: точка легла бы прямо на номер.
-                    ForEach(all.filter { d in shown.contains(d.id) || !all.contains { shown.contains($0.id) && Planner.distance($0.place.coord, d.place.coord) < 0.03 } }) { d in
+                    let all = dots(trip), looks = Spread.looks(all.map(\.place.coord), kmPerPoint: scale)
+                    ForEach(zip(all, looks).filter { $0.1 != .none }.map { (dot: $0.0, big: $0.1 == .number) }, id: \.dot.id) { d, big in
                         Annotation(d.place.name, coordinate: d.place.coord.cl) {
                             Button { ui.page = .place(d.place.id, day: d.day, stop: d.id) } label: {
-                                if shown.contains(d.id) {
+                                if big {
                                     Text("\(d.number)").font(.system(size: 12, weight: .bold)).foregroundStyle(.white).frame(width: 25, height: 25)
                                         .background(DS.day(d.day), in: .circle).overlay { Circle().strokeBorder(.white, lineWidth: 2) }.shadow(color: .black.opacity(0.25), radius: 3, y: 1).frame(width: 36, height: 36).contentShape(.circle)
                                 } else { Circle().fill(DS.day(d.day)).frame(width: 10, height: 10).overlay { Circle().strokeBorder(.white, lineWidth: 1.5) }.frame(width: 24, height: 24).contentShape(.circle) }
@@ -62,7 +62,7 @@ struct MapLayer: View {
         }
         .mapStyle(.standard(elevation: trip == nil ? .realistic : .flat, emphasis: ui.night ? .muted : .automatic, pointsOfInterest: .excludingAll))
         .mapControlVisibility(.hidden)
-        .onMapCameraChange(frequency: .onEnd) { span = $0.region.span.latitudeDelta }
+        .onMapCameraChange(frequency: .onEnd) { measure(proxy, $0.region) }
         .safeAreaPadding(EdgeInsets(top: 116, leading: 14, bottom: bottom + 26, trailing: 14))
         .environment(\.colorScheme, ui.night ? .dark : .light)
         .ignoresSafeArea()
@@ -72,6 +72,7 @@ struct MapLayer: View {
         .onChange(of: ui.whole) { fit() }
         .onChange(of: ui.shown) { fit() }
         .onChange(of: ui.near) { if ui.tab == .places, ui.shown == .near { ui.fit(ui.near) } }
+        }
     }
 
     private struct Line: Identifiable { var id: String; var points: [CLLocationCoordinate2D]; var color: Color; var exact: Bool }
@@ -91,12 +92,12 @@ struct MapLayer: View {
         }
         return r
     }
-    /// Номера, которым хватает места. Остальные точками, при приближении раскроются.
-    private func clear(_ all: [Dot]) -> Set<UUID> {
-        var kept: [Dot] = []
-        let gap = span * 111 * 0.034
-        for d in all where !kept.contains(where: { Planner.distance($0.place.coord, d.place.coord) < gap }) { kept.append(d) }
-        return Set(kept.map(\.id))
+    /// Масштаб меряем по самому экрану: размер видимой области врёт, когда низ карты закрыт панелью.
+    private func measure(_ p: MapProxy, _ r: MKCoordinateRegion) {
+        let a = r.center, b = CLLocationCoordinate2D(latitude: a.latitude + r.span.latitudeDelta / 4, longitude: a.longitude)
+        guard let x = p.convert(a, to: .local), let y = p.convert(b, to: .local) else { return }
+        let points = hypot(x.x - y.x, x.y - y.y)
+        if points > 1 { scale = Planner.distance(Coord(lat: a.latitude, lon: a.longitude), Coord(lat: b.latitude, lon: b.longitude)) / points }
     }
     private func dots(_ t: Trip) -> [Dot] {
         t.days.indices.flatMap { d in t.items(d).enumerated().map { Dot(id: $1.id, place: $1.place, day: d, number: $0 + 1) } }

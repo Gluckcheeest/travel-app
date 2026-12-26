@@ -280,7 +280,7 @@ struct NewTripForm: View {
                 }
                 .rise(1)
                 extras(city).rise(2)
-                Button { create(city) } label: { Label(L("Создать поездку"), systemImage: "airplane.departure") }.buttonStyle(Pill(look: .dark, wide: true)).disabled(!loose && from == nil).opacity(!loose && from == nil ? 0.4 : 1).rise(3)
+                Button { create(city) } label: { Label(L("Создать поездку"), systemImage: "airplane.departure") }.buttonStyle(Pill(look: .dark, wide: true)).disabled(!loose && from == nil).rise(3)
             } else {
                 HStack(spacing: 4) {
                     TextField(L("Город"), text: $text).focused($typing).autocorrectionDisabled().submitLabel(.done)
