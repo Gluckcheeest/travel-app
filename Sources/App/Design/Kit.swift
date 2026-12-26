@@ -321,7 +321,7 @@ struct Hero<P: View, O: View>: View {
 extension View {
     func dock() -> some View {
         padding(.horizontal, 16).padding(.top, 22).padding(.bottom, 8)
-            .background { LinearGradient(stops: [.init(color: DS.page.opacity(0), location: 0), .init(color: DS.page, location: 0.3)], startPoint: .top, endPoint: .bottom).ignoresSafeArea().allowsHitTesting(false) }
+            .background { LinearGradient(stops: [.init(color: DS.page.opacity(0), location: 0), .init(color: DS.page, location: 0.3)], startPoint: .top, endPoint: .bottom).ignoresSafeArea(.container, edges: .bottom).allowsHitTesting(false) }
     }
 }
 
