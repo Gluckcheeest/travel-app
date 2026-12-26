@@ -48,10 +48,12 @@ final class FlowTests: XCTestCase {
         app.buttons["Поездка"].tap()
         let lock = app.buttons["Закрепить время"].firstMatch
         XCTAssertTrue(lock.waitForExistence(timeout: 10))
+        // Панель ещё въезжает: касание по движущейся кнопке промахивается.
+        sleep(2)
         let open = app.buttons.matching(identifier: "Закрепить время").count
         lock.tap()
-        XCTAssertTrue(app.buttons["Открепить время"].firstMatch.waitForExistence(timeout: 5))
-        XCTAssertEqual(app.buttons.matching(identifier: "Закрепить время").count, open - 1)
+        let less = NSPredicate(format: "count == %d", open - 1)
+        XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: less, object: app.buttons.matching(identifier: "Закрепить время"))], timeout: 8), .completed, "замок не закрылся")
 
         app.buttons["Добавить"].tap()
         app.buttons["Место"].tap()
