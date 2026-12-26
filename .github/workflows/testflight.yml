@@ -24,7 +24,7 @@ jobs:
           rm -f "$RUNNER_TEMP/key.p8"
   upload:
     needs: check
-    runs-on: macos-26
+    runs-on: macos-15
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
