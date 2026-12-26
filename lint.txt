@@ -1,0 +1,15 @@
+Swift version 6.4.3 (swift-6.4.3-RELEASE)
+Target: x86_64-unknown-linux-gnu
+== types
+Sources/App/Core/Builder.swift Sources/App/Core/Cities.swift Sources/App/Core/Clip.swift Sources/App/Core/Diary.swift Sources/App/Core/Docs.swift Sources/App/Core/Emergency.swift Sources/App/Core/Entry90.swift Sources/App/Core/Geo.swift Sources/App/Core/Guide.swift Sources/App/Core/Handy.swift Sources/App/Core/Heritage.swift Sources/App/Core/LocalWord.swift Sources/App/Core/Milestones.swift Sources/App/Core/Models.swift Sources/App/Core/Money.swift Sources/App/Core/Packing.swift Sources/App/Core/PhotoMatch.swift Sources/App/Core/Planner.swift Sources/App/Core/Readers.swift Sources/App/Core/Shelf.swift Sources/App/Core/Sky.swift Sources/App/Core/Snaps.swift Sources/App/Core/Spread.swift Sources/App/Core/Stats.swift Sources/App/Core/Sun.swift Sources/App/Core/Track.swift Sources/App/Core/World.swift Sources/Shared/Inbox.swift Sources/Shared/Lang.swift
+    |                                                                                    `- error: cannot infer key path type from context; consider explicitly specifying a root type
+    |                            `- error: cannot find 'NSDataDetector' in scope
+Sources/App/Core/Clip.swift:82:28: error: cannot find 'NSDataDetector' in scope
+Sources/App/Core/Clip.swift:83:84: error: cannot infer key path type from context; consider explicitly specifying a root type
+== tests
+	 Executed 22 tests, with 0 failures (0 unexpected) in 1.149 (1.149) seconds
+	 Executed 22 tests, with 0 failures (0 unexpected) in 1.149 (1.149) seconds
+	 Executed 22 tests, with 0 failures (0 unexpected) in 1.149 (1.149) seconds
+↳ Testing Library Version: 6.4.3 (ba0861fb203553c)
+↳ Target Platform: x86_64-unknown-linux-gnu
+✔ Test run with 0 tests in 0 suites passed after 0.001 seconds.
