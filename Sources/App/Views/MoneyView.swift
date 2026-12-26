@@ -174,7 +174,7 @@ struct MoneyCard: View {
                     Text(Money.text(trip.budget == nil ? total : abs(left), trip.currency)).font(.system(size: 34, weight: .bold, design: .rounded)).tracking(-0.8).monospacedDigit().contentTransition(.numericText()).foregroundStyle(trip.budget != nil && left < 0 ? DS.bad : DS.ink).lineLimit(1).minimumScaleFactor(0.6)
                 }
                 Spacer()
-                Button(action: setup) { Label(trip.budget.map { L("из \(Money.text($0, trip.currency))") } ?? L("Задать бюджет"), systemImage: "slider.horizontal.3").font(.caption.weight(.semibold)).foregroundStyle(DS.ink).padding(.horizontal, 11).frame(height: 32).background(DS.fill, in: .capsule).contentShape(Rectangle().inset(by: -6)) }.buttonStyle(Press()).accessibilityHint(L("Настроить бюджет, валюту и участников"))
+                Button(action: setup) { Label(trip.budget.map { L("из \(Money.text($0, trip.currency))") } ?? L("Задать бюджет"), systemImage: "slider.horizontal.3").font(.caption.weight(.semibold)).foregroundStyle(DS.ink).padding(.horizontal, 11).frame(height: 32).track(.capsule).contentShape(Rectangle().inset(by: -6)) }.buttonStyle(Press()).accessibilityHint(L("Настроить бюджет, валюту и участников"))
             }
             if total > 0 {
                 GeometryReader { g in
@@ -336,7 +336,7 @@ struct ExpenseView: View {
             HStack {
                 Text(id == nil ? L("Новая трата") : L("Трата")).title()
                 Spacer()
-                Button { choosing = true } label: { Label(L("Чек"), systemImage: "doc.text.viewfinder").font(.footnote.weight(.semibold)).padding(.horizontal, 14).frame(minHeight: 34).background(DS.fill, in: .capsule) }.buttonStyle(Press()).foregroundStyle(DS.ink)
+                Button { choosing = true } label: { Label(L("Чек"), systemImage: "doc.text.viewfinder").font(.footnote.weight(.semibold)).padding(.horizontal, 14).frame(minHeight: 34).track(.capsule) }.buttonStyle(Press()).foregroundStyle(DS.ink)
             }.headRow()
             VStack(spacing: 6) {
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
@@ -367,7 +367,7 @@ struct ExpenseView: View {
             ScrollView(.horizontal) {
                 HStack(spacing: 8) { ForEach(Spend.allCases) { k in Chip(title: k.title, icon: k.icon, on: d.kind == k) { draft?.kind = k; if id == nil { draft?.oneOff = k == .stay } } } }.padding(.horizontal, 16)
             }
-            .scrollIndicators(.hidden).padding(.horizontal, -16)
+            .scrollIndicators(.hidden).scrollClipDisabled().padding(.horizontal, -16)
             VStack(spacing: 0) {
                 TextField(L("На что"), text: bind(\.title, "")).frame(minHeight: 44)
                 Divider()

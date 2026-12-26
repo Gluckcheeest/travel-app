@@ -182,6 +182,8 @@ extension View {
     /// Карточка: светлая плоскость с мягкой тенью. hex подсвечивает её снизу цветом смысла, такая одна на экран.
     func card(_ radius: CGFloat = 22, glow: UInt32? = nil) -> some View { modifier(CardLook(radius: radius, glow: glow)) }
     /// line заменяет подпись из урока, когда она зависит от данных.
+    /// Подложка чипа: выбранный залит, остальные из стекла.
+    func chipBack(_ on: Bool) -> some View { background { if on { Capsule().fill(DS.solid) } }.modifier(TrackIfOff(on: on)) }
     func title(_ line: String? = nil) -> some View { modifier(TitleLook(line: line)) }
     /// Строка заголовка с кнопками справа: оставляет место кнопкам листа.
     func headRow() -> some View { modifier(HeadRow()) }

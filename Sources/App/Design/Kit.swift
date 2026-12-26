@@ -118,7 +118,7 @@ struct Voyage: View {
                 road.trim(from: 0, to: t).stroke(Color.tint(hex), style: StrokeStyle(lineWidth: 2.5, lineCap: .round, dash: [7, 7]))
                 ForEach(icons.indices, id: \.self) { i in
                     let at = stop(i), p = path.trimmedPath(from: 0, to: max(0.001, at)).currentPoint ?? .zero
-                    Plate(icon: icons[i].0, hex: icons[i].1, size: i == 1 ? 50 : 42)
+                    Plate(icon: icons[i].0, hex: icons[i].1, size: min(i == 1 ? 50 : 42, s.width * (i == 1 ? 0.24 : 0.2)))
                         .shadow(color: Color(hex: icons[i].1).opacity(0.3), radius: 8, y: 5)
                         .scaleEffect(up ? 1 : 0.2).opacity(up ? 1 : 0).rotationEffect(.degrees(up ? [-6, 4, -3, 6][i % 4] : 30))
                         .animation(calm ? nil : .spring(duration: 0.5, bounce: 0.4).delay(0.1 + 1.1 * at), value: up)
@@ -133,7 +133,7 @@ struct Voyage: View {
         .onAppear { if calm { t = 0.97; up = true } else { up = true; withAnimation(.easeInOut(duration: 1.7)) { t = 0.97 } } }
         .accessibilityHidden(true)
     }
-    private func stop(_ i: Int) -> CGFloat { icons.count < 2 ? 0.45 : 0.1 + 0.68 * CGFloat(i) / CGFloat(icons.count - 1) }
+    private func stop(_ i: Int) -> CGFloat { icons.count < 2 ? 0.45 : 0.12 + 0.66 * CGFloat(i) / CGFloat(icons.count - 1) }
 
     struct Road: Shape {
         func path(in r: CGRect) -> Path {
@@ -244,8 +244,8 @@ struct TitleLook: ViewModifier {
             HStack(spacing: 12) {
                 if let lesson { Plate(icon: lesson.icon, hex: lesson.hex, size: 44).shadow(color: Color(hex: lesson.hex).opacity(0.3), radius: 8, y: 4) }
                 VStack(alignment: .leading, spacing: 1) {
-                    content.font(.title2.weight(.bold)).tracking(-0.5).lineLimit(2).minimumScaleFactor(0.75)
-                    if let l = line ?? lesson?.line { Text(l).font(.footnote).foregroundStyle(DS.mut).lineLimit(2).fixedSize(horizontal: false, vertical: true) }
+                    content.font(.title2.weight(.bold)).tracking(-0.5).lineLimit(head ? 1 : 2).minimumScaleFactor(0.7)
+                    if let l = line ?? (head ? nil : lesson?.line) { Text(l).font(.footnote).foregroundStyle(DS.mut).lineLimit(2).fixedSize(horizontal: false, vertical: true) }
                 }
             }
             .frame(minHeight: 44).padding(.trailing, head ? 0 : lesson.room).padding(.bottom, 4)

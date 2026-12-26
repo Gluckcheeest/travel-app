@@ -169,7 +169,7 @@ struct EntryView: View {
                     Text(mic.on ? L("Слушаю. Нажми, когда закончишь") : L("Рассказать голосом")).font(.subheadline.weight(.semibold))
                     Spacer()
                 }
-                .foregroundStyle(DS.ink).padding(8).background(DS.fill, in: .capsule).animation(.easeOut(duration: 0.1), value: mic.level)
+                .foregroundStyle(DS.ink).padding(8).track(.capsule).animation(.easeOut(duration: 0.1), value: mic.level)
             }
             .buttonStyle(Press())
             if let p = mic.problem { Text(p).font(.caption).foregroundStyle(DS.bad) }

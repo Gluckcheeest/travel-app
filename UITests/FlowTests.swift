@@ -50,6 +50,7 @@ final class FlowTests: XCTestCase {
         XCTAssertTrue(lock.waitForExistence(timeout: 10))
         let open = app.buttons.matching(identifier: "Закрепить время").count
         lock.tap()
+        XCTAssertTrue(app.buttons["Открепить время"].firstMatch.waitForExistence(timeout: 5))
         XCTAssertEqual(app.buttons.matching(identifier: "Закрепить время").count, open - 1)
 
         app.buttons["Добавить"].tap()

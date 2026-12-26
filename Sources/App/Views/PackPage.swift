@@ -53,14 +53,13 @@ struct PackingPage: View {
         HStack(spacing: 8) {
             Text(done == need && need > 0 ? L("Всё собрано") : L("Собрано \(done) из \(need)")).contentTransition(.numericText()).title(home ? L("Проверка перед дорогой домой") : about)
             Spacer()
-            Button { bell() } label: { Image(systemName: trip.pack.remind ? "bell.fill" : "bell").contentTransition(.symbolEffect(.replace)).font(.footnote.weight(.semibold)).foregroundStyle(trip.pack.remind ? DS.blue : DS.ink).frame(width: 34, height: 34).background(DS.fill, in: .circle) }
-                .buttonStyle(Press()).accessibilityLabel(L("Напомнить накануне"))
             Menu {
+                Button { bell() } label: { Label(trip.pack.remind ? L("Не напоминать") : L("Напомнить накануне"), systemImage: trip.pack.remind ? "bell.slash" : "bell") }
                 Button { withAnimation(DS.move) { home.toggle() } } label: { Label(home ? L("Собираюсь туда") : L("Собираюсь домой"), systemImage: home ? "airplane.departure" : "house") }
                 ShareLink(item: Packing.text(all, done: on)) { Label(L("Отправить список"), systemImage: "square.and.arrow.up") }
                 if !trip.pack.hidden.isEmpty { Button { store.change(nil) { $0.pack.hidden = [] } } label: { Label(L("Вернуть убранное: \(trip.pack.hidden.count)"), systemImage: "arrow.uturn.backward") } }
                 Button(role: .destructive) { store.change(L("Чемодан разобран")) { if home { $0.pack.back = [] } else { $0.pack.done = [] } } } label: { Label(L("Снять все отметки"), systemImage: "arrow.counterclockwise") }
-            } label: { Image(systemName: "ellipsis").font(.footnote.bold()).foregroundStyle(DS.ink).frame(width: 34, height: 34).background(DS.fill, in: .circle) }.accessibilityLabel(L("Ещё"))
+            } label: { Image(systemName: "ellipsis").font(.footnote.bold()).foregroundStyle(DS.ink).frame(width: 38, height: 38).track(.circle) }.accessibilityLabel(L("Ещё"))
         }.headRow()
     }
 
@@ -81,7 +80,7 @@ struct PackingPage: View {
         ScrollView(.horizontal) {
             HStack(spacing: 7) { ForEach(Packing.Plan.allCases) { p in Chip(title: p.title, icon: p.icon, on: trip.pack.plans.contains(p)) { store.change(nil) { if $0.pack.plans.remove(p) == nil { $0.pack.plans.insert(p) } } } } }.padding(.horizontal, 16)
         }
-        .scrollIndicators(.hidden).padding(.horizontal, -16)
+        .scrollIndicators(.hidden).scrollClipDisabled().padding(.horizontal, -16)
     }
 
     // MARK: вещи
@@ -127,7 +126,7 @@ struct PackingPage: View {
 
     private func stepper(_ t: Thing, _ n: Int) -> some View {
         Menu { Picker(t.title, selection: Binding(get: { n }, set: { v in store.change(nil) { $0.pack.counts[t.id] = v } })) { ForEach(1...12, id: \.self) { Text("\($0)").tag($0) } } } label: {
-            Text("×\(n)").font(.caption.bold()).monospacedDigit().contentTransition(.numericText()).foregroundStyle(DS.ink).padding(.horizontal, 8).frame(minHeight: 28).background(DS.fill, in: .capsule).contentShape(Rectangle().inset(by: -8))
+            Text("×\(n)").font(.caption.bold()).monospacedDigit().contentTransition(.numericText()).foregroundStyle(DS.ink).padding(.horizontal, 8).frame(minHeight: 28).track(.capsule).contentShape(Rectangle().inset(by: -8))
         }
         .accessibilityLabel(L("Количество: \(n)"))
     }
@@ -139,7 +138,7 @@ struct PackingPage: View {
                 if !text.isEmpty { Button { add(text); text = "" } label: { Image(systemName: "arrow.up.circle.fill").font(.title3).foregroundStyle(DS.blue).frame(width: 40, height: 38) }.accessibilityLabel(L("Добавить вещь")) }
             }
             .padding(.leading, 13).frame(minHeight: 46).background(DS.fill, in: .rect(cornerRadius: 16, style: .continuous))
-            ScrollView(.horizontal) { HStack(spacing: 7) { ForEach(Packing.ideas.filter { !trip.pack.extra.contains($0) }, id: \.self) { x in Chip(title: x, icon: nil, on: false) { add(x) } } }.padding(.horizontal, 16) }.scrollIndicators(.hidden).padding(.horizontal, -16)
+            ScrollView(.horizontal) { HStack(spacing: 7) { ForEach(Packing.ideas.filter { !trip.pack.extra.contains($0) }, id: \.self) { x in Chip(title: x, icon: nil, on: false) { add(x) } } }.padding(.horizontal, 16) }.scrollIndicators(.hidden).scrollClipDisabled().padding(.horizontal, -16)
             Text(L("Пауэрбанк и запасные аккумуляторы только в ручную кладь: в багаж их сдавать нельзя.")).font(.caption).foregroundStyle(DS.mut)
             SourceLink(title: L("Правила EASA"), url: "https://www.easa.europa.eu/en/newsroom-and-events/press-releases/easa-publishes-new-recommendations-managing-risks-lithium-batteries")
         }

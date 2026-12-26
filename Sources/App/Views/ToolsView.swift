@@ -243,7 +243,7 @@ struct PollsPage: View {
             Text(L("Голосование")).title()
             if trip.people.count > 1 {
                 Text(L("Кто голосует")).font(.footnote).foregroundStyle(DS.mut)
-                ScrollView(.horizontal) { HStack(spacing: 8) { ForEach(trip.people) { p in Chip(title: p.name, on: me == p.id) { who = p.id } } }.padding(.horizontal, 16) }.scrollIndicators(.hidden).padding(.horizontal, -16)
+                ScrollView(.horizontal) { HStack(spacing: 8) { ForEach(trip.people) { p in Chip(title: p.name, on: me == p.id) { who = p.id } } }.padding(.horizontal, 16) }.scrollIndicators(.hidden).scrollClipDisabled().padding(.horizontal, -16)
             } else { Note(text: L("Добавь попутчиков в настройках бюджета или отправь им поездку: голоса соберутся из их файлов.")) }
             if trip.polls.isEmpty, !adding {
                 Blank(icons: [("questionmark", 0x1669C0), ("hand.thumbsup.fill", 0x16834F), ("crown.fill", 0xC76A00)], hex: 0x16834F, title: L("Куда идём вечером?"), text: L("Предложи пару мест, соберите голоса, и победитель встанет в план."))
@@ -301,7 +301,7 @@ struct SharePage: View {
             Text(L("Поездка на всех")).title()
             TripTicket(trip: trip).rise()
             TextField(L("Как тебя подписать"), text: $name).field("person.fill")
-            if let u = file { ShareLink(item: u) { Label(L("Отправить поездку"), systemImage: "square.and.arrow.up") }.buttonStyle(Pill(look: .dark, wide: true)) }
+            if let u = file { ShareLink(item: u) { Label(L("Отправить поездку"), systemImage: "square.and.arrow.up") }.buttonStyle(Pill(look: .dark, wide: true)) } else { Button {} label: { Label(L("Напиши своё имя, и можно отправлять"), systemImage: "square.and.arrow.up") }.buttonStyle(Pill(look: .dark, wide: true)).disabled(true).opacity(0.35) }
             Note(text: L("В файле план, места, траты и опросы. Дневник, фото, документы и чемодан остаются только у тебя."), icon: "lock.fill")
             ShareLink(item: Story.places(trip)) { Label(L("Список мест текстом"), systemImage: "list.bullet") }.buttonStyle(Pill(wide: true))
         }

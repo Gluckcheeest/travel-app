@@ -22,13 +22,9 @@ struct AddPlaceView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            HStack {
-                Text(L("Найти место")).title()
-                Spacer()
-                if let t = store.trip { target(t) }
-            }.headRow()
-            .padding(.top, 24)
+            Text(L("Найти место")).title().padding(.top, 24)
             field
+            if let t = store.trip { HStack(spacing: 8) { Text(L("Добавлять в")).font(.footnote).foregroundStyle(DS.mut); target(t); Spacer(minLength: 0) } }
             ScrollView {
                 switch state {
                 case .idle: suggestions
@@ -90,7 +86,7 @@ struct AddPlaceView: View {
             }
         } label: {
             HStack(spacing: 5) { Image(systemName: loose ? "bookmark.fill" : "calendar"); Text(loose ? L("Без дня") : day(t, min(ui.day, t.days.count - 1))); Image(systemName: "chevron.down").font(.system(size: 9, weight: .bold)) }
-                .font(.footnote.weight(.semibold)).foregroundStyle(DS.ink).padding(.horizontal, 11).frame(height: 32).background(DS.fill, in: .capsule).contentShape(Rectangle().inset(by: -6))
+                .font(.footnote.weight(.semibold)).foregroundStyle(DS.ink).padding(.horizontal, 12).frame(height: 34).track(.capsule).contentShape(Rectangle().inset(by: -6))
         }
         .accessibilityLabel(L("Куда добавлять"))
     }

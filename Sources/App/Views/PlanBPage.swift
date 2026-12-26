@@ -22,7 +22,7 @@ struct PlanBPage: View {
                 Text(L("План Б")).title()
                 Spacer()
                 Menu { ForEach(trip.days.indices, id: \.self) { i in Button { ui.day = i; reset() } label: { Label(day(i), systemImage: i == ui.day ? "checkmark" : "calendar") } } } label: {
-                    HStack(spacing: 5) { Text(day(ui.day)); Image(systemName: "chevron.down").font(.system(size: 9, weight: .bold)) }.font(.footnote.weight(.semibold)).foregroundStyle(DS.ink).padding(.horizontal, 11).frame(height: 32).background(DS.fill, in: .capsule)
+                    HStack(spacing: 5) { Text(day(ui.day)); Image(systemName: "chevron.down").font(.system(size: 9, weight: .bold)) }.font(.footnote.weight(.semibold)).foregroundStyle(DS.ink).padding(.horizontal, 11).frame(height: 32).track(.capsule)
                 }
             }.headRow()
             HStack(spacing: 8) {

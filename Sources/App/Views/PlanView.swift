@@ -24,9 +24,10 @@ struct PlanView: View {
                             .id(i)
                         }
                     }
-                    .padding(.trailing, 16)
+                    .padding(.leading, 6).padding(.trailing, 16)
                 }
                 .scrollIndicators(.hidden).padding(.trailing, -16)
+                .mask { HStack(spacing: 0) { LinearGradient(colors: [.clear, .black], startPoint: .leading, endPoint: .trailing).frame(width: 12); Rectangle() }.padding(.vertical, -12).padding(.trailing, -16) }
                 .onAppear { r.scrollTo(ui.day, anchor: .center) }
             }
             }
@@ -51,9 +52,14 @@ struct PlanView: View {
 
     @ViewBuilder private func timeline(_ items: [Item]) -> some View {
         HStack(spacing: 8) {
-            Text(L("\(Fmt.plural(items.count, L("место"), L("места"), L("мест"))), \(Fmt.km(Planner.totalKm(items))) пути")).font(.subheadline.bold()).lineLimit(1).minimumScaleFactor(0.8)
+            VStack(alignment: .leading, spacing: 0) { Text(Fmt.plural(items.count, L("место"), L("места"), L("мест"))).font(.headline); Text(L("\(Fmt.km(Planner.totalKm(items))) пути")).font(.caption).foregroundStyle(DS.mut) }.lineLimit(1).fixedSize()
             Spacer(minLength: 4)
-            Button { ui.page = .tool(.planB) } label: { Label(L("План Б"), systemImage: "umbrella.fill").font(.caption.weight(.semibold)).foregroundStyle(DS.ink).padding(.horizontal, 10).frame(minHeight: 30).background(DS.fill, in: .capsule).contentShape(Rectangle().inset(by: -7)) }.buttonStyle(Press())
+            HStack(spacing: 4) {
+                Image(systemName: "sun.max.fill").symbolRenderingMode(.multicolor).font(.footnote).accessibilityHidden(true)
+                MinutePicker(minute: Binding(get: { items[0].stop.start }, set: { store.begin(day: ui.day, at: $0) })).scaleEffect(0.86).frame(height: 32)
+            }
+            .accessibilityElement(children: .contain).accessibilityLabel(L("Начало дня"))
+            Button { ui.page = .tool(.planB) } label: { Label(L("План Б"), systemImage: "umbrella.fill").font(.caption.weight(.semibold)).foregroundStyle(DS.ink).padding(.horizontal, 11).frame(minHeight: 32).track(.capsule).contentShape(Rectangle().inset(by: -7)) }.buttonStyle(Press())
         }
         if Planner.hasConflicts(items) {
             HStack(spacing: 12) {
@@ -67,13 +73,6 @@ struct PlanView: View {
             }
             .foregroundStyle(DS.bad).padding(.horizontal, 16).padding(.vertical, 6).background(DS.badBG, in: .rect(cornerRadius: 18, style: .continuous))
         }
-        HStack(spacing: 10) {
-            Image(systemName: "sun.max.fill").symbolRenderingMode(.multicolor).frame(width: 30, height: 30).background(Color.soft(0xF0A020), in: .circle)
-            Text(L("Начало дня")).font(.subheadline.weight(.semibold))
-            Spacer()
-            MinutePicker(minute: Binding(get: { items[0].stop.start }, set: { store.begin(day: ui.day, at: $0) }))
-        }
-        .padding(.horizontal, 10).frame(minHeight: 46).track(.rect(cornerRadius: 18, style: .continuous))
         let now: Int? = if case .during(let d) = trip.phase(at: store.now), d == ui.day { DayText.minute(store.now, tz: trip.timeZone) } else { nil }
         VStack(alignment: .leading, spacing: 0) {
             ForEach(Array(items.enumerated()), id: \.element.id) { i, e in
@@ -105,7 +104,7 @@ private struct LegRow: View {
                         Text(Fmt.km(leg.km)).foregroundStyle(DS.mut)
                         Image(systemName: "chevron.down").font(.system(size: 8, weight: .heavy)).foregroundStyle(DS.mut)
                     }
-                    .font(.caption).monospacedDigit().padding(.horizontal, 11).frame(height: 28).background(DS.fill, in: .capsule).contentShape(Rectangle().inset(by: -6))
+                    .font(.caption).monospacedDigit().padding(.horizontal, 11).frame(height: 28).track(.capsule).contentShape(Rectangle().inset(by: -6))
                 }
                 .buttonStyle(Press()).accessibilityLabel(leg.text).accessibilityHint(L("Выбрать, как добираться"))
                 .popover(isPresented: $open) { choice.presentationCompactAdaptation(.popover) }

@@ -102,7 +102,7 @@ struct PhotosPage: View {
             Button { ui.page = .strange } label: { Label(L("Странные даты"), systemImage: "calendar.badge.exclamationmark") }
             if lib.access == .limited { Button { if let u = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(u) } } label: { Label(L("Открыть доступ ко всем фото"), systemImage: "lock.open") } }
             Button(role: .destructive) { lib.forget() } label: { Label(L("Забыть список"), systemImage: "trash") }
-        } label: { Image(systemName: "ellipsis").font(.subheadline.bold()).frame(width: 36, height: 36).background(DS.fill, in: .circle).contentShape(Rectangle().inset(by: -5)) }.accessibilityLabel(L("Ещё"))
+        } label: { Image(systemName: "ellipsis").font(.subheadline.bold()).frame(width: 36, height: 36).track(.circle).contentShape(Rectangle().inset(by: -5)) }.accessibilityLabel(L("Ещё"))
     }
 
     private var search: some View {
@@ -151,7 +151,7 @@ struct PhotosPage: View {
                 }
                 .padding(.horizontal, 16)
             }
-            .scrollIndicators(.hidden).padding(.horizontal, -16)
+            .scrollIndicators(.hidden).scrollClipDisabled().padding(.horizontal, -16)
         }
         if !lib.outings.isEmpty {
             Head(L("Поездки"))
@@ -166,7 +166,7 @@ struct PhotosPage: View {
                 }
                 .padding(.horizontal, 16)
             }
-            .frame(height: 140).scrollIndicators(.hidden).padding(.horizontal, -16)
+            .frame(height: 140).scrollIndicators(.hidden).scrollClipDisabled().padding(.horizontal, -16)
         }
         Head(L("Страны и города"))
         let groups = Dictionary(grouping: lib.towns, by: \.code).map { (code: $0.key, towns: $0.value, n: $0.value.reduce(0) { $0 + $1.count }) }.sorted { $0.n > $1.n }

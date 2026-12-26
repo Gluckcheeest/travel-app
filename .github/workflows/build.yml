@@ -62,6 +62,7 @@ jobs:
             xcrun simctl terminate "$UDID" com.stanislav.travelapp 2>/dev/null || true
             xcrun simctl launch "$UDID" com.stanislav.travelapp -shot $s -AppleLanguages "(ru)"
             [ $s = late ] && sleep 4 || sleep 5
+            [ $s = routenav ] && sleep 10
             case $s in places|feedyoutube|feedtiktok) sleep 25;; esac
             xcrun simctl io "$UDID" screenshot out/$s.png
           done

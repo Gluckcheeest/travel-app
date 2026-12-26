@@ -26,7 +26,7 @@ struct BuildPage: View {
                 TextField(L("Название"), text: $title).field()
                 let list = Dictionary(grouping: codes.values) { $0 }.mapValues(\.count).sorted { ($0.value, $1.key) > ($1.value, $0.key) }
                 if list.count > 1 {
-                    ScrollView(.horizontal) { HStack(spacing: 8) { ForEach(list, id: \.key) { c, n in Chip(title: "\(Atlas.flag(c)) \(Atlas.name(c)) \(n)", on: code == c) { withAnimation(DS.quick) { code = code == c ? nil : c; fit(all) } } } }.padding(.horizontal, 16) }.scrollIndicators(.hidden).padding(.horizontal, -16)
+                    ScrollView(.horizontal) { HStack(spacing: 8) { ForEach(list, id: \.key) { c, n in Chip(title: "\(Atlas.flag(c)) \(Atlas.name(c)) \(n)", on: code == c) { withAnimation(DS.quick) { code = code == c ? nil : c; fit(all) } } } }.padding(.horizontal, 16) }.scrollIndicators(.hidden).scrollClipDisabled().padding(.horizontal, -16)
                 }
                 VStack(spacing: 0) {
                     Stepper(value: $days, in: TripBuilder.least(use.count)...max(TripBuilder.least(use.count), min(60, max(1, use.count)))) { Text(Fmt.plural(days, L("день"), L("дня"), L("дней"))).font(.subheadline.bold()).contentTransition(.numericText()) }.frame(minHeight: 44)
@@ -122,7 +122,7 @@ struct CoverRow: View {
         HStack(spacing: 12) {
             if let file { StoredImage(file: file).frame(width: 48, height: 48).clipShape(.rect(cornerRadius: 13)) }
             PhotosPicker(selection: $pick, matching: .images) { Label(file == nil ? L("Выбрать обложку") : L("Другая обложка"), systemImage: "photo") }.buttonStyle(Pill(wide: true))
-            if file != nil { Button { set(nil) } label: { Image(systemName: "xmark").font(.subheadline.bold()).frame(width: 36, height: 36).background(DS.fill, in: .circle) }.buttonStyle(Press()).accessibilityLabel(L("Убрать обложку")) }
+            if file != nil { Button { set(nil) } label: { Image(systemName: "xmark").font(.subheadline.bold()).frame(width: 36, height: 36).track(.circle) }.buttonStyle(Press()).accessibilityLabel(L("Убрать обложку")) }
         }
         .onChange(of: pick) {
             guard let p = pick else { return }

@@ -112,7 +112,7 @@ struct HotelPage: View {
             if let t = store.trip {
                 VStack(alignment: .leading, spacing: 11) {
                     Text(id == nil ? L("Где ночуем?") : L("Жильё")).title()
-                    ScrollView(.horizontal) { HStack(spacing: 8) { ForEach(Hotel.Kind.allCases) { k in Chip(title: k.title, icon: k.icon, on: h.kind == k) { h.kind = k } } }.padding(.horizontal, 16) }.scrollIndicators(.hidden).padding(.horizontal, -16)
+                    ScrollView(.horizontal) { HStack(spacing: 8) { ForEach(Hotel.Kind.allCases) { k in Chip(title: k.title, icon: k.icon, on: h.kind == k) { h.kind = k } } }.padding(.horizontal, 16) }.scrollIndicators(.hidden).scrollClipDisabled().padding(.horizontal, -16)
                     if let p = place { chosen(p, t) } else { search(t) }
                 }
                 .padding(.horizontal, 16).padding(.top, 24).padding(.bottom, 30)
@@ -169,14 +169,13 @@ struct HotelPage: View {
     }
 
     @ViewBuilder private func chosen(_ p: Place, _ t: Trip) -> some View {
-        HStack(spacing: 12) {
-            PlacePicture(place: p).frame(width: 48, height: 48).clipShape(.rect(cornerRadius: 13))
-            VStack(alignment: .leading, spacing: 2) { Text(p.name).font(.subheadline.bold()); Text(p.address).font(.caption).foregroundStyle(DS.mut).lineLimit(2) }
-            Spacer()
-            Button(L("Другое")) { withAnimation(DS.move) { place = nil } }.font(.subheadline.weight(.semibold)).frame(minHeight: 44)
-        }
         let n = h.nights
-        Text(n == 0 ? L("Выбери даты") : Fmt.plural(n, L("ночь"), L("ночи"), L("ночей"))).font(.title.bold()).tracking(-0.8).contentTransition(.numericText()).animation(DS.quick, value: n)
+        PlacePicture(place: p, size: 1000).frame(height: 190)
+            .overlay { LinearGradient(colors: [.clear, .black.opacity(0.65)], startPoint: .center, endPoint: .bottom) }
+            .overlay(alignment: .topLeading) { Label(n == 0 ? L("Выбери даты") : Fmt.plural(n, L("ночь"), L("ночи"), L("ночей")), systemImage: "moon.fill").font(.footnote.weight(.semibold)).labelStyle(.titleAndIcon).foregroundStyle(.white).contentTransition(.numericText()).padding(.horizontal, 12).frame(height: 32).background(Color(hex: 0x5B35B8), in: .capsule).padding(12).animation(DS.quick, value: n) }
+            .overlay(alignment: .bottomLeading) { VStack(alignment: .leading, spacing: 1) { Text(p.name).font(.title3.bold()); if !p.address.isEmpty { Text(p.address).font(.footnote).lineLimit(1) } }.foregroundStyle(.white).padding(14) }
+            .overlay(alignment: .topTrailing) { Button { withAnimation(DS.move) { place = nil } } label: { Text(L("Другое")).font(.footnote.weight(.semibold)).foregroundStyle(DS.ink).padding(.horizontal, 13).frame(height: 34) }.buttonStyle(Press()).glass(.capsule).padding(12) }
+            .clipShape(.rect(cornerRadius: 26, style: .continuous))
         VStack(spacing: 0) {
             pick(L("Заезд"), $h.from, t) ; Divider()
             pick(L("Выезд"), $h.to, t); Divider()

@@ -26,7 +26,7 @@ struct PhoneDemo: View {
                 default: map.transition(scene)
                 }
             }
-            .frame(width: 176, height: 178)
+            .frame(width: 168, height: 204)
             .background(DS.page).clipShape(.rect(cornerRadius: 26, style: .continuous))
             .overlay { RoundedRectangle(cornerRadius: 26, style: .continuous).strokeBorder(DS.ink.opacity(0.75), lineWidth: 4) }
             .overlay(alignment: .top) { Capsule().fill(DS.ink.opacity(0.75)).frame(width: 44, height: 10).padding(.top, 9) }
@@ -62,7 +62,7 @@ struct PhoneDemo: View {
         }
         .padding(14)
     }
-    private var map: some View { Voyage(icons: [("fork.knife", 0xA34A06), ("camera.fill", 0xB91C47), ("tree.fill", 0x187A3B)], hex: 0x1669C0, height: 178) }
+    private var map: some View { Voyage(icons: [("fork.knife", 0xA34A06), ("camera.fill", 0xB91C47), ("tree.fill", 0x187A3B)], hex: 0x1669C0, height: 204) }
 
     /// Кольцо вокруг того, куда нажать.
     private struct Tap<V: View>: View {

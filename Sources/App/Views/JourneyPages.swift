@@ -71,7 +71,7 @@ struct MilestonesPage: View {
                     }
                     .padding(.horizontal, 16)
                 }
-                .scrollIndicators(.hidden).padding(.horizontal, -16)
+                .scrollIndicators(.hidden).scrollClipDisabled().padding(.horizontal, -16)
                 if group == nil, !near.isEmpty {
                     Head(L("Почти готово"))
                     VStack(spacing: 0) { ForEach(Array(near.enumerated()), id: \.element.id) { i, m in if i > 0 { Divider() }; line(m) } }.padding(.horizontal, 13).card()
@@ -351,8 +351,8 @@ struct TemperPage: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
                 HStack {
-                    Text(L("Какой ты путешественник")).title(); Spacer()
-                    if let card { ShareLink(item: Image(uiImage: card), preview: SharePreview(L("Какой я путешественник"), image: Image(uiImage: card))) { Image(systemName: "square.and.arrow.up").font(.subheadline.bold()).frame(width: 36, height: 36).background(DS.fill, in: .circle) } }
+                    Text(L("Твой характер")).title(); Spacer()
+                    if let card { ShareLink(item: Image(uiImage: card), preview: SharePreview(L("Какой я путешественник"), image: Image(uiImage: card))) { Image(systemName: "square.and.arrow.up").font(.subheadline.bold()).frame(width: 36, height: 36).track(.circle) } }
                 }.headRow()
                 if let t = Temper.make(l) {
                     TemperCard(t: t).clipShape(.rect(cornerRadius: 28, style: .continuous))
@@ -411,7 +411,7 @@ struct CalendarPage: View {
                         Text(y).font(.subheadline.bold()).monospacedDigit().contentTransition(.numericText())
                         Button { withAnimation(DS.quick) { year += 1; day = nil } } label: { Image(systemName: "chevron.right").frame(width: 34, height: 34) }.accessibilityLabel(L("Следующий год"))
                     }
-                    .font(.footnote.bold()).background(DS.fill, in: .capsule)
+                    .font(.footnote.bold()).track(.capsule)
                 }.headRow()
                 if count.isEmpty { Blank(icons: [("calendar", 0xB4470B), ("airplane", 0x1669C0), ("photo.fill", 0x9A2C8F)], hex: 0xB4470B, title: L("В \(y) пока тихо"), text: L("За этот год поездок не записано.")) } else {
                     Text(L("\(Fmt.plural(count.reduce(0) { $0 + $1.value }, L("день"), L("дня"), L("дней"))) в пути")).font(.subheadline.bold())

@@ -103,7 +103,7 @@ struct PlaceView: View {
                 VStack(alignment: .leading, spacing: 8) {
                     Text(about.text).font(.subheadline).lineSpacing(2).lineLimit(more ? nil : 4)
                     HStack {
-                        Button(more ? L("Свернуть") : L("Читать дальше")) { withAnimation(DS.move) { more.toggle() } }.fontWeight(.semibold).foregroundStyle(DS.ink)
+                        if about.text.count > 170 { Button(more ? L("Свернуть") : L("Читать дальше")) { withAnimation(DS.move) { more.toggle() } }.fontWeight(.semibold).foregroundStyle(DS.ink) }
                         Spacer()
                         if let u = URL(string: about.page) { Link(destination: u) { Label(L("Википедия, CC BY-SA"), systemImage: "arrow.up.right").foregroundStyle(DS.mut) } }
                     }
@@ -121,7 +121,7 @@ struct PlaceView: View {
                     }
                     .padding(.horizontal, 16)
                 }
-                .scrollIndicators(.hidden).padding(.horizontal, -16)
+                .scrollIndicators(.hidden).scrollClipDisabled().padding(.horizontal, -16)
             }
             if let scene { LookAroundPreview(initialScene: scene, allowsNavigation: true, badgePosition: .topTrailing).frame(height: 170).clipShape(.rect(cornerRadius: 24, style: .continuous)) }
             ClipStrip(place: p)
@@ -268,7 +268,7 @@ struct ClipStrip: View {
                 }
                 .padding(.horizontal, 16)
             }
-            .scrollIndicators(.hidden).padding(.horizontal, -16)
+            .scrollIndicators(.hidden).scrollClipDisabled().padding(.horizontal, -16)
         }
     }
 }

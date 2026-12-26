@@ -364,7 +364,7 @@ private struct MoneyKit: View {
         let v = Money.parse(text) ?? 0, mine = list
         HStack(spacing: 10) {
             TextField("100", text: $text).keyboardType(.decimalPad).font(.system(size: 30, weight: .bold, design: .rounded)).accessibilityLabel(L("Сумма"))
-            Menu { Picker("", selection: $from) { ForEach(all, id: \.self) { Text("\($0) \(name($0))").tag($0) } } } label: { HStack(spacing: 4) { Text(from).font(.headline); Image(systemName: "chevron.up.chevron.down").font(.caption2) }.padding(.horizontal, 12).frame(minHeight: 36).background(DS.fill, in: .capsule) }
+            Menu { Picker("", selection: $from) { ForEach(all, id: \.self) { Text("\($0) \(name($0))").tag($0) } } } label: { HStack(spacing: 4) { Text(from).font(.headline); Image(systemName: "chevron.up.chevron.down").font(.caption2) }.padding(.horizontal, 12).frame(minHeight: 36).track(.capsule) }
         }
         .padding(13).card()
         .task { await Rates.refresh(); fresh += 1 }

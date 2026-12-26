@@ -124,6 +124,22 @@ struct Stamp: View {
 
 struct CountryPage: View {
     var code: String
+
+    /// Страна начинается с её столицы.
+    private var hero: some View {
+        let f = Facts.all[code], place = f?.capitalCoord.map { Place(name: f?.capital ?? "", kind: .sight, coord: $0) }
+        return ZStack {
+            LinearGradient(colors: [Color(hex: 0xE08A2E), Color(hex: 0x9A4410)], startPoint: .topLeading, endPoint: .bottomTrailing)
+            if let place { PlacePicture(place: place, size: 1000) }
+        }
+        .frame(height: 190)
+        .overlay { LinearGradient(colors: [.clear, .black.opacity(0.68)], startPoint: .center, endPoint: .bottom) }
+        .overlay(alignment: .bottomLeading) {
+            HStack(spacing: 10) { Text(Atlas.flag(code)).font(.system(size: 36)); VStack(alignment: .leading, spacing: 0) { Text(Atlas.name(code)).font(.title.bold()).tracking(-0.7).lineLimit(1).minimumScaleFactor(0.6); if let c = f?.capital { Text(c).font(.subheadline) } } }.foregroundStyle(.white).padding(14)
+        }
+        .clipShape(.rect(cornerRadius: 26, style: .continuous)).accessibilityElement(children: .combine)
+    }
+
     @Environment(Store.self) private var store
     @Environment(UIState.self) private var ui
     @Environment(\.dismiss) private var dismiss
@@ -132,12 +148,9 @@ struct CountryPage: View {
         let trips = store.trips.filter { $0.code == code }, past = store.world.past.filter { $0.code == code }.sorted { $0.from > $1.from }
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
+                hero
                 HStack(spacing: 10) {
-                    Text(Atlas.flag(code)).font(.system(size: 34)); Text(Atlas.name(code)).font(.title2.bold()).tracking(-0.4)
-                    Spacer(minLength: 0)
-                    if Library.shared.towns.contains(where: { $0.code == code }) { Button { ui.page = .photoCountry(code, nil) } label: { Image(systemName: "photo.stack").font(.subheadline.weight(.semibold)).frame(width: 36, height: 36).background(DS.fill, in: .circle) }.buttonStyle(Press()).accessibilityLabel(L("Фото")) }
-                }
-                HStack(spacing: 6) {
+                    if Library.shared.towns.contains(where: { $0.code == code }) { Button { ui.page = .photoCountry(code, nil) } label: { Image(systemName: "photo.stack").font(.subheadline.weight(.semibold)).frame(width: 36, height: 36).track(.circle) }.buttonStyle(Press()).accessibilityLabel(L("Фото")) }
                     ForEach(Mark.allCases) { m in
                         Chip(title: m.title, icon: m.icon, on: store.world.marks[code] == m) {
                             store.changeWorld(nil) { $0.marks[code] = $0.marks[code] == m ? nil : m }

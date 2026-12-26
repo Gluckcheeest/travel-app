@@ -28,10 +28,17 @@ enum About {
             return s >= 0.6 ? (s, id, u) : nil
         }.max { $0.0 < $1.0 }
         guard let best else { return nil }
-        let e = try await PhotoStore.json("\(lang).wikipedia.org", ["pageids": "\(best.1)", "prop": "extracts", "exintro": "1", "explaintext": "1", "exsentences": "3"])
+        let e = try await PhotoStore.json("\(lang).wikipedia.org", ["pageids": "\(best.1)", "prop": "extracts", "exintro": "1", "explaintext": "1", "exchars": "700"])
         guard let raw = PhotoStore.pages(e).first?["extract"] as? String else { return nil }
         let t = tidy(raw)
-        return t.count > 30 ? Text(text: t, page: best.2) : nil
+        return t.count > 30 ? Text(text: cut(t), page: best.2) : nil
+    }
+
+    /// До последней законченной фразы: сервер режет текст по числу знаков.
+    static func cut(_ s: String) -> String {
+        guard s.hasSuffix("…") || s.hasSuffix("...") else { return s }
+        guard let r = s.range(of: ". ", options: .backwards), s.distance(from: s.startIndex, to: r.lowerBound) > 120 else { return s }
+        return String(s[..<r.lowerBound]) + "."
     }
 
     /// Убирает скобки с произношением и переводами названия.

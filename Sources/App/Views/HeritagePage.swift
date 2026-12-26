@@ -26,7 +26,7 @@ struct HeritagePage: View {
                 map(list, seen).frame(height: 250).clipShape(.rect(cornerRadius: 18))
                 row {
                     Menu { Picker(L("Страна"), selection: $code) { Text(L("Все страны")).tag(String?.none); ForEach(Set(all.map(\.c)).sorted { Atlas.name($0) < Atlas.name($1) }, id: \.self) { Text(Atlas.name($0)).tag(String?.some($0)) } } } label: {
-                        Label(code.map(Atlas.name) ?? L("Страна"), systemImage: "globe.europe.africa.fill").font(.footnote.weight(.semibold)).padding(.horizontal, 15).frame(minHeight: 34).foregroundStyle(code == nil ? DS.mut : DS.onSolid).background(code == nil ? DS.fill : DS.solid, in: .capsule)
+                        Label(code.map(Atlas.name) ?? L("Страна"), systemImage: "globe.europe.africa.fill").font(.footnote.weight(.semibold)).padding(.horizontal, 15).frame(minHeight: 34).foregroundStyle(code == nil ? DS.ink.opacity(0.85) : DS.onSolid).chipBack(code != nil)
                     }
                     Chip(title: L("Был"), icon: "checkmark", on: only == 1) { only = only == 1 ? 0 : 1 }
                     Chip(title: L("Не был"), on: only == 2) { only = only == 2 ? 0 : 2 }
@@ -45,7 +45,7 @@ struct HeritagePage: View {
         .sheet(item: $open) { x in LandmarkPage(item: x, kind: kind).presentationDetents([.medium, .large]).sheetLook() }
     }
 
-    private func row(@ViewBuilder _ v: () -> some View) -> some View { ScrollView(.horizontal) { HStack(spacing: 8) { v() }.padding(.horizontal, 16) }.scrollIndicators(.hidden).padding(.horizontal, -16) }
+    private func row(@ViewBuilder _ v: () -> some View) -> some View { ScrollView(.horizontal) { HStack(spacing: 8) { v() }.padding(.horizontal, 16) }.scrollIndicators(.hidden).scrollClipDisabled().padding(.horizontal, -16) }
 
     /// Карта рисует до 90 точек: самые известные из видимых.
     private func map(_ list: [Landmark], _ seen: Set<String>) -> some View {

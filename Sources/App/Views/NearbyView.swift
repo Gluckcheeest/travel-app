@@ -95,12 +95,12 @@ struct NearbyView: View {
                 }
                 .padding(.horizontal, 16)
             }
-            .scrollIndicators(.hidden).padding(.horizontal, -16)
+            .scrollIndicators(.hidden).scrollClipDisabled().padding(.horizontal, -16)
         }
         ScrollView(.horizontal) {
             HStack(spacing: 8) { ForEach(Self.groups.indices, id: \.self) { i in Chip(title: Self.groups[i].0, icon: Self.groups[i].1, on: group == i) { group = i } } }.padding(.horizontal, 16)
         }
-        .scrollIndicators(.hidden).padding(.horizontal, -16)
+        .scrollIndicators(.hidden).scrollClipDisabled().padding(.horizontal, -16)
         if state == 1 { ProgressView().frame(maxWidth: .infinity).padding(16) }
         if state == 2, found.isEmpty { Text(L("В радиусе 3 км ничего такого нет.")).foregroundStyle(DS.mut) }
         if state == 3 { Text(L("Поиск не ответил. Проверь интернет.")).foregroundStyle(DS.mut) }

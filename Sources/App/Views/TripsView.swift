@@ -107,7 +107,7 @@ struct TripsView: View {
             ScrollView(.horizontal) {
                 HStack(spacing: 10) { ForEach(CityGuide.all) { g in Button { ui.page = .guide(g.id) } label: { CityCard(guide: g) }.buttonStyle(Press()) } }.padding(.horizontal, 16)
             }
-            .scrollIndicators(.hidden).padding(.horizontal, -16)
+            .scrollIndicators(.hidden).scrollClipDisabled().padding(.horizontal, -16)
         }
     }
 }
@@ -115,15 +115,14 @@ struct TripsView: View {
 /// Город картинкой: для подсказок «куда поехать».
 struct CityCard: View {
     var guide: CityGuide
-    var on = false
+    var wide = false
     var body: some View {
-        PlacePicture(place: guide.place(guide.days[0][0])).frame(width: 132, height: 158)
+        PlacePicture(place: guide.place(guide.days[0][0]), size: 500).frame(maxWidth: wide ? .infinity : 132).frame(width: wide ? nil : 132, height: 158)
             .overlay { LinearGradient(colors: [.clear, .black.opacity(0.7)], startPoint: .center, endPoint: .bottom) }
             .overlay(alignment: .bottomLeading) {
                 VStack(alignment: .leading, spacing: 0) { Text(guide.title).font(.headline).lineLimit(1).minimumScaleFactor(0.7); Text("\(Atlas.flag(guide.code)) \(Fmt.plural(guide.days.count, L("день"), L("дня"), L("дней")))").font(.caption) }.foregroundStyle(.white).padding(11)
             }
             .clipShape(.rect(cornerRadius: 22, style: .continuous))
-            .overlay { if on { RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(DS.solid, lineWidth: 3) } }
     }
 }
 
@@ -288,7 +287,7 @@ struct NewTripForm: View {
                     if !text.isEmpty { Button { text = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(DS.mut).frame(width: 30, height: 24) }.accessibilityLabel(L("Очистить")) }
                 }
                 .field("magnifyingglass")
-                if text.trimmingCharacters(in: .whitespaces).count < 2 { popular } else { results }
+                if text.trimmingCharacters(in: .whitespaces).count < 2 { popular } else { results; if !first, searched, cities.count < 4 { popular } }
                 if first, text.isEmpty {
                     Button { withAnimation(DS.move) { store.addSample() } } label: { Label(L("Посмотреть на примере"), systemImage: "sparkles") }.buttonStyle(Pill(wide: true))
                 }
@@ -313,18 +312,20 @@ struct NewTripForm: View {
     }
     private struct CardIf: ViewModifier { var on: Bool; func body(content: Content) -> some View { if on { content.card() } else { content.padding(.top, 4) } } }
 
+    private func take(_ g: CityGuide) {
+        guided = true
+        pick(City(name: g.title, country: g.land, region: "", coord: g.coord, tz: g.tz, currency: g.cur, code: g.code))
+        withAnimation { loose = false; to = from.flatMap { Calendar.current.date(byAdding: .day, value: g.days.count - 1, to: $0) } }
+    }
     private var popular: some View {
         VStack(alignment: .leading, spacing: 10) {
             Text(L("Или начни с готового города")).font(.subheadline.weight(.semibold)).foregroundStyle(DS.mut)
-            ScrollView(.horizontal) {
-                HStack(spacing: 10) {
-                    ForEach(CityGuide.all) { g in
-                        Button { guided = true; pick(City(name: g.title, country: g.land, region: "", coord: g.coord, tz: g.tz, currency: g.cur, code: g.code)); withAnimation { loose = false; to = from.flatMap { Calendar.current.date(byAdding: .day, value: g.days.count - 1, to: $0) } } } label: { CityCard(guide: g) }.buttonStyle(Press())
-                    }
-                }
-                .padding(.horizontal, 16)
+            if first {
+                ScrollView(.horizontal) { HStack(spacing: 10) { ForEach(CityGuide.all) { g in Button { take(g) } label: { CityCard(guide: g) }.buttonStyle(Press()) } }.padding(.horizontal, 16) }
+                    .scrollIndicators(.hidden).scrollClipDisabled().padding(.horizontal, -16)
+            } else {
+                LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible())], spacing: 10) { ForEach(Array(CityGuide.all.enumerated()), id: \.element.id) { i, g in Button { take(g) } label: { CityCard(guide: g, wide: true) }.buttonStyle(Press()).rise(i) } }
             }
-            .scrollIndicators(.hidden).padding(.horizontal, -16)
         }
     }
 
@@ -346,7 +347,7 @@ struct NewTripForm: View {
                 .buttonStyle(Press())
             }
         }
-        .padding(.horizontal, 12).card()
+        .padding(.horizontal, 12).modifier(CardIf(on: !cities.isEmpty))
         if failed { Text(L("Поиск не ответил. Проверь интернет и попробуй ещё раз.")).foregroundStyle(DS.mut) } else if searched, cities.isEmpty {
             Text(L("Такого города не нашлось. Проверь название.")).foregroundStyle(DS.mut)
         }

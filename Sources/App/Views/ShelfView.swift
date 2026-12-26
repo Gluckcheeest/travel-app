@@ -59,13 +59,13 @@ struct ShelfView: View {
                     }
                 } label: {
                     Label(code.map(Atlas.name) ?? L("Страна"), systemImage: "globe.europe.africa.fill").font(.footnote.weight(.semibold)).padding(.horizontal, 15).frame(minHeight: 44)
-                        .foregroundStyle(code == nil ? DS.mut : DS.onSolid).background(code == nil ? DS.fill : DS.solid, in: .capsule)
+                        .foregroundStyle(code == nil ? DS.ink.opacity(0.85) : DS.onSolid).chipBack(code != nil)
                 }
                 ForEach(kinds) { k in Chip(title: k.title, icon: k.icon, on: kind == k) { withAnimation(DS.quick) { kind = kind == k ? nil : k } } }
             }
             .padding(.horizontal, 16)
         }
-        .scrollIndicators(.hidden).padding(.horizontal, -16)
+        .scrollIndicators(.hidden).scrollClipDisabled().padding(.horizontal, -16)
     }
 
     @ViewBuilder private func main(_ s: Shelf) -> some View {
@@ -176,8 +176,8 @@ struct ListPage: View {
         let spots = (id.map { s.spots(in: $0) } ?? s.spots).reversed().map { $0 }
         ScrollView {
             VStack(alignment: .leading, spacing: 11) {
-                HStack(alignment: .firstTextBaseline) {
-                    Text(l?.title ?? L("Все места")).title()
+                HStack {
+                    Text(l?.title ?? L("Все места")).title((l?.folder.map { $0 + ", " } ?? "") + Fmt.plural(spots.count, L("место"), L("места"), L("мест")))
                     Spacer()
                     if let l {
                         Menu {
@@ -190,22 +190,20 @@ struct ListPage: View {
                             Button { store.changeWorld(L("Копия создана")) { _ = $0.shelf.duplicate(l.id, date: store.today) } } label: { Label(L("Дублировать"), systemImage: "plus.square.on.square") }
                             ShareLink(item: listing(spots)) { Label(L("Поделиться"), systemImage: "square.and.arrow.up") }
                             Button(role: .destructive) { deleting = true } label: { Label(L("Удалить список"), systemImage: "trash") }
-                        } label: { Image(systemName: "ellipsis").font(.headline).frame(width: 36, height: 36).background(DS.fill, in: .circle) }.accessibilityLabel(L("Действия со списком"))
+                        } label: { Image(systemName: "ellipsis").font(.headline).frame(width: 36, height: 36).track(.circle) }.accessibilityLabel(L("Действия со списком"))
                     }
-                }
+                }.headRow()
                 if let c = l?.cover { StoredImage(file: c, size: 1200).frame(height: 140).clipShape(.rect(cornerRadius: 18)) }
-                if let f = l?.folder { Tag(text: f, icon: "folder.fill") }
-                Text(Fmt.plural(spots.count, L("место"), L("места"), L("мест"))).foregroundStyle(DS.mut)
+                else if spots.count > 2 { HStack(spacing: 4) { PlacePicture(place: spots[0].place, size: 900); VStack(spacing: 4) { PlacePicture(place: spots[1].place); PlacePicture(place: spots[2].place) }.frame(width: 118) }.frame(height: 190).clipShape(.rect(cornerRadius: 26, style: .continuous)) }
                 if !spots.isEmpty {
+                    Button { ui.draft = Draft(title: l?.title ?? "", places: spots.map(\.place)); ui.page = .build } label: { Label(L("Собрать план по дням"), systemImage: "wand.and.stars") }.buttonStyle(Pill(look: .dark, wide: true))
                     HStack(spacing: 8) {
-                        if let t = store.trip { Button { store.savePlaces(spots.map(\.place)); dismiss() } label: { Text(L("В «\(t.title)»")) }.buttonStyle(Pill(look: .dark, wide: true)) }
+                        if let t = store.trip { Button { store.savePlaces(spots.map(\.place)); dismiss() } label: { Text(L("В «\(t.title)»")) }.buttonStyle(Pill(wide: true)) }
                         Button { ui.tab = .places; ui.shown = .shelf; dismiss(); ui.detent = .low; ui.fit(spots.map(\.place)) } label: { Label(L("На карте"), systemImage: "map.fill") }.buttonStyle(Pill(wide: true))
                     }
-                    Button { ui.draft = Draft(title: l?.title ?? "", places: spots.map(\.place)); ui.page = .build } label: { Label(L("Собрать план по дням"), systemImage: "wand.and.stars") }.buttonStyle(Pill(wide: true))
                 } else {
                     Blank(icons: [("magnifyingglass", 0x1669C0), ("bookmark.fill", 0x6A45C8), ("wand.and.stars", 0xE8501F)], hex: 0x6A45C8, title: L("Список ждёт места"), text: L("Добавь их поиском или из своей коллекции, а потом собери план по дням.")) { Button { ui.page = .find } label: { Label(L("Найти место"), systemImage: "magnifyingglass") }.buttonStyle(Pill(look: .dark, wide: true)) }
                 }
-                if let l { CoverRow(file: l.cover) { f in set(l.id) { $0.cover = f } } }
                 LazyVStack(spacing: 10) {
                     ForEach(spots) { x in
                         SpotRow(spot: x).contextMenu {
@@ -214,6 +212,7 @@ struct ListPage: View {
                         }
                     }
                 }
+                if let l { CoverRow(file: l.cover) { f in set(l.id) { $0.cover = f } }.padding(.top, 6) }
             }
             .foregroundStyle(DS.ink).padding(.horizontal, 16).padding(.top, 24).padding(.bottom, 30)
         }
@@ -306,7 +305,7 @@ struct SorterPage: View {
             ScrollView(.horizontal) {
                 HStack(spacing: 8) { ForEach(s.sorted(.recent)) { l in Chip(title: "\(l.title) \(s.spots(in: l.id).count)", icon: "list.bullet", on: target == l.id) { target = l.id } } }.padding(.horizontal, 16)
             }
-            .scrollIndicators(.hidden).padding(.horizontal, -16)
+            .scrollIndicators(.hidden).scrollClipDisabled().padding(.horizontal, -16)
             HStack {
                 TextField(s.lists.isEmpty ? L("Назови первый список") : L("Новый список"), text: $name).submitLabel(.done).onSubmit(create)
                 Button(action: create) { Image(systemName: "plus.circle.fill").font(.title3).foregroundStyle(DS.blue).frame(width: 44, height: 44) }.accessibilityLabel(L("Создать список"))

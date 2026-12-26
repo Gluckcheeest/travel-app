@@ -24,22 +24,21 @@ struct WeatherCard: View {
                 HStack(spacing: 12) {
                     SkyIcon(sky: s).font(.title3).frame(width: 36, height: 36).background(Color.soft(0x1669C0), in: .rect(cornerRadius: 10))
                     VStack(alignment: .leading, spacing: 1) {
-                        Text(s.range).font(.subheadline.bold()).monospacedDigit()
+                        HStack(spacing: 6) { Text(s.range).font(.subheadline.bold()).monospacedDigit(); if s.rain >= 10 { Label("\(s.rain)%", systemImage: "drop.fill").labelStyle(.titleAndIcon).font(.caption.weight(.semibold)).foregroundStyle(DS.blue).monospacedDigit().accessibilityLabel(L("Вероятность осадков \(s.rain) процентов")) } }
                         Text(s.text).font(.caption).foregroundStyle(DS.mut)
                     }
                     Spacer(minLength: 0)
-                    if s.rain >= 10 { Label("\(s.rain)%", systemImage: "drop.fill").font(.footnote.weight(.semibold)).foregroundStyle(DS.blue).monospacedDigit().accessibilityLabel(L("Вероятность осадков \(s.rain) процентов")) }
-                }
-                if let t = s.tip(trip.items(day), after: after) { Label(t, systemImage: "umbrella.fill").font(.caption.weight(.semibold)).foregroundStyle(Color.tint(0x155FB3)) }
                 Link(destination: weather.legal) {
-                    HStack(spacing: 5) {
+                    VStack(alignment: .trailing, spacing: 1) {
                         if let m = weather.mark { AsyncImage(url: m) { $0.resizable().scaledToFit() } placeholder: { Text("Apple Weather") }.frame(height: 11) } else { Text("Apple Weather") }
                         Text(L("Источники данных")).underline()
                     }
                     .font(.caption2).foregroundStyle(DS.mut).frame(minHeight: 16).contentShape(.rect)
                 }
+                }
+                if let t = s.tip(trip.items(day), after: after) { Label(t, systemImage: "umbrella.fill").font(.caption.weight(.semibold)).foregroundStyle(Color.tint(0x155FB3)) }
             }
-            .padding(.horizontal, 14).padding(.top, 11).padding(.bottom, 8).card()
+            .padding(.horizontal, 12).padding(.vertical, 10).card()
         } else {
             switch SkyRange.of(trip.dateText(ofDay: day), today: DayText.text(store.now, tz: trip.timeZone)) {
             case .past: EmptyView()

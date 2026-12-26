@@ -189,7 +189,7 @@ struct BottomSheet<Header: View, Content: View>: View {
         }
         .frame(height: height, alignment: .top)
         .frame(maxWidth: .infinity)
-        .clipShape(shape)
+        .mask { shape.ignoresSafeArea(edges: .bottom) }
         .background { PanelBack(shape: shape, hex: hex, full: detent == .full).ignoresSafeArea(edges: .bottom) }
         .padding(.horizontal, detent == .full ? 0 : 6)
         .sensoryFeedback(.impact(weight: .light), trigger: detent)

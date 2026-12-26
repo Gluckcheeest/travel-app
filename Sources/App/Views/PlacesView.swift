@@ -19,7 +19,7 @@ struct PlacesView: View {
                 }
                 .padding(.horizontal, 16)
             }
-            .scrollIndicators(.hidden).padding(.horizontal, -16)
+            .scrollIndicators(.hidden).scrollClipDisabled().padding(.horizontal, -16)
             switch ui.shown {
             case .trip: own(kinds, lists, shown)
             case .shelf: ShelfView()
@@ -47,7 +47,7 @@ struct PlacesView: View {
                     }
                     .padding(.horizontal, 16)
                 }
-                .scrollIndicators(.hidden).padding(.horizontal, -16)
+                .scrollIndicators(.hidden).scrollClipDisabled().padding(.horizontal, -16)
             }
             if trip.places.isEmpty {
                 Blank(icons: [("magnifyingglass", 0x1669C0), ("mappin", 0x0E8A66), ("calendar", 0xE8501F)], hex: 0x0E8A66, title: L("Собери места поездки"), text: L("Ищи, импортируй списком или возьми готовый маршрут. По дням разложим потом.")) {
@@ -63,7 +63,7 @@ struct PlacesView: View {
                     Button { ui.page = .place(p.id, day: d, stop: stop) } label: {
                         VStack(alignment: .leading, spacing: 7) {
                             PlacePicture(place: p).aspectRatio(1.12, contentMode: .fit).clipShape(.rect(cornerRadius: 22, style: .continuous))
-                                .overlay(alignment: .bottomLeading) { if let d { Tag(text: L("День \(d + 1)"), bg: DS.day(d), fg: .white).padding(8) } }
+                                .overlay(alignment: .topLeading) { if let d { Tag(text: L("День \(d + 1)"), bg: DS.day(d), fg: .white).padding(8) } }
                             Text(p.name).font(.subheadline.weight(.semibold)).foregroundStyle(DS.ink).multilineTextAlignment(.leading)
                             Tag(text: p.kind.title, icon: p.kind.icon, bg: Color.soft(p.kind.hex), fg: p.kind.tint)
                         }

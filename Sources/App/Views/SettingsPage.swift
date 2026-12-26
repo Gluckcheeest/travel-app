@@ -142,7 +142,7 @@ struct SettingsPage: View {
             }
             .padding(.horizontal, 16).padding(.vertical, 2)
         }
-        .scrollIndicators(.hidden).padding(.horizontal, -16).animation(.spring(duration: 0.35, bounce: 0.3), value: prefs.icon)
+        .scrollIndicators(.hidden).scrollClipDisabled().padding(.horizontal, -16).animation(.spring(duration: 0.35, bounce: 0.3), value: prefs.icon)
     }
 
     private var line: some View { Divider().padding(.leading, 45) }
@@ -152,7 +152,7 @@ struct SettingsPage: View {
         Button { ui.page = p } label: { Row(icon: i, title: t, sub: s, hex: h) { value(v ?? "", "chevron.right") }.padding(.vertical, 3) }.buttonStyle(Press())
     }
     private func pick<V: Hashable>(_ i: String, _ h: UInt32, _ t: String, _ o: [(V, String)], _ b: Binding<V>) -> some View {
-        Row(icon: i, title: t, hex: h) { Segments(o, b).frame(width: 176) }.padding(.vertical, 5)
+        Row(icon: i, title: t, hex: h) { Segments(o, b).frame(width: 158) }.padding(.vertical, 5)
     }
 }
 
