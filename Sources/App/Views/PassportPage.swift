@@ -51,6 +51,9 @@ struct PassportPage: View {
         .padding(.bottom, 20)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background { LinearGradient(colors: glow ? [Color(hex: 0x120A33), Color(hex: 0x2A1466)] : [DS.page, Color(0xEDF3EE, 0x0E1714)], startPoint: .top, endPoint: .bottom).ignoresSafeArea() }
+        #if DEBUG
+        .task { if UserDefaults.standard.string(forKey: "shot") == "passportglow" { glow = true; try? await Task.sleep(for: .seconds(0.8)); page = count - 1 } }
+        #endif
         .sensoryFeedback(.selection, trigger: page).sensoryFeedback(.impact(weight: .medium), trigger: glow)
         .sheet(isPresented: $editing) { PassportEdit().presentationDetents([.medium]).sheetLook() }
         .task(id: "\(w.name)\(w.photo ?? "")\(glow)") {

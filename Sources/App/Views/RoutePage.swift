@@ -162,7 +162,7 @@ struct RoutePage: View {
         }
         .mapStyle(.standard(elevation: .flat, emphasis: .muted, pointsOfInterest: .excludingAll))
         .mapControls {}
-        .safeAreaPadding(EdgeInsets(top: nav.stage == .going ? 120 : 70, leading: 26, bottom: max(120, low + 6), trailing: 26))
+        .safeAreaPadding(EdgeInsets(top: nav.stage == .going ? 120 : 128, leading: 26, bottom: max(120, low + 6), trailing: 26))
         .onMapCameraChange(frequency: .continuous) { heading = $0.camera.heading }
         .ignoresSafeArea()
     }
@@ -198,7 +198,7 @@ struct RoutePage: View {
         HStack(spacing: 14) {
             Image(systemName: nav.off ? "arrow.triangle.2.circlepath" : nav.next?.turn.icon ?? "arrow.up").font(.system(size: 30, weight: .bold)).contentTransition(.symbolEffect(.replace)).frame(width: 46)
             VStack(alignment: .leading, spacing: 1) {
-                Text(nav.off ? L("Перестраиваю") : Fmt.km(nav.toNext / 1000)).font(.title2.bold()).monospacedDigit().contentTransition(.numericText())
+                Text(nav.off ? L("Перестраиваю") : nav.toNext < 5 ? L("Рядом") : Fmt.km(nav.toNext / 1000)).font(.title2.bold()).monospacedDigit().contentTransition(.numericText())
                 Text(nav.off ? L("Ты свернул с пути") : nav.next?.text ?? L("Ты почти на месте")).font(.footnote.weight(.medium)).opacity(0.9).lineLimit(2)
             }
             Spacer(minLength: 0)

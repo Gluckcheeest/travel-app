@@ -35,8 +35,8 @@ struct KitsPage: View {
         VStack(alignment: .leading, spacing: 10) {
             HStack { Plate(icon: i, hex: h, size: 32); Text(name).font(.footnote.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.8); Spacer(minLength: 0) }
             VStack(alignment: .leading, spacing: 0) {
-                Text(big).font(.system(size: 23, weight: .bold, design: .rounded)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.5).contentTransition(.numericText())
-                Text(small).font(.caption).foregroundStyle(DS.mut).lineLimit(1).minimumScaleFactor(0.75)
+                Text(big).font(.system(size: 23, weight: .bold, design: .rounded)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.5).contentTransition(.numericText()).frame(height: 28)
+                Text(small).font(.caption).foregroundStyle(DS.mut).lineLimit(1).minimumScaleFactor(0.75).frame(height: 17)
             }
         }
         .foregroundStyle(DS.ink).padding(13).frame(maxWidth: .infinity, alignment: .leading).card(24, glow: h).contentShape(.rect).accessibilityElement(children: .combine)

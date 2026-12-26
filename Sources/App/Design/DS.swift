@@ -160,7 +160,7 @@ struct Tag: View {
     var body: some View {
         HStack(spacing: 4) {
             if let icon { Image(systemName: icon).font(.system(size: 9, weight: .bold)) }
-            Text(text).font(.caption2.weight(.semibold))
+            Text(text).font(.caption2.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.75)
         }
         .padding(.horizontal, 7).padding(.vertical, 4)
         .foregroundStyle(fg).background(bg, in: .rect(cornerRadius: 7))

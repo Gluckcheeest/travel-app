@@ -267,9 +267,9 @@ struct CountriesPage: View {
                         if l.isEmpty { Text(L("Такой страны нет в списке.")).foregroundStyle(DS.mut).padding(.top, 12) } else { group(L("Нашлось"), l) }
                     }
                 }
-                .padding(.bottom, 40)
+                .padding(.horizontal, 16).padding(.bottom, 40)
             }
-            .scrollIndicators(.hidden).scrollDismissesKeyboard(.immediately)
+            .scrollIndicators(.hidden).scrollDismissesKeyboard(.immediately).padding(.horizontal, -16)
         }
         .foregroundStyle(DS.ink).padding(.horizontal, 16).sensoryFeedback(.selection, trigger: store.world.marks)
     }

@@ -131,7 +131,7 @@ struct PhotosPage: View {
     @ViewBuilder private var main: some View {
         let s = lib.snaps.filter { !$0.screen }, video = s.filter(\.video).count, tagged = s.filter { $0.a != nil }.count
         HStack(spacing: 8) {
-            cell(Fmt.whole(Double(s.count - video)), L("фото")); cell(Fmt.whole(Double(video)), L("видео")); cell(Fmt.whole(Double(tagged)), L("с местом")); cell("\(lib.towns.filter { !$0.passing }.count)", L("города"))
+            cell(Fmt.whole(Double(s.count - video)), L("фото")); cell(Fmt.whole(Double(video)), L("видео")); cell(Fmt.whole(Double(tagged)), L("с местом")); cell("\(lib.towns.filter { !$0.passing }.count)", Fmt.word(lib.towns.filter { !$0.passing }.count, L("город"), L("города"), L("городов")))
         }
         let new = fresh
         if !new.isEmpty {

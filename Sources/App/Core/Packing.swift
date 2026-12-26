@@ -156,7 +156,7 @@ struct Packing: Codable, Hashable {
         if plans.contains(.snow) { add("snowwear", L("Непромокаемый костюм"), "coat", .clothes); add("goggles", L("Лыжная маска"), "eyeglasses", .clothes) }
         if plans.contains(.sport) { add("sportwear", L("Спортивная форма"), "tee", .clothes); add("sneakers", L("Кроссовки"), "shoe", .clothes) }
 
-        add("bank", L("Пауэрбанк"), "bank", .tech, nil, nil, cabin: true)
+        add("bank", L("Пауэрбанк"), "battery.100percent.bolt", .tech, nil, nil, cabin: true)
         add("buds", L("Наушники"), "headphones", .tech, nil, nil, cabin: true)
         if let p = c.plug { add("plug", L("Переходник для розетки"), "powerplug.fill", .tech, nil, p.isEmpty ? nil : L("тип \(p.map(String.init).joined(separator: ", "))")) }
         if plans.contains(.vlog) {

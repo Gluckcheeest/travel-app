@@ -250,7 +250,7 @@ struct TitleLook: ViewModifier {
                 if back { Color.clear.frame(width: 38, height: 38) } else if let lesson { Plate(icon: lesson.icon, hex: lesson.hex, size: 44).shadow(color: Color(hex: lesson.hex).opacity(0.3), radius: 8, y: 4) }
                 VStack(alignment: .leading, spacing: 1) {
                     content.font(.title2.weight(.bold)).tracking(-0.5).lineLimit(head ? 1 : 2).minimumScaleFactor(0.7)
-                    if let l = line ?? (head ? nil : lesson?.line) { Text(l).font(.footnote).foregroundStyle(DS.mut).lineLimit(2).fixedSize(horizontal: false, vertical: true) }
+                    if let l = line ?? (head ? nil : lesson?.line) { Text(l).font(.footnote).foregroundStyle(DS.mut).lineLimit(head ? 1 : 2).minimumScaleFactor(0.8).fixedSize(horizontal: false, vertical: true) }
                 }
             }
             .frame(minHeight: 44).padding(.trailing, head ? 0 : lesson.room).padding(.bottom, head ? 0 : 4)
@@ -321,7 +321,7 @@ struct Hero<P: View, O: View>: View {
 extension View {
     func dock() -> some View {
         padding(.horizontal, 16).padding(.top, 22).padding(.bottom, 8)
-            .background { LinearGradient(stops: [.init(color: DS.page.opacity(0), location: 0), .init(color: DS.page.opacity(0.94), location: 0.4)], startPoint: .top, endPoint: .bottom).ignoresSafeArea().allowsHitTesting(false) }
+            .background { LinearGradient(stops: [.init(color: DS.page.opacity(0), location: 0), .init(color: DS.page, location: 0.3)], startPoint: .top, endPoint: .bottom).ignoresSafeArea().allowsHitTesting(false) }
     }
 }
 

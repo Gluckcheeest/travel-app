@@ -105,7 +105,7 @@ struct EntryRulesPage: View {
                     }
                 }
             }
-            .buttonStyle(Press())
+            .buttonStyle(Press()).padding(.vertical, 5)
             if open == k { VStack(alignment: .leading, spacing: 8) { more() }.padding(.bottom, 10).transition(.opacity.combined(with: .move(edge: .top))) }
         }
         .clipped()

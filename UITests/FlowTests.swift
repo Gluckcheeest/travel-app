@@ -46,9 +46,9 @@ final class FlowTests: XCTestCase {
         app.terminate()
         app.launchArguments = ["-AppleLanguages", "(ru)", "-shot", "countries"]
         app.launch()
-        let be = app.buttons["Австрия: Был"].firstMatch
+        let be = app.buttons["Албания: Был"].firstMatch
         XCTAssertTrue(be.waitForExistence(timeout: 15)); be.tap()
-        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label == %@ AND selected == true", "Австрия: Был")).firstMatch.waitForExistence(timeout: 5), "страна не отметилась")
+        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label == %@ AND selected == true", "Албания: Был")).firstMatch.waitForExistence(timeout: 5), "страна не отметилась")
         app.terminate()
         app.launchArguments = ["-AppleLanguages", "(ru)", "-shot", "polls"]
         app.launch()
@@ -82,6 +82,10 @@ final class FlowTests: XCTestCase {
         start.tap()
 
         app.buttons["Поездка"].tap()
+        // На симуляторе у WeatherKit нет ключа: прогноз обязан прийти из запасного источника.
+        XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@ OR label CONTAINS %@", "MET Norway", "Apple Weather")).firstMatch.waitForExistence(timeout: 40), "прогноз не загрузился")
+        let shot = XCTAttachment(screenshot: app.screenshot()); shot.lifetime = .keepAlways; add(shot)
+        if let d = ProcessInfo.processInfo.environment["SHOTS_DIR"] { try? app.screenshot().pngRepresentation.write(to: URL(fileURLWithPath: d + "/weather.png")) }
         let lock = app.buttons["Закрепить время"].firstMatch
         XCTAssertTrue(lock.waitForExistence(timeout: 10))
         // Панель ещё въезжает: касание по движущейся кнопке промахивается.

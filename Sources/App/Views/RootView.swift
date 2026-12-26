@@ -50,7 +50,7 @@ struct RootView: View {
                         .transition(.move(edge: .bottom))
                         // Под кнопками список тает: сквозь стекло не видно текста и фото.
                         LinearGradient(stops: [.init(color: DS.page.opacity(0), location: 0), .init(color: DS.page.opacity(0.85), location: 0.5), .init(color: DS.page.opacity(0.97), location: 1)], startPoint: .top, endPoint: .bottom)
-                            .frame(height: 104).ignoresSafeArea(edges: .bottom).allowsHitTesting(false)
+                            .frame(height: 104).background(alignment: .bottom) { DS.page.opacity(0.97).frame(height: 80).offset(y: 80) }.allowsHitTesting(false).accessibilityHidden(true)
                         NavBar()
                     } else {
                         BottomSheet(detent: $ui.detent, heights: heights) {

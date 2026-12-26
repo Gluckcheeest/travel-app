@@ -86,7 +86,7 @@ struct SettingsPage: View {
                 }
                 HStack(spacing: 8) {
                     number(been, Fmt.word(been, L("страна"), L("страны"), L("стран")))
-                    let t = store.trips.filter { !$0.isSample }.count + w.visits.count + w.past.count
+                    let t = store.totals().trips
                     number(t, Fmt.word(t, L("поездка"), L("поездки"), L("поездок")))
                     number(w.shelf.spots.count, L("в коллекции"))
                 }

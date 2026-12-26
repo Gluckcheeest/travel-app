@@ -97,7 +97,7 @@ struct HotelRow: View {
     }
 
     private func line(_ p: Place) -> String {
-        guard let day else { return "\(DocDate.text(hotel.from)) – \(DocDate.text(hotel.to))" }
+        guard let day else { return span(hotel.from, hotel.to) }
         let d = trip.dateText(ofDay: day)
         if d == hotel.from { return L("Заезд с \(Fmt.time(hotel.checkIn))") }
         if d == hotel.to { return L("Выезд до \(Fmt.time(hotel.checkOut))") }

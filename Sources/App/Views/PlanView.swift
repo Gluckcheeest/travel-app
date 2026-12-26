@@ -25,7 +25,7 @@ struct DayBar: View {
                 }
                 .scrollIndicators(.hidden).padding(.trailing, -16)
                 .mask { HStack(spacing: 0) { LinearGradient(colors: [.clear, .black], startPoint: .leading, endPoint: .trailing).frame(width: 10); Rectangle(); LinearGradient(colors: [.black, .clear], startPoint: .leading, endPoint: .trailing).frame(width: 26) }.padding(.trailing, -16) }
-                .onAppear { r.scrollTo(ui.day, anchor: .center) }
+                .onAppear { if ui.day > 1 { r.scrollTo(ui.day, anchor: .center) } }
                 .onChange(of: ui.day) { withAnimation(DS.quick) { r.scrollTo(ui.day, anchor: .center) } }
             }
         }
@@ -176,7 +176,7 @@ struct StopRow: View {
                             if let conflict {
                                 Tag(text: conflict.text, icon: "exclamationmark.triangle.fill", bg: DS.badBG, fg: DS.bad)
                             } else {
-                                HStack(spacing: 5) { Tag(text: item.place.kind.title, icon: item.place.kind.icon, bg: Color.soft(item.place.kind.hex), fg: item.place.kind.tint); Text(Fmt.span(item.stop.duration)).font(.caption).foregroundStyle(DS.mut).lineLimit(1).fixedSize() }
+                                HStack(spacing: 5) { Tag(text: item.place.kind.title, icon: item.place.kind.icon, bg: Color.soft(item.place.kind.hex), fg: item.place.kind.tint).layoutPriority(1); Text(Fmt.span(item.stop.duration)).font(.caption).foregroundStyle(DS.mut).lineLimit(1).minimumScaleFactor(0.8) }
                             }
                         }
                         Spacer(minLength: 0)

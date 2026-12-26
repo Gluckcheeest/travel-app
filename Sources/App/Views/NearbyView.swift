@@ -74,7 +74,7 @@ struct NearbyView: View {
         let known = Heritage.near(c, km: 40).prefix(6)
         if !own.isEmpty {
             Head(L("Твои места"))
-            ForEach(Array(own.prefix(4))) { p in row(p, c, own: true) }
+            VStack(spacing: 10) { ForEach(Array(own.prefix(4))) { p in row(p, c, own: true) } }.padding(12).card(24)
         }
         if !known.isEmpty {
             Head(L("Известное вокруг"))
@@ -104,7 +104,7 @@ struct NearbyView: View {
         if state == 1 { ProgressView().frame(maxWidth: .infinity).padding(16) }
         if state == 2, found.isEmpty { Text(L("В радиусе 3 км ничего такого нет.")).foregroundStyle(DS.mut) }
         if state == 3 { Text(L("Поиск не ответил. Проверь интернет.")).foregroundStyle(DS.mut) }
-        ForEach(found) { p in row(p, c, own: false) }
+        if !found.isEmpty { VStack(spacing: 10) { ForEach(found) { p in row(p, c, own: false) } }.padding(12).card(24) }
     }
 
     private func row(_ p: Place, _ c: Coord, own: Bool) -> some View {
