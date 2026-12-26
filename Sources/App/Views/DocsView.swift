@@ -36,6 +36,8 @@ struct DocsView: View {
     @Environment(Vault.self) private var vault
     @Environment(\.scenePhase) private var phase
     @State private var editing: Doc?
+    @State private var attach: [Data] = []
+    @Environment(UIState.self) private var ui
 
     var body: some View {
         ScrollView {
@@ -45,22 +47,25 @@ struct DocsView: View {
             case .open: list
             }
         }
-        .overlay { if vault.state == .open, phase != .active { Cover() } }
+        .overlay { if vault.state == .open, phase != .active { Curtain() } }
         .task { if vault.state == .locked, UserDefaults.standard.string(forKey: "shot") == nil { await vault.unlock() } }
         .onChange(of: phase) {
             if phase == .background { vault.wentAway() }
             if phase == .active { vault.cameBack() }
         }
-        .onChange(of: vault.state) { if vault.state == .locked { editing = nil } }
-        .sheet(item: $editing) { DocEditor(doc: $0).presentationCornerRadius(36).presentationBackground(.white).environment(\.colorScheme, .light).interactiveDismissDisabled() }
+        .onChange(of: vault.state, initial: true) {
+            if vault.state == .locked { editing = nil }
+            if vault.state == .open, let n = ui.newDoc { ui.newDoc = nil; attach = n.1; editing = n.0 }
+        }
+        .sheet(item: $editing) { DocEditor(doc: $0, attach: attach).sheetLook().interactiveDismissDisabled() }
     }
 
     private var locked: some View {
         VStack(spacing: 14) {
-            Image(systemName: "faceid").font(.system(size: 64, weight: .light)).foregroundStyle(DS.blue).padding(.top, 90)
+            Image(systemName: "faceid").font(.system(size: 46, weight: .light)).foregroundStyle(DS.blue).padding(.top, 90)
             Text(L("Документы под Face ID")).title()
             Text(L("Паспорт, страховка, билеты и брони. Хранятся зашифрованными только на этом телефоне и открываются без интернета.")).foregroundStyle(DS.mut).multilineTextAlignment(.center)
-            if let m = vault.message { Text(m).font(.subheadline).foregroundStyle(DS.bad).multilineTextAlignment(.center) }
+            if let m = vault.message { Text(m).font(.footnote).foregroundStyle(DS.bad).multilineTextAlignment(.center) }
             Button(L("Открыть")) { Task { await vault.unlock() } }.buttonStyle(Pill(look: .dark, wide: true)).padding(.top, 8)
         }
         .padding(.horizontal, 28)
@@ -68,7 +73,7 @@ struct DocsView: View {
 
     private var unreadable: some View {
         VStack(spacing: 14) {
-            Image(systemName: "lock.trianglebadge.exclamationmark.fill").font(.system(size: 54)).foregroundStyle(DS.bad).padding(.top, 90)
+            Image(systemName: "lock.trianglebadge.exclamationmark.fill").font(.system(size: 40)).foregroundStyle(DS.bad).padding(.top, 90)
             Text(L("Документы не открываются")).title()
             Text(L("Они зашифрованы ключом, которого на этом телефоне нет. Можно начать заново, старые файлы тогда удалятся.")).foregroundStyle(DS.mut).multilineTextAlignment(.center)
             Button(L("Начать заново")) { vault.reset() }.buttonStyle(Pill(wide: true))
@@ -83,21 +88,21 @@ struct DocsView: View {
             .sorted { ($0.kind.personal ? "0" : $0.date ?? "9") < ($1.kind.personal ? "0" : $1.date ?? "9") }
         return VStack(alignment: .leading, spacing: 12) {
             Text(L("Документы")).title()
-            Label(L("Доступны без интернета"), systemImage: "wifi.slash").font(.subheadline).foregroundStyle(DS.mut)
-            ForEach(docs) { d in Button { editing = d } label: { DocCard(doc: d, trip: trip, today: DayText.text(store.now, tz: trip?.timeZone ?? .current)) }.buttonStyle(Press()) }
+            Label(L("Доступны без интернета"), systemImage: "wifi.slash").font(.footnote).foregroundStyle(DS.mut)
+            ForEach(docs) { d in Button { attach = []; editing = d } label: { DocCard(doc: d, trip: trip, today: DayText.text(store.now, tz: trip?.timeZone ?? .current)) }.buttonStyle(Press()) }
             if docs.isEmpty { Text(L("Добавь паспорт, страховку, билеты и брони. Приложение подскажет, если срок выходит раньше, чем закончится поездка.")).foregroundStyle(DS.mut) }
             Menu {
-                ForEach(DocKind.allCases) { k in Button { editing = Doc(kind: k, tripID: k.personal ? nil : trip?.id) } label: { Label(k.title, systemImage: k.icon) } }
+                ForEach(DocKind.allCases) { k in Button { attach = []; editing = Doc(kind: k, tripID: k.personal ? nil : trip?.id) } label: { Label(k.title, systemImage: k.icon) } }
             } label: { Label(L("Добавить документ"), systemImage: "plus") }
                 .menuStyle(.button).buttonStyle(Pill(look: .dark, wide: true)).padding(.top, 6)
-            Text(L("На новый телефон документы не переносятся: ключ к ним есть только на этом.")).font(.footnote).foregroundStyle(DS.mut)
+            Text(L("На новый телефон документы не переносятся: ключ к ним есть только на этом.")).font(.caption).foregroundStyle(DS.mut)
         }
-        .padding(.horizontal, 18).padding(.top, 30).padding(.bottom, 30)
+        .padding(.horizontal, 16).padding(.top, 24).padding(.bottom, 30)
     }
 }
 
 /// Закрывает экран в переключателе приложений.
-private struct Cover: View { var body: some View { ZStack { Color.white; Image(systemName: "lock.fill").font(.largeTitle).foregroundStyle(DS.mut) }.ignoresSafeArea() } }
+private struct Curtain: View { var body: some View { ZStack { DS.page; Image(systemName: "lock.fill").font(.title).foregroundStyle(DS.mut) }.ignoresSafeArea() } }
 
 private struct DocCard: View {
     var doc: Doc
@@ -105,14 +110,14 @@ private struct DocCard: View {
     var today: String
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: 6) {
             HStack(alignment: .top) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(doc.name).font(.title3.bold()).multilineTextAlignment(.leading)
-                    if let d = doc.date { Text(doc.kind.expires ? L("Действует до \(day(d))") : day(d)).font(.subheadline) }
+                    Text(doc.name).font(.headline).multilineTextAlignment(.leading)
+                    if let d = doc.date { Text(doc.kind.expires ? L("Действует до \(day(d))") : day(d)).font(.footnote) }
                 }
                 Spacer()
-                Image(systemName: doc.kind.icon).font(.title2)
+                Image(systemName: doc.kind.icon).font(.title3)
             }
             if !doc.number.isEmpty { Text(doc.number).font(.system(.body, design: .monospaced).weight(.medium)).privacySensitive() }
             let w = trip.flatMap { doc.warning(tripEnd: $0.undated ? today : $0.dateText(ofDay: $0.days.count - 1), today: today) }
@@ -123,8 +128,8 @@ private struct DocCard: View {
                 }
             } }
         }
-        .foregroundStyle(.white).padding(18).frame(maxWidth: .infinity, alignment: .leading)
-        .background(LinearGradient(colors: doc.kind.colors, startPoint: .topLeading, endPoint: .bottomTrailing), in: .rect(cornerRadius: 26))
+        .foregroundStyle(.white).padding(14).frame(maxWidth: .infinity, alignment: .leading)
+        .background(LinearGradient(colors: doc.kind.colors, startPoint: .topLeading, endPoint: .bottomTrailing), in: .rect(cornerRadius: 18))
         .contentShape(.rect)
     }
     private func day(_ s: String) -> String { DocDate.text(s) }
@@ -141,6 +146,7 @@ enum DocDate {
 
 struct DocEditor: View {
     @State var doc: Doc
+    var attach: [Data] = []
     @Environment(Store.self) private var store
     @Environment(Vault.self) private var vault
     @Environment(\.scenePhase) private var phase
@@ -157,40 +163,40 @@ struct DocEditor: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 16) {
+            VStack(alignment: .leading, spacing: 12) {
                 HStack {
                     Button(L("Отмена")) { dismiss() }.frame(minHeight: 44)
                     Spacer()
-                    Text(doc.kind.title).font(.headline)
+                    Text(doc.kind.title).font(.subheadline.bold())
                     Spacer()
                     Button(L("Готово")) { save() }.fontWeight(.bold).frame(minHeight: 44)
                 }
                 VStack(spacing: 0) {
-                    TextField(doc.kind.title, text: $doc.title).frame(minHeight: 52)
+                    TextField(doc.kind.title, text: $doc.title).frame(minHeight: 44)
                     Divider()
                     HStack {
                         TextField(doc.kind.numberTitle, text: $doc.number).autocorrectionDisabled().textInputAutocapitalization(.characters).font(.system(.body, design: .monospaced))
                         if !doc.number.isEmpty { Button { UIPasteboard.general.setItems([[UTType.plainText.identifier: doc.number]], options: [.expirationDate: Date().addingTimeInterval(120), .localOnly: true]) } label: { Image(systemName: "doc.on.doc").frame(width: 44, height: 44) }.accessibilityLabel(L("Скопировать номер на 2 минуты")) }
                     }
-                    .frame(minHeight: 52)
+                    .frame(minHeight: 44)
                     Divider()
                     Toggle(doc.kind.expires ? L("Срок действия") : L("Дата"), isOn: Binding(get: { doc.date != nil }, set: { on in
                         withAnimation(DS.quick) { doc.date = on ? (doc.kind.expires ? DayText.text(store.now, tz: Self.utc) : store.trip?.start ?? DayText.text(store.now, tz: Self.utc)) : nil }
-                    })).tint(Color(hex: 0x16A35F)).frame(minHeight: 52)
+                    })).tint(Color(hex: 0x16A35F)).frame(minHeight: 44)
                     if let d = doc.date {
-                        DatePicker(doc.kind.expires ? L("До") : L("День"), selection: Binding(get: { DayText.date(d, tz: Self.utc) }, set: { doc.date = DayText.text($0, tz: Self.utc) }), displayedComponents: .date).environment(\.timeZone, Self.utc).frame(minHeight: 52)
+                        DatePicker(doc.kind.expires ? L("До") : L("День"), selection: Binding(get: { DayText.date(d, tz: Self.utc) }, set: { doc.date = DayText.text($0, tz: Self.utc) }), displayedComponents: .date).environment(\.timeZone, Self.utc).frame(minHeight: 44)
                     }
                     Divider()
-                    Toggle(L("Для всех поездок"), isOn: Binding(get: { doc.tripID == nil }, set: { doc.tripID = $0 ? nil : store.trip?.id })).tint(Color(hex: 0x16A35F)).frame(minHeight: 52)
+                    Toggle(L("Для всех поездок"), isOn: Binding(get: { doc.tripID == nil }, set: { doc.tripID = $0 ? nil : store.trip?.id })).tint(Color(hex: 0x16A35F)).frame(minHeight: 44)
                 }
                 .padding(.horizontal, 16).card()
-                TextField(L("Заметка: место, выход, код двери"), text: $doc.note, axis: .vertical).lineLimit(2...8).padding(16).background(DS.fill, in: .rect(cornerRadius: 20))
+                TextField(L("Заметка: место, выход, код двери"), text: $doc.note, axis: .vertical).lineLimit(2...8).padding(13).background(DS.fill, in: .rect(cornerRadius: 14))
                 ForEach(doc.files) { f in
                     HStack(spacing: 12) {
                         Button { viewing = f } label: {
                             HStack(spacing: 12) {
-                                Image(systemName: f.pdf ? "doc.richtext.fill" : "photo.fill").foregroundStyle(DS.blue).frame(width: 46, height: 46).background(Color(hex: 0xE6F1FC), in: .rect(cornerRadius: 15))
-                                Text(f.pdf ? "PDF" : L("Снимок")).font(.callout.weight(.semibold)).foregroundStyle(DS.ink)
+                                Image(systemName: f.pdf ? "doc.richtext.fill" : "photo.fill").foregroundStyle(DS.blue).frame(width: 36, height: 36).background(Color.soft(0x1669C0), in: .rect(cornerRadius: 10))
+                                Text(f.pdf ? "PDF" : L("Снимок")).font(.subheadline.weight(.semibold)).foregroundStyle(DS.ink)
                                 Spacer()
                             }
                             .contentShape(.rect)
@@ -204,18 +210,19 @@ struct DocEditor: View {
                     Button { picking = true } label: { Label(L("Из фото"), systemImage: "photo") }
                     Button { importing = true } label: { Label(L("Файл или PDF"), systemImage: "folder") }
                 } label: { Label(L("Прикрепить"), systemImage: "paperclip") }.menuStyle(.button).buttonStyle(Pill(wide: true))
-                if let problem { Text(problem).font(.subheadline).foregroundStyle(DS.bad) }
+                if let problem { Text(problem).font(.footnote).foregroundStyle(DS.bad) }
                 if vault.docs.contains(where: { $0.id == doc.id }) {
-                    Button { asking = true } label: { Text(L("Удалить документ")).font(.callout.weight(.semibold)).foregroundStyle(DS.bad).frame(maxWidth: .infinity, minHeight: 44) }
+                    Button { asking = true } label: { Text(L("Удалить документ")).font(.subheadline.weight(.semibold)).foregroundStyle(DS.bad).frame(maxWidth: .infinity, minHeight: 44) }
                         .confirmationDialog(L("Удалить «\(doc.name)»?"), isPresented: $asking, titleVisibility: .visible) {
                             Button(L("Удалить"), role: .destructive) { if vault.delete(doc) { dismiss() } else { problem = L("Не удалось удалить. Попробуй ещё раз.") } }
                         } message: { Text(L("Вернуть документ будет нельзя.")) }
                 }
             }
-            .padding(.horizontal, 18).padding(.top, 16).padding(.bottom, 30)
+            .padding(.horizontal, 16).padding(.top, 16).padding(.bottom, 30)
         }
+        .onAppear { if doc.files.isEmpty, new.isEmpty { for d in attach { add(d, pdf: false) } } }
         .scrollDismissesKeyboard(.interactively)
-        .overlay { if phase != .active { Cover() } }
+        .overlay { if phase != .active { Curtain() } }
         .fullScreenCover(isPresented: $scanning) { Scanner { $0.forEach { add($0.jpegData(compressionQuality: 0.85), pdf: false) } }.ignoresSafeArea() }
         .photosPicker(isPresented: $picking, selection: $picked, maxSelectionCount: 10, matching: .images)
         .onChange(of: picked) {
@@ -259,8 +266,8 @@ private struct DocViewer: View {
         }
         .ignoresSafeArea()
         .overlay(alignment: .topTrailing) {
-            Button { dismiss() } label: { Image(systemName: "xmark").font(.body.bold()).foregroundStyle(.white).frame(width: 48, height: 48).background(.black.opacity(0.6), in: .circle) }.padding(16).accessibilityLabel(L("Закрыть"))
+            Button { dismiss() } label: { Image(systemName: "xmark").font(.subheadline.bold()).foregroundStyle(.white).frame(width: 40, height: 40).background(.black.opacity(0.6), in: .circle) }.padding(13).accessibilityLabel(L("Закрыть"))
         }
-        .overlay { if phase != .active { Cover() } }
+        .overlay { if phase != .active { Curtain() } }
     }
 }

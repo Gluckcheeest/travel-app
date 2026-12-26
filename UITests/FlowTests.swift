@@ -38,6 +38,9 @@ final class FlowTests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments = ["-AppleLanguages", "(ru)"]
         app.launch()
+        let around = app.buttons["Осмотреться"]
+        XCTAssertTrue(around.waitForExistence(timeout: 20), "нет экрана знакомства")
+        around.tap()
         let start = app.buttons["Посмотреть на примере"]
         XCTAssertTrue(start.waitForExistence(timeout: 20))
         start.tap()

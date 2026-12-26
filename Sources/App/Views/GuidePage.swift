@@ -16,30 +16,30 @@ struct GuidePage: View {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 10) {
                         VStack(spacing: 10) {
-                            Circle().fill(RadialGradient(colors: [DS.sun, Color(hex: 0xF0803A), Color(hex: 0xC02860)], center: .init(x: 0.35, y: 0.3), startRadius: 2, endRadius: 62)).frame(width: 72, height: 72).shadow(color: Color(hex: 0xF0803A).opacity(0.45), radius: 18, y: 8)
+                            Circle().fill(RadialGradient(colors: [DS.sun, Color(hex: 0xF0803A), Color(hex: 0xC02860)], center: .init(x: 0.35, y: 0.3), startRadius: 2, endRadius: 62)).frame(width: 56, height: 56).shadow(color: Color(hex: 0xF0803A).opacity(0.45), radius: 18, y: 8)
                             Text(L("Куда идём дальше?")).title()
-                            Text(L("Отвечаю по твоему плану, погоде и бюджету. Без интернет-догадок.")).font(.footnote).foregroundStyle(DS.mut).multilineTextAlignment(.center)
+                            Text(L("Отвечаю по твоему плану, погоде и бюджету. Без интернет-догадок.")).font(.caption).foregroundStyle(DS.mut).multilineTextAlignment(.center)
                         }
                         .frame(maxWidth: .infinity).padding(.top, 34).padding(.bottom, 10)
                         ForEach(chat) { m in
                             VStack(alignment: .leading, spacing: 10) {
                                 Text(m.text)
-                                if let a = m.answer, let b = a.button { Button(b) { act(a.action) }.font(.subheadline.bold()).foregroundStyle(DS.ink).padding(.horizontal, 16).frame(minHeight: 44).background(.white, in: .capsule).buttonStyle(Press()) }
+                                if let a = m.answer, let b = a.button { Button(b) { act(a.action) }.font(.footnote.bold()).foregroundStyle(DS.ink).padding(.horizontal, 16).frame(minHeight: 34).background(.white, in: .capsule).buttonStyle(Press()) }
                             }
-                            .foregroundStyle(m.me ? .white : DS.ink).padding(14).background(m.me ? DS.blue : DS.fill, in: .rect(cornerRadius: 22))
+                            .foregroundStyle(m.me ? .white : DS.ink).padding(14).background(m.me ? DS.blue : DS.fill, in: .rect(cornerRadius: 16))
                             .frame(maxWidth: .infinity, alignment: m.me ? .trailing : .leading).padding(m.me ? .leading : .trailing, 40).id(m.id)
                         }
                     }
-                    .padding(.horizontal, 18).padding(.bottom, 12)
+                    .padding(.horizontal, 16).padding(.bottom, 12)
                 }
                 .onChange(of: chat.count) { if let l = chat.last { withAnimation { r.scrollTo(l.id, anchor: .bottom) } } }
             }
-            ScrollView(.horizontal) { HStack(spacing: 8) { ForEach(ideas, id: \.self) { i in Chip(title: i, on: false) { ask(i) } } }.padding(.horizontal, 18) }.scrollIndicators(.hidden)
+            ScrollView(.horizontal) { HStack(spacing: 8) { ForEach(ideas, id: \.self) { i in Chip(title: i, on: false) { ask(i) } } }.padding(.horizontal, 16) }.scrollIndicators(.hidden)
             HStack(spacing: 8) {
-                TextField(L("Спроси про поездку"), text: $text).submitLabel(.send).onSubmit { ask(text) }.padding(.horizontal, 18).frame(minHeight: 50).background(DS.fill, in: .capsule)
-                Button { ask(text) } label: { Image(systemName: "arrow.up").font(.body.bold()).foregroundStyle(.white).frame(width: 50, height: 50).background(DS.ink, in: .circle) }.buttonStyle(Press()).accessibilityLabel(L("Отправить"))
+                TextField(L("Спроси про поездку"), text: $text).submitLabel(.send).onSubmit { ask(text) }.padding(.horizontal, 16).frame(minHeight: 42).background(DS.fill, in: .capsule)
+                Button { ask(text) } label: { Image(systemName: "arrow.up").font(.subheadline.bold()).foregroundStyle(DS.onSolid).frame(width: 42, height: 42).background(DS.solid, in: .circle) }.buttonStyle(Press()).accessibilityLabel(L("Отправить"))
             }
-            .padding(.horizontal, 18).padding(.vertical, 10)
+            .padding(.horizontal, 16).padding(.vertical, 10)
         }
     }
 

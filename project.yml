@@ -33,18 +33,23 @@ targets:
         CFBundleDisplayName: Daleko
         CFBundleDevelopmentRegion: ru
         CFBundleLocalizations: [ru, en]
-        CFBundleShortVersionString: "0.6.1"
+        CFBundleShortVersionString: "0.7.0"
         CFBundleVersion: "1"
         UILaunchScreen: {}
-        UIUserInterfaceStyle: Light
         ITSAppUsesNonExemptEncryption: false
         NSSupportsLiveActivities: true
         NSLocationWhenInUseUsageDescription: Чтобы показать тебя на карте и найти места рядом
         NSFaceIDUsageDescription: Чтобы открывать документы только тебе
-        NSCameraUsageDescription: Чтобы сканировать чеки и документы
+        NSCameraUsageDescription: Чтобы сканировать чеки, документы, штампы и коды друзей
         NSMicrophoneUsageDescription: Чтобы записать голосовую заметку в дневник
         NSSpeechRecognitionUsageDescription: Чтобы превратить голосовую заметку в текст
         NSPhotoLibraryUsageDescription: Чтобы собрать прошлые поездки по датам и геометкам снимков
+        NSCalendarsFullAccessUsageDescription: Чтобы показать события с адресом и добавить выбранные в поездку
+        NFCReaderUsageDescription: Чтобы прочитать имя, фото и срок с чипа твоего паспорта
+        com.apple.developer.nfc.readersession.iso7816.select-identifiers: [A0000002471001]
+        CFBundleURLTypes:
+          - CFBundleURLName: com.stanislav.travelapp
+            CFBundleURLSchemes: [daleko]
         LSSupportsOpeningDocumentsInPlace: false
         UTExportedTypeDeclarations:
           - UTTypeIdentifier: com.stanislav.travelapp.trip
@@ -84,7 +89,7 @@ targets:
         CFBundleDisplayName: Daleko
         CFBundleDevelopmentRegion: ru
         CFBundleLocalizations: [ru, en]
-        CFBundleShortVersionString: "0.6.1"
+        CFBundleShortVersionString: "0.7.0"
         CFBundleVersion: "1"
         NSExtension:
           NSExtensionPointIdentifier: com.apple.widgetkit-extension
@@ -103,7 +108,7 @@ targets:
       path: Sources/ShareExt/Info.plist
       properties:
         CFBundleDisplayName: Daleko
-        CFBundleShortVersionString: "0.6.1"
+        CFBundleShortVersionString: "0.7.0"
         CFBundleVersion: "1"
         NSExtension:
           NSExtensionPointIdentifier: com.apple.share-services
@@ -131,7 +136,7 @@ targets:
         CFBundleDisplayName: Daleko
         CFBundleDevelopmentRegion: ru
         CFBundleLocalizations: [ru, en]
-        CFBundleShortVersionString: "0.6.1"
+        CFBundleShortVersionString: "0.7.0"
         CFBundleVersion: "1"
         WKApplication: true
         WKCompanionAppBundleIdentifier: com.stanislav.travelapp

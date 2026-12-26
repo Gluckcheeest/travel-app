@@ -17,6 +17,9 @@ enum Segment: String, CaseIterable, Identifiable {
 enum Page: Identifiable, Equatable {
     case add, trips, newTrip, docs, budget, place(UUID, day: Int?, stop: UUID?), expense(UUID?, scan: Bool), entry(UUID?), tool(Tool), country(String), countries, incoming
     case hotel(UUID?), spot(UUID), list(UUID?), sorter, find, guides, guide(String), passport, stats, heritage(String?), visit(UUID?, String), regions(String), settings, home, backup, build, arrange, timeline, atlas
+    case photos, photoCountry(String, String?), outing(String), memories, albums, strange, screens
+    case milestones, milestone(String), goals, temper, calendar, lit, compare(String?), glist(URL)
+    case kits, kit(Kit), chip, stamps, agenda, welcome
     var id: String { "\(self)" }
 }
 
@@ -107,6 +110,10 @@ final class UIState {
     var searchText = ""
     var night = false
     var globe = Globe.Look()
+    /// Огни городов и флаги на глобусе.
+    var lights = UserDefaults.standard.object(forKey: "lights") as? Bool ?? true { didSet { UserDefaults.standard.set(lights, forKey: "lights") } }
+    /// Документ, найденный на скриншоте: откроется после Face ID.
+    var newDoc: (Doc, [Data])?
 
     func fit(_ places: [Place]) {
         guard !places.isEmpty else { return }

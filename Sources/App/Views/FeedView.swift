@@ -36,8 +36,8 @@ struct FeedView: View {
             top
         }
         .foregroundStyle(.white)
-        .overlay { if busy { ProgressView().tint(.white).controlSize(.large).padding(30).background(.black.opacity(0.7), in: .rect(cornerRadius: 24)) } }
-        .sheet(item: $places) { ClipPlaces(clipID: $0.id, trip: trip).presentationCornerRadius(36).presentationDetents([.medium, .large]).presentationDragIndicator(.visible).presentationBackground(.white).environment(\.colorScheme, .light).preferredColorScheme(.light) }
+        .overlay { if busy { ProgressView().tint(.white).controlSize(.large).padding(30).background(.black.opacity(0.7), in: .rect(cornerRadius: 18)) } }
+        .sheet(item: $places) { ClipPlaces(clipID: $0.id, trip: trip).presentationDetents([.medium, .large]).sheetLook() }
         .fullScreenCover(isPresented: $browsing) { VideoBrowser(query: trip.title) { u in add([u]) } }
         .alert(L("Ссылка на видео"), isPresented: $pasting) { PasteAlert { add(ClipLink.links(in: $0)) } } message: { Text(L("YouTube, TikTok или Instagram")) }
         .onChange(of: picked) {
@@ -88,23 +88,23 @@ struct FeedView: View {
             }
             } }.scrollIndicators(.hidden)
             Spacer(minLength: 0)
-            Button { browsing = true } label: { Image(systemName: "magnifyingglass").font(.body.weight(.semibold)).frame(width: 46, height: 46).background(.white.opacity(0.16), in: .circle) }.accessibilityLabel(L("Искать видео"))
+            Button { browsing = true } label: { Image(systemName: "magnifyingglass").font(.subheadline.weight(.semibold)).frame(width: 36, height: 36).background(.white.opacity(0.16), in: .circle) }.accessibilityLabel(L("Искать видео"))
             Menu {
                 Button { pasting = true } label: { Label(L("Вставить ссылку"), systemImage: "link") }
                 Button { gallery = true } label: { Label(L("Моё видео"), systemImage: "photo.on.rectangle") }
-            } label: { Image(systemName: "plus").font(.body.weight(.semibold)).frame(width: 46, height: 46).background(.white.opacity(0.16), in: .circle) }.accessibilityLabel(L("Добавить видео"))
+            } label: { Image(systemName: "plus").font(.subheadline.weight(.semibold)).frame(width: 36, height: 36).background(.white.opacity(0.16), in: .circle) }.accessibilityLabel(L("Добавить видео"))
         }
         .buttonStyle(Press()).padding(.horizontal, 14).padding(.top, 6)
         .photosPicker(isPresented: $gallery, selection: $picked, matching: .videos)
     }
     @State private var gallery = false
 
-    private func chip(_ t: String, _ i: String) -> some View { Label(t, systemImage: i).font(.subheadline.weight(.semibold)).lineLimit(1).padding(.horizontal, 15).frame(minHeight: 46).background(.white.opacity(0.16), in: .capsule) }
+    private func chip(_ t: String, _ i: String) -> some View { Label(t, systemImage: i).font(.footnote.weight(.semibold)).lineLimit(1).padding(.horizontal, 15).frame(minHeight: 38).background(.white.opacity(0.16), in: .capsule) }
 
     private var empty: some View {
         VStack(spacing: 14) {
-            Image(systemName: "play.rectangle.on.rectangle.fill").font(.system(size: 56)).foregroundStyle(DS.sun)
-            Text(store.clips.isEmpty ? L("Твоя лента путешествий") : L("Таких видео нет")).font(.title2.bold())
+            Image(systemName: "play.rectangle.on.rectangle.fill").font(.system(size: 34)).foregroundStyle(DS.sun)
+            Text(store.clips.isEmpty ? L("Твоя лента путешествий") : L("Таких видео нет")).font(.title3.bold())
             if store.clips.isEmpty {
                 Text(L("Сохраняй ролики о местах и листай их здесь. Из подписи приложение достанет места и поставит в план.")).foregroundStyle(.white.opacity(0.75)).multilineTextAlignment(.center)
                 Button { browsing = true } label: { Label(L("Найти видео: \(trip.title)"), systemImage: "magnifyingglass") }.buttonStyle(Pill(look: .white, wide: true)).padding(.top, 8)
@@ -112,7 +112,7 @@ struct FeedView: View {
                     Button { pasting = true } label: { Label(L("Ссылка"), systemImage: "link") }.buttonStyle(Pill(look: .clear, wide: true))
                     Button { gallery = true } label: { Label(L("Моё видео"), systemImage: "photo.on.rectangle") }.buttonStyle(Pill(look: .clear, wide: true))
                 }
-                Text(L("Ещё можно нажать «Поделиться» в YouTube, TikTok или Instagram и выбрать Daleko.")).font(.footnote).foregroundStyle(.white.opacity(0.7)).multilineTextAlignment(.center).padding(.top, 4)
+                Text(L("Ещё можно нажать «Поделиться» в YouTube, TikTok или Instagram и выбрать Daleko.")).font(.caption).foregroundStyle(.white.opacity(0.7)).multilineTextAlignment(.center).padding(.top, 4)
             } else { Button(L("Показать все")) { country = nil; source = nil; kind = nil }.buttonStyle(Pill(look: .clear)) }
         }
         .padding(.horizontal, 28).padding(.bottom, 60).frame(maxHeight: .infinity)
@@ -144,18 +144,18 @@ private struct ClipPage: View {
                 if let t = clip.thumb.flatMap(URL.init) { AsyncImage(url: t) { $0.resizable().scaledToFit() } placeholder: { Color.clear } }
                 if active { if let e = clip.embed { WebPlayer(url: e) } else { OwnPlayer(file: clip.ref) } }
             }
-            .clipShape(.rect(cornerRadius: 22)).padding(.horizontal, clip.tall ? 0 : 8)
+            .clipShape(.rect(cornerRadius: 16)).padding(.horizontal, clip.tall ? 0 : 8)
             HStack(alignment: .bottom, spacing: 12) {
                 VStack(alignment: .leading, spacing: 5) {
-                    Text([clip.author, clip.source.title].filter { !$0.isEmpty }.joined(separator: ", ")).font(.footnote.weight(.semibold)).foregroundStyle(.white.opacity(0.75)).lineLimit(1)
-                    if !clip.title.isEmpty { Text(clip.title).font(.subheadline).lineLimit(2) }
-                    Button(action: show) { Label(clip.places.isEmpty ? L("Достать места") : Fmt.plural(clip.places.count, L("место"), L("места"), L("мест")), systemImage: "mappin.and.ellipse").font(.subheadline.bold()).foregroundStyle(DS.ink).padding(.horizontal, 16).frame(minHeight: 44).background(.white, in: .capsule) }.buttonStyle(Press()).padding(.top, 2)
+                    Text([clip.author, clip.source.title].filter { !$0.isEmpty }.joined(separator: ", ")).font(.caption.weight(.semibold)).foregroundStyle(.white.opacity(0.75)).lineLimit(1)
+                    if !clip.title.isEmpty { Text(clip.title).font(.footnote).lineLimit(2) }
+                    Button(action: show) { Label(clip.places.isEmpty ? L("Достать места") : Fmt.plural(clip.places.count, L("место"), L("места"), L("мест")), systemImage: "mappin.and.ellipse").font(.footnote.bold()).foregroundStyle(DS.ink).padding(.horizontal, 16).frame(minHeight: 34).background(.white, in: .capsule) }.buttonStyle(Press()).padding(.top, 2)
                 }
                 Spacer(minLength: 0)
                 Menu {
                     if let p = clip.page { Button { openURL(p) } label: { Label(L("Открыть в \(clip.source.title)"), systemImage: "arrow.up.right.square") }; ShareLink(item: p) }
                     Button(role: .destructive) { store.removeClip(clip.id) } label: { Label(L("Убрать из ленты"), systemImage: "trash") }
-                } label: { Image(systemName: "ellipsis").font(.title3.bold()).frame(width: 46, height: 46).background(.white.opacity(0.16), in: .circle) }.accessibilityLabel(L("Действия с видео"))
+                } label: { Image(systemName: "ellipsis").font(.headline).frame(width: 36, height: 36).background(.white.opacity(0.16), in: .circle) }.accessibilityLabel(L("Действия с видео"))
             }
             .padding(.horizontal, 16).padding(.top, 12).padding(.bottom, 84)
         }
@@ -193,7 +193,7 @@ private struct OwnPlayer: View {
     var body: some View {
         ZStack {
             if let player { Layer(player: player) }
-            if paused { Image(systemName: "play.fill").font(.system(size: 54)).shadow(radius: 10) }
+            if paused { Image(systemName: "play.fill").font(.system(size: 40)).shadow(radius: 10) }
         }
         .contentShape(.rect)
         .onTapGesture { paused.toggle(); if paused { player?.pause() } else { player?.play() } }
@@ -229,17 +229,17 @@ struct VideoBrowser: View {
         let video = url.flatMap { u -> String? in if case .clip(let s, let id, _)? = ClipLink.parse(u) { "\(s.rawValue)\(id)" } else { nil } }
         VStack(spacing: 8) {
             HStack(spacing: 8) {
-                HStack { Image(systemName: "magnifyingglass").foregroundStyle(DS.mut); TextField(L("Что посмотреть"), text: $text).submitLabel(.search).onSubmit { load += 1 } }.padding(.horizontal, 14).frame(minHeight: 46).background(DS.fill, in: .capsule)
+                HStack { Image(systemName: "magnifyingglass").foregroundStyle(DS.mut); TextField(L("Что посмотреть"), text: $text).submitLabel(.search).onSubmit { load += 1 } }.padding(.horizontal, 14).frame(minHeight: 38).background(DS.fill, in: .capsule)
                 Button(L("Готово")) { dismiss() }.fontWeight(.semibold).frame(minHeight: 44)
             }
             HStack(spacing: 8) { Chip(title: "YouTube", on: site == 0) { site = 0; load += 1 }; Chip(title: "Shorts", on: site == 1) { site = 1; load += 1 }; Chip(title: "TikTok", on: site == 2) { site = 2; load += 1 }; Spacer() }
-            Browser(start: address, load: load, url: $url).clipShape(.rect(cornerRadius: 20))
+            Browser(start: address, load: load, url: $url).clipShape(.rect(cornerRadius: 14))
             Button { if let url, let video { saved.insert(video); save(url) } } label: {
                 Label(video == nil ? L("Открой ролик, чтобы сохранить") : saved.contains(video!) ? L("В ленте") : L("Сохранить в ленту"), systemImage: video.map(saved.contains) == true ? "checkmark" : "bookmark.fill")
             }
             .buttonStyle(Pill(look: .dark, wide: true)).disabled(video == nil || saved.contains(video ?? "")).opacity(video == nil ? 0.45 : 1)
         }
-        .foregroundStyle(DS.ink).padding(.horizontal, 12).padding(.vertical, 8).background(.white).environment(\.colorScheme, .light)
+        .foregroundStyle(DS.ink).padding(.horizontal, 12).padding(.vertical, 8).background(.ultraThinMaterial)
         .onAppear { if text.isEmpty { text = L("\(query) что посмотреть"); load = 1 } }
         .sensoryFeedback(.success, trigger: saved)
     }
@@ -293,18 +293,18 @@ struct ClipPlaces: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
                 Text(L("Места из ролика")).title()
-                if let c = clip, !c.title.isEmpty { Text(c.title).font(.subheadline).foregroundStyle(DS.mut).lineLimit(4) }
+                if let c = clip, !c.title.isEmpty { Text(c.title).font(.footnote).foregroundStyle(DS.mut).lineLimit(4) }
                 if busy { ProgressView(L("Ищу места на карте")).frame(maxWidth: .infinity).padding(8) }
-                if let note { Text(note).font(.subheadline).foregroundStyle(DS.mut) }
+                if let note { Text(note).font(.footnote).foregroundStyle(DS.mut) }
                 ForEach(clip?.places ?? []) { p in
                     let on = chosen.contains(p.id)
                     HStack(spacing: 12) {
                         Button { if on { chosen.remove(p.id) } else { chosen.insert(p.id) } } label: {
                             HStack(spacing: 12) {
-                                PlacePicture(place: p).frame(width: 54, height: 54).clipShape(.rect(cornerRadius: 16))
-                                VStack(alignment: .leading, spacing: 3) { Text(p.name).font(.callout.weight(.semibold)); Text(p.address.isEmpty ? p.kind.title : p.address).font(.footnote).foregroundStyle(DS.mut).lineLimit(1) }
+                                PlacePicture(place: p).frame(width: 44, height: 44).clipShape(.rect(cornerRadius: 12))
+                                VStack(alignment: .leading, spacing: 3) { Text(p.name).font(.subheadline.weight(.semibold)); Text(p.address.isEmpty ? p.kind.title : p.address).font(.caption).foregroundStyle(DS.mut).lineLimit(1) }
                                 Spacer(minLength: 0)
-                                Image(systemName: on ? "checkmark.circle.fill" : "circle").font(.title2).foregroundStyle(on ? DS.blue : DS.mut)
+                                Image(systemName: on ? "checkmark.circle.fill" : "circle").font(.title3).foregroundStyle(on ? DS.blue : DS.mut)
                             }
                             .multilineTextAlignment(.leading).contentShape(.rect)
                         }
@@ -312,10 +312,10 @@ struct ClipPlaces: View {
                     }
                     .contextMenu { Button(role: .destructive) { store.changeClip(clipID) { $0.places.removeAll { $0.id == p.id } } } label: { Label(L("Убрать"), systemImage: "trash") } }
                 }
-                HStack { TextField(L("Добавить место из видео"), text: $text).submitLabel(.search).onSubmit(find); Button(action: find) { Image(systemName: "arrow.right.circle.fill").font(.title2).foregroundStyle(DS.blue).frame(width: 44, height: 44) }.accessibilityLabel(L("Найти место")) }.padding(.leading, 16).frame(minHeight: 52).background(DS.fill, in: .rect(cornerRadius: 18))
+                HStack { TextField(L("Добавить место из видео"), text: $text).submitLabel(.search).onSubmit(find); Button(action: find) { Image(systemName: "arrow.right.circle.fill").font(.title3).foregroundStyle(DS.blue).frame(width: 44, height: 44) }.accessibilityLabel(L("Найти место")) }.padding(.leading, 16).frame(minHeight: 34).background(DS.fill, in: .rect(cornerRadius: 13))
                 if (clip?.places ?? []).isEmpty, !busy {
                     HStack(spacing: 12) {
-                        Text(L("Скопируй подпись ролика, места найдутся сами.")).font(.footnote).foregroundStyle(DS.mut).frame(maxWidth: .infinity, alignment: .leading)
+                        Text(L("Скопируй подпись ролика, места найдутся сами.")).font(.caption).foregroundStyle(DS.mut).frame(maxWidth: .infinity, alignment: .leading)
                         PasteButton(payloadType: String.self) { s in Task { @MainActor in if let t = s.first { read(t) } } }.buttonBorderShape(.capsule).tint(DS.ink)
                     }
                 }
@@ -327,7 +327,7 @@ struct ClipPlaces: View {
                     if list.count == 1 { Button(L("В план, день \(ui.day + 1)")) { store.plan(list[0], day: ui.day); dismiss() }.buttonStyle(Pill(wide: true)) }
                 }
             }
-            .foregroundStyle(DS.ink).padding(.horizontal, 18).padding(.top, 30).padding(.bottom, 24)
+            .foregroundStyle(DS.ink).padding(.horizontal, 16).padding(.top, 24).padding(.bottom, 24)
         }
         .scrollDismissesKeyboard(.interactively)
         .task {

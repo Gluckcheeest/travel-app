@@ -21,18 +21,18 @@ struct BuildPage: View {
         let pool = all.filter { code == nil || codes[$0.id] == code }, use = pool.filter { !off.contains($0.id) }
         let plan = TripBuilder.split(use, days: days)
         ScrollView {
-            VStack(alignment: .leading, spacing: 14) {
+            VStack(alignment: .leading, spacing: 11) {
                 Text(L("Собрать план")).title()
-                TextField(L("Название"), text: $title).padding(16).background(DS.fill, in: .rect(cornerRadius: 18))
+                TextField(L("Название"), text: $title).padding(13).background(DS.fill, in: .rect(cornerRadius: 13))
                 let list = Dictionary(grouping: codes.values) { $0 }.mapValues(\.count).sorted { ($0.value, $1.key) > ($1.value, $0.key) }
                 if list.count > 1 {
-                    ScrollView(.horizontal) { HStack(spacing: 8) { ForEach(list, id: \.key) { c, n in Chip(title: "\(Atlas.flag(c)) \(Atlas.name(c)) \(n)", on: code == c) { withAnimation(DS.quick) { code = code == c ? nil : c; fit(all) } } } }.padding(.horizontal, 18) }.scrollIndicators(.hidden).padding(.horizontal, -18)
+                    ScrollView(.horizontal) { HStack(spacing: 8) { ForEach(list, id: \.key) { c, n in Chip(title: "\(Atlas.flag(c)) \(Atlas.name(c)) \(n)", on: code == c) { withAnimation(DS.quick) { code = code == c ? nil : c; fit(all) } } } }.padding(.horizontal, 16) }.scrollIndicators(.hidden).padding(.horizontal, -16)
                 }
                 VStack(spacing: 0) {
-                    Stepper(value: $days, in: TripBuilder.least(use.count)...max(TripBuilder.least(use.count), min(60, max(1, use.count)))) { Text(Fmt.plural(days, L("день"), L("дня"), L("дней"))).font(.headline).contentTransition(.numericText()) }.frame(minHeight: 54)
+                    Stepper(value: $days, in: TripBuilder.least(use.count)...max(TripBuilder.least(use.count), min(60, max(1, use.count)))) { Text(Fmt.plural(days, L("день"), L("дня"), L("дней"))).font(.subheadline.bold()).contentTransition(.numericText()) }.frame(minHeight: 44)
                     Divider()
-                    Toggle(L("Знаю даты"), isOn: $dated.animation(DS.quick)).tint(Color(hex: 0x16A35F)).frame(minHeight: 54)
-                    if dated { Divider(); DatePicker(L("Первый день"), selection: $start, displayedComponents: .date).frame(minHeight: 54) }
+                    Toggle(L("Знаю даты"), isOn: $dated.animation(DS.quick)).tint(Color(hex: 0x16A35F)).frame(minHeight: 44)
+                    if dated { Divider(); DatePicker(L("Первый день"), selection: $start, displayedComponents: .date).frame(minHeight: 44) }
                 }
                 .padding(.horizontal, 16).card()
                 if far(use) { Note(text: L("Места далеко друг от друга. Выбери одну страну или убери лишние."), icon: "exclamationmark.triangle.fill", bad: true) }
@@ -40,13 +40,13 @@ struct BuildPage: View {
                 if let t = store.trip, let f = use.first, Planner.distance(t.center, f.coord) < 150 { Button(L("Разложить по дням в «\(t.title)»")) { spread(plan, t) }.buttonStyle(Pill(wide: true)).disabled(use.isEmpty) }
                 ForEach(plan.indices, id: \.self) { d in
                     let day = TripBuilder.day(plan[d])
-                    HStack { Text(L("День \(d + 1)")).font(.footnote.bold()).foregroundStyle(.white).padding(.horizontal, 10).padding(.vertical, 5).background(DS.day(d), in: .rect(cornerRadius: 9)); Text(Fmt.plural(plan[d].count, L("место"), L("места"), L("мест"))).font(.footnote).foregroundStyle(DS.mut) }.padding(.top, 6)
+                    HStack { Text(L("День \(d + 1)")).font(.caption.bold()).foregroundStyle(.white).padding(.horizontal, 10).padding(.vertical, 5).background(DS.day(d), in: .rect(cornerRadius: 9)); Text(Fmt.plural(plan[d].count, L("место"), L("места"), L("мест"))).font(.caption).foregroundStyle(DS.mut) }.padding(.top, 6)
                     ForEach(Array(plan[d].enumerated()), id: \.element.id) { i, p in row(p, Fmt.time(day.stops[i].start)) }
                 }
                 let out = pool.filter { off.contains($0.id) }
-                if !out.isEmpty { Text(L("Не берём")).font(.headline).padding(.top, 6); ForEach(out) { row($0, nil) } }
+                if !out.isEmpty { Text(L("Не берём")).font(.subheadline.bold()).padding(.top, 6); ForEach(out) { row($0, nil) } }
             }
-            .foregroundStyle(DS.ink).padding(.horizontal, 18).padding(.top, 30).padding(.bottom, 30).animation(DS.move, value: plan)
+            .foregroundStyle(DS.ink).padding(.horizontal, 16).padding(.top, 24).padding(.bottom, 30).animation(DS.move, value: plan)
         }
         .scrollDismissesKeyboard(.interactively)
         .onAppear {
@@ -66,11 +66,11 @@ struct BuildPage: View {
     private func row(_ p: Place, _ time: String?) -> some View {
         Button { if off.remove(p.id) == nil { off.insert(p.id) } } label: {
             HStack(spacing: 12) {
-                if let time { Text(time).font(.footnote.bold()).monospacedDigit().foregroundStyle(DS.mut).frame(width: 44, alignment: .leading) }
-                PlacePicture(place: p).frame(width: 48, height: 48).clipShape(.rect(cornerRadius: 15))
-                Text(p.name).font(.callout.weight(.semibold)).multilineTextAlignment(.leading)
+                if let time { Text(time).font(.caption.bold()).monospacedDigit().foregroundStyle(DS.mut).frame(width: 44, alignment: .leading) }
+                PlacePicture(place: p).frame(width: 40, height: 40).clipShape(.rect(cornerRadius: 10))
+                Text(p.name).font(.subheadline.weight(.semibold)).multilineTextAlignment(.leading)
                 Spacer(minLength: 0)
-                Image(systemName: time == nil ? "plus.circle" : "checkmark.circle.fill").font(.title3).foregroundStyle(time == nil ? DS.mut : DS.blue)
+                Image(systemName: time == nil ? "plus.circle" : "checkmark.circle.fill").font(.body).foregroundStyle(time == nil ? DS.mut : DS.blue)
             }
             .contentShape(.rect)
         }
@@ -120,9 +120,9 @@ struct CoverRow: View {
     @State private var pick: PhotosPickerItem?
     var body: some View {
         HStack(spacing: 12) {
-            if let file { StoredImage(file: file).frame(width: 64, height: 64).clipShape(.rect(cornerRadius: 18)) }
+            if let file { StoredImage(file: file).frame(width: 48, height: 48).clipShape(.rect(cornerRadius: 13)) }
             PhotosPicker(selection: $pick, matching: .images) { Label(file == nil ? L("Выбрать обложку") : L("Другая обложка"), systemImage: "photo") }.buttonStyle(Pill(wide: true))
-            if file != nil { Button { set(nil) } label: { Image(systemName: "xmark").font(.body.bold()).frame(width: 46, height: 46).background(DS.fill, in: .circle) }.buttonStyle(Press()).accessibilityLabel(L("Убрать обложку")) }
+            if file != nil { Button { set(nil) } label: { Image(systemName: "xmark").font(.subheadline.bold()).frame(width: 36, height: 36).background(DS.fill, in: .circle) }.buttonStyle(Press()).accessibilityLabel(L("Убрать обложку")) }
         }
         .onChange(of: pick) {
             guard let p = pick else { return }
@@ -139,11 +139,11 @@ struct ArrangePage: View {
     @AppStorage("shelfSort") private var sort = Shelf.Sort.recent.rawValue
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            HStack { Text(L("Порядок списков")).title(); Spacer(); Button(L("Готово")) { dismiss() }.font(.callout.bold()).frame(minHeight: 44) }.padding(.horizontal, 18).padding(.top, 30)
-            Text(L("Потяни список за полоски справа.")).font(.subheadline).foregroundStyle(DS.mut).padding(.horizontal, 18)
+            HStack { Text(L("Порядок списков")).title(); Spacer(); Button(L("Готово")) { dismiss() }.font(.subheadline.weight(.semibold)).frame(minHeight: 44) }.padding(.horizontal, 16).padding(.top, 24)
+            Text(L("Потяни список за полоски справа.")).font(.footnote).foregroundStyle(DS.mut).padding(.horizontal, 16)
             List {
                 ForEach(store.world.shelf.lists) { l in
-                    HStack { Text(l.title).font(.callout.weight(.semibold)); Spacer(); if let f = l.folder { Text(f).font(.footnote).foregroundStyle(DS.mut) } }.frame(minHeight: 44)
+                    HStack { Text(l.title).font(.subheadline.weight(.semibold)); Spacer(); if let f = l.folder { Text(f).font(.caption).foregroundStyle(DS.mut) } }.frame(minHeight: 44)
                 }
                 .onMove { a, b in store.changeWorld(nil) { $0.shelf.lists.move(fromOffsets: a, toOffset: b) } }
             }
@@ -164,7 +164,7 @@ struct TimelinePage: View {
         let j = Journey.all(store.trips, store.world, today: store.today, center: { _ in nil }).sorted { $0.from > $1.from }
         let years = Dictionary(grouping: j) { String($0.from.prefix(4)) }.sorted { $0.key > $1.key }
         ScrollView {
-            VStack(alignment: .leading, spacing: 14) {
+            VStack(alignment: .leading, spacing: 11) {
                 Text(L("Хроника")).title()
                 if j.isEmpty {
                     Text(L("Здесь соберутся все поездки по годам. Запиши прошлые вручную или найди их по фото.")).foregroundStyle(DS.mut)
@@ -174,28 +174,28 @@ struct TimelinePage: View {
                     HStack(alignment: .firstTextBaseline) {
                         Text(y).font(.system(size: 34, weight: .bold, design: .rounded))
                         Spacer()
-                        Text("\(Fmt.plural(list.count, L("поездка"), L("поездки"), L("поездок"))), \(Fmt.plural(Set(list.compactMap(\.code)).count, L("страна"), L("страны"), L("стран")))").font(.footnote).foregroundStyle(DS.mut)
+                        Text("\(Fmt.plural(list.count, L("поездка"), L("поездки"), L("поездок"))), \(Fmt.plural(Set(list.compactMap(\.code)).count, L("страна"), L("страны"), L("стран")))").font(.caption).foregroundStyle(DS.mut)
                     }
                     .padding(.top, 6)
                     ForEach(list) { x in
                         Button { open(x) } label: {
                             HStack(spacing: 14) {
                                 VStack(spacing: 0) { Circle().fill(DS.blue).frame(width: 10, height: 10); Rectangle().fill(DS.line).frame(width: 2) }.frame(width: 10)
-                                Text(x.code.map(Atlas.flag) ?? "🏳️").font(.title2)
+                                Text(x.code.map(Atlas.flag) ?? "🏳️").font(.title3)
                                 VStack(alignment: .leading, spacing: 2) {
-                                    Text(x.name).font(.callout.bold()).multilineTextAlignment(.leading)
-                                    Text("\(dates(x)), \(Fmt.plural(DayText.days(from: x.from, to: x.to) + 1, L("день"), L("дня"), L("дней")))").font(.footnote).foregroundStyle(DS.mut)
+                                    Text(x.name).font(.subheadline.weight(.semibold)).multilineTextAlignment(.leading)
+                                    Text("\(dates(x)), \(Fmt.plural(DayText.days(from: x.from, to: x.to) + 1, L("день"), L("дня"), L("дней")))").font(.caption).foregroundStyle(DS.mut)
                                 }
                                 Spacer(minLength: 0)
-                                Image(systemName: icon(x)).font(.footnote).foregroundStyle(DS.mut)
+                                Image(systemName: icon(x)).font(.caption).foregroundStyle(DS.mut)
                             }
-                            .frame(minHeight: 56).contentShape(.rect)
+                            .frame(minHeight: 48).contentShape(.rect)
                         }
                         .buttonStyle(Press())
                     }
                 }
             }
-            .foregroundStyle(DS.ink).padding(.horizontal, 18).padding(.top, 30).padding(.bottom, 30)
+            .foregroundStyle(DS.ink).padding(.horizontal, 16).padding(.top, 24).padding(.bottom, 30)
         }
     }
     private func dates(_ x: Journey) -> String {
@@ -220,14 +220,14 @@ struct AtlasPage: View {
     var body: some View {
         let marks = store.world.all(store.trips, today: store.today)
         ScrollView {
-            VStack(alignment: .leading, spacing: 14) {
+            VStack(alignment: .leading, spacing: 11) {
                 Text(L("Карта мира")).title()
-                AtlasCard(marks: marks, legend: legend).clipShape(.rect(cornerRadius: 24))
-                Toggle(L("Список стран на картинке"), isOn: $legend.animation(DS.quick)).tint(Color(hex: 0x16A35F)).padding(.horizontal, 16).frame(minHeight: 54).card()
+                AtlasCard(marks: marks, legend: legend).clipShape(.rect(cornerRadius: 18))
+                Toggle(L("Список стран на картинке"), isOn: $legend.animation(DS.quick)).tint(Color(hex: 0x16A35F)).padding(.horizontal, 16).frame(minHeight: 44).card()
                 if let card { ShareLink(item: Image(uiImage: card), preview: SharePreview(L("Моя карта мира"), image: Image(uiImage: card))) { Label(L("Отправить картинку"), systemImage: "photo") }.buttonStyle(Pill(look: .dark, wide: true)) }
                 ShareLink(item: Self.text(marks)) { Label(L("Список стран текстом"), systemImage: "list.bullet") }.buttonStyle(Pill(wide: true))
             }
-            .foregroundStyle(DS.ink).padding(.horizontal, 18).padding(.top, 30).padding(.bottom, 30)
+            .foregroundStyle(DS.ink).padding(.horizontal, 16).padding(.top, 24).padding(.bottom, 30)
         }
         .task(id: "\(legend)\(marks.count)") { let r = ImageRenderer(content: AtlasCard(marks: marks, legend: legend).frame(width: 720)); r.scale = 2; card = r.uiImage }
     }
@@ -256,7 +256,7 @@ struct AtlasCard: View {
         let been = marks.filter { $0.value == .been }.keys.sorted { Atlas.name($0) < Atlas.name($1) }
         VStack(alignment: .leading, spacing: 12) {
             HStack(alignment: .firstTextBaseline) {
-                Text(Fmt.plural(been.filter { Atlas.un.contains($0) }.count, L("страна"), L("страны"), L("стран"))).font(.title.bold())
+                Text(Fmt.plural(been.filter { Atlas.un.contains($0) }.count, L("страна"), L("страны"), L("стран"))).font(.title2.bold())
                 Spacer()
                 ForEach(Mark.allCases) { m in let n = marks.filter { $0.value == m }.count; if n > 0 { HStack(spacing: 4) { Circle().fill(Color(cgColor: Globe.color(m))).frame(width: 9, height: 9); Text("\(m.title) \(n)").font(.caption) } } }
             }
@@ -283,10 +283,10 @@ struct AtlasCard: View {
             .aspectRatio(360 / 141, contentMode: .fit).clipped()
             if legend, !been.isEmpty {
                 Wrap(gap: 12, line: 5) { ForEach(been, id: \.self) { Text(verbatim: "\(Atlas.flag($0)) \(Atlas.name($0))") } }
-                    .font(.footnote).opacity(0.9)
+                    .font(.caption).opacity(0.9)
             }
         }
-        .foregroundStyle(.white).padding(18).background(LinearGradient(colors: [Color(hex: 0x1B2C57), Color(hex: 0x070B1C)], startPoint: .top, endPoint: .bottom))
+        .foregroundStyle(.white).padding(14).background(LinearGradient(colors: [Color(hex: 0x1B2C57), Color(hex: 0x070B1C)], startPoint: .top, endPoint: .bottom))
         .accessibilityElement(children: .combine)
     }
 }

@@ -56,10 +56,10 @@ struct MapLayer: View {
         }
         .mapStyle(.standard(elevation: trip == nil ? .realistic : .flat, emphasis: .automatic, pointsOfInterest: .excludingAll))
         .mapControlVisibility(.hidden)
-        .safeAreaPadding(EdgeInsets(top: 132, leading: 14, bottom: bottom + 26, trailing: 14))
+        .safeAreaPadding(EdgeInsets(top: 116, leading: 14, bottom: bottom + 26, trailing: 14))
         .environment(\.colorScheme, ui.night ? .dark : .light)
         .ignoresSafeArea()
-        .onChange(of: isDark, initial: true) { _, d in withAnimation { ui.night = d } }
+        .onChange(of: isDark || Prefs.shared.dark, initial: true) { _, d in withAnimation { ui.night = d } }
         .onChange(of: ui.day) { fit() }
         .onChange(of: ui.tab) { fit() }
         .onChange(of: ui.whole) { fit() }
@@ -128,7 +128,7 @@ struct Pin: View {
                             .overlay { Circle().strokeBorder(.white, lineWidth: 1.5) }.offset(x: 6, y: 4)
                     }
                 }
-                .frame(width: 48, height: 48).contentShape(.circle)
+                .frame(width: 40, height: 40).contentShape(.circle)
         }
         .buttonStyle(Press())
         .scaleEffect(big ? 1.25 : 1).animation(.bouncy, value: big)

@@ -132,7 +132,7 @@ enum Importer {
             }
             line = clean(line)
             for u in links {
-                if let p = link(u) { if case .place(let n, let c) = p { r.append(.place(n.isEmpty ? (line.isEmpty ? L("Место") : line) : n, c)) } else { r.append(p) } } else if u.host()?.contains("goo.gl") == true || u.host()?.contains("maps.apple") == true { r.append(.short(u)) }
+                if !isList(u), let p = link(u) { if case .place(let n, let c) = p { r.append(.place(n.isEmpty ? (line.isEmpty ? L("Место") : line) : n, c)) } else { r.append(p) } } else if u.host()?.contains("goo.gl") == true || u.host()?.contains("maps.apple") == true || isList(u) { r.append(.short(u)) }
             }
             if links.isEmpty, line.filter(\.isLetter).count >= 3, line.count <= 90 { r.append(.name(line)) }
         }
@@ -143,6 +143,12 @@ enum Importer {
     /// Убирает номера, точки списков и галочки в начале строки.
     static func clean(_ s: String) -> String {
         s.replacingOccurrences(of: #"^[\s\-–—•*·▪️✅📍☐☑️]+|^\d{1,2}[.)]\s+"#, with: "", options: .regularExpression).trimmingCharacters(in: CharacterSet(charactersIn: " \t-–—:;,"))
+    }
+
+    /// Ссылка на сохранённый список Google, а не на одно место.
+    static func isList(_ u: URL) -> Bool {
+        let s = u.absoluteString
+        return u.host()?.contains("google.") == true && (s.contains("/placelists/") || s.range(of: #"!11m\d+!2s"#, options: .regularExpression) != nil)
     }
 
     /// Google Карты и Apple Карты.

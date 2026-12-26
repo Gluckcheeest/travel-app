@@ -16,7 +16,7 @@ def call(path, body=None):
         print(f"::error::Apple ответил {e.code}: {t}"); sys.exit(1)
 
 have = {x["attributes"]["identifier"]: x["id"] for x in call("bundleIds?limit=200")["data"]}
-for tail, name, need in (("", "Daleko", ("APP_GROUPS", "WEATHERKIT")), (".widgets", "Daleko Widgets", ("APP_GROUPS",)), (".share", "Daleko Share", ("APP_GROUPS",))):
+for tail, name, need in (("", "Daleko", ("APP_GROUPS", "WEATHERKIT", "NFC_TAG_READING")), (".widgets", "Daleko Widgets", ("APP_GROUPS",)), (".share", "Daleko Share", ("APP_GROUPS",))):
     i = have.get(BASE + tail)
     if not i:
         i = call("bundleIds", {"data": {"type": "bundleIds", "attributes": {"identifier": BASE + tail, "name": name, "platform": "IOS"}}})["data"]["id"]

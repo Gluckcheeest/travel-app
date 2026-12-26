@@ -25,7 +25,7 @@ struct AddPlaceView: View {
                     Button { text = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(DS.mut).frame(width: 44, height: 44) }.accessibilityLabel(L("Очистить"))
                 }
             }
-            .padding(.leading, 16).padding(.trailing, 4).frame(minHeight: 52).background(DS.fill, in: .rect(cornerRadius: 18))
+            .padding(.leading, 16).padding(.trailing, 4).frame(minHeight: 34).background(DS.fill, in: .rect(cornerRadius: 13))
             if let t = store.trip {
                 HStack {
                     Text(L("Добавлять в")).foregroundStyle(DS.mut)
@@ -34,7 +34,7 @@ struct AddPlaceView: View {
                     }
                     .labelsHidden()
                 }
-                .font(.subheadline)
+                .font(.footnote)
             }
             ScrollView {
                 switch state {
@@ -47,7 +47,7 @@ struct AddPlaceView: View {
             }
             .scrollIndicators(.hidden).scrollDismissesKeyboard(.immediately)
         }
-        .padding(.horizontal, 18)
+        .padding(.horizontal, 16)
         .onAppear { if ui.searchText.isEmpty { typing = true } else { text = ui.searchText; ui.searchText = "" } }
         .task(id: text) { await search() }
         .overlay(alignment: .bottom) { if let t = store.toast { ToastView(toast: t).padding(.bottom, -70) } }
@@ -59,11 +59,11 @@ struct AddPlaceView: View {
             ForEach(ideas, id: \.0) { t, icon, k in
                 Button { typing = false; text = t } label: {
                     VStack(alignment: .leading, spacing: 10) {
-                        Image(systemName: icon).font(.title2)
-                        Text(t).font(.callout.weight(.semibold)).multilineTextAlignment(.leading)
+                        Image(systemName: icon).font(.title3)
+                        Text(t).font(.subheadline.weight(.semibold)).multilineTextAlignment(.leading)
                     }
-                    .foregroundStyle(k.tint).padding(16).frame(maxWidth: .infinity, minHeight: 112, maxHeight: .infinity, alignment: .topLeading)
-                    .background(k.soft, in: .rect(cornerRadius: 24))
+                    .foregroundStyle(k.tint).padding(13).frame(maxWidth: .infinity, minHeight: 112, maxHeight: .infinity, alignment: .topLeading)
+                    .background(k.soft, in: .rect(cornerRadius: 18))
                 }
                 .buttonStyle(Press())
             }
@@ -75,18 +75,18 @@ struct AddPlaceView: View {
             ForEach(found) { p in
                 let saved = store.trip?.places.contains { $0.name == p.name && Planner.distance($0.coord, p.coord) < 0.05 } ?? false
                 HStack(spacing: 12) {
-                    PlacePicture(place: p, fetch: false).frame(width: 52, height: 52).clipShape(.rect(cornerRadius: 16))
+                    PlacePicture(place: p, fetch: false).frame(width: 42, height: 42).clipShape(.rect(cornerRadius: 12))
                     VStack(alignment: .leading, spacing: 3) {
-                        Text(p.name).font(.callout.weight(.semibold))
-                        Text(p.address).font(.footnote).foregroundStyle(DS.mut).lineLimit(2)
+                        Text(p.name).font(.subheadline.weight(.semibold))
+                        Text(p.address).font(.caption).foregroundStyle(DS.mut).lineLimit(2)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     if saved {
-                        Image(systemName: "checkmark.circle.fill").font(.title2).foregroundStyle(Color(hex: 0x16834F)).frame(width: 44, height: 44).accessibilityLabel(L("Уже в поездке"))
+                        Image(systemName: "checkmark.circle.fill").font(.title3).foregroundStyle(Color.tint(0x16834F)).frame(width: 44, height: 44).accessibilityLabel(L("Уже в поездке"))
                     } else {
                         Button { store.plan(p, day: nil) } label: { Image(systemName: "bookmark").frame(width: 44, height: 44) }.foregroundStyle(DS.ink).accessibilityLabel(L("Сохранить без дня"))
                         Button { store.plan(p, day: ui.day) } label: {
-                            Image(systemName: "plus").font(.body.bold()).foregroundStyle(.white).frame(width: 44, height: 44).background(DS.ink, in: .circle)
+                            Image(systemName: "plus").font(.subheadline.bold()).foregroundStyle(DS.onSolid).frame(width: 44, height: 44).background(DS.solid, in: .circle)
                         }
                         .accessibilityLabel(L("Добавить в день \(ui.day + 1)"))
                     }
@@ -99,7 +99,7 @@ struct AddPlaceView: View {
     }
 
     private func message(_ a: String, _ b: String) -> some View {
-        VStack(spacing: 6) { Text(a).font(.headline); Text(b).foregroundStyle(DS.mut).multilineTextAlignment(.center) }.frame(maxWidth: .infinity).padding(40)
+        VStack(spacing: 6) { Text(a).font(.subheadline.bold()); Text(b).foregroundStyle(DS.mut).multilineTextAlignment(.center) }.frame(maxWidth: .infinity).padding(40)
     }
 
     private func search() async {

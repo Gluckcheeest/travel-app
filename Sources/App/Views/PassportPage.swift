@@ -24,7 +24,7 @@ struct PassportPage: View {
                     ShareLink(item: Image(uiImage: card), preview: SharePreview(L("Мой паспорт путешественника"), image: Image(uiImage: card))) { Image(systemName: "square.and.arrow.up").font(.body.bold()).frame(width: 46, height: 46).background(glow ? Color.white.opacity(0.16) : DS.fill, in: .circle) }.accessibilityLabel(L("Поделиться паспортом"))
                 }
             }
-            .foregroundStyle(glow ? .white : DS.ink).padding(.horizontal, 18).padding(.top, 28)
+            .foregroundStyle(glow ? .white : DS.ink).padding(.horizontal, 16).padding(.top, 28)
             Spacer(minLength: 0)
             ScrollView(.horizontal) {
                 LazyHStack(spacing: 0) {
@@ -49,9 +49,9 @@ struct PassportPage: View {
         }
         .padding(.bottom, 20)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background { LinearGradient(colors: glow ? [Color(hex: 0x120A33), Color(hex: 0x2A1466)] : [.white, Color(hex: 0xEDF3EE)], startPoint: .top, endPoint: .bottom).ignoresSafeArea() }
+        .background { LinearGradient(colors: glow ? [Color(hex: 0x120A33), Color(hex: 0x2A1466)] : [DS.page, Color(0xEDF3EE, 0x0E1714)], startPoint: .top, endPoint: .bottom).ignoresSafeArea() }
         .sensoryFeedback(.selection, trigger: page).sensoryFeedback(.impact(weight: .medium), trigger: glow)
-        .sheet(isPresented: $editing) { PassportEdit().presentationDetents([.medium]).presentationCornerRadius(36).presentationDragIndicator(.visible) }
+        .sheet(isPresented: $editing) { PassportEdit().presentationDetents([.medium]).sheetLook() }
         .task(id: "\(w.name)\(w.photo ?? "")\(glow)") {
             photo = if let f = w.photo { await Media.image(f, size: 600) } else { nil }
             let v = PassportData(world: w, photo: photo, countries: been.count, glow: glow).frame(width: 350, height: 500).padding(24).background(glow ? Color(hex: 0x1B0E48) : Color(hex: 0xDDE9E0)).environment(\.colorScheme, .light)
@@ -218,7 +218,7 @@ private struct PassportEdit: View {
             Button(L("Готово")) { store.changeWorld(nil) { $0.name = name.trimmingCharacters(in: .whitespaces) }; dismiss() }.buttonStyle(Pill(look: .dark, wide: true))
             Spacer()
         }
-        .foregroundStyle(DS.ink).padding(.horizontal, 18).padding(.top, 34)
+        .foregroundStyle(DS.ink).padding(.horizontal, 16).padding(.top, 34)
         .onAppear { name = store.world.name }
         .onChange(of: pick) {
             guard let pick else { return }
@@ -256,13 +256,13 @@ struct StatsPage: View {
                 }
                 Text(L("Километры считаются по прямой от дома до места и обратно, поэтому это примерная цифра.")).font(.footnote).foregroundStyle(DS.mut)
             }
-            .foregroundStyle(DS.ink).padding(.horizontal, 18).padding(.top, 30).padding(.bottom, 30)
+            .foregroundStyle(DS.ink).padding(.horizontal, 16).padding(.top, 24).padding(.bottom, 30)
         }
         .task(id: s) { let r = ImageRenderer(content: StatsCard(stats: s, marks: marks).frame(width: 390)); r.scale = 3; card = r.uiImage }
     }
     private func fact(_ icon: String, _ a: String, _ b: String) -> some View {
         HStack(spacing: 14) {
-            Image(systemName: icon).foregroundStyle(DS.blue).frame(width: 44, height: 44).background(Color(hex: 0xDCEDFF), in: .rect(cornerRadius: 14))
+            Image(systemName: icon).foregroundStyle(DS.blue).frame(width: 44, height: 44).background(Color.soft(0x1669C0), in: .rect(cornerRadius: 14))
             VStack(alignment: .leading, spacing: 1) { Text(a).font(.footnote).foregroundStyle(DS.mut); Text(b).font(.callout.bold()) }
             Spacer()
         }

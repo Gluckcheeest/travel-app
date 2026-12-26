@@ -1,0 +1,197 @@
+import SwiftUI
+import WebKit
+
+/// Список мест Google по ссылке. Страница открывается прямо в приложении, поэтому видно, откуда что взято.
+struct GoogleListPage: View {
+    var url: URL
+    @Environment(Store.self) private var store
+    @Environment(UIState.self) private var ui
+    @Environment(\.dismiss) private var dismiss
+    @State private var reader = GoogleReader()
+    @State private var off = Set<UUID>()
+    @State private var toTrip = false
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 12) {
+                Text(reader.title.isEmpty ? L("Список Google") : reader.title).title().lineLimit(2)
+                switch reader.stage {
+                case .reading: status(reader.total > 0 ? L("Читаю список: \(reader.names.count) из \(reader.total)") : L("Открываю страницу"), reader.total > 0 ? Double(reader.names.count) / Double(reader.total) : 0)
+                case .finding: status(L("Ищу места на карте: \(reader.done) из \(reader.names.count)"), Double(reader.done) / Double(max(1, reader.names.count)))
+                case .ready: EmptyView()
+                case .empty: Text(L("На странице не нашлось мест. Проверь, что список открыт по ссылке, и попробуй ещё раз.")).foregroundStyle(DS.bad)
+                }
+                GoogleWeb(reader: reader).frame(height: reader.stage == .ready ? 0 : 300).clipShape(.rect(cornerRadius: 18)).opacity(reader.stage == .ready ? 0 : 1).accessibilityHidden(true)
+                if reader.stage == .reading, reader.names.isEmpty { Text(L("Если Google спросит про cookies, выбери сам прямо здесь.")).font(.caption).foregroundStyle(DS.mut) }
+                if !reader.places.isEmpty {
+                    let near = store.trip.map { t in reader.places.contains { Planner.distance($0.coord, t.center) < 150 } } ?? false
+                    if near, let t = store.trip { HStack(spacing: 6) { Chip(title: L("В коллекцию"), icon: "books.vertical.fill", on: !toTrip) { toTrip = false }; Chip(title: L("В «\(t.title)»"), icon: "suitcase.rolling.fill", on: toTrip) { toTrip = true } } }
+                    VStack(spacing: 0) {
+                        ForEach(Array(reader.places.enumerated()), id: \.element.id) { i, p in
+                            if i > 0 { Divider() }
+                            let on = !off.contains(p.id)
+                            Button { if on { off.insert(p.id) } else { off.remove(p.id) } } label: {
+                                HStack(spacing: 11) {
+                                    Image(systemName: p.kind.icon).font(.footnote.weight(.semibold)).foregroundStyle(p.kind.tint).frame(width: 32, height: 32).background(DS.fill, in: .rect(cornerRadius: 10))
+                                    VStack(alignment: .leading, spacing: 1) { Text(p.name).font(.subheadline.weight(.medium)).lineLimit(1); if !p.address.isEmpty { Text(p.address).font(.caption).foregroundStyle(DS.mut).lineLimit(1) } }
+                                    Spacer(minLength: 4)
+                                    Image(systemName: on ? "checkmark.circle.fill" : "circle").foregroundStyle(on ? DS.blue : DS.mut)
+                                }
+                                .frame(minHeight: 46).contentShape(.rect)
+                            }
+                            .buttonStyle(Press()).accessibilityAddTraits(on ? .isSelected : [])
+                        }
+                    }
+                    .padding(.horizontal, 12).card()
+                }
+                if !reader.missing.isEmpty { Text(L("Не нашлось на карте: \(reader.missing.joined(separator: ", "))")).font(.caption).foregroundStyle(DS.mut) }
+            }
+            .foregroundStyle(DS.ink).padding(.horizontal, 16).padding(.top, 24).padding(.bottom, 90)
+        }
+        .safeAreaInset(edge: .bottom) {
+            let use = reader.places.filter { !off.contains($0.id) }
+            if reader.stage == .ready, !use.isEmpty { Button(L("Сохранить: \(Fmt.plural(use.count, L("место"), L("места"), L("мест")))")) { save(use) }.buttonStyle(Pill(look: .dark, wide: true)).padding(.horizontal, 16).padding(.vertical, 8).background(.ultraThinMaterial) }
+        }
+        .onAppear { reader.start(url) }
+        .onDisappear { reader.stop() }
+    }
+    private func status(_ t: String, _ p: Double) -> some View { VStack(alignment: .leading, spacing: 6) { Text(t).font(.footnote).foregroundStyle(DS.mut).contentTransition(.numericText()); Bar(part: p, color: DS.blue) } }
+    private func save(_ use: [Place]) {
+        if toTrip { store.savePlaces(use); dismiss(); return }
+        let id = store.newList(String((reader.title.isEmpty ? L("Список Google") : reader.title).prefix(40)))
+        store.keep(use, list: id)
+        dismiss()
+        ui.shown = .shelf; ui.tab = .places
+    }
+}
+
+@Observable
+final class GoogleReader: NSObject, WKNavigationDelegate {
+    enum Stage { case reading, finding, ready, empty }
+    struct Name: Equatable { var name: String; var kind: String }
+    private(set) var stage = Stage.reading
+    private(set) var title = ""
+    private(set) var total = 0
+    private(set) var names: [Name] = []
+    private(set) var places: [Place] = []
+    private(set) var missing: [String] = []
+    private(set) var done = 0
+    @ObservationIgnored let web: WKWebView = {
+        let c = WKWebViewConfiguration()
+        c.defaultWebpagePreferences.preferredContentMode = .desktop
+        c.websiteDataStore = .default()
+        return WKWebView(frame: CGRect(x: 0, y: 0, width: 390, height: 300), configuration: c)
+    }()
+    @ObservationIgnored private var task: Task<Void, Never>?
+
+    private struct Reply: Decodable { var u: String; var t: String?; var n: String?; var l: [[String]]? }
+    /// Берёт название списка, счётчик и видимые места, потом прокручивает дальше.
+    private static let script = """
+    (function(){
+      var m=document.querySelector('[role=main]'), r={u:location.href};
+      if(!m) return JSON.stringify(r);
+      var h=m.querySelector('h1'), k=m.querySelector('h2');
+      r.t=h?h.innerText:''; r.n=k?k.innerText:''; r.l=[];
+      var last=null;
+      m.querySelectorAll('button').forEach(function(b){
+        if(!b.querySelector('img')) return;
+        var t=(b.innerText||'').split('\\n').map(function(s){return s.trim()}).filter(function(s){return s.length>1 && !/^[\\uE000-\\uF8FF]+$/.test(s)});
+        if(t.length<2) return;
+        r.l.push([t[0],t[t.length-1]]); last=b;
+      });
+      var p=last; while(p && p.scrollHeight<=p.clientHeight+8) p=p.parentElement;
+      if(p) p.scrollTop=p.scrollHeight;
+      return JSON.stringify(r);
+    })()
+    """
+
+    @MainActor func start(_ u: URL) {
+        guard task == nil else { return }
+        web.load(URLRequest(url: u))
+        task = Task { @MainActor [weak self] in await self?.run() }
+    }
+    @MainActor func stop() { task?.cancel(); web.stopLoading() }
+
+    @MainActor private func look() async -> Reply? {
+        guard let s = try? await web.evaluateJavaScript(Self.script) as? String else { return nil }
+        return try? JSONDecoder().decode(Reply.self, from: Data(s.utf8))
+    }
+    static func point(_ u: String) -> (Coord, exact: Bool)? {
+        if let g = TextDate.find(#"!3d(-?\d+\.\d+)!4d(-?\d+\.\d+)"#, u).last, let a = Double(g[1]), let o = Double(g[2]) { return (Coord(lat: a, lon: o), true) }
+        if let g = TextDate.find(#"/@(-?\d+\.\d+),(-?\d+\.\d+)"#, u).first, let a = Double(g[1]), let o = Double(g[2]) { return (Coord(lat: a, lon: o), false) }
+        return nil
+    }
+
+    @MainActor private func run() async {
+        var still = 0, center: Coord?, wait = 0
+        // Страница отдаёт места порциями по двадцать. Пока их нет, ждём до минуты: человек может отвечать на вопрос о cookies.
+        while !Task.isCancelled, still < 9, wait < 80 {
+            try? await Task.sleep(for: .milliseconds(750))
+            guard let r = await look() else { wait += 1; continue }
+            if let c = Self.point(r.u) { center = c.0 }
+            if let t = r.t, !t.isEmpty { title = t.trimmingCharacters(in: .whitespacesAndNewlines) }
+            let list = (r.l ?? []).filter { $0.count > 1 }.map { Name(name: $0[0], kind: $0[1]) }
+            // Ссылка на одно место: точка уже в адресе.
+            if list.isEmpty, let c = Self.point(r.u), c.exact, !title.isEmpty { places = [Place(name: title, kind: .sight, coord: c.0)]; stage = .ready; return }
+            if let n = r.n.flatMap({ TextDate.find(#"(\d+)"#, $0).last }).flatMap({ Int($0[1]) }) { total = n }
+            if list.count > names.count { withAnimation(DS.quick) { names = list }; still = 0 } else if names.isEmpty { wait += 1 } else { still += 1 }
+            if total > 0, names.count >= total { break }
+        }
+        guard !Task.isCancelled else { return }
+        guard !names.isEmpty else { stage = .empty; return }
+        stage = .finding
+        let word = title.split { !$0.isLetter }.map(String.init).filter { $0.count > 3 }
+        if center == nil { center = word.lazy.compactMap { Cities.shared.find($0, limit: 1).first?.coord }.first }
+        var later: [Name] = []
+        for x in names {
+            if Task.isCancelled { return }
+            var hit: Place?
+            if let c = center { hit = ((try? await PlaceSearch.places(x.name, near: c)) ?? []).first { Planner.distance($0.coord, c) < 160 && Self.alike($0.name, x.name) } }
+            if let hit { withAnimation(DS.quick) { places.append(hit) }; done += 1 } else { later.append(x) }
+        }
+        // Чего нет в Apple Картах, уточняем на карте Google: точка стоит в адресе страницы.
+        for x in later {
+            if Task.isCancelled { return }
+            if let c = await locate(x.name + " " + (word.first ?? "")) { withAnimation(DS.quick) { places.append(Place(name: x.name, kind: Self.kind(x.kind), coord: c)) } } else { missing.append(x.name) }
+            done += 1
+        }
+        withAnimation(DS.move) { stage = places.isEmpty ? .empty : .ready }
+    }
+    @MainActor private func locate(_ q: String) async -> Coord? {
+        var c = URLComponents(string: "https://www.google.com/maps/search/")!
+        c.queryItems = [URLQueryItem(name: "api", value: "1"), URLQueryItem(name: "query", value: q)]
+        let old = web.url?.absoluteString
+        web.load(URLRequest(url: c.url!))
+        for _ in 0..<14 {
+            try? await Task.sleep(for: .milliseconds(600))
+            guard let u = web.url?.absoluteString, u != old else { continue }
+            if let p = Self.point(u), p.exact { return p.0 }
+        }
+        return nil
+    }
+    /// Хотя бы одно заметное слово общее: «Mala Restaurant» и «Mala».
+    static func alike(_ a: String, _ b: String) -> Bool {
+        func w(_ s: String) -> Set<String> { Set(s.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: nil).lowercased().split { !$0.isLetter && !$0.isNumber }.map(String.init).filter { $0.count > 2 && !["the", "and", "restaurant", "cafe", "phuket", "beach", "club", "hotel", "bar", "shop", "store"].contains($0) }) }
+        let x = w(a), y = w(b)
+        return x.isEmpty || y.isEmpty ? a.lowercased() == b.lowercased() : !x.isDisjoint(with: y)
+    }
+    static func kind(_ s: String) -> PlaceKind {
+        let t = s.lowercased()
+        func has(_ w: String...) -> Bool { w.contains { t.contains($0) } }
+        if has("cafe", "coffee", "bakery", "кафе", "кофе", "пекарн") { return .cafe }
+        if has("restaurant", "bar", "club", "food", "diner", "ресторан", "бар", "клуб") { return .food }
+        if has("store", "shop", "mall", "market", "outlet", "магазин", "рынок", "центр") { return .shop }
+        if has("hotel", "resort", "hostel", "villa", "отель", "курорт") { return .stay }
+        if has("view", "scenic", "смотров") { return .view }
+        if has("beach", "park", "garden", "waterfall", "пляж", "парк", "сад") { return .nature }
+        if has("museum", "gallery", "музей", "галере") { return .museum }
+        if has("temple", "attraction", "landmark", "church", "храм", "достоприм") { return .sight }
+        return .other
+    }
+}
+
+private struct GoogleWeb: UIViewRepresentable {
+    var reader: GoogleReader
+    func makeUIView(context: Context) -> WKWebView { reader.web }
+    func updateUIView(_ v: WKWebView, context: Context) {}
+}

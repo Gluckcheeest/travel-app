@@ -13,7 +13,7 @@ struct MenuPage: View {
 
     var body: some View {
         let lang = Phrase.lang(trip.code)
-        VStack(alignment: .leading, spacing: 14) {
+        VStack(alignment: .leading, spacing: 11) {
             Text(L("Меню и вывески")).title()
             Text(L("Сними меню или выбери фото. Телефон прочитает текст и переведёт его.")).foregroundStyle(DS.mut)
             HStack(spacing: 8) {
@@ -28,10 +28,10 @@ struct MenuPage: View {
                     ForEach(Array(rows.enumerated()), id: \.offset) { _, r in
                         let t = ru[r]
                         VStack(alignment: .leading, spacing: 5) {
-                            Text(original ? r : t ?? r).font(.callout.weight(.semibold)).textSelection(.enabled)
-                            if !original, let t, t != r { Text(r).font(.footnote).foregroundStyle(DS.mut) }
+                            Text(original ? r : t ?? r).font(.subheadline.weight(.semibold)).textSelection(.enabled)
+                            if !original, let t, t != r { Text(r).font(.caption).foregroundStyle(DS.mut) }
                             let tags = Allergens.find(t ?? "")
-                            if !tags.isEmpty { HStack(spacing: 5) { ForEach(tags, id: \.self) { Tag(text: $0, bg: Color(hex: 0xFFECD6), fg: Color(hex: 0x8F3F00)) } } }
+                            if !tags.isEmpty { HStack(spacing: 5) { ForEach(tags, id: \.self) { Tag(text: $0, bg: Color.soft(0xF08C1B), fg: Color.tint(0x8F3F00)) } } }
                         }
                         .padding(.vertical, 10).frame(maxWidth: .infinity, alignment: .leading)
                         Divider()
@@ -40,7 +40,7 @@ struct MenuPage: View {
                 .padding(.horizontal, 16).card()
                 Note(text: L("Метки состава ставятся по словам перевода и могут ошибиться. При аллергии всегда спрашивай официанта."), icon: "exclamationmark.triangle.fill", bad: true)
             }
-            Text(L("Сказать официанту")).font(.headline).padding(.top, 6)
+            Text(L("Сказать официанту")).font(.subheadline.bold()).padding(.top, 6)
             ForEach([Phrase.nuts, .dog, .bill]) { PhraseRow(phrase: $0, lang: lang) }
         }
         .fullScreenCover(isPresented: $scanning) { Scanner { read($0) }.ignoresSafeArea() }

@@ -37,7 +37,51 @@ enum Globe {
         return Coord(lat: lat / k, lon: deg)
     }
 
-    static func draw(_ g: CGContext, center: CGPoint, r: CGFloat, look l: Look, marks: [String: Mark], pin: Coord? = nil) {
+    private static let towns: [Town] = Cities.shared.top(1400)
+    /// Огни больших городов на ночной стороне: дальше от солнца ярче.
+    private static func glow(_ g: CGContext, _ l: Look, center: CGPoint, r: CGFloat) {
+        g.setBlendMode(.plusLighter)
+        for t in towns {
+            let q = project(t.coord, l, center: center, r: r)
+            guard q.front else { continue }
+            let dx = (q.p.x - center.x) / r, dy = (q.p.y - center.y) / r
+            // Свет падает слева сверху, поэтому справа снизу ночь.
+            let night = min(1, max(0.12, 0.45 + (dx + dy) * 0.75))
+            let s = r / 260 * (1 + CGFloat(min(3, Double(t.pop) / 5000)))
+            g.setFillColor(UIColor(red: 1, green: 0.82, blue: 0.45, alpha: night * 0.85).cgColor)
+            g.fillEllipse(in: CGRect(x: q.p.x - s / 2, y: q.p.y - s / 2, width: s, height: s))
+            if t.pop > 2500 { g.setFillColor(UIColor(red: 1, green: 0.7, blue: 0.3, alpha: night * 0.16).cgColor); g.fillEllipse(in: CGRect(x: q.p.x - s * 2, y: q.p.y - s * 2, width: s * 4, height: s * 4)) }
+        }
+        g.setBlendMode(.normal)
+    }
+    private static let faces = NSCache<NSString, UIImage>()
+    private static func face(_ c: String) -> UIImage {
+        if let i = faces.object(forKey: c as NSString) { return i }
+        let i = UIGraphicsImageRenderer(size: CGSize(width: 64, height: 64)).image { _ in
+            UIColor.white.setFill(); UIBezierPath(ovalIn: CGRect(x: 2, y: 2, width: 60, height: 60)).fill()
+            let s = Atlas.flag(c) as NSString, a: [NSAttributedString.Key: Any] = [.font: UIFont.systemFont(ofSize: 44)], z = s.size(withAttributes: a)
+            UIBezierPath(ovalIn: CGRect(x: 5, y: 5, width: 54, height: 54)).addClip()
+            s.draw(at: CGPoint(x: 32 - z.width / 2, y: 32 - z.height / 2), withAttributes: a)
+        }
+        faces.setObject(i, forKey: c as NSString)
+        return i
+    }
+    /// Флаги отмеченных стран. Соседние не налезают друг на друга.
+    private static func flags(_ g: CGContext, _ l: Look, center: CGPoint, r: CGFloat, marks: [String: Mark]) {
+        let s = min(24, max(13, r / 13))
+        var used: [CGPoint] = []
+        UIGraphicsPushContext(g)
+        for (c, _) in marks.sorted(by: { $0.key < $1.key }) {
+            guard let x = Atlas.byCode[c] else { continue }
+            let q = project(Facts.all[c]?.capitalCoord ?? x.coord, l, center: center, r: r)
+            guard q.front, hypot(q.p.x - center.x, q.p.y - center.y) < r * 0.93, !used.contains(where: { hypot($0.x - q.p.x, $0.y - q.p.y) < s * 0.95 }) else { continue }
+            used.append(q.p)
+            face(c).draw(in: CGRect(x: q.p.x - s / 2, y: q.p.y - s / 2, width: s, height: s))
+        }
+        UIGraphicsPopContext()
+    }
+
+    static func draw(_ g: CGContext, center: CGPoint, r: CGFloat, look l: Look, marks: [String: Mark], pin: Coord? = nil, lights: Bool = false) {
         let disc = CGRect(x: center.x - r, y: center.y - r, width: r * 2, height: r * 2)
         let space = CGColorSpace(name: CGColorSpace.sRGB)!
         func gradient(_ a: UIColor, _ b: UIColor) -> CGGradient { CGGradient(colorsSpace: space, colors: [a.cgColor, b.cgColor] as CFArray, locations: [0, 1])! }
@@ -69,7 +113,9 @@ enum Globe {
             }
         }
         g.drawRadialGradient(gradient(.clear, UIColor(red: 0.01, green: 0.03, blue: 0.1, alpha: 0.55)), startCenter: CGPoint(x: center.x - r * 0.25, y: center.y - r * 0.3), startRadius: r * 0.6, endCenter: center, endRadius: r * 1.1, options: [])
+        if lights { glow(g, l, center: center, r: r) }
         g.restoreGState()
+        if lights { flags(g, l, center: center, r: r, marks: marks) }
         if let pin {
             let q = project(pin, l, center: center, r: r)
             if q.front {
@@ -81,21 +127,22 @@ enum Globe {
     }
 }
 
-private struct GlobeCanvas: View, Animatable {
+struct GlobeCanvas: View, Animatable {
     var look: Globe.Look
     var marks: [String: Mark]
     var center: CGPoint
     var radius: CGFloat
     var pin: Coord?
+    var lights = false
     var animatableData: AnimatablePair<Double, AnimatablePair<Double, Double>> {
         get { .init(look.lat, .init(look.lon, look.zoom)) }
         set { look.lat = newValue.first; look.lon = newValue.second.first; look.zoom = newValue.second.second }
     }
-    var body: some View { Canvas { c, _ in c.withCGContext { Globe.draw($0, center: center, r: radius * look.zoom, look: look, marks: marks, pin: pin) } } }
+    var body: some View { Canvas { c, _ in c.withCGContext { Globe.draw($0, center: center, r: radius * look.zoom, look: look, marks: marks, pin: pin, lights: lights) } } }
 }
 
 struct GlobeScreen: View {
-    var trip: Trip
+    var trip: Trip?
     var bottom: CGFloat
     @Environment(Store.self) private var store
     @Environment(UIState.self) private var ui
@@ -110,7 +157,7 @@ struct GlobeScreen: View {
             let r = min(g.size.width * 0.44, (free - 96) / 2)
             ZStack {
                 RadialGradient(colors: [Color(hex: 0x1B2C57), Color(hex: 0x070B1C)], center: .top, startRadius: 0, endRadius: g.size.height * 0.8)
-                GlobeCanvas(look: ui.globe, marks: store.world.all(store.trips, today: DayText.text(store.now, tz: .current)), center: center, radius: r, pin: trip.center)
+                GlobeCanvas(look: ui.globe, marks: store.world.all(store.trips, today: DayText.text(store.now, tz: .current)), center: center, radius: r, pin: trip?.center, lights: ui.lights)
             }
             .contentShape(.rect)
             .gesture(DragGesture(minimumDistance: 3)
@@ -135,9 +182,10 @@ struct GlobeScreen: View {
         }
         .ignoresSafeArea()
         .onAppear {
-            guard !calm else { ui.globe = .init(lat: trip.center.lat, lon: trip.center.lon); return }
-            ui.globe = .init(lat: 10, lon: trip.center.lon - 90, zoom: 0.9)
-            withAnimation(.easeOut(duration: 1.5)) { ui.globe = .init(lat: trip.center.lat * 0.8, lon: trip.center.lon, zoom: 1) }
+            let c = trip?.center ?? store.world.home?.coord ?? Coord(lat: 45, lon: 15)
+            guard !calm else { ui.globe = .init(lat: c.lat, lon: c.lon); return }
+            ui.globe = .init(lat: 10, lon: c.lon - 90, zoom: 0.9)
+            withAnimation(.easeOut(duration: 1.5)) { ui.globe = .init(lat: c.lat * 0.8, lon: c.lon, zoom: 1) }
         }
         .accessibilityElement().accessibilityLabel(L("Глобус с отмеченными странами"))
     }

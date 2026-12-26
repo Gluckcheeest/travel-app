@@ -8,16 +8,17 @@ struct RootView: View {
     @Environment(WeatherStore.self) private var weather
     @Environment(\.scenePhase) private var phase
     @Environment(\.accessibilityReduceMotion) private var calm
+    private let prefs = Prefs.shared
 
     var body: some View {
         @Bindable var ui = ui
         GeometryReader { g in
-            let full = g.size.height - 64
-            let heights: [Detent: CGFloat] = [.low: 210, .mid: g.size.height * (store.trip != nil && ui.tab == .now ? 0.63 : 0.56), .full: full]
+            let full = g.size.height - 56
+            let heights: [Detent: CGFloat] = [.low: 186, .mid: g.size.height * (store.trip != nil && ui.tab == .now ? 0.63 : 0.56), .full: full]
             ZStack(alignment: .bottom) {
                 MapLayer(bottom: heights[ui.detent == .full ? .mid : ui.detent] ?? 300)
-                if ui.tab == .world, let trip = store.trip { GlobeScreen(trip: trip, bottom: heights[ui.detent == .full ? .mid : ui.detent] ?? 300).transition(.opacity) }
-                LinearGradient(colors: [(ui.night ? Color(hex: 0x141C33) : .white).opacity(0.85), .clear], startPoint: .top, endPoint: .bottom)
+                if ui.tab == .world { GlobeScreen(trip: store.trip, bottom: heights[ui.detent == .full ? .mid : ui.detent] ?? 300).transition(.opacity) }
+                LinearGradient(colors: [(ui.night ? Color(hex: 0x0B1020) : .white).opacity(0.75), .clear], startPoint: .top, endPoint: .bottom)
                     .frame(height: g.safeAreaInsets.top + 26).frame(maxHeight: .infinity, alignment: .top)
                     .ignoresSafeArea().allowsHitTesting(false)
                 if store.trip != nil, ui.tab != .feed {
@@ -48,15 +49,25 @@ struct RootView: View {
                         NavBar()
                     } else {
                         BottomSheet(detent: $ui.detent, heights: heights) {
-                            VStack(alignment: .leading, spacing: 4) {
-                                Text(L("Куда едем?")).font(.largeTitle.bold()).tracking(-0.8)
-                                Text(L("Найди город и выбери даты")).foregroundStyle(DS.mut)
+                            if ui.tab == .world { WorldHeader() } else { VStack(alignment: .leading, spacing: 4) {
+                                Text(L("Куда едем?")).font(.title2.bold()).tracking(-0.5)
+                                Text(L("Найди город и выбери даты")).font(.footnote).foregroundStyle(DS.mut)
+                            } }
+                        } content: {
+                            if ui.tab == .world {
+                                Button { withAnimation(DS.move) { ui.tab = .now } } label: { Label(L("Новая поездка"), systemImage: "plus") }.buttonStyle(Pill(look: .dark, wide: true)).padding(.bottom, 12)
+                                WorldView()
+                            } else {
+                                VStack(alignment: .leading, spacing: 12) {
+                                    NewTripForm(first: true)
+                                    Button { withAnimation(DS.move) { ui.tab = .world } } label: { Label(L("Мой мир"), systemImage: "globe.europe.africa.fill") }.buttonStyle(Pill(wide: true))
+                                }
                             }
-                        } content: { NewTripForm(first: true) }
+                        }
                     }
                     if let t = store.toast { ToastView(toast: t) }
                 }
-                .environment(\.colorScheme, .light)
+                .environment(\.colorScheme, prefs.dark ? .dark : .light)
             }
             .animation(calm ? nil : DS.move, value: store.toast)
         }
@@ -80,11 +91,7 @@ struct RootView: View {
                 default: MorePages(page: p)
                 }
             }
-            .presentationCornerRadius(36)
-            .presentationDragIndicator(.visible)
-            .presentationBackground(.white)
-            .environment(\.colorScheme, .light)
-            .preferredColorScheme(.light)
+            .sheetLook()
         }
         .task {
             while !Task.isCancelled {
@@ -94,14 +101,20 @@ struct RootView: View {
             }
         }
         .onOpenURL { u in
+            if u.scheme == "daleko" { ui.page = .compare(u.absoluteString); return }
             let ok = u.startAccessingSecurityScopedResource()
             defer { if ok { u.stopAccessingSecurityScopedResource() } }
             if u.pathExtension == Backup.ext { if let c = BackupPage.local(u) { store.incomingBackup = c; ui.page = nil; Task { @MainActor in try? await Task.sleep(for: .milliseconds(500)); ui.page = .backup } } else { store.toast = Toast(text: L("Файл не открылся."), undo: false) }; return }
             if let d = try? Data(contentsOf: u), let t = try? JSONDecoder().decode(Trip.self, from: d) { store.incoming = t; ui.page = .incoming } else if u.isFileURL { store.toast = Toast(text: L("Файл поездки не открылся"), undo: false) }
         }
+        .onChange(of: phase, initial: true) { if phase == .active { prefs.look() } }
         .onChange(of: phase, initial: true) { if phase == .active, store.trip != nil, let s = Inbox.take() { received(s) } }
         .onChange(of: phase, initial: true) { if phase == .active { Task { @MainActor in try? await Task.sleep(for: .seconds(6)); await AutoCopy.run(store) } } }
-        .onAppear { Roads.shared.connect(); resetDay() }
+        .onAppear {
+            Roads.shared.connect(); resetDay(); prefs.look()
+            if store.trips.isEmpty, store.world == World(), !UserDefaults.standard.bool(forKey: "welcomed"), UserDefaults.standard.string(forKey: "shot") == nil { ui.page = .welcome }
+        }
+        .task { if !Library.shared.demo { await Library.shared.open(home: store.world.home?.coord) } }
         .onChange(of: store.trip?.id) { resetDay() }
 
         .onChange(of: store.trip?.days.count) { if let t = store.trip { ui.day = min(ui.day, t.days.count - 1) } }
@@ -148,8 +161,8 @@ struct BottomSheet<Header: View, Content: View>: View {
     var body: some View {
         VStack(spacing: 0) {
             VStack(alignment: .leading, spacing: 0) {
-                Capsule().fill(Color(hex: 0xCFD2D7)).frame(width: 44, height: 5).frame(maxWidth: .infinity).padding(.vertical, 10)
-                header.padding(.horizontal, 18).padding(.bottom, 12)
+                Capsule().fill(DS.grab).frame(width: 36, height: 4).frame(maxWidth: .infinity).padding(.top, 7).padding(.bottom, 8)
+                header.padding(.horizontal, 16).padding(.bottom, 10)
             }
             .contentShape(.rect)
             .gesture(DragGesture(minimumDistance: 6, coordinateSpace: .global)
@@ -162,16 +175,19 @@ struct BottomSheet<Header: View, Content: View>: View {
             .accessibilityElement(children: .contain)
             .accessibilityAction(named: L("Развернуть панель")) { detent = .full }
             .accessibilityAction(named: L("Свернуть панель")) { detent = .low }
-            ScrollView { content.padding(.horizontal, 18).padding(.bottom, 130) }
+            ScrollView { content.font(.subheadline).foregroundStyle(DS.ink).padding(.horizontal, 16).padding(.bottom, 110) }
                 .scrollIndicators(.hidden)
                 .scrollDismissesKeyboard(.interactively)
         }
         .frame(height: height, alignment: .top)
         .frame(maxWidth: .infinity)
         .background {
-            UnevenRoundedRectangle(topLeadingRadius: 36, topTrailingRadius: 36, style: .continuous)
-                .fill(.white).ignoresSafeArea(edges: .bottom)
-                .shadow(color: Color(hex: 0x102030).opacity(0.13), radius: 22, y: -8)
+            UnevenRoundedRectangle(topLeadingRadius: 30, topTrailingRadius: 30, style: .continuous)
+                .fill(.regularMaterial)
+                .overlay { UnevenRoundedRectangle(topLeadingRadius: 30, topTrailingRadius: 30, style: .continuous).fill(DS.page.opacity(0.74)) }
+                .overlay { UnevenRoundedRectangle(topLeadingRadius: 30, topTrailingRadius: 30, style: .continuous).strokeBorder(DS.rim, lineWidth: 1) }
+                .ignoresSafeArea(edges: .bottom)
+                .shadow(color: .black.opacity(0.14), radius: 20, y: -6)
         }
         .sensoryFeedback(.impact(weight: .light), trigger: detent)
     }
@@ -191,12 +207,12 @@ struct SheetHeader: View {
                     Text(nowTitle).title().contentTransition(.numericText())
                     Spacer(minLength: 4)
                     if case .during(let d) = trip.phase(at: store.now), let s = weather.sky(trip, day: d) {
-                        SkyIcon(sky: s).font(.title3)
-                        Text(Sky.deg(s.high)).font(.title3.bold()).monospacedDigit().accessibilityLabel(L("днём \(Sky.deg(s.high))"))
+                        SkyIcon(sky: s).font(.body)
+                        Text(Sky.deg(s.high)).font(.headline).monospacedDigit().accessibilityLabel(L("днём \(Sky.deg(s.high))"))
                     }
                 }
                 Text(trip.isSample ? (isLive ? L("Поездка-пример. Подвинь солнце по шкале") : L("Поездка-пример")) : trip.country.isEmpty ? trip.title : "\(trip.title), \(trip.country)")
-                    .font(.subheadline).foregroundStyle(DS.mut)
+                    .font(.footnote).foregroundStyle(DS.mut)
             case .plan: SegmentBar()
             case .places:
                 switch ui.shown {
@@ -233,15 +249,15 @@ struct SegmentBar: View {
         HStack(spacing: 0) {
             ForEach(Segment.allCases) { s in
                 Button { withAnimation(DS.quick) { ui.segment = s } } label: {
-                    Text(Lang.word(s.rawValue)).font(.callout.weight(.semibold)).foregroundStyle(ui.segment == s ? DS.ink : DS.mut)
-                        .frame(maxWidth: .infinity, minHeight: 44)
-                        .background { if ui.segment == s { Capsule().fill(.white).shadow(color: .black.opacity(0.1), radius: 4, y: 2).matchedGeometryEffect(id: "s", in: ns) } }
+                    Text(Lang.word(s.rawValue)).font(.footnote.weight(.semibold)).foregroundStyle(ui.segment == s ? DS.ink : DS.mut)
+                        .frame(maxWidth: .infinity, minHeight: 34)
+                        .background { if ui.segment == s { Capsule().fill(DS.card).overlay { Capsule().strokeBorder(DS.rim, lineWidth: 0.8) }.shadow(color: .black.opacity(0.1), radius: 4, y: 2).matchedGeometryEffect(id: "s", in: ns) } }
                         .contentShape(.rect)
                 }
                 .buttonStyle(.plain).accessibilityAddTraits(ui.segment == s ? .isSelected : [])
             }
         }
-        .padding(4).background(Color(hex: 0xECEEF1), in: .capsule)
+        .padding(3).background(DS.fill, in: .capsule)
         .sensoryFeedback(.selection, trigger: ui.segment)
     }
 }
@@ -277,15 +293,15 @@ struct TopBar: View {
         if let t = store.trip {
             HStack {
                 Button { ui.page = .trips } label: {
-                    HStack(spacing: 10) {
+                    HStack(spacing: 8) {
                         Group {
-                            if let c = t.cover { StoredImage(file: c, size: 160).frame(width: 38, height: 38).clipShape(.circle) } else {
-                                Image(systemName: "suitcase.rolling.fill").font(.callout.weight(.semibold)).foregroundStyle(.white).frame(width: 38, height: 38).background(DS.day(ui.day), in: .circle)
+                            if let c = t.cover { StoredImage(file: c, size: 120).frame(width: 30, height: 30).clipShape(.circle) } else {
+                                Image(systemName: "suitcase.rolling.fill").font(.subheadline.weight(.semibold)).foregroundStyle(.white).frame(width: 30, height: 30).background(DS.day(ui.day), in: .circle)
                             }
                         }
                         VStack(alignment: .leading, spacing: 0) {
-                            Text(t.title).font(.callout.bold()).foregroundStyle(ui.night ? .white : DS.ink)
-                            Text(RuDate.range(t)).font(.caption).foregroundStyle(ui.night ? Color(hex: 0xD5DBEA) : Color(hex: 0x50555E))
+                            Text(t.title).font(.subheadline.weight(.semibold)).foregroundStyle(ui.night ? .white : DS.ink)
+                            Text(RuDate.range(t)).font(.caption).foregroundStyle(ui.night ? Color(hex: 0xC3CBDB) : DS.mut)
                         }
                         .lineLimit(1)
                     }
@@ -295,8 +311,8 @@ struct TopBar: View {
                 .accessibilityHint(L("Все поездки и даты"))
                 Spacer()
                 Button { ui.page = .docs } label: {
-                    Image(systemName: "lock.doc.fill").font(.body.weight(.semibold)).foregroundStyle(ui.night ? .white : DS.ink)
-                        .frame(width: 48, height: 48).contentShape(.circle)
+                    Image(systemName: "lock.doc.fill").font(.subheadline.weight(.semibold)).foregroundStyle(ui.night ? .white : DS.ink)
+                        .frame(width: 40, height: 40).contentShape(.circle)
                 }
                 .buttonStyle(.plain).glass(.circle)
                 .accessibilityLabel(L("Документы"))
@@ -307,8 +323,8 @@ struct TopBar: View {
                     let day = (ui.whole && ui.tab == .plan ? t.days.indices.flatMap { t.items($0) } : t.items(ui.day)).map(\.place)
                     ui.fit(ui.tab == .places || day.isEmpty ? t.places : day)
                 } label: {
-                    Image(systemName: "arrow.up.left.and.arrow.down.right").font(.body.weight(.semibold)).foregroundStyle(ui.night ? .white : DS.ink)
-                        .frame(width: 48, height: 48).contentShape(.circle)
+                    Image(systemName: "arrow.up.left.and.arrow.down.right").font(.subheadline.weight(.semibold)).foregroundStyle(ui.night ? .white : DS.ink)
+                        .frame(width: 40, height: 40).contentShape(.circle)
                 }
                 .buttonStyle(.plain).glass(.circle)
                 .accessibilityLabel(ui.tab == .world ? L("Показать весь мир") : L("Показать все места на карте"))
@@ -323,18 +339,18 @@ struct NavBar: View {
     @Namespace private var ns
 
     var body: some View {
-        HStack(spacing: 10) {
+        HStack(spacing: 8) {
             HStack(spacing: 0) {
                 ForEach(Tab.allCases) { t in
                     Button {
                         withAnimation(DS.quick) { ui.tab = t; if ui.detent == .low { ui.detent = .mid } }
                     } label: {
-                        VStack(spacing: 3) {
-                            Image(systemName: t.icon).font(.system(size: 21, weight: .semibold))
-                            Text(t.title).font(.system(size: 11, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.8)
+                        VStack(spacing: 2) {
+                            Image(systemName: t.icon).font(.system(size: 17, weight: .semibold))
+                            Text(t.title).font(.system(size: 10, weight: .medium)).lineLimit(1).minimumScaleFactor(0.8)
                         }
-                        .frame(maxWidth: .infinity).frame(height: 56)
-                        .foregroundStyle(ui.tab == .feed ? .white.opacity(ui.tab == t ? 1 : 0.7) : ui.tab == t ? DS.blue : Color(hex: 0x50555E))
+                        .frame(maxWidth: .infinity).frame(height: 44)
+                        .foregroundStyle(ui.tab == .feed ? .white.opacity(ui.tab == t ? 1 : 0.7) : ui.tab == t ? DS.blue : DS.mut)
                         .background { if ui.tab == t { Capsule().fill(ui.tab == .feed ? Color.white.opacity(0.18) : DS.blue.opacity(0.1)).matchedGeometryEffect(id: "t", in: ns) } }
                         .contentShape(.rect)
                     }
@@ -342,7 +358,7 @@ struct NavBar: View {
                     .accessibilityAddTraits(ui.tab == t ? .isSelected : [])
                 }
             }
-            .padding(5).glass(.capsule)
+            .padding(4).glass(.capsule)
             Menu {
                 Button { ui.page = .entry(nil) } label: { Label(L("Запись в дневник"), systemImage: "book.fill") }
                 Button { ui.page = .expense(nil, scan: true) } label: { Label(L("Трата по чеку"), systemImage: "doc.text.viewfinder") }
@@ -350,12 +366,12 @@ struct NavBar: View {
                 Button { ui.tab = .feed } label: { Label(L("Видео"), systemImage: "play.rectangle.fill") }
                 Button { ui.page = .add } label: { Label(L("Место"), systemImage: "mappin.and.ellipse") }
             } label: {
-                Image(systemName: "plus").font(.title2.weight(.semibold)).foregroundStyle(.white)
-                    .frame(width: 60, height: 60).background(ui.tab == .feed ? Color.white.opacity(0.2) : DS.ink, in: .circle)
+                Image(systemName: "plus").font(.body.weight(.semibold)).foregroundStyle(ui.tab == .feed ? .white : DS.onSolid)
+                    .frame(width: 52, height: 52).background(ui.tab == .feed ? Color.white.opacity(0.2) : DS.solid, in: .circle)
             }
             .buttonStyle(Press()).accessibilityLabel(L("Добавить"))
         }
-        .environment(\.colorScheme, ui.tab == .feed ? .dark : .light)
+        .environment(\.colorScheme, ui.tab == .feed || Prefs.shared.dark ? .dark : .light)
         .dynamicTypeSize(...DynamicTypeSize.xLarge)
         .padding(.horizontal, 14).padding(.bottom, 4)
     }
@@ -366,14 +382,14 @@ struct ToastView: View {
     @Environment(Store.self) private var store
     var body: some View {
         HStack(spacing: 12) {
-            Text(toast.text).font(.subheadline).foregroundStyle(.white).frame(maxWidth: .infinity, alignment: .leading)
+            Text(toast.text).font(.footnote).foregroundStyle(.white).frame(maxWidth: .infinity, alignment: .leading)
             if toast.undo {
-                Button(L("Отменить")) { store.undo() }.font(.subheadline.bold()).foregroundStyle(Color(hex: 0x8CC4FF)).frame(minHeight: 44)
+                Button(L("Отменить")) { store.undo() }.font(.footnote.bold()).foregroundStyle(Color(hex: 0x8CC4FF)).frame(minHeight: 44)
             }
         }
-        .padding(.horizontal, 18).padding(.vertical, 6).frame(minHeight: 56)
-        .background(Color(hex: 0x202329), in: .rect(cornerRadius: 24))
-        .padding(.horizontal, 16).padding(.bottom, 84)
+        .padding(.horizontal, 16).padding(.vertical, 6).frame(minHeight: 48)
+        .background(Color(hex: 0x23272F), in: .rect(cornerRadius: 18))
+        .padding(.horizontal, 16).padding(.bottom, 68)
         .transition(.move(edge: .bottom).combined(with: .opacity))
         .id(toast.id)
         .task(id: toast.id) {

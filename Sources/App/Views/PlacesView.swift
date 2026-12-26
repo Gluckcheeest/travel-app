@@ -11,15 +11,15 @@ struct PlacesView: View {
         let kinds = PlaceKind.allCases.filter { k in trip.places.contains { $0.kind == k } }
         let lists = Set(trip.places.compactMap(\.list)).sorted()
         let shown = trip.places.filter { p in (kind == nil || p.kind == kind) && (list == nil || p.list == list) && (!loose || trip.dayIndex(of: p.id) == nil) }
-        VStack(alignment: .leading, spacing: 14) {
+        VStack(alignment: .leading, spacing: 11) {
             ScrollView(.horizontal) {
                 HStack(spacing: 8) {
                     ForEach(Shown.allCases) { s in Chip(title: s.title, icon: s == .trip ? "suitcase.rolling.fill" : s == .shelf ? "books.vertical.fill" : "location.fill", on: ui.shown == s) { withAnimation(DS.quick) { ui.shown = s } } }
                     Chip(title: L("Готовые маршруты"), icon: "signpost.right.fill", on: false) { ui.page = .guides }
                 }
-                .padding(.horizontal, 18)
+                .padding(.horizontal, 16)
             }
-            .scrollIndicators(.hidden).padding(.horizontal, -18)
+            .scrollIndicators(.hidden).padding(.horizontal, -16)
             switch ui.shown {
             case .trip: own(kinds, lists, shown)
             case .shelf: ShelfView()
@@ -30,30 +30,24 @@ struct PlacesView: View {
 
     @ViewBuilder private func own(_ kinds: [PlaceKind], _ lists: [String], _ shown: [Place]) -> some View {
         Group {
-            Button { ui.page = .add } label: {
-                Label(L("Найти место"), systemImage: "magnifyingglass").foregroundStyle(DS.mut)
-                    .frame(maxWidth: .infinity, minHeight: 50, alignment: .leading).padding(.horizontal, 16).background(DS.fill, in: .rect(cornerRadius: 18))
+            HStack(spacing: 8) {
+                Button { ui.page = .add } label: {
+                    Label(L("Найти место"), systemImage: "magnifyingglass").foregroundStyle(DS.mut)
+                        .frame(maxWidth: .infinity, minHeight: 40, alignment: .leading).padding(.horizontal, 13).background(DS.fill, in: .rect(cornerRadius: 13))
+                }
+                .buttonStyle(Press())
+                Button { ui.page = .tool(.importer) } label: { Label(L("Импорт"), systemImage: "square.and.arrow.down").font(.footnote.weight(.semibold)).foregroundStyle(DS.ink).padding(.horizontal, 13).frame(minHeight: 40).background(DS.fill, in: .rect(cornerRadius: 13)) }.buttonStyle(Press()).accessibilityHint(L("Из ссылок, заметок и скриншотов"))
             }
-            .buttonStyle(Press())
-            Button { ui.page = .tool(.importer) } label: { Label(L("Из ссылок, заметок и скриншотов"), systemImage: "square.and.arrow.down").font(.subheadline.weight(.semibold)).foregroundStyle(DS.blue).frame(minHeight: 36) }.buttonStyle(Press())
             if !trip.places.isEmpty {
                 ScrollView(.horizontal) {
-                    HStack(spacing: 8) {
+                    HStack(spacing: 6) {
                         Chip(title: L("Без дня"), icon: "tray", on: loose) { withAnimation(DS.quick) { loose.toggle() } }
                         ForEach(lists, id: \.self) { l in Chip(title: l, icon: "folder.fill", on: list == l) { withAnimation(DS.quick) { list = list == l ? nil : l } } }
+                        if kinds.count > 1 { ForEach(kinds) { k in Chip(title: k.title, icon: k.icon, on: kind == k) { withAnimation(DS.quick) { kind = kind == k ? nil : k } } } }
                     }
-                    .padding(.horizontal, 18)
+                    .padding(.horizontal, 16)
                 }
-                .scrollIndicators(.hidden).padding(.horizontal, -18)
-            }
-            if kinds.count > 1 {
-                ScrollView(.horizontal) {
-                    HStack(spacing: 8) {
-                        ForEach(kinds) { k in Chip(title: k.title, icon: k.icon, on: kind == k) { withAnimation(DS.quick) { kind = kind == k ? nil : k } } }
-                    }
-                    .padding(.horizontal, 18)
-                }
-                .scrollIndicators(.hidden).padding(.horizontal, -18)
+                .scrollIndicators(.hidden).padding(.horizontal, -16)
             }
             if trip.places.isEmpty {
                 Text(L("Здесь будут все места поездки. Сохраняй сюда и то, что ещё не попало в план.")).foregroundStyle(DS.mut)
@@ -65,9 +59,9 @@ struct PlacesView: View {
                     let stop = d.flatMap { i in trip.days[i].stops.first { $0.placeID == p.id }?.id }
                     Button { ui.page = .place(p.id, day: d, stop: stop) } label: {
                         VStack(alignment: .leading, spacing: 7) {
-                            PlacePicture(place: p).aspectRatio(1.15, contentMode: .fit).clipShape(.rect(cornerRadius: 22))
+                            PlacePicture(place: p).aspectRatio(1.15, contentMode: .fit).clipShape(.rect(cornerRadius: 16))
                                 .overlay(alignment: .bottomLeading) { if let d { Tag(text: L("День \(d + 1)"), bg: DS.day(d), fg: .white).padding(8) } }
-                            Text(p.name).font(.subheadline.bold()).foregroundStyle(DS.ink).multilineTextAlignment(.leading)
+                            Text(p.name).font(.footnote.bold()).foregroundStyle(DS.ink).multilineTextAlignment(.leading)
                             Tag(text: p.kind.title, icon: p.kind.icon, bg: p.kind.soft, fg: p.kind.tint)
                         }
                     }

@@ -50,6 +50,7 @@ enum Shots {
         if s == "empty" { store.add(Trip(title: L("Рим"), country: L("Италия"), center: Coord(lat: 41.9, lon: 12.49), timeZoneID: "Europe/Rome", start: "2027-02-05", days: Array(repeating: TripDay(), count: 3))) }
         ui.day = s == "empty" ? 0 : 1
         let t = store.trip!
+        if ["photos", "photocountry", "outing", "memories", "milestones", "milestone", "ladder", "goals", "temper", "calendar", "lit", "screens", "welcome", "photosearch"].contains(s) { Library.shared.openDemo(today: "2027-01-15"); seed(store) }
         if s != "before", s != "empty" { weather.openDemo(t) }
         switch s {
         case "late":
@@ -117,10 +118,39 @@ enum Shots {
         case "undated": store.resize(start: Trip.someday, count: 5); ui.tab = .plan; ui.whole = true; ui.detent = .full
         case "undatednow": store.resize(start: Trip.someday, count: 5); ui.detent = .full
         case "trips": ui.page = .trips
+        case "photos": ui.tab = .world; ui.page = .photos
+        case "photocountry": ui.page = .photoCountry("HU", nil)
+        case "outing": ui.page = .outing(Library.shared.outings.first { $0.codes.contains("HU") && $0.codes.contains("AT") }?.id ?? "")
+        case "memories": ui.page = .memories
+        case "milestones": ui.tab = .world; ui.page = .milestones
+        case "milestone": ui.tab = .world; ui.page = .milestone("danube")
+        case "ladder": ui.page = .milestone("towns")
+        case "goals": store.changeWorld(nil) { $0.goals = [Goal(year: 2027, kind: .countries, target: 5), Goal(year: 2027, kind: .days, target: 30), Goal(year: 2026, kind: .trips, target: 2)] }; ui.page = .goals
+        case "temper": ui.page = .temper
+        case "calendar": ui.page = .calendar
+        case "lit": ui.page = .lit
+        case "screens": ui.page = .screens
+        case "welcome": ui.page = .welcome
+        case "compare": seed(store); ui.page = .compare(MapCard(name: "Макс", been: ["ES", "IT", "FR", "HU", "PT"], dream: ["JP", "IS"]).link)
+        case "qr": seed(store); ui.page = .compare(nil)
+        case "kits": ui.page = .kits
+        case "chip", "chipdone": ui.page = .chip
+        case "stamps": store.changeWorld(nil) { $0.visits = [Visit(code: "GE", title: L("Штамп в паспорте"), from: "2023-05-02", to: "2023-05-02"), Visit(code: "TR", title: L("Штамп в паспорте"), from: "2024-09-14", to: "2024-09-14")] }; ui.page = .stamps
+        case "agenda": ui.page = .agenda
+        case "clocks": seed(store); store.changeWorld(nil) { $0.clocks = ["Bucharest", "Barcelona", "New York City", "Bangkok"].compactMap { Cities.shared.find($0, limit: 1).first?.id } }; ui.page = .kit(.clocks)
+        case _ where Kit(rawValue: s) != nil: seed(store); ui.page = .kit(Kit(rawValue: s)!)
+        case "glist": if let u = UserDefaults.standard.string(forKey: "listURL").flatMap(URL.init(string:)) { ui.page = .glist(u) }
         case "new": ui.searchText = "Лиссабон"; ui.page = .newTrip
         default: break
         }
         store.toast = s == "late" ? store.toast : nil
+    }
+    private static func seed(_ store: Store) {
+        store.changeWorld(nil) { w in
+            for c in ["ES", "HU", "CY", "MD", "RO", "UA", "AT", "SK"] { w.marks[c] = .been }; w.marks["IT"] = .plan; w.marks["JP"] = .dream
+            w.name = "Stanislav D"; w.home = Home(name: L("Бухарест"), code: "RO", coord: Coord(lat: 44.4268, lon: 26.1025))
+            w.visits = [Visit(code: "HU", title: L("Выходные в Будапеште"), from: "2025-10-10", to: "2025-10-13"), Visit(code: "CY", from: "2024-06-01", to: "2024-06-14")]
+        }
     }
     private static func hotel(_ store: Store, _ t: Trip) {
         let p = t.places.first { $0.kind == .stay }!

@@ -1,0 +1,172 @@
+import CoreLocation
+import Vision
+import XCTest
+@testable import Travel
+
+final class IdeaTests: XCTestCase {
+    // MARK: города
+
+    /// Один город, один ключ: районы внутри города, пригород отдельно.
+    func testTowns() {
+        let c = Cities.shared
+        XCTAssertGreaterThan(c.count, 90_000)
+        func at(_ a: Double, _ o: Double) -> String? { c.at(Coord(lat: a, lon: o))?.town.en }
+        XCTAssertEqual(at(41.418, 2.199), "Barcelona", "Сан-Марти это район Барселоны")
+        XCTAssertEqual(at(41.360, 2.100), "L'Hospitalet de Llobregat")
+        XCTAssertEqual(at(44.4268, 26.1025), "Bucharest")
+        XCTAssertEqual(c.at(Coord(lat: 44.4268, lon: 26.1025))?.town.ru, "Бухарест")
+        XCTAssertNil(c.at(Coord(lat: 30, lon: -40)), "посреди океана города нет")
+        let t = c.at(Coord(lat: 47.498, lon: 19.04))!.town
+        XCTAssertEqual(c.byKey(t.id), t)
+        XCTAssertEqual(c.find("Барсел").first?.en, "Barcelona")
+        XCTAssertEqual(c.find("malaga").first?.en, "Málaga")
+        XCTAssertGreaterThan(Facts.all.count, 240)
+        XCTAssertEqual(Facts.all["RO"]?.k?.r, "Бухарест")
+        XCTAssertTrue(Facts.fits("C", "F")); XCTAssertFalse(Facts.fits("F", "G"))
+    }
+
+    private func raw(_ n: Int, _ d: String, _ a: Double, _ o: Double, _ min: Int = 720, alt: Double = 50) -> Snaps.Raw {
+        .init(id: "x\(n)", time: DayText.date(d, tz: TimeZone(secondsFromGMT: 0)!, minute: min), coord: Coord(lat: a, lon: o), alt: alt, video: false, fav: false, screen: false)
+    }
+    private func snaps() -> [Snap] {
+        var r: [Snaps.Raw] = [], n = 0
+        func add(_ d: String, _ a: Double, _ o: Double, _ k: Int, alt: Double = 50) { for i in 0..<k { r.append(raw(n, d, a, o, 600 + i * 10, alt: alt)); n += 1 } }
+        for m in 1...9 { add("2025-0\(m)-03", 44.432, 26.106, 2) }
+        add("2025-05-10", 47.498, 19.04, 6); add("2025-05-11", 47.68, 17.63, 2); add("2025-05-12", 48.209, 16.37, 5)
+        add("2025-05-12", 48, 20, 1, alt: 9000)
+        add("2015-05-11", 47.498, 19.04, 4)
+        return Snaps.place(r, cities: .shared, country: { Atlas.country(at: $0) })
+    }
+    /// Поездка собирается сама: дом не поездка, проездом отдельно, самолёт не город.
+    func testOutings() {
+        let s = snaps(), home = Snaps.home(s)
+        XCTAssertEqual(home.flatMap { Cities.shared.byKey($0)?.en }, "Bucharest")
+        let o = Snaps.outings(s, home: Cities.shared.byKey(home!)!.coord)
+        XCTAssertEqual(o.count, 2)
+        let t = o[1]
+        XCTAssertEqual(t.from, "2025-05-10"); XCTAssertEqual(t.to, "2025-05-12"); XCTAssertEqual(t.codes, ["HU", "AT"])
+        XCTAssertEqual(t.halts.map(\.passing), [false, true, false])
+        XCTAssertEqual(t.title { Cities.shared.byKey($0)?.ru }, "Будапешт, Вена")
+        XCTAssertEqual(Set(s.compactMap(\.code)), ["RO", "HU", "AT", "SK"].intersection(Set(s.compactMap(\.code))))
+        XCTAssertEqual(s.first { $0.d == "2025-05-10" }?.m, 720, "12:00 по Будапешту: 10:00 UTC и летнее время")
+    }
+    func testMemoriesAndCells() {
+        let s = snaps()
+        XCTAssertEqual(Snaps.memories(s, today: "2026-05-11", span: 0).map(\.year), ["2025", "2015"])
+        XCTAssertEqual(Snaps.memories(s, today: "2026-05-13", span: 3).first?.list.count, 14)
+        XCTAssertEqual(Snaps.open([Coord(lat: 45, lon: 25), Coord(lat: 45, lon: 25)]).count, 5)
+        XCTAssertTrue(Snaps.strange(s, today: "2026-01-01").isEmpty)
+        XCTAssertEqual(DayMap.make([], snaps: s)["2025-05-12"], "AT")
+    }
+    func testLore() {
+        let p = PhotoLore.make(snaps(), home: nil) { Cities.shared.byKey($0) }
+        XCTAssertEqual(p.years, 2); XCTAssertEqual(p.gap, 10); XCTAssertEqual(p.shots, 36)
+        XCTAssertGreaterThanOrEqual(p.zones, 2)
+    }
+
+    // MARK: вехи
+
+    func testMilestones() {
+        var l = Lore()
+        l.been = ["EE", "LV", "LT", "RO", "HU", "AT", "SK", "ES"]; l.towns = 47
+        let m = Milestones.all(l) { _ in nil }
+        XCTAssertEqual(Set(m.map(\.id)).count, m.count, "ключи не повторяются")
+        for x in m where !x.codes.isEmpty { XCTAssertEqual(Set(x.codes).count, x.codes.count, x.id); for c in x.codes { XCTAssertNotNil(Atlas.byCode[c], "\(x.id): \(c)") } }
+        func get(_ i: String) -> Milestone { m.first { $0.id == i }! }
+        XCTAssertTrue(get("baltia").done)
+        XCTAssertEqual(get("eu").codes.count, 27); XCTAssertEqual(get("schengen").codes.count, 29); XCTAssertEqual(get("euro").codes.count, 21); XCTAssertEqual(get("asean").codes.count, 11); XCTAssertEqual(get("med").codes.count, 21)
+        XCTAssertEqual(get("towns").goal, 50); XCTAssertEqual(get("towns").passed, [5, 10, 25])
+        XCTAssertEqual(get("danube").now, 4)
+        XCTAssertNil(Temper.make(Lore())); XCTAssertNotNil(Temper.make(l))
+    }
+    func testGoals() {
+        let j = [Journey(kind: .visit(UUID()), name: "a", code: "HU", from: "2024-05-01", to: "2024-05-03"), Journey(kind: .visit(UUID()), name: "b", code: "HU", from: "2025-05-01", to: "2025-05-03"), Journey(kind: .visit(UUID()), name: "c", code: "AT", from: "2025-12-30", to: "2026-01-02")]
+        XCTAssertEqual(Goal.progress(.countries, year: 2025, j, home: "RO", snaps: []), 2)
+        XCTAssertEqual(Goal.progress(.fresh, year: 2025, j, home: "RO", snaps: []), 1)
+        XCTAssertEqual(Goal.progress(.days, year: 2025, j, home: "RO", snaps: []), 5)
+    }
+
+    // MARK: слова, билеты, штампы
+
+    func testWords() {
+        let c = ["ES": "Испания", "RO": "Румыния"], t = ["ES/Barcelona/414/22": "Барселона"]
+        let q = PhotoWords.parse("закат на море в Испании 2025", countries: c, towns: t)
+        XCTAssertEqual(q.codes, ["ES"]); XCTAssertEqual(q.years, ["2025"]); XCTAssertEqual(q.labels.count, 2); XCTAssertTrue(q.unknown.isEmpty)
+        XCTAssertEqual(PhotoWords.parse("собака в Барселоне летом", countries: c, towns: t).towns, ["ES/Barcelona/414/22"])
+        XCTAssertEqual(PhotoWords.parse("мороженое", countries: c, towns: t).labels, [["ice_cream"]])
+        var s = Snap(id: "1", t: 0, d: "2025-07-01", m: 0); s.code = "ES"
+        XCTAssertTrue(PhotoWords.match(q, s, labels: ["sunset_sunrise", "ocean"]))
+        XCTAssertFalse(PhotoWords.match(q, s, labels: ["sunset_sunrise"])); XCTAssertFalse(PhotoWords.match(q, s, labels: nil))
+    }
+    /// Какие метки словаря система распознавания правда умеет ставить.
+    func testLabels() throws {
+        let known = Set(try VNClassifyImageRequest().supportedIdentifiers())
+        let mine = PhotoWords.map.reduce(into: Set<String>()) { $0.formUnion($1.labels) }
+        if let d = ProcessInfo.processInfo.environment["SHOTS_DIR"] { try? (known.sorted().joined(separator: "\n") + "\n== нет\n" + mine.subtracting(known).sorted().joined(separator: "\n")).write(toFile: d + "/labels.txt", atomically: true, encoding: .utf8) }
+        for x in PhotoWords.map { XCTAssertFalse(x.labels.isDisjoint(with: known), "ни одной метки: \(x.stems)") }
+    }
+    func testDatesStampsTickets() {
+        XCTAssertEqual(TextDate.all("14.01.2027"), ["2027-01-14"]); XCTAssertEqual(TextDate.all("14 JAN 27"), ["2027-01-14"]); XCTAssertEqual(TextDate.all("5 мая 2026 г."), ["2026-05-05"]); XCTAssertEqual(TextDate.all("Mar 3, 2025"), ["2025-03-03"])
+        let s = StampReader.read(["MAGYARORSZÁG", "BUDAPEST FERIHEGY", "12 05 24"])
+        XCTAssertEqual(s.code, "HU"); XCTAssertEqual(s.date, "2024-05-12")
+        let t = TicketText.read(["Boarding pass", "OTP → BCN", "Flight W4 3151", "14 Jan 2027", "Booking reference: K7QP2M", "Gate 12"], airports: ["OTP", "BCN"], today: "2026-12-26")
+        XCTAssertEqual(t?.kind, .flight); XCTAssertEqual(t?.title, "OTP – BCN, W43151"); XCTAssertEqual(t?.date, "2027-01-14"); XCTAssertEqual(t?.number, "K7QP2M")
+        XCTAssertEqual(TicketText.read(["Hotel Jazz", "Check-in 14.01.2027", "Check-out 18.01.2027", "Booking number: 4820116"], airports: [], today: "2026-12-26")?.kind, .stay)
+        XCTAssertNil(TicketText.read(["Привет, как дела?", "Встретимся 14.01.2027"], airports: [], today: "2026-12-26"))
+    }
+
+    // MARK: чип паспорта, примеры из ICAO 9303
+
+    private func hex(_ s: String) -> Data { var d = Data(), i = s.startIndex; while i < s.endIndex { let n = s.index(i, offsetBy: 2); d.append(UInt8(s[i..<n], radix: 16)!); i = n }; return d }
+    func testMRZ() {
+        let m = MRZ.parse(["P<UTOERIKSSON<<ANNA<MARIA<<<<<<<<<<<<<<<<<<<", "L898902C<3UTO6908061F9406236ZE184226B<<<<<14"])
+        XCTAssertEqual(m?.key, "L898902C<369080619406236"); XCTAssertEqual(m?.name, "Anna Maria Eriksson"); XCTAssertEqual(m?.nation, "UTO")
+        XCTAssertEqual(MRZ.key(number: "L898902C", birth: "690806", expires: "940623"), "L898902C<369080619406236")
+        XCTAssertNil(MRZ.parse(["L898902C<4UTO6908061F9406236ZE184226B<<<<<14"]))
+    }
+    func testChipKeys() {
+        let seed = Data(ChipKey.sha1(Data("L898902C<369080619406236".utf8)).prefix(16))
+        XCTAssertEqual(seed, hex("239AB9CB282DAF66231DC5A4DF6BFBAE"))
+        let enc = ChipKey.derive(seed, 1), mac = ChipKey.derive(seed, 2)
+        XCTAssertEqual(enc, hex("AB94FDECF2674FDFB9B391F85D7F76F2")); XCTAssertEqual(mac, hex("7962D9ECE03D1ACD4C76089DCE131543"))
+        let e = ChipKey.des(enc, hex("781723860C06C226") + hex("4608F91988702212") + hex("0B795240CB7049B01C19B33E32804F0B"), encrypt: true)
+        XCTAssertEqual(e, hex("72C29C2371CC9BDB65B779B8E8D37B29ECC154AA56A8799FAE2F498F76ED92F2")); XCTAssertEqual(ChipKey.mac(mac, e), hex("5F1448EEA8AD90A7"))
+        var ch = ChipChannel(enc: hex("979EC13B1CBFE9DCD01AB0FED307EAE5"), sign: hex("F1CB1F1FB5ADF208806B89DC579DC1F8"), count: hex("887022120C06C226"))
+        XCTAssertEqual(ch.wrap(ins: 0xA4, p1: 2, p2: 0x0C, data: hex("011E")), hex("0CA4020C158709016375432908C044F68E08BF8B92D635FF24F800"))
+        XCTAssertEqual(ch.open(hex("990290008E08FA855A5D4C50A8ED")), Data())
+    }
+
+    // MARK: расчёты
+
+    func testGeo() {
+        let b = Coord(lat: 44.43, lon: 26.1), s = Coord(lat: 41.39, lon: 2.16)
+        XCTAssertEqual(Planner.distance(b, Geo.shift(b, km: 500, bearing: 90)), 500, accuracy: 2)
+        XCTAssertEqual(Geo.bearing(Coord(lat: 0, lon: 0), Coord(lat: 10, lon: 0)), 0, accuracy: 0.01)
+        XCTAssertEqual(Geo.arc(b, s).count, 61)
+        let utc = TimeZone(secondsFromGMT: 0)!
+        // Полнолуние 3 января 2026 года в 10:03 UTC, новолуние 18 января в 19:52.
+        XCTAssertGreaterThan(Geo.moon(DayText.date("2026-01-03", tz: utc, minute: 603)).light, 0.99)
+        XCTAssertLessThan(Geo.moon(DayText.date("2026-01-18", tz: utc, minute: 1192)).light, 0.01)
+        let noon = Geo.sun(DayText.date("2026-06-21", tz: utc, minute: 618), b)
+        XCTAssertEqual(noon.azimuth, 180, accuracy: 4); XCTAssertEqual(noon.height, 69, accuracy: 1)
+        let r = Geo.call([TimeZone(identifier: "Europe/Bucharest")!, TimeZone(identifier: "America/New_York")!], day: DayText.date("2026-01-15", tz: utc, minute: 700))
+        XCTAssertEqual(r, [960...1320])
+    }
+    func testMapCardAndLinks() {
+        let c = MapCard(name: "Стас и К", been: ["ES", "RO"], dream: ["JP"])
+        XCTAssertEqual(MapCard(c.link), c); XCTAssertNil(MapCard("https://example.com"))
+        let list = URL(string: "https://www.google.com/maps/placelists/list/abcDEF")!
+        XCTAssertTrue(Importer.isList(list)); XCTAssertEqual(Importer.parse(list.absoluteString), [.short(list)])
+        XCTAssertTrue(Importer.isList(URL(string: "https://www.google.com/maps/@7.9,98.3,11z/data=!3m1!4b1!4m2!11m1!2sabc")!))
+        XCTAssertFalse(Importer.isList(URL(string: "https://www.google.com/maps/place/Casa+Vicens/@41.4,2.15,17z")!))
+        XCTAssertTrue(GoogleReader.alike("Mala Restaurant", "Mala")); XCTAssertFalse(GoogleReader.alike("Rock Salt Restaurant", "Age Restaurant"))
+        XCTAssertEqual(GoogleReader.point("https://www.google.com/maps/place/x/@7.95,98.28,17z/data=!3d7.9512!4d98.2811")?.0, Coord(lat: 7.9512, lon: 98.2811))
+        XCTAssertEqual(Tips.each(100, tip: 10, people: 3), 36.67)
+    }
+    /// Старый файл без новых полей открывается, новые поля переживают запись.
+    func testWorldFile() throws {
+        XCTAssertEqual(try JSONDecoder().decode(World.self, from: Data(#"{"marks":{"ES":"been"}}"#.utf8)).goals, [])
+        var w = World(); w.goals = [Goal(year: 2026, kind: .trips, target: 4)]; w.clocks = ["RO/Bucharest/444/261"]
+        XCTAssertEqual(try JSONDecoder().decode(World.self, from: JSONEncoder().encode(w)), w)
+    }
+}

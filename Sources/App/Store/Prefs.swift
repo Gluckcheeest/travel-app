@@ -7,6 +7,12 @@ enum MapsApp: String, CaseIterable, Identifiable {
     var title: String { switch self { case .apple: L("Apple Карты"); case .google: L("Google Карты"); case .waze: "Waze" } }
 }
 
+enum Theme: String, CaseIterable, Identifiable {
+    case system, light, dark
+    var id: String { rawValue }
+    var title: String { switch self { case .system: L("Как в iPhone"); case .light: L("Светлая"); case .dark: L("Тёмная") } }
+}
+
 /// Настройки приложения. Лежат в UserDefaults этого телефона.
 @Observable
 final class Prefs {
@@ -16,6 +22,11 @@ final class Prefs {
     var miles: Bool { didSet { UserDefaults.standard.set(miles, forKey: "miles") } }
     var fahrenheit: Bool { didSet { UserDefaults.standard.set(fahrenheit, forKey: "fahrenheit") } }
     var lang: String { didSet { Lang.current = lang } }
+    var theme: Theme { didSet { UserDefaults.standard.set(theme.rawValue, forKey: "theme") } }
+    /// Тема самого iPhone. Обновляется, когда приложение становится активным.
+    private(set) var phoneDark = false
+    var dark: Bool { theme == .dark || (theme == .system && phoneDark) }
+    @MainActor func look() { let d = UIScreen.main.traitCollection.userInterfaceStyle == .dark; if d != phoneDark { phoneDark = d } }
     private(set) var icon: String
 
     static var icons: [(String, String)] { [("day", L("День")), ("night", L("Ночь")), ("forest", L("Лес")), ("sunset", L("Закат")), ("paper", L("Бумага"))] }
@@ -26,6 +37,8 @@ final class Prefs {
         miles = d.bool(forKey: "miles")
         fahrenheit = d.bool(forKey: "fahrenheit")
         lang = Lang.current
+        theme = d.string(forKey: "theme").flatMap(Theme.init) ?? .system
+        phoneDark = UIScreen.main.traitCollection.userInterfaceStyle == .dark
         icon = d.string(forKey: "icon") ?? "day"
     }
 

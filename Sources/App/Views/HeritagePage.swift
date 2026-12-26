@@ -20,32 +20,32 @@ struct HeritagePage: View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 12, pinnedViews: []) {
                 let n = Heritage.count(kind, seen)
-                HStack(alignment: .firstTextBaseline) { Text(kind.title).title(); Spacer(); Text(L("\(n) из \(all.count)")).font(.headline).monospacedDigit().contentTransition(.numericText()) }
-                Bar(part: Double(n) / Double(max(1, all.count)), color: Color(hex: kind.hex))
+                HStack(alignment: .firstTextBaseline) { Text(kind.title).title(); Spacer(); Text(L("\(n) из \(all.count)")).font(.subheadline.bold()).monospacedDigit().contentTransition(.numericText()) }
+                Bar(part: Double(n) / Double(max(1, all.count)), color: Color.tint(kind.hex))
                 row { ForEach(Heritage.Kind.allCases) { k in Chip(title: k.title, icon: k.icon, on: kind == k) { withAnimation(DS.quick) { kind = k; focus() } } } }
-                map(list, seen).frame(height: 250).clipShape(.rect(cornerRadius: 26))
+                map(list, seen).frame(height: 250).clipShape(.rect(cornerRadius: 18))
                 row {
                     Menu { Picker(L("Страна"), selection: $code) { Text(L("Все страны")).tag(String?.none); ForEach(Set(all.map(\.c)).sorted { Atlas.name($0) < Atlas.name($1) }, id: \.self) { Text(Atlas.name($0)).tag(String?.some($0)) } } } label: {
-                        Label(code.map(Atlas.name) ?? L("Страна"), systemImage: "globe.europe.africa.fill").font(.subheadline.weight(.semibold)).padding(.horizontal, 15).frame(minHeight: 44).foregroundStyle(code == nil ? Color(hex: 0x50555E) : .white).background(code == nil ? DS.fill : Color(hex: 0x2B2D31), in: .capsule)
+                        Label(code.map(Atlas.name) ?? L("Страна"), systemImage: "globe.europe.africa.fill").font(.footnote.weight(.semibold)).padding(.horizontal, 15).frame(minHeight: 34).foregroundStyle(code == nil ? DS.mut : DS.onSolid).background(code == nil ? DS.fill : DS.solid, in: .capsule)
                     }
                     Chip(title: L("Был"), icon: "checkmark", on: only == 1) { only = only == 1 ? 0 : 1 }
                     Chip(title: L("Не был"), on: only == 2) { only = only == 2 ? 0 : 2 }
                 }
-                TextField(L("Найти"), text: $text).autocorrectionDisabled().padding(.horizontal, 16).frame(minHeight: 50).background(DS.fill, in: .rect(cornerRadius: 18))
+                TextField(L("Найти"), text: $text).autocorrectionDisabled().padding(.horizontal, 16).frame(minHeight: 42).background(DS.fill, in: .rect(cornerRadius: 13))
                 if list.isEmpty { Text(L("Ничего не нашлось.")).foregroundStyle(DS.mut) }
                 ForEach(list) { x in line(x, seen.contains(x.q)) }
-                Text(L("Данные Wikidata, декабрь 2026. Часть названий пока только на английском.")).font(.footnote).foregroundStyle(DS.mut).padding(.top, 8)
+                Text(L("Данные Wikidata, декабрь 2026. Часть названий пока только на английском.")).font(.caption).foregroundStyle(DS.mut).padding(.top, 8)
             }
-            .foregroundStyle(DS.ink).padding(.horizontal, 18).padding(.top, 30).padding(.bottom, 30)
+            .foregroundStyle(DS.ink).padding(.horizontal, 16).padding(.top, 24).padding(.bottom, 30)
         }
         .scrollDismissesKeyboard(.interactively)
         .sensoryFeedback(.success, trigger: seen.count)
         .onAppear { if code == nil { code = country }; focus() }
         .onChange(of: code) { focus() }
-        .sheet(item: $open) { x in LandmarkPage(item: x, kind: kind).presentationDetents([.medium, .large]).presentationCornerRadius(36).presentationDragIndicator(.visible) }
+        .sheet(item: $open) { x in LandmarkPage(item: x, kind: kind).presentationDetents([.medium, .large]).sheetLook() }
     }
 
-    private func row(@ViewBuilder _ v: () -> some View) -> some View { ScrollView(.horizontal) { HStack(spacing: 8) { v() }.padding(.horizontal, 18) }.scrollIndicators(.hidden).padding(.horizontal, -18) }
+    private func row(@ViewBuilder _ v: () -> some View) -> some View { ScrollView(.horizontal) { HStack(spacing: 8) { v() }.padding(.horizontal, 16) }.scrollIndicators(.hidden).padding(.horizontal, -16) }
 
     /// Карта рисует до 90 точек: самые известные из видимых.
     private func map(_ list: [Landmark], _ seen: Set<String>) -> some View {
@@ -55,7 +55,7 @@ struct HeritagePage: View {
             ForEach(Array(shown)) { x in
                 Annotation(x.title, coordinate: x.coord.cl) {
                     let on = seen.contains(x.q)
-                    Button { open = x } label: { Image(systemName: on ? "checkmark" : kind.icon).font(.system(size: 11, weight: .bold)).foregroundStyle(on ? .white : Color(hex: kind.hex)).frame(width: 26, height: 26).background(on ? Color(hex: kind.hex) : .white, in: .circle).overlay { Circle().stroke(on ? .white : Color(hex: kind.hex), lineWidth: 1.5) } }.buttonStyle(Press())
+                    Button { open = x } label: { Image(systemName: on ? "checkmark" : kind.icon).font(.system(size: 11, weight: .bold)).foregroundStyle(on ? .white : Color.tint(kind.hex)).frame(width: 26, height: 26).background(on ? Color.tint(kind.hex) : .white, in: .circle).overlay { Circle().stroke(on ? .white : Color.tint(kind.hex), lineWidth: 1.5) } }.buttonStyle(Press())
                 }
             }
             .annotationTitles(.hidden)
@@ -80,17 +80,17 @@ struct HeritagePage: View {
         HStack(spacing: 12) {
             Button { open = x } label: {
                 HStack(spacing: 12) {
-                    PlacePicture(place: x.place(kind)).frame(width: 50, height: 50).clipShape(.rect(cornerRadius: 15))
+                    PlacePicture(place: x.place(kind)).frame(width: 42, height: 42).clipShape(.rect(cornerRadius: 10))
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(x.title).font(.callout.weight(.semibold)).multilineTextAlignment(.leading).lineLimit(2)
-                        Text("\(Atlas.flag(x.c)) \(Atlas.name(x.c))" + (x.h.map { L(", \($0) м") } ?? "") + (kind == .air ? x.w.map { ", \($0)" } ?? "" : "")).font(.footnote).foregroundStyle(DS.mut)
+                        Text(x.title).font(.subheadline.weight(.semibold)).multilineTextAlignment(.leading).lineLimit(2)
+                        Text("\(Atlas.flag(x.c)) \(Atlas.name(x.c))" + (x.h.map { L(", \($0) м") } ?? "") + (kind == .air ? x.w.map { ", \($0)" } ?? "" : "")).font(.caption).foregroundStyle(DS.mut)
                     }
                     Spacer(minLength: 0)
                 }
                 .contentShape(.rect)
             }
             .buttonStyle(Press())
-            Button { store.changeWorld(nil) { if $0.seen.remove(x.q) == nil { $0.seen.insert(x.q) } } } label: { Image(systemName: on ? "checkmark.circle.fill" : "circle").font(.title2).foregroundStyle(on ? Color(hex: kind.hex) : DS.mut).contentTransition(.symbolEffect(.replace)).frame(width: 44, height: 44) }
+            Button { store.changeWorld(nil) { if $0.seen.remove(x.q) == nil { $0.seen.insert(x.q) } } } label: { Image(systemName: on ? "checkmark.circle.fill" : "circle").font(.title3).foregroundStyle(on ? Color.tint(kind.hex) : DS.mut).contentTransition(.symbolEffect(.replace)).frame(width: 44, height: 44) }
                 .buttonStyle(Press()).accessibilityLabel(on ? L("\(x.title): был") : L("Отметить \(x.title)"))
         }
     }
@@ -104,10 +104,10 @@ struct LandmarkPage: View {
     var body: some View {
         let p = item.place(kind), on = store.world.seen.contains(item.q)
         ScrollView {
-            VStack(alignment: .leading, spacing: 14) {
-                PlacePicture(place: p, size: 1200).frame(height: 190).clipShape(.rect(cornerRadius: 26))
+            VStack(alignment: .leading, spacing: 11) {
+                PlacePicture(place: p, size: 1200).frame(height: 150).clipShape(.rect(cornerRadius: 18))
                 if let r = PhotoStore.shared.rec(p), r.file != nil, let u = URL(string: r.page) { Link(L("Фото: \(r.credit)\(r.license.isEmpty ? "" : ", \(r.license), Wikimedia Commons")"), destination: u).font(.caption).foregroundStyle(DS.mut).lineLimit(2) }
-                Text(item.title).font(.title.bold()).tracking(-0.6)
+                Text(item.title).font(.title2.bold()).tracking(-0.6)
                 Text([item.g.map(Lang.word), Atlas.name(item.c), item.h.map { L("\($0) м") }, item.n == item.e || Lang.en ? nil : item.e].compactMap { $0 }.joined(separator: ", ")).foregroundStyle(DS.mut)
                 Button { store.changeWorld(nil) { if $0.seen.remove(item.q) == nil { $0.seen.insert(item.q) } } } label: { Label(on ? L("Был здесь") : L("Отметить: был"), systemImage: on ? "checkmark.circle.fill" : "checkmark.circle") }.buttonStyle(Pill(look: on ? .soft : .dark, wide: true))
                 HStack(spacing: 8) {
@@ -117,7 +117,7 @@ struct LandmarkPage: View {
                 if kind == .unesco, let w = item.w { SourceLink(title: L("Страница ЮНЕСКО"), url: "https://whc.unesco.org/en/list/\(w)") }
                 if item.q.hasPrefix("Q") { SourceLink(title: L("Статья в Википедии"), url: "https://www.wikidata.org/wiki/Special:GoToLinkedPage/\(Lang.en ? "enwiki" : "ruwiki,enwiki")/\(item.q)") }
             }
-            .foregroundStyle(DS.ink).padding(.horizontal, 18).padding(.top, 30).padding(.bottom, 30)
+            .foregroundStyle(DS.ink).padding(.horizontal, 16).padding(.top, 24).padding(.bottom, 30)
         }
     }
 }
@@ -135,21 +135,21 @@ struct VisitPage: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 14) {
+            VStack(alignment: .leading, spacing: 11) {
                 Text("\(Atlas.flag(code)) \(Atlas.name(code))").title()
-                TextField(L("Название, например «Выходные в горах»"), text: $v.title).padding(16).background(DS.fill, in: .rect(cornerRadius: 18))
+                TextField(L("Название, например «Выходные в горах»"), text: $v.title).padding(13).background(DS.fill, in: .rect(cornerRadius: 13))
                 VStack(spacing: 0) {
                     DayField(title: L("Приехал"), date: Binding(get: { v.from.isEmpty ? nil : v.from }, set: { if let d = $0 { v.from = d; if v.to < d { v.to = d } } }))
                     Divider()
                     DayField(title: L("Уехал"), date: Binding(get: { v.to.isEmpty ? nil : v.to }, set: { if let d = $0 { v.to = max(d, v.from) } }))
                 }
                 .padding(.horizontal, 16).card()
-                TextField(L("Заметка"), text: $v.note, axis: .vertical).lineLimit(3...8).padding(16).background(DS.fill, in: .rect(cornerRadius: 20))
+                TextField(L("Заметка"), text: $v.note, axis: .vertical).lineLimit(3...8).padding(13).background(DS.fill, in: .rect(cornerRadius: 14))
                 ScrollView(.horizontal) {
                     HStack(spacing: 10) {
-                        PhotosPicker(selection: $picks, maxSelectionCount: 12, matching: .images) { VStack(spacing: 6) { Image(systemName: "photo.badge.plus").font(.title2); Text(L("Фото")).font(.footnote.weight(.semibold)) }.foregroundStyle(DS.blue).frame(width: 96, height: 96).background(DS.fill, in: .rect(cornerRadius: 20)) }.buttonStyle(Press())
+                        PhotosPicker(selection: $picks, maxSelectionCount: 12, matching: .images) { VStack(spacing: 6) { Image(systemName: "photo.badge.plus").font(.title3); Text(L("Фото")).font(.caption.weight(.semibold)) }.foregroundStyle(DS.blue).frame(width: 72, height: 72).background(DS.fill, in: .rect(cornerRadius: 14)) }.buttonStyle(Press())
                         ForEach(v.photos, id: \.self) { f in
-                            Color.clear.overlay { if let i = images[f] { Image(uiImage: i).resizable().scaledToFill() } else { DS.fill } }.frame(width: 96, height: 96).clipShape(.rect(cornerRadius: 20))
+                            Color.clear.overlay { if let i = images[f] { Image(uiImage: i).resizable().scaledToFill() } else { DS.fill } }.frame(width: 72, height: 72).clipShape(.rect(cornerRadius: 14))
                                 .overlay(alignment: .topTrailing) { Button { v.photos.removeAll { $0 == f } } label: { Image(systemName: "xmark").font(.caption.bold()).foregroundStyle(.white).frame(width: 26, height: 26).background(.black.opacity(0.6), in: .circle).padding(5) }.accessibilityLabel(L("Убрать фото")) }
                                 .task { if images[f] == nil { images[f] = await Media.image(f, size: 300) } }
                         }
@@ -163,12 +163,12 @@ struct VisitPage: View {
                             let on = v.regions.contains(x.i)
                             Button { if on { v.regions.remove(x.i) } else { v.regions.insert(x.i) } } label: { HStack { Image(systemName: on ? "checkmark.circle.fill" : "circle").foregroundStyle(on ? DS.blue : DS.mut); Text(x.title); Spacer() }.frame(minHeight: 40).contentShape(.rect) }.buttonStyle(Press())
                         }
-                    } label: { Text(v.regions.isEmpty ? L("Где был внутри страны") : L("Регионы: \(v.regions.count)")).font(.callout.weight(.semibold)).frame(minHeight: 44) }
+                    } label: { Text(v.regions.isEmpty ? L("Где был внутри страны") : L("Регионы: \(v.regions.count)")).font(.subheadline.weight(.semibold)).frame(minHeight: 44) }
                 }
                 Button(L("Сохранить")) { save() }.buttonStyle(Pill(look: .dark, wide: true)).disabled(v.from.isEmpty)
-                if id != nil { Button(role: .destructive) { store.changeWorld(L("Визит удалён")) { $0.visits.removeAll { $0.id == v.id } }; dismiss() } label: { Text(L("Удалить визит")).font(.callout.weight(.semibold)).foregroundStyle(DS.bad).frame(maxWidth: .infinity, minHeight: 44) } }
+                if id != nil { Button(role: .destructive) { store.changeWorld(L("Визит удалён")) { $0.visits.removeAll { $0.id == v.id } }; dismiss() } label: { Text(L("Удалить визит")).font(.subheadline.weight(.semibold)).foregroundStyle(DS.bad).frame(maxWidth: .infinity, minHeight: 44) } }
             }
-            .foregroundStyle(DS.ink).padding(.horizontal, 18).padding(.top, 30).padding(.bottom, 30)
+            .foregroundStyle(DS.ink).padding(.horizontal, 16).padding(.top, 24).padding(.bottom, 30)
         }
         .scrollDismissesKeyboard(.interactively)
         .onAppear {
@@ -199,16 +199,16 @@ struct RegionsPage: View {
         let n = list.filter { on.contains($0.i) }.count
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 12) {
-                HStack(alignment: .firstTextBaseline) { Text(Atlas.name(code)).title(); Spacer(); Text(L("\(n) из \(list.count)")).font(.headline).contentTransition(.numericText()) }
-                RegionMap(regions: list, on: on) { r in hint = r.title; toggle(r) }.frame(height: 330).background(Color(hex: 0xEAF3FA), in: .rect(cornerRadius: 26))
-                Text(hint ?? L("Нажми на регион, где был")).font(.subheadline.weight(.semibold)).foregroundStyle(hint == nil ? DS.mut : DS.ink)
+                HStack(alignment: .firstTextBaseline) { Text(Atlas.name(code)).title(); Spacer(); Text(L("\(n) из \(list.count)")).font(.subheadline.bold()).contentTransition(.numericText()) }
+                RegionMap(regions: list, on: on) { r in hint = r.title; toggle(r) }.frame(height: 330).background(Color(0xEAF3FA, 0x16202F), in: .rect(cornerRadius: 18))
+                Text(hint ?? L("Нажми на регион, где был")).font(.footnote.weight(.semibold)).foregroundStyle(hint == nil ? DS.mut : DS.ink)
                 ForEach(list) { r in
                     let x = on.contains(r.i)
-                    Button { toggle(r) } label: { HStack { Image(systemName: x ? "checkmark.circle.fill" : "circle").font(.title3).foregroundStyle(x ? Color(hex: 0xF08C1B) : DS.mut).contentTransition(.symbolEffect(.replace)); Text(r.title); Spacer() }.frame(minHeight: 42).contentShape(.rect) }.buttonStyle(Press()).accessibilityAddTraits(x ? .isSelected : [])
+                    Button { toggle(r) } label: { HStack { Image(systemName: x ? "checkmark.circle.fill" : "circle").font(.body).foregroundStyle(x ? Color(hex: 0xF08C1B) : DS.mut).contentTransition(.symbolEffect(.replace)); Text(r.title); Spacer() }.frame(minHeight: 42).contentShape(.rect) }.buttonStyle(Press()).accessibilityAddTraits(x ? .isSelected : [])
                 }
-                Text(L("Контуры Natural Earth, упрощены. После недавних реформ границы могут отличаться.")).font(.footnote).foregroundStyle(DS.mut)
+                Text(L("Контуры Natural Earth, упрощены. После недавних реформ границы могут отличаться.")).font(.caption).foregroundStyle(DS.mut)
             }
-            .foregroundStyle(DS.ink).padding(.horizontal, 18).padding(.top, 30).padding(.bottom, 30)
+            .foregroundStyle(DS.ink).padding(.horizontal, 16).padding(.top, 24).padding(.bottom, 30)
         }
         .sensoryFeedback(.selection, trigger: n)
     }
@@ -231,7 +231,7 @@ struct RegionMap: View {
             let shapes = Self.paths(regions, g.size)
             Canvas { c, _ in
                 for (r, p) in shapes {
-                    c.fill(p, with: .color(on.contains(r.i) ? Color(hex: 0xFF9D2E) : .white))
+                    c.fill(p, with: .color(on.contains(r.i) ? Color(hex: 0xFF9D2E) : Color(0xFFFFFF, 0x2A3750)))
                     c.stroke(p, with: .color(Color(hex: 0x8FA6B8)), lineWidth: 0.7)
                 }
             }

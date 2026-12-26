@@ -93,6 +93,10 @@ struct World: Codable, Hashable {
     /// Отмеченные места наследия, парки, горы, аэропорты.
     var seen: Set<String> = []
     var shelf = Shelf()
+    /// Цели на год.
+    var goals: [Goal] = []
+    /// Города в часах: ключи из базы городов.
+    var clocks: [String] = []
 
     init() {}
     init(from d: Decoder) throws {
@@ -111,6 +115,8 @@ struct World: Codable, Hashable {
         regions = try c.decodeIfPresent(Set<String>.self, forKey: .regions) ?? []
         seen = try c.decodeIfPresent(Set<String>.self, forKey: .seen) ?? []
         shelf = try c.decodeIfPresent(Shelf.self, forKey: .shelf) ?? Shelf()
+        goals = try c.decodeIfPresent([Goal].self, forKey: .goals) ?? []
+        clocks = try c.decodeIfPresent([String].self, forKey: .clocks) ?? []
     }
 
     /// Добавляет из копии то, чего здесь нет. Своё не трогает.
@@ -126,6 +132,8 @@ struct World: Codable, Hashable {
         if name.isEmpty { name = o.name }
         photo = photo ?? o.photo
         home = home ?? o.home
+        goals += o.goals.filter { x in !goals.contains { $0.id == x.id || ($0.year == x.year && $0.kind == x.kind) } }
+        clocks += o.clocks.filter { !clocks.contains($0) }
         shelf.lists += o.shelf.lists.filter { x in !shelf.lists.contains { $0.id == x.id } }
         for x in o.shelf.spots {
             if let i = shelf.spots.firstIndex(where: { $0.id == x.id || Shelf.same($0.place, x.place) }) { shelf.spots[i].lists.formUnion(x.lists) } else { shelf.spots.append(x) }

@@ -10,16 +10,16 @@ struct DiaryView: View {
 
     var body: some View {
         let groups = Dictionary(grouping: trip.entries, by: \.date).sorted { $0.key > $1.key }
-        VStack(alignment: .leading, spacing: 14) {
+        VStack(alignment: .leading, spacing: 11) {
             HStack(spacing: 8) {
                 Button { ui.page = .entry(nil) } label: { Label(L("Запись"), systemImage: "square.and.pencil") }.buttonStyle(Pill(look: .dark, wide: true))
                 PhotosPicker(selection: $picked, maxSelectionCount: 100, matching: .images) { Label(L("Из фото"), systemImage: "photo.stack") }.buttonStyle(Pill(wide: true))
             }
-            if let progress { ProgressView(value: progress) { Text(L("Раскладываю фото по дням")).font(.subheadline) } }
+            if let progress { ProgressView(value: progress) { Text(L("Раскладываю фото по дням")).font(.footnote) } }
             if trip.entries.isEmpty, progress == nil {
                 VStack(spacing: 10) {
-                    Image(systemName: "book.pages.fill").font(.system(size: 40)).foregroundStyle(DS.blue).padding(.top, 18)
-                    Text(L("Дневник пока пустой")).font(.title3.bold())
+                    Image(systemName: "book.pages.fill").font(.system(size: 30)).foregroundStyle(DS.blue).padding(.top, 18)
+                    Text(L("Дневник пока пустой")).font(.headline)
                     Text(L("Выбери фото из поездки, и они сами разложатся по дням и местам. Останется дописать пару слов.")).foregroundStyle(DS.mut).multilineTextAlignment(.center)
                 }
                 .frame(maxWidth: .infinity)
@@ -28,7 +28,7 @@ struct DiaryView: View {
                 let day = trip.dayIndex(ofDate: date)
                 HStack(spacing: 8) {
                     if let day { Circle().fill(DS.day(day)).frame(width: 10, height: 10) }
-                    Text(RuDate.long(DayText.date(date, tz: trip.timeZone), trip.timeZone)).font(.headline)
+                    Text(RuDate.long(DayText.date(date, tz: trip.timeZone), trip.timeZone)).font(.subheadline.bold())
                     if let day { Text(L("день \(day + 1)")).foregroundStyle(DS.mut) }
                 }
                 .padding(.top, 8)
@@ -81,31 +81,31 @@ struct EntryCard: View {
                     if let m = entry.minute { Text(Fmt.time(m)).monospacedDigit() }
                     if let place { Label(place.name, systemImage: "mappin").lineLimit(1) }
                 }
-                .font(.footnote.weight(.semibold)).foregroundStyle(DS.mut)
-                if !entry.title.isEmpty, entry.title != place?.name { Text(entry.title).font(.title3.bold()).tracking(-0.3) }
+                .font(.caption.weight(.semibold)).foregroundStyle(DS.mut)
+                if !entry.title.isEmpty, entry.title != place?.name { Text(entry.title).font(.headline).tracking(-0.3) }
                 if !entry.text.isEmpty { Text(entry.text).lineLimit(5) }
             }
             .foregroundStyle(DS.ink).multilineTextAlignment(.leading).padding(.horizontal, 14).padding(.bottom, 14).padding(.top, entry.photos.isEmpty && entry.art == nil ? 14 : 0)
         }
-        .frame(maxWidth: .infinity, alignment: .leading).card(26).clipShape(.rect(cornerRadius: 26)).contentShape(.rect)
+        .frame(maxWidth: .infinity, alignment: .leading).card(18).clipShape(.rect(cornerRadius: 18)).contentShape(.rect)
     }
 
     @ViewBuilder private var pictures: some View {
         let p = entry.photos
         if p.isEmpty {
-            if let a = entry.art { Color.clear.frame(height: 170).overlay { Image("art-" + a).resizable().scaledToFill() }.clipped() }
+            if let a = entry.art { Color.clear.frame(height: 140).overlay { Image("art-" + a).resizable().scaledToFill() }.clipped() }
         } else if p.count == 1 {
-            MediaPicture(name: p[0], size: 1200).frame(height: 230)
+            MediaPicture(name: p[0], size: 1200).frame(height: 180)
         } else {
             HStack(spacing: 3) {
                 MediaPicture(name: p[0], size: 1000)
                 VStack(spacing: 3) {
                     MediaPicture(name: p[1])
-                    if p.count > 2 { MediaPicture(name: p[2]).overlay { if p.count > 3 { Color.black.opacity(0.45); Text("+\(p.count - 3)").font(.title2.bold()).foregroundStyle(.white) } } }
+                    if p.count > 2 { MediaPicture(name: p[2]).overlay { if p.count > 3 { Color.black.opacity(0.45); Text("+\(p.count - 3)").font(.title3.bold()).foregroundStyle(.white) } } }
                 }
                 .frame(width: 122)
             }
-            .frame(height: 230)
+            .frame(height: 180)
         }
     }
 }
@@ -128,7 +128,7 @@ struct EntryView: View {
             .scrollDismissesKeyboard(.interactively)
             .safeAreaInset(edge: .bottom) {
                 Button(L("Сохранить")) { if let d = draft { store.saveEntry(d); dismiss() } }.buttonStyle(Pill(look: .dark, wide: true)).disabled(empty || loading).opacity(empty || loading ? 0.4 : 1)
-                    .padding(.horizontal, 18).padding(.vertical, 8).background(.white)
+                    .padding(.horizontal, 16).padding(.vertical, 8).background(.ultraThinMaterial)
             }
             .onAppear {
                 guard draft == nil, let t = store.trip else { return }
@@ -162,37 +162,37 @@ struct EntryView: View {
     }
 
     private func form(_ t: Trip, _ d: Entry) -> some View {
-        VStack(alignment: .leading, spacing: 16) {
-            TextField(L("Заголовок"), text: Binding(get: { d.title }, set: { draft?.title = $0 }), axis: .vertical).font(.title.bold()).tracking(-0.6)
+        VStack(alignment: .leading, spacing: 12) {
+            TextField(L("Заголовок"), text: Binding(get: { d.title }, set: { draft?.title = $0 }), axis: .vertical).font(.title2.bold()).tracking(-0.6)
             TextField(L("Что запомнилось?"), text: Binding(get: { d.text }, set: { draft?.text = $0 }), axis: .vertical).lineLimit(5...30).font(.body)
-                .padding(16).background(DS.fill, in: .rect(cornerRadius: 22))
+                .padding(13).background(DS.fill, in: .rect(cornerRadius: 16))
             Button {
                 if mic.on { mic.stop() } else { before = d.text; Task { await mic.start() } }
             } label: {
                 HStack(spacing: 10) {
                     Image(systemName: mic.on ? "stop.fill" : "mic.fill").foregroundStyle(.white).frame(width: 40, height: 40).background(DS.bad, in: .circle).scaleEffect(1 + CGFloat(mic.level) * 0.25)
-                    Text(mic.on ? L("Слушаю. Нажми, когда закончишь") : L("Рассказать голосом")).font(.callout.weight(.semibold))
+                    Text(mic.on ? L("Слушаю. Нажми, когда закончишь") : L("Рассказать голосом")).font(.subheadline.weight(.semibold))
                     Spacer()
                 }
                 .foregroundStyle(DS.ink).padding(8).background(DS.fill, in: .capsule).animation(.easeOut(duration: 0.1), value: mic.level)
             }
             .buttonStyle(Press())
-            if let p = mic.problem { Text(p).font(.footnote).foregroundStyle(DS.bad) }
+            if let p = mic.problem { Text(p).font(.caption).foregroundStyle(DS.bad) }
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 3), spacing: 8) {
                 ForEach(d.photos, id: \.self) { n in
-                    Button { viewing = Shown(id: n) } label: { MediaPicture(name: n).aspectRatio(1, contentMode: .fit).clipShape(.rect(cornerRadius: 18)) }
+                    Button { viewing = Shown(id: n) } label: { MediaPicture(name: n).aspectRatio(1, contentMode: .fit).clipShape(.rect(cornerRadius: 13)) }
                         .buttonStyle(Press())
                         .overlay(alignment: .topTrailing) {
-                            Button { withAnimation(DS.quick) { draft?.photos.removeAll { $0 == n } } } label: { Image(systemName: "xmark.circle.fill").font(.title3).symbolRenderingMode(.palette).foregroundStyle(.white, .black.opacity(0.6)).frame(width: 44, height: 44) }.accessibilityLabel(L("Убрать фото"))
+                            Button { withAnimation(DS.quick) { draft?.photos.removeAll { $0 == n } } } label: { Image(systemName: "xmark.circle.fill").font(.body).symbolRenderingMode(.palette).foregroundStyle(.white, .black.opacity(0.6)).frame(width: 44, height: 44) }.accessibilityLabel(L("Убрать фото"))
                         }
                 }
                 PhotosPicker(selection: $picked, maxSelectionCount: 30, matching: .images) {
-                    VStack(spacing: 6) { if loading { ProgressView() } else { Image(systemName: "photo.badge.plus").font(.title2); Text(L("Фото")).font(.footnote.weight(.semibold)) } }
-                        .foregroundStyle(DS.blue).frame(maxWidth: .infinity, maxHeight: .infinity).aspectRatio(1, contentMode: .fit).background(Color(hex: 0xE6F1FC), in: .rect(cornerRadius: 18))
+                    VStack(spacing: 6) { if loading { ProgressView() } else { Image(systemName: "photo.badge.plus").font(.title3); Text(L("Фото")).font(.caption.weight(.semibold)) } }
+                        .foregroundStyle(DS.blue).frame(maxWidth: .infinity, maxHeight: .infinity).aspectRatio(1, contentMode: .fit).background(Color.soft(0x1669C0), in: .rect(cornerRadius: 13))
                 }
             }
             VStack(spacing: 0) {
-                DatePicker(L("День"), selection: Binding(get: { DayText.date(d.date, tz: t.timeZone) }, set: { draft?.date = DayText.text($0, tz: t.timeZone) }), displayedComponents: .date).environment(\.timeZone, t.timeZone).frame(minHeight: 52)
+                DatePicker(L("День"), selection: Binding(get: { DayText.date(d.date, tz: t.timeZone) }, set: { draft?.date = DayText.text($0, tz: t.timeZone) }), displayedComponents: .date).environment(\.timeZone, t.timeZone).frame(minHeight: 44)
                 Divider()
                 FormRow(title: L("Место")) {
                     Picker(L("Место"), selection: Binding(get: { d.placeID }, set: { draft?.placeID = $0 })) {
@@ -203,9 +203,9 @@ struct EntryView: View {
                 }
             }
             .padding(.horizontal, 16).card()
-            if let id { Button { store.deleteEntry(id); dismiss() } label: { Text(L("Удалить запись")).font(.callout.weight(.semibold)).foregroundStyle(DS.bad).frame(maxWidth: .infinity, minHeight: 44) } }
+            if let id { Button { store.deleteEntry(id); dismiss() } label: { Text(L("Удалить запись")).font(.subheadline.weight(.semibold)).foregroundStyle(DS.bad).frame(maxWidth: .infinity, minHeight: 44) } }
         }
-        .padding(.horizontal, 18).padding(.top, 34).padding(.bottom, 20)
+        .padding(.horizontal, 16).padding(.top, 34).padding(.bottom, 20)
     }
 }
 
@@ -217,7 +217,7 @@ struct PhotoViewer: View {
         TabView(selection: $start) { ForEach(names, id: \.self) { Big(name: $0).tag($0) } }
             .tabViewStyle(.page).background(.black).ignoresSafeArea()
             .overlay(alignment: .topTrailing) {
-                Button { dismiss() } label: { Image(systemName: "xmark").font(.body.bold()).foregroundStyle(.white).frame(width: 48, height: 48).background(.black.opacity(0.5), in: .circle) }.padding(16).accessibilityLabel(L("Закрыть"))
+                Button { dismiss() } label: { Image(systemName: "xmark").font(.subheadline.bold()).foregroundStyle(.white).frame(width: 40, height: 40).background(.black.opacity(0.5), in: .circle) }.padding(13).accessibilityLabel(L("Закрыть"))
             }
     }
     private struct Big: View {

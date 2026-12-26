@@ -28,14 +28,14 @@ struct BackupPage: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 14) {
+            VStack(alignment: .leading, spacing: 11) {
                 Text(L("Резервная копия")).title()
-                if let busy { HStack(spacing: 12) { ProgressView(); Text(busy) }.frame(maxWidth: .infinity, minHeight: 60).background(DS.fill, in: .rect(cornerRadius: 20)) }
+                if let busy { HStack(spacing: 12) { ProgressView(); Text(busy) }.frame(maxWidth: .infinity, minHeight: 60).background(DS.fill, in: .rect(cornerRadius: 14)) }
                 if let problem { Note(text: problem, icon: "exclamationmark.triangle.fill", bad: true) }
                 if let done { Note(text: done, icon: "checkmark.circle.fill") }
                 if let head, let source { restore(head, source) } else { make }
             }
-            .foregroundStyle(DS.ink).padding(.horizontal, 18).padding(.top, 30).padding(.bottom, 30).disabled(busy != nil)
+            .foregroundStyle(DS.ink).padding(.horizontal, 16).padding(.top, 24).padding(.bottom, 30).disabled(busy != nil)
         }
         .scrollDismissesKeyboard(.interactively)
         .interactiveDismissDisabled(busy != nil)
@@ -56,24 +56,24 @@ struct BackupPage: View {
     @ViewBuilder private var make: some View {
         Text(L("Все поездки, дневник, траты, коллекция, мир, лента и фото в одном файле. Сохрани его в iCloud Drive или отправь себе.")).foregroundStyle(DS.mut)
         VStack(alignment: .leading, spacing: 0) {
-            Toggle(L("Добавить документы"), isOn: $withDocs.animation(DS.quick)).tint(Color(hex: 0x16A35F)).frame(minHeight: 52)
+            Toggle(L("Добавить документы"), isOn: $withDocs.animation(DS.quick)).tint(Color(hex: 0x16A35F)).frame(minHeight: 44)
             Divider()
-            SecureField(withDocs ? L("Пароль, от 8 знаков") : L("Пароль, если нужен"), text: $password).textContentType(.newPassword).frame(minHeight: 52)
-            if !password.isEmpty { Divider(); SecureField(L("Пароль ещё раз"), text: $again).textContentType(.newPassword).frame(minHeight: 52) }
+            SecureField(withDocs ? L("Пароль, от 8 знаков") : L("Пароль, если нужен"), text: $password).textContentType(.newPassword).frame(minHeight: 44)
+            if !password.isEmpty { Divider(); SecureField(L("Пароль ещё раз"), text: $again).textContentType(.newPassword).frame(minHeight: 44) }
         }
         .padding(.horizontal, 16).card()
-        Text(withDocs ? L("С паролем файл зашифрован целиком. Забытый пароль восстановить нельзя, его нигде нет.") : L("Без пароля файл сможет открыть любой, кому он попадёт. Документы в него не входят.")).font(.footnote).foregroundStyle(DS.mut)
+        Text(withDocs ? L("С паролем файл зашифрован целиком. Забытый пароль восстановить нельзя, его нигде нет.") : L("Без пароля файл сможет открыть любой, кому он попадёт. Документы в него не входят.")).font(.caption).foregroundStyle(DS.mut)
         if let file {
             Button { moving = true } label: { Label(L("Сохранить в Файлы"), systemImage: "folder.fill") }.buttonStyle(Pill(look: .dark, wide: true))
             ShareLink(item: file) { Label(L("Отправить"), systemImage: "square.and.arrow.up") }.buttonStyle(Pill(wide: true))
         } else {
             Button(L("Создать копию, около \(ByteCountFormatter.string(fromByteCount: size, countStyle: .file))")) { create() }.buttonStyle(Pill(look: .dark, wide: true)).disabled(!ready).opacity(ready ? 1 : 0.4)
         }
-        Text(L("Сама, раз в неделю")).font(.headline).padding(.top, 8)
+        Text(L("Сама, раз в неделю")).font(.subheadline.bold()).padding(.top, 8)
         if auto {
             VStack(alignment: .leading, spacing: 4) {
-                Text(AutoCopy.last.map { L("Последняя копия: \(DocDate.text(DayText.text($0, tz: .current)))") } ?? L("Копии пока не было")).font(.callout.weight(.semibold)).id(stamp)
-                if AutoCopy.failed { Text(L("В прошлый раз папка не ответила. Попробую снова при следующем запуске.")).font(.footnote).foregroundStyle(DS.bad) }
+                Text(AutoCopy.last.map { L("Последняя копия: \(DocDate.text(DayText.text($0, tz: .current)))") } ?? L("Копии пока не было")).font(.subheadline.weight(.semibold)).id(stamp)
+                if AutoCopy.failed { Text(L("В прошлый раз папка не ответила. Попробую снова при следующем запуске.")).font(.caption).foregroundStyle(DS.bad) }
             }
             HStack(spacing: 8) {
                 Button(L("Сделать сейчас")) { work(L("Делаю копию")) { await AutoCopy.run(store, force: true); stamp += 1; if AutoCopy.failed { problem = L("Копия в папку не записалась. Выбери другую.") } else { done = L("Копия сохранена.") } } }.buttonStyle(Pill(wide: true))
@@ -82,8 +82,8 @@ struct BackupPage: View {
         } else {
             Button { foldering = true } label: { Label(L("Выбрать папку"), systemImage: "folder.badge.plus") }.buttonStyle(Pill(wide: true))
         }
-        Text(L("Выбери папку в iCloud Drive, и приложение само будет обновлять там копию, когда ты его открываешь. Без пароля и без документов.")).font(.footnote).foregroundStyle(DS.mut)
-        Text(L("Вернуть из копии")).font(.headline).padding(.top, 8)
+        Text(L("Выбери папку в iCloud Drive, и приложение само будет обновлять там копию, когда ты его открываешь. Без пароля и без документов.")).font(.caption).foregroundStyle(DS.mut)
+        Text(L("Вернуть из копии")).font(.subheadline.bold()).padding(.top, 8)
         Button { picking = true } label: { Label(L("Выбрать файл копии"), systemImage: "arrow.counterclockwise") }.buttonStyle(Pill(wide: true))
     }
 
@@ -112,13 +112,13 @@ struct BackupPage: View {
 
     @ViewBuilder private func restore(_ h: Backup.Head, _ u: URL) -> some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text(DocDate.text(DayText.text(h.date, tz: .current))).font(.title2.bold())
+            Text(DocDate.text(DayText.text(h.date, tz: .current))).font(.title3.bold())
             Text([Fmt.plural(h.trips, L("поездка"), L("поездки"), L("поездок")), Fmt.plural(h.places, L("место"), L("места"), L("мест")), L("фото и видео: \(h.files)"), h.docs > 0 ? L("документы: \(h.docs)") : nil].compactMap { $0 }.joined(separator: ", ")).foregroundStyle(DS.mut)
         }
-        .padding(16).frame(maxWidth: .infinity, alignment: .leading).card()
-        if h.locked { SecureField(L("Пароль от копии"), text: $key).padding(16).background(DS.fill, in: .rect(cornerRadius: 18)) }
+        .padding(13).frame(maxWidth: .infinity, alignment: .leading).card()
+        if h.locked { SecureField(L("Пароль от копии"), text: $key).padding(13).background(DS.fill, in: .rect(cornerRadius: 13)) }
         Button(L("Добавить недостающее")) { bring(u, replace: false) }.buttonStyle(Pill(look: .dark, wide: true)).disabled(h.locked && key.isEmpty)
-        Text(L("Всё, что есть на телефоне, останется. Из копии добавится то, чего нет.")).font(.footnote).foregroundStyle(DS.mut)
+        Text(L("Всё, что есть на телефоне, останется. Из копии добавится то, чего нет.")).font(.caption).foregroundStyle(DS.mut)
         Button(L("Заменить всё")) { replacing = true }.buttonStyle(Pill(wide: true)).disabled(h.locked && key.isEmpty)
             .confirmationDialog(L("Заменить всё на телефоне данными из копии?"), isPresented: $replacing, titleVisibility: .visible) { Button(L("Заменить всё"), role: .destructive) { bring(u, replace: true) } } message: { Text(L("Поездки, дневник, траты и коллекция на телефоне исчезнут. Документы останутся.")) }
         Button(L("Отмена")) { source = nil; head = nil; key = ""; problem = nil }.buttonStyle(Pill(wide: true))

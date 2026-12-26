@@ -91,7 +91,7 @@ struct MediaPicture: View {
 struct FormRow<V: View>: View {
     var title: String
     @ViewBuilder var value: V
-    var body: some View { HStack { Text(title); Spacer(); value }.frame(minHeight: 52) }
+    var body: some View { HStack { Text(title); Spacer(); value }.frame(minHeight: 44) }
 }
 
 struct ScreenshotPicker: View {

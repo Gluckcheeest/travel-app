@@ -14,26 +14,26 @@ struct TripsView: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 14) {
+            VStack(alignment: .leading, spacing: 11) {
                 HStack {
                     Text(L("Поездки")).title(); Spacer()
-                    Button { ui.page = .settings } label: { Image(systemName: "gearshape.fill").font(.title3).foregroundStyle(DS.ink).frame(width: 46, height: 46).background(DS.fill, in: .circle) }.buttonStyle(Press()).accessibilityLabel(L("Настройки"))
+                    Button { ui.page = .settings } label: { Image(systemName: "gearshape.fill").font(.body).foregroundStyle(DS.ink).frame(width: 36, height: 36).background(DS.fill, in: .circle) }.buttonStyle(Press()).accessibilityLabel(L("Настройки"))
                 }
                 ForEach(store.trips) { t in
                     let on = t.id == store.trip?.id
                     Button { store.select(t.id); load() } label: {
                         HStack(spacing: 12) {
-                            if let c = t.cover { StoredImage(file: c).frame(width: 50, height: 50).clipShape(.rect(cornerRadius: 17)) } else {
-                                Image(systemName: "suitcase.rolling.fill").font(.title3).foregroundStyle(on ? .white : DS.blue)
-                                    .frame(width: 50, height: 50).background(on ? DS.blue : Color(hex: 0xDCEDFF), in: .rect(cornerRadius: 17))
+                            if let c = t.cover { StoredImage(file: c).frame(width: 42, height: 42).clipShape(.rect(cornerRadius: 12)) } else {
+                                Image(systemName: "suitcase.rolling.fill").font(.body).foregroundStyle(on ? .white : DS.blue)
+                                    .frame(width: 42, height: 42).background(on ? DS.blue : Color.soft(0x1669C0), in: .rect(cornerRadius: 12))
                             }
                             VStack(alignment: .leading, spacing: 2) {
-                                Text(t.title).font(.headline)
-                                Text("\(RuDate.range(t)), \(Fmt.plural(t.places.count, L("место"), L("места"), L("мест")))").font(.subheadline).foregroundStyle(DS.mut).lineLimit(1).minimumScaleFactor(0.8)
+                                Text(t.title).font(.subheadline.bold())
+                                Text("\(RuDate.range(t)), \(Fmt.plural(t.places.count, L("место"), L("места"), L("мест")))").font(.footnote).foregroundStyle(DS.mut).lineLimit(1).minimumScaleFactor(0.8)
                             }
                             Spacer()
                             if t.isSample { Tag(text: L("Пример")) }
-                            if on { Image(systemName: "checkmark").font(.body.bold()).foregroundStyle(DS.blue) }
+                            if on { Image(systemName: "checkmark").font(.subheadline.bold()).foregroundStyle(DS.blue) }
                         }
                         .foregroundStyle(DS.ink).padding(12).card().contentShape(.rect)
                     }
@@ -42,16 +42,16 @@ struct TripsView: View {
                 Button { ui.page = .newTrip } label: { Label(L("Новая поездка"), systemImage: "plus") }.buttonStyle(Pill(look: .dark, wide: true))
                 Button { ui.page = .guides } label: { Label(L("Готовый маршрут по городу"), systemImage: "signpost.right.fill") }.buttonStyle(Pill(wide: true))
                 if let t = store.trip {
-                    Text(L("Настройки: \(t.title)")).font(.headline).padding(.top, 10)
+                    Text(L("Настройки: \(t.title)")).font(.subheadline.bold()).padding(.top, 10)
                     VStack(spacing: 0) {
-                        TextField(L("Название"), text: $title).frame(minHeight: 52).submitLabel(.done).onSubmit { store.rename(title) }
+                        TextField(L("Название"), text: $title).frame(minHeight: 44).submitLabel(.done).onSubmit { store.rename(title) }
                         Divider()
-                        Toggle(L("Даты пока не выбраны"), isOn: $loose.animation(DS.quick)).tint(Color(hex: 0x16A35F)).frame(minHeight: 52)
+                        Toggle(L("Даты пока не выбраны"), isOn: $loose.animation(DS.quick)).tint(Color(hex: 0x16A35F)).frame(minHeight: 44)
                         Divider()
-                        if loose { Stepper(value: $count, in: 1...60) { Text(Fmt.plural(count, L("день"), L("дня"), L("дней"))) }.frame(minHeight: 52) } else {
-                        DatePicker(L("Первый день"), selection: $first, displayedComponents: .date).frame(minHeight: 52)
+                        if loose { Stepper(value: $count, in: 1...60) { Text(Fmt.plural(count, L("день"), L("дня"), L("дней"))) }.frame(minHeight: 44) } else {
+                        DatePicker(L("Первый день"), selection: $first, displayedComponents: .date).frame(minHeight: 44)
                         Divider()
-                        DatePicker(L("Последний день"), selection: $last, in: first...first.addingTimeInterval(59 * 86400), displayedComponents: .date).frame(minHeight: 52)
+                        DatePicker(L("Последний день"), selection: $last, in: first...first.addingTimeInterval(59 * 86400), displayedComponents: .date).frame(minHeight: 44)
                         }
                     }
                     .padding(.horizontal, 16).card().environment(\.timeZone, t.timeZone)
@@ -60,14 +60,14 @@ struct TripsView: View {
                         Button(L("Сохранить")) { apply(t); dismiss() }.buttonStyle(Pill(look: .dark, wide: true))
                     }
                     Button(role: .destructive) { asking = true } label: {
-                        Text(L("Удалить поездку")).font(.callout.weight(.semibold)).foregroundStyle(DS.bad).frame(maxWidth: .infinity, minHeight: 44)
+                        Text(L("Удалить поездку")).font(.subheadline.weight(.semibold)).foregroundStyle(DS.bad).frame(maxWidth: .infinity, minHeight: 44)
                     }
                     .confirmationDialog(L("Удалить «\(t.title)»?"), isPresented: $asking, titleVisibility: .visible) {
                         Button(L("Удалить поездку"), role: .destructive) { store.deleteTrip(t.id); dismiss() }
                     } message: { Text(L("План, места, траты и дневник этой поездки исчезнут с телефона. Документы останутся.")) }
                 }
             }
-            .padding(.horizontal, 18).padding(.top, 30).padding(.bottom, 30)
+            .padding(.horizontal, 16).padding(.top, 24).padding(.bottom, 30)
         }
         .scrollDismissesKeyboard(.interactively)
         .onAppear { load() }
@@ -94,8 +94,8 @@ struct TripsView: View {
 struct NewTripPage: View {
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 14) { Text(L("Куда едем?")).title(); NewTripForm(first: false) }
-                .padding(.horizontal, 18).padding(.top, 30).padding(.bottom, 30)
+            VStack(alignment: .leading, spacing: 11) { Text(L("Куда едем?")).title(); NewTripForm(first: false) }
+                .padding(.horizontal, 16).padding(.top, 24).padding(.bottom, 30)
         }
         .scrollDismissesKeyboard(.interactively)
     }
@@ -126,13 +126,13 @@ struct NewTripForm: View {
                     Button { text = ""; city = nil } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(DS.mut).frame(width: 44, height: 44) }.accessibilityLabel(L("Очистить"))
                 }
             }
-            .padding(.leading, 16).padding(.trailing, 4).frame(minHeight: 54).background(DS.fill, in: .rect(cornerRadius: 18))
+            .padding(.leading, 16).padding(.trailing, 4).frame(minHeight: 34).background(DS.fill, in: .rect(cornerRadius: 13))
             if let city {
                 HStack(spacing: 8) { Chip(title: L("Знаю даты"), icon: "calendar", on: !loose) { withAnimation(DS.quick) { loose = false } }; Chip(title: L("Только дни"), icon: "number", on: loose) { withAnimation(DS.quick) { loose = true } } }
-                if loose { Stepper(value: $count, in: 1...60) { Text(Fmt.plural(count, L("день"), L("дня"), L("дней"))).font(.headline).contentTransition(.numericText()) }.padding(.horizontal, 16).frame(minHeight: 54).card() } else { VStack(spacing: 0) {
-                    DatePicker(L("Приезд"), selection: $start, displayedComponents: .date).frame(minHeight: 54)
+                if loose { Stepper(value: $count, in: 1...60) { Text(Fmt.plural(count, L("день"), L("дня"), L("дней"))).font(.subheadline.bold()).contentTransition(.numericText()) }.padding(.horizontal, 16).frame(minHeight: 44).card() } else { VStack(spacing: 0) {
+                    DatePicker(L("Приезд"), selection: $start, displayedComponents: .date).frame(minHeight: 44)
                     Divider()
-                    DatePicker(L("Отъезд"), selection: $end, in: start...start.addingTimeInterval(59 * 86400), displayedComponents: .date).frame(minHeight: 54)
+                    DatePicker(L("Отъезд"), selection: $end, in: start...start.addingTimeInterval(59 * 86400), displayedComponents: .date).frame(minHeight: 44)
                 }
                 .padding(.horizontal, 16).card() }
                 let lists = store.world.shelf.lists.map { ($0, near($0, city)) }.filter { !$0.1.isEmpty }
@@ -140,7 +140,7 @@ struct NewTripForm: View {
                     Menu {
                         Picker(L("Места из коллекции"), selection: $list) { Text(L("Не добавлять")).tag(UUID?.none); ForEach(lists, id: \.0.id) { l, p in Text("\(l.title), \(p.count)").tag(UUID?.some(l.id)) } }
                     } label: {
-                        HStack { Label(L("Места из коллекции"), systemImage: "books.vertical.fill"); Spacer(); Text(lists.first { $0.0.id == list }?.0.title ?? L("Не добавлять")).foregroundStyle(DS.blue).lineLimit(1) }.foregroundStyle(DS.ink).padding(.horizontal, 16).frame(minHeight: 54).background(DS.fill, in: .rect(cornerRadius: 18))
+                        HStack { Label(L("Места из коллекции"), systemImage: "books.vertical.fill"); Spacer(); Text(lists.first { $0.0.id == list }?.0.title ?? L("Не добавлять")).foregroundStyle(DS.blue).lineLimit(1) }.foregroundStyle(DS.ink).padding(.horizontal, 16).frame(minHeight: 34).background(DS.fill, in: .rect(cornerRadius: 13))
                     }
                 }
                 Button(L("Создать поездку")) { create(city) }.buttonStyle(Pill(look: .dark, wide: true))
@@ -148,10 +148,10 @@ struct NewTripForm: View {
                 ForEach(cities.prefix(6)) { c in
                     Button { pick(c) } label: {
                         HStack(spacing: 12) {
-                            Image(systemName: "mappin").font(.title3).foregroundStyle(DS.blue).frame(width: 46, height: 46).background(Color(hex: 0xDCEDFF), in: .rect(cornerRadius: 16))
+                            Image(systemName: "mappin").font(.body).foregroundStyle(DS.blue).frame(width: 36, height: 36).background(Color.soft(0x1669C0), in: .rect(cornerRadius: 12))
                             VStack(alignment: .leading, spacing: 2) {
-                                Text(c.name).font(.headline).foregroundStyle(DS.ink)
-                                Text(c.region.isEmpty || c.region == c.name ? c.country : "\(c.region), \(c.country)").font(.subheadline).foregroundStyle(DS.mut)
+                                Text(c.name).font(.subheadline.bold()).foregroundStyle(DS.ink)
+                                Text(c.region.isEmpty || c.region == c.name ? c.country : "\(c.region), \(c.country)").font(.footnote).foregroundStyle(DS.mut)
                             }
                             Spacer()
                         }
