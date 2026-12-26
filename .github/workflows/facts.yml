@@ -1,0 +1,21 @@
+name: Facts
+on:
+  push:
+    paths: [Tools/facts.py, .github/workflows/facts.yml]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  facts:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - run: mkdir -p out && python3 Tools/facts.py 2>&1 | tee out/facts.txt
+      - name: Publish
+        if: always()
+        run: |
+          cd out && git init -q -b facts
+          git config user.name ci && git config user.email ci@example.com
+          git add . && git commit -q -m "${{ github.sha }}"
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" facts
