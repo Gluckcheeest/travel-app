@@ -456,7 +456,7 @@ private struct LitMap: UIViewRepresentable {
     final class FogRenderer: MKOverlayRenderer {
         override func draw(_ rect: MKMapRect, zoomScale z: MKZoomScale, in g: CGContext) {
             guard let fog = overlay as? Fog else { return }
-            g.setFillColor(UIColor(red: 0.02, green: 0.03, blue: 0.09, alpha: 0.86).cgColor)
+            g.setFillColor(UIColor(red: 0.02, green: 0.03, blue: 0.09, alpha: 0.8).cgColor)
             g.fill(self.rect(for: rect))
             // Радиус: километр на земле, но не меньше 9 точек на экране.
             let mid = MKMapPoint(x: rect.midX, y: rect.midY).coordinate.latitude
@@ -468,12 +468,15 @@ private struct LitMap: UIViewRepresentable {
             list = list.filter { wide.contains($0) }
             guard !list.isEmpty, let space = CGColorSpace(name: CGColorSpace.sRGB) else { return }
             let hole = CGGradient(colorsSpace: space, colors: [UIColor(white: 0, alpha: 1).cgColor, UIColor(white: 0, alpha: 0.85).cgColor, UIColor(white: 0, alpha: 0).cgColor] as CFArray, locations: [0, 0.55, 1])!
-            let glow = CGGradient(colorsSpace: space, colors: [UIColor(red: 1, green: 0.8, blue: 0.35, alpha: 0.3).cgColor, UIColor(red: 1, green: 0.7, blue: 0.3, alpha: 0).cgColor] as CFArray, locations: [0, 1])!
+            let glow = CGGradient(colorsSpace: space, colors: [UIColor(red: 1, green: 0.8, blue: 0.35, alpha: 0.26).cgColor, UIColor(red: 1, green: 0.7, blue: 0.3, alpha: 0).cgColor] as CFArray, locations: [0, 1])!
             let d = CGFloat(r)
             g.setBlendMode(.destinationOut)
             for p in list { let c = point(for: p); g.drawRadialGradient(hole, startCenter: c, startRadius: 0, endCenter: c, endRadius: d, options: []) }
             g.setBlendMode(.normal)
-            if list.count < 1500 { for p in list { let c = point(for: p); g.drawRadialGradient(glow, startCenter: c, startRadius: 0, endCenter: c, endRadius: d, options: []) } }
+            // Свечение по одному на пятно, иначе соседние снимки сливаются в сплошную краску.
+            var seen = Set<Int>()
+            let spots = list.filter { seen.insert(Int($0.y / (r * 0.8)) &* 1_000_003 &+ Int($0.x / (r * 0.8))).inserted }
+            if spots.count < 1500 { for p in spots { let c = point(for: p); g.drawRadialGradient(glow, startCenter: c, startRadius: 0, endCenter: c, endRadius: d, options: []) } }
         }
     }
 }
