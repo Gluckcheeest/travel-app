@@ -21,13 +21,22 @@ jobs:
           swiftc -typecheck -D LINUX $F 2>&1 | grep -E 'error|warning' | sort -u >> out/lint.txt || true
       - name: Core tests
         run: |
-          # Модуль из Core без файла, которому нужен NSDataDetector, и типы в тестах.
-          F=$(for f in Sources/App/Core/*.swift Sources/Shared/*.swift; do grep -hE '^import ' $f | grep -qvE 'Foundation|Observation' || echo $f; done)
-          sed -i 's/static func links(in s: String) -> \[URL\] {/static func links(in s: String) -> [URL] { #if false/' Sources/App/Core/Clip.swift || true
-          mkdir -p m && swiftc -emit-module -enable-testing -module-name Travel -o m/Travel.swiftmodule $F > /dev/null 2>&1 || true
-          echo "== tests" >> out/lint.txt
-          sed 's/^import CoreLocation//; s/^import Vision//' Tests/IdeaTests.swift > T.swift
-          swiftc -typecheck -I m T.swift 2>&1 | grep -E "error" | grep -vE "Vision|VNClassify|GoogleReader|ChipKey|ChipChannel" | sort -u >> out/lint.txt || true
+          # Логика без экранов собирается и проверяется прямо на Linux.
+          mkdir -p P/Sources/Travel P/Tests/TravelTests
+          for f in Sources/App/Core/*.swift Sources/Shared/Lang.swift; do grep -hE '^import ' $f | grep -qvE 'Foundation|Observation' || cp $f P/Sources/Travel/; done
+          cat > P/Sources/Travel/Linux.swift <<'EOF'
+          import Foundation
+          enum DocDate { static func text(_ s: String) -> String { s } }
+          enum Glance { static let group = "g" }
+          class NSDataDetector { init(types: UInt64) throws {}; func matches(in s: String, range: NSRange) -> [Hit] { [] }; struct Hit { var url: URL? } }
+          extension NSTextCheckingResult.CheckingType { static let link = NSTextCheckingResult.CheckingType(rawValue: 32) }
+          EOF
+          cp Tests/IdeaTests.swift P/Tests/TravelTests/
+          printf '// swift-tools-version:5.9\nimport PackageDescription\nlet package = Package(name: "Travel", targets: [.target(name: "Travel"), .testTarget(name: "TravelTests", dependencies: ["Travel"])])\n' > P/Package.swift
+          cd P; swift build --build-tests > b.txt 2>&1 || true
+          D=$(swift build --show-bin-path); cp ../Sources/App/Resources/*.json ../Sources/App/Resources/*.tsv ../Sources/Shared/en.json "$D"/ || true
+          swift test --skip-build > t.txt 2>&1 || true
+          { echo "== tests"; grep -hE "error" b.txt t.txt | sort -u; grep -hE "Executed" t.txt; tail -3 t.txt; } >> ../out/lint.txt
       - name: Publish
         if: always()
         run: |

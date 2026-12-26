@@ -1,6 +1,7 @@
-import CoreLocation
-import Vision
 import XCTest
+#if canImport(Vision)
+import Vision
+#endif
 @testable import Travel
 
 final class IdeaTests: XCTestCase {
@@ -98,6 +99,7 @@ final class IdeaTests: XCTestCase {
         XCTAssertTrue(PhotoWords.match(q, s, labels: ["sunset_sunrise", "ocean"]))
         XCTAssertFalse(PhotoWords.match(q, s, labels: ["sunset_sunrise"])); XCTAssertFalse(PhotoWords.match(q, s, labels: nil))
     }
+#if canImport(Vision)
     /// Какие метки словаря система распознавания правда умеет ставить.
     func testLabels() throws {
         let known = Set(try VNClassifyImageRequest().supportedIdentifiers())
@@ -105,6 +107,7 @@ final class IdeaTests: XCTestCase {
         if let d = ProcessInfo.processInfo.environment["SHOTS_DIR"] { try? (known.sorted().joined(separator: "\n") + "\n== нет\n" + mine.subtracting(known).sorted().joined(separator: "\n")).write(toFile: d + "/labels.txt", atomically: true, encoding: .utf8) }
         for x in PhotoWords.map { XCTAssertFalse(x.labels.isDisjoint(with: known), "ни одной метки: \(x.stems)") }
     }
+#endif
     func testDatesStampsTickets() {
         XCTAssertEqual(TextDate.all("14.01.2027"), ["2027-01-14"]); XCTAssertEqual(TextDate.all("14 JAN 27"), ["2027-01-14"]); XCTAssertEqual(TextDate.all("5 мая 2026 г."), ["2026-05-05"]); XCTAssertEqual(TextDate.all("Mar 3, 2025"), ["2025-03-03"])
         let s = StampReader.read(["MAGYARORSZÁG", "BUDAPEST FERIHEGY", "12 05 24"])
@@ -117,13 +120,16 @@ final class IdeaTests: XCTestCase {
 
     // MARK: чип паспорта, примеры из ICAO 9303
 
+#if canImport(Vision)
     private func hex(_ s: String) -> Data { var d = Data(), i = s.startIndex; while i < s.endIndex { let n = s.index(i, offsetBy: 2); d.append(UInt8(s[i..<n], radix: 16)!); i = n }; return d }
+#endif
     func testMRZ() {
         let m = MRZ.parse(["P<UTOERIKSSON<<ANNA<MARIA<<<<<<<<<<<<<<<<<<<", "L898902C<3UTO6908061F9406236ZE184226B<<<<<14"])
         XCTAssertEqual(m?.key, "L898902C<369080619406236"); XCTAssertEqual(m?.name, "Anna Maria Eriksson"); XCTAssertEqual(m?.nation, "UTO")
         XCTAssertEqual(MRZ.key(number: "L898902C", birth: "690806", expires: "940623"), "L898902C<369080619406236")
         XCTAssertNil(MRZ.parse(["L898902C<4UTO6908061F9406236ZE184226B<<<<<14"]))
     }
+#if canImport(Vision)
     func testChipKeys() {
         let seed = Data(ChipKey.sha1(Data("L898902C<369080619406236".utf8)).prefix(16))
         XCTAssertEqual(seed, hex("239AB9CB282DAF66231DC5A4DF6BFBAE"))
@@ -136,6 +142,7 @@ final class IdeaTests: XCTestCase {
         XCTAssertEqual(ch.open(hex("990290008E08FA855A5D4C50A8ED")), Data())
     }
 
+#endif
     // MARK: расчёты
 
     func testGeo() {
@@ -159,10 +166,13 @@ final class IdeaTests: XCTestCase {
         XCTAssertTrue(Importer.isList(list)); XCTAssertEqual(Importer.parse(list.absoluteString), [.short(list)])
         XCTAssertTrue(Importer.isList(URL(string: "https://www.google.com/maps/@7.9,98.3,11z/data=!3m1!4b1!4m2!11m1!2sabc")!))
         XCTAssertFalse(Importer.isList(URL(string: "https://www.google.com/maps/place/Casa+Vicens/@41.4,2.15,17z")!))
+        #if canImport(Vision)
         XCTAssertTrue(GoogleReader.alike("Mala Restaurant", "Mala")); XCTAssertFalse(GoogleReader.alike("Rock Salt Restaurant", "Age Restaurant"))
         XCTAssertEqual(GoogleReader.point("https://www.google.com/maps/place/x/@7.95,98.28,17z/data=!3d7.9512!4d98.2811")?.0, Coord(lat: 7.9512, lon: 98.2811))
+        #endif
         XCTAssertEqual(Tips.each(100, tip: 10, people: 3), 36.67)
     }
+#if canImport(Vision)
     /// Список Google: названия, счётчик и дозагрузка при прокрутке на учебной странице с такой же разметкой.
     @MainActor func testGoogleList() async throws {
         let row = #"'<button style="height:90px;display:block"><img><div><div>Место '+i+'</div><div>4.7 (89)</div><div>Cafe</div></div></button>'"#
@@ -184,6 +194,7 @@ final class IdeaTests: XCTestCase {
         }
         XCTAssertEqual(last, 43)
     }
+#endif
     /// Старый файл без новых полей открывается, новые поля переживают запись.
     func testWorldFile() throws {
         XCTAssertEqual(try JSONDecoder().decode(World.self, from: Data(#"{"marks":{"ES":"been"}}"#.utf8)).goals, [])
