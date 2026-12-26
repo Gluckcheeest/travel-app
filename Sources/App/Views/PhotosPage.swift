@@ -432,7 +432,7 @@ struct OutingPage: View {
 struct MemoriesPage: View {
     @Environment(Store.self) private var store
     @State private var day = Date()
-    @State private var wide = true
+    @State private var wide = false
     @State private var lucky: [Snap] = []
     private let lib = Library.shared
     var body: some View {
@@ -472,7 +472,11 @@ struct MemoriesPage: View {
             }
             .foregroundStyle(DS.ink).padding(.horizontal, 16).padding(.top, 24).padding(.bottom, 30)
         }
-        .onAppear { day = store.now }
+        .onAppear {
+            day = store.now
+            // Сначала сегодняшний день. Неделя только если в этот день снимков не было.
+            wide = Snaps.memories(lib.snaps, today: DayText.text(store.now, tz: .current), span: 0).isEmpty
+        }
     }
     private func ago(_ y: String) -> String { let n = (Int(DayText.text(day, tz: .current).prefix(4)) ?? 0) - (Int(y) ?? 0); return L("\(Fmt.plural(n, L("год"), L("года"), L("лет"))) назад") }
     private func luck() {

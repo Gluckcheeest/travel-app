@@ -40,58 +40,23 @@ enum ShotIdeas {
     }
 }
 
-// MARK: чемодан
-
-struct Packing: Codable, Hashable {
-    enum Plan: String, Codable, CaseIterable, Identifiable {
-        case walk, swim, dinner, vlog, pet, work
-        var id: String { rawValue }
-        var title: String { switch self { case .walk: L("Много ходить"); case .swim: L("Бассейн или море"); case .dinner: L("Ужин"); case .vlog: L("Снимаю влог"); case .pet: L("С питомцем"); case .work: L("Работаю") } }
-    }
-    var plans: Set<Plan> = [.walk]
-    var done: Set<String> = []
-    var extra: [String] = []
-
-    init() {}
-    init(from d: Decoder) throws {
-        let c = try d.container(keyedBy: CodingKeys.self)
-        plans = Set((try c.decodeIfPresent([String].self, forKey: .plans) ?? []).compactMap(Plan.init))
-        done = try c.decodeIfPresent(Set<String>.self, forKey: .done) ?? []
-        extra = try c.decodeIfPresent([String].self, forKey: .extra) ?? []
-    }
-
-    struct Group: Equatable { var title: String; var items: [String] }
-
-    /// Список вещей по дням, погоде и планам. Без прогноза одежда на обе погоды.
-    func groups(days: Int, low: Int?, high: Int?, rain: Bool, abroad: Bool) -> [Group] {
-        let n = min(days, 8)
-        var w = [L("Футболки × \(n)"), L("Бельё × \(n + 1)"), L("Носки × \(n + 1)"), days > 4 ? L("Брюки × 2") : L("Брюки")]
-        if low ?? 10 < 14 { w.append(L("Тёплая кофта")) }
-        if low ?? 10 < 10 { w.append(L("Куртка")) }
-        if low ?? 10 < 3 { w += [L("Шапка и перчатки"), L("Термобельё")] }
-        if high ?? 20 >= 24 { w += [L("Шорты"), L("Головной убор"), L("Крем от солнца")] }
-        if rain { w.append(L("Дождевик или зонт")) }
-        if plans.contains(.walk) { w.append(L("Удобная обувь")) }
-        if plans.contains(.dinner) { w.append(L("Одежда для ужина")) }
-        if plans.contains(.swim) { w += [L("Купальник или плавки"), L("Шлёпанцы")] }
-        var t = [L("Зарядка"), L("Пауэрбанк"), L("Наушники")]
-        if abroad { t.append(L("Переходник для розетки")) }
-        if plans.contains(.vlog) { t += [L("Камера"), L("Карты памяти"), L("Микрофон"), L("Мини-штатив"), L("Запасной аккумулятор")] }
-        if plans.contains(.work) { t += [L("Ноутбук и зарядка")] }
-        var r = [Group(title: L("Важное"), items: [abroad ? L("Паспорт") : L("Документ"), L("Банковская карта"), L("Страховка"), L("Ключи от дома")]),
-                 Group(title: L("Одежда"), items: w), Group(title: L("Техника"), items: t),
-                 Group(title: L("Гигиена и здоровье"), items: [L("Зубная щётка и паста"), L("Дезодорант"), L("Свои лекарства"), L("Пластыри")])]
-        if plans.contains(.pet) { r.append(Group(title: L("Питомцу"), items: [L("Паспорт питомца"), L("Корм на \(Fmt.plural(days, L("день"), L("дня"), L("дней")))"), L("Миска"), L("Поводок"), L("Намордник"), L("Пакеты")])) }
-        if !extra.isEmpty { r.append(Group(title: L("Своё"), items: extra)) }
-        return r
-    }
-}
-
 // MARK: План Б
 
 struct Swap: Equatable { var out: Item; var into: Place }
 
 enum PlanB {
+    /// Чем заменить одно место: ближайшие, которых в этом дне нет и которые в это время открыты.
+    static func options(_ e: Item, in items: [Item], pool: [Place], limit: Int = 6) -> [Place] {
+        let used = Set(items.map(\.place.id))
+        var r: [Place] = []
+        for p in pool.sorted(by: { Planner.distance($0.coord, e.place.coord) < Planner.distance($1.coord, e.place.coord) }) {
+            guard r.count < limit else { break }
+            guard !used.contains(p.id), (p.opens ?? 0) <= e.stop.start, (p.closes ?? 1440) >= e.stop.start + 30, Planner.distance(p.coord, e.place.coord) < 15,
+                  !items.contains(where: { $0.place.name == p.name }), !r.contains(where: { $0.name == p.name }) else { continue }
+            r.append(p)
+        }
+        return r
+    }
     static let indoor: Set<PlaceKind> = [.museum, .food, .cafe, .shop]
     /// Чем заменить: ближайшие места, которых в этом дне ещё нет.
     static func swaps(_ items: [Item], remove: (Item) -> Bool, pool: [Place]) -> [Swap] {

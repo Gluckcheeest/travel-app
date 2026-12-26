@@ -80,6 +80,7 @@ struct PlaceView: View {
             let kept = store.world.shelf.has(p)
             HStack(spacing: 8) {
                 quick(L("Маршрут"), "location.north.fill", main: true) { Directions.open(p, walk: false) }
+                Menu { ForEach(MapsApp.allCases) { a in Button(a.title) { Directions.out(p, false, a) } } } label: { quickLook(L("Другие карты"), "arrow.up.forward.app", main: false) }.accessibilityLabel(L("Открыть в другом приложении"))
                 quick(L("На карте"), "map.fill") { dismiss(); ui.focus = p.id; ui.detent = .low; ui.show(p.coord) }
                 quick(kept ? L("В коллекции") : L("В коллекцию"), kept ? "bookmark.fill" : "bookmark") { store.keep([place ?? p]) }.disabled(kept)
                 if let s = p.phone, let u = URL(string: "tel:" + s.filter { "+0123456789".contains($0) }) { quick(L("Позвонить"), "phone.fill") { openURL(u) } }
@@ -119,12 +120,12 @@ struct PlaceView: View {
     }
 
     private func quick(_ t: String, _ icon: String, main: Bool = false, _ go: @escaping () -> Void) -> some View {
-        Button(action: go) {
+        Button(action: go) { quickLook(t, icon, main: main) }.buttonStyle(Press())
+    }
+    private func quickLook(_ t: String, _ icon: String, main: Bool) -> some View {
             VStack(spacing: 4) { Image(systemName: icon).font(.subheadline.weight(.semibold)).contentTransition(.symbolEffect(.replace)); Text(t).font(.caption2.weight(.medium)).lineLimit(1).minimumScaleFactor(0.7) }
                 .padding(.horizontal, 4).frame(maxWidth: .infinity, minHeight: 50).foregroundStyle(main ? DS.onSolid : DS.ink)
                 .background(main ? DS.solid : DS.fill, in: .rect(cornerRadius: 15)).overlay { if !main { RoundedRectangle(cornerRadius: 15).strokeBorder(DS.rim, lineWidth: 0.7) } }.contentShape(.rect)
-        }
-        .buttonStyle(Press())
     }
 
     private func timing(_ trip: Trip) -> some View {

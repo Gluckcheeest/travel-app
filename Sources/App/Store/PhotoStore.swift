@@ -11,11 +11,20 @@ final class PhotoStore {
         var license: String = ""
         var page: String = ""
         var date: Date
+        /// Маленькая копия для списка поиска. Когда место попадает в поездку, качаем большую.
+        var small: Bool?
+        /// Версия поиска, которая ничего не нашла: новая ищет заново.
+        var tried: Int?
     }
+    private static let version = 3
     static let shared = PhotoStore()
     private(set) var recs: [String: Rec] = [:]
     @ObservationIgnored private var asked = Set<String>()
-    @ObservationIgnored private var queue: Task<Void, Never>?
+    @ObservationIgnored private var line: [(Place, Bool)] = []
+    @ObservationIgnored private var running = 0
+    /// Файл Wikimedia, который уже назвал поиск мест.
+    @ObservationIgnored private var hints: [String: String] = [:]
+    @ObservationIgnored private var misses = 0
 
     static var dir: URL {
         var d = URL.applicationSupportDirectory.appending(path: "PlacePhotos")
@@ -32,44 +41,77 @@ final class PhotoStore {
     static func key(_ p: Place) -> String { String(format: "%@|%.4f|%.4f", p.name, p.coord.lat, p.coord.lon) }
     func rec(_ p: Place) -> Rec? { recs[Self.key(p)] }
 
-    /// Ставит место в очередь. Каждое ищем один раз, неудачу повторяем через две недели.
+    /// Номер места в Викиданных, когда он известен: фото берём прямо оттуда.
+    @ObservationIgnored private var ids: [String: String] = [:]
+    func know(_ p: Place, _ q: String) { ids[Self.key(p)] = q }
+    func hint(_ p: Place, _ file: String) { hints[Self.key(p)] = file }
+
+    /// Ставит место в очередь. Ищем по четыре сразу, последние показанные первыми.
     @MainActor
-    func want(_ p: Place) {
+    func want(_ p: Place, light: Bool = false) {
         let k = Self.key(p)
-        if let r = recs[k], r.file != nil || Date().timeIntervalSince(r.date) < 14 * 86400 { return }
-        guard asked.insert(k).inserted else { return }
-        let before = queue
-        queue = Task { @MainActor in
-            await before?.value
-            do {
-                recs[k] = try await Self.find(p) ?? Rec(date: Date())
-                if let d = try? JSONEncoder().encode(recs) { try? d.write(to: Self.index, options: .atomic) }
-            } catch { asked.remove(k) }  // Нет сети: попробуем при следующем показе.
+        if let r = recs[k] {
+            if r.file != nil, light || r.small != true { return }
+            if r.file == nil, r.tried == Self.version, Date().timeIntervalSince(r.date) < 14 * 86400 { return }
+        }
+        guard asked.insert(k + (light ? "|s" : "")).inserted else { return }
+        line.append((p, light))
+        next()
+    }
+
+    @MainActor
+    private func next() {
+        while running < 4, let (p, light) = line.popLast() {
+            running += 1
+            let k = Self.key(p), hint = hints[k], id = ids[k]
+            Task { @MainActor in
+                do {
+                    let r = try await Self.find(p, hint: hint, id: id, light: light)
+                    if let r { if let old = recs[k]?.file, old != r.file { try? FileManager.default.removeItem(at: Self.dir.appending(path: old)) }; recs[k] = r }
+                    // В поиске сайт заведения не спрашивали, поэтому неудачу не запоминаем.
+                    else if !light, recs[k]?.file == nil { recs[k] = Rec(date: Date(), tried: Self.version) }
+                    misses = 0
+                    save()
+                } catch {
+                    // Нет сети или сервер просит подождать: пауза и ещё раз, но не бесконечно.
+                    asked.remove(k + (light ? "|s" : ""))
+                    misses += 1
+                    if misses < 12 { try? await Task.sleep(for: .seconds(min(20, 2 * misses))); want(p, light: light) }
+                }
+                running -= 1
+                next()
+            }
         }
     }
+    private func save() { if let d = try? JSONEncoder().encode(recs) { try? d.write(to: Self.index, options: .atomic) } }
 
     @MainActor
     func clear() {
         for r in recs.values { if let f = r.file { try? FileManager.default.removeItem(at: Self.dir.appending(path: f)) } }
-        recs = [:]; asked = []
+        recs = [:]; asked = []; misses = 0
         try? FileManager.default.removeItem(at: Self.index)
     }
     var bytes: Int { ((try? FileManager.default.contentsOfDirectory(at: Self.dir, includingPropertiesForKeys: [.fileSizeKey])) ?? []).reduce(0) { $0 + ((try? $1.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0) } }
 
     // MARK: поиск
 
-    static func find(_ p: Place) async throws -> Rec? {
+    static func find(_ p: Place, hint: String? = nil, id: String? = nil, light: Bool = false) async throws -> Rec? {
+        if let hint, let r = try await commons(hint, light) { return r }
+        if let id, let f = try await WikiPlaces.photo(id), let r = try await commons(f, light) { return r }
         if !PhotoMatch.words(p.name).isEmpty, p.kind != .stay {
+            // Википедия знает место под несколькими именами: «Рынок Бокерия» это Бокерия и Mercat de Sant Josep.
+            if let h = try await WikiPlaces.named(p.name, near: p.coord, km: 1.5), let f = h.photo, !PhotoMatch.weak(f), let r = try await commons(f, light) { return r }
             var langs = ["ru", "en"]
-            if let c = Atlas.country(at: p.coord), let l = Phrase.language[c], !langs.contains(l) { langs.append(l) }
-            for l in langs { if let f = try await article(p, l), let r = try await commons(f) { return r } }
-            if let f = try await search(p), let r = try await commons(f) { return r }
+            let own = LocalWord.language(Atlas.country(at: p.coord), p.coord)
+            if !langs.contains(own) { langs.insert(own, at: 0) }
+            for l in langs { if let f = try await article(p, l), let r = try await commons(f, light) { return r } }
+            if let f = try await search(p), let r = try await commons(f, light) { return r }
         }
-        if let s = p.url, let u = URL(string: s), p.kind != .move { return await site(u) }
+        if !light, let s = p.url, let u = URL(string: s), p.kind != .move { return await site(u) }
         return nil
     }
 
-    private static func json(_ host: String, _ q: [String: String]) async throws -> [String: Any] {
+    static func json(_ host: String, _ q: [String: String]) async throws -> [String: Any] {
         var c = URLComponents(string: "https://\(host)/w/api.php")!
         c.queryItems = q.merging(["format": "json", "formatversion": "2", "action": "query"]) { a, _ in a }.map { URLQueryItem(name: $0.key, value: $0.value) }
         var r = URLRequest(url: c.url!, timeoutInterval: 15)
@@ -79,8 +121,8 @@ final class PhotoStore {
         if let h = a as? HTTPURLResponse, h.statusCode != 200 { throw URLError(.badServerResponse) }
         return (try? JSONSerialization.jsonObject(with: d)) as? [String: Any] ?? [:]
     }
-    private static let agent = "TravelApp/0.4 (https://github.com/Gluckcheeest/travel-app)"
-    private static func pages(_ j: [String: Any]) -> [[String: Any]] { (j["query"] as? [String: Any])?["pages"] as? [[String: Any]] ?? [] }
+    private static let agent = "TravelApp/0.8 (https://github.com/Gluckcheeest/travel-app)"
+    static func pages(_ j: [String: Any]) -> [[String: Any]] { (j["query"] as? [String: Any])?["pages"] as? [[String: Any]] ?? [] }
 
     /// Главное фото статьи о месте, если название совпало и статья рядом.
     private static func article(_ p: Place, _ lang: String) async throws -> String? {
@@ -98,8 +140,8 @@ final class PhotoStore {
         return pages(j).sorted { ($0["index"] as? Int ?? 99) < ($1["index"] as? Int ?? 99) }.compactMap { $0["title"] as? String }.first { PhotoMatch.score(p.name, $0) >= 0.6 && !PhotoMatch.weak($0) }.map { String($0.drop { $0 != ":" }.dropFirst()) }
     }
 
-    private static func commons(_ file: String) async throws -> Rec? {
-        let j = try await json("commons.wikimedia.org", ["titles": "File:" + file, "prop": "imageinfo", "iiprop": "url|mime|extmetadata", "iiurlwidth": "1000", "iiextmetadatafilter": "Artist|LicenseShortName|Credit"])
+    private static func commons(_ file: String, _ light: Bool) async throws -> Rec? {
+        let j = try await json("commons.wikimedia.org", ["titles": "File:" + file, "prop": "imageinfo", "iiprop": "url|mime|extmetadata", "iiurlwidth": light ? "330" : "960", "iiextmetadatafilter": "Artist|LicenseShortName|Credit"])
         guard let info = (pages(j).first?["imageinfo"] as? [[String: Any]])?.first, ["image/jpeg", "image/png", "image/webp"].contains(info["mime"] as? String ?? ""),
               let u = (info["thumburl"] as? String).flatMap(URL.init), let page = info["descriptionurl"] as? String else { return nil }
         func meta(_ k: String) -> String { PhotoMatch.plain(((info["extmetadata"] as? [String: Any])?[k] as? [String: Any])?["value"] as? String ?? "") }
@@ -112,7 +154,7 @@ final class PhotoStore {
         if let h = a as? HTTPURLResponse, h.statusCode != 200 { throw URLError(.badServerResponse) }
         guard let f = save(d) else { return nil }
         let author = meta("Artist")
-        return Rec(file: f, credit: author.isEmpty ? L("Автор указан на странице") : String(author.prefix(80)), license: license, page: page, date: Date())
+        return Rec(file: f, credit: author.isEmpty ? L("Автор указан на странице") : String(author.prefix(80)), license: license, page: page, date: Date(), small: light ? true : nil)
     }
 
     /// Картинка, которую сайт сам отдаёт для превью ссылок.

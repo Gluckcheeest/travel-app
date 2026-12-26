@@ -69,53 +69,21 @@ struct MoneyView: View {
     @Environment(Store.self) private var store
     @Environment(UIState.self) private var ui
 
+    @State private var day: Int?
+    @State private var kind: Spend?
+
     var body: some View {
-        let total = Money.total(trip)
         VStack(alignment: .leading, spacing: 11) {
-            Button { ui.page = .budget } label: {
-                HStack(spacing: 16) {
-                    if let b = trip.budget {
-                        Ring(part: total / b)
-                        VStack(alignment: .leading, spacing: 3) {
-                            Text(b >= total ? L("Осталось") : L("Перерасход")).font(.footnote).foregroundStyle(DS.mut)
-                            Text(Money.text(abs(b - total), trip.currency)).font(.title2.bold()).tracking(-0.6).contentTransition(.numericText()).foregroundStyle(b >= total ? DS.ink : DS.bad)
-                            Text(L("из \(Money.text(b, trip.currency))\(trip.people.count > 1 ? L(" на всех") : "")")).font(.footnote).foregroundStyle(DS.mut)
-                        }
-                    } else {
-                        VStack(alignment: .leading, spacing: 3) {
-                            Text(L("Потрачено")).font(.footnote).foregroundStyle(DS.mut)
-                            Text(Money.text(total, trip.currency)).font(.title2.bold()).tracking(-0.6)
-                            Text(L("Задать бюджет")).font(.footnote.weight(.semibold)).foregroundStyle(DS.blue)
-                        }
-                    }
-                    Spacer(minLength: 0)
-                    Image(systemName: "slider.horizontal.3").foregroundStyle(DS.mut)
-                }
-                .lineLimit(1).minimumScaleFactor(0.7).padding(13).card().contentShape(.rect)
-            }
-            .buttonStyle(Press()).accessibilityHint(L("Настроить бюджет, валюту и участников"))
+            MoneyCard(trip: trip, day: $day, kind: $kind) { ui.page = .budget }
             HStack(spacing: 8) {
                 Button { ui.page = .expense(nil, scan: false) } label: { Label(L("Трата"), systemImage: "plus") }.buttonStyle(Pill(look: .dark, wide: true))
                 Button { ui.page = .expense(nil, scan: true) } label: { Label(L("По чеку"), systemImage: "doc.text.viewfinder") }.buttonStyle(Pill(wide: true))
             }
-            if case .during(let d) = trip.phase(at: store.now), let b = Money.today(trip, day: d) { DayBudgetCard(budget: b, currency: trip.currency) }
             if trip.expenses.isEmpty {
                 Text(L("Записывай траты в любой валюте. Приложение посчитает остаток, лимит на день и кто кому должен.")).foregroundStyle(DS.mut)
             } else {
-                kinds
                 if trip.people.count > 1 { debts }
                 list
-            }
-        }
-    }
-
-    @ViewBuilder private var kinds: some View {
-        let k = Money.byKind(trip)
-        Text(L("Куда ушло")).font(.subheadline.bold()).padding(.top, 8)
-        ForEach(k, id: \.0) { kind, v in
-            VStack(spacing: 6) {
-                HStack { Label(kind.title, systemImage: kind.icon).labelStyle(Tinted(color: kind.tint)); Spacer(); Text(Money.text(v, trip.currency)).fontWeight(.semibold).monospacedDigit() }.font(.subheadline)
-                Bar(part: v / (k.first?.1 ?? 1), color: kind.tint)
             }
         }
     }
@@ -129,24 +97,33 @@ struct MoneyView: View {
             VStack(spacing: 0) {
                 ForEach(Array(d.enumerated()), id: \.offset) { i, x in
                     if i > 0 { Divider() }
-                    HStack {
-                        VStack(alignment: .leading, spacing: 1) {
-                            Text("\(x.from.name) → \(x.to.name)").font(.subheadline.weight(.semibold))
-                            Text(Money.text(x.amount, trip.currency)).font(.footnote).foregroundStyle(DS.mut).monospacedDigit()
+                    HStack(spacing: 10) {
+                        Face(name: x.from.name)
+                        VStack(spacing: 2) {
+                            Text(Money.text(x.amount, trip.currency)).font(.footnote.bold()).monospacedDigit()
+                            HStack(spacing: 3) { Capsule().fill(DS.grab).frame(height: 2); Image(systemName: "chevron.right").font(.system(size: 9, weight: .heavy)).foregroundStyle(DS.mut) }
                         }
-                        Spacer()
-                        Button(L("Отдано")) { withAnimation(DS.move) { store.settle(from: x.from.id, to: x.to.id, amount: x.amount) } }
-                            .font(.footnote.weight(.semibold)).padding(.horizontal, 14).frame(minHeight: 34).background(DS.fill, in: .capsule).buttonStyle(Press())
+                        Face(name: x.to.name)
+                        Button { withAnimation(DS.move) { store.settle(from: x.from.id, to: x.to.id, amount: x.amount) } } label: { Label(L("Отдано"), systemImage: "checkmark").font(.caption.weight(.semibold)).foregroundStyle(Color.tint(0x16834F)).padding(.horizontal, 11).frame(height: 32).background(Color.soft(0x16A35F), in: .capsule).contentShape(Rectangle().inset(by: -6)) }.buttonStyle(Press())
                     }
-                    .padding(.vertical, 10)
+                    .padding(.vertical, 10).accessibilityElement(children: .combine).accessibilityLabel("\(x.from.name) → \(x.to.name), \(Money.text(x.amount, trip.currency))")
                 }
             }
-            .padding(.horizontal, 16).card()
+            .padding(.horizontal, 12).card()
+        }
+    }
+    private struct Face: View {
+        var name: String
+        var body: some View {
+            let h: UInt32 = [0x1669C0, 0xC02860, 0x16834F, 0x6A45C8, 0xB4541E][name.unicodeScalars.reduce(0) { $0 + Int($1.value) } % 5]
+            VStack(spacing: 2) { Text(name.prefix(1).uppercased()).font(.footnote.bold()).foregroundStyle(.white).frame(width: 34, height: 34).background(Color(hex: h).gradient, in: .circle); Text(name).font(.caption2).foregroundStyle(DS.mut).lineLimit(1) }.frame(width: 50)
         }
     }
 
     @ViewBuilder private var list: some View {
-        let groups = Dictionary(grouping: trip.expenses, by: \.date).sorted { $0.key > $1.key }
+        let shown = trip.expenses.filter { e in (day.map { e.date == trip.dateText(ofDay: $0) } ?? true) && (kind == nil || e.kind == kind) }
+        if shown.isEmpty { Text(L("Таких трат нет.")).font(.footnote).foregroundStyle(DS.mut) }
+        let groups = Dictionary(grouping: shown, by: \.date).sorted { $0.key > $1.key }
         ForEach(groups, id: \.key) { date, items in
             let day = DayText.date(date, tz: trip.timeZone)
             HStack {
@@ -176,27 +153,94 @@ struct MoneyView: View {
             }
         }
     }
-
-    private struct Tinted: LabelStyle {
-        var color: Color
-        func makeBody(configuration: Configuration) -> some View { HStack(spacing: 8) { configuration.icon.foregroundStyle(color).frame(width: 24); configuration.title } }
-    }
 }
 
-private struct Ring: View {
-    var part: Double
-    @State private var shown = 0.0
+/// Весь бюджет одной карточкой: остаток, куда ушло и дни столбиками. Нажатие на день или вид фильтрует список.
+struct MoneyCard: View {
+    var trip: Trip
+    @Binding var day: Int?
+    @Binding var kind: Spend?
+    var setup: () -> Void
+    @Environment(Store.self) private var store
+    @State private var grown = false
     @Environment(\.accessibilityReduceMotion) private var calm
+
     var body: some View {
-        ZStack {
-            Circle().stroke(DS.fill, lineWidth: 11)
-            Circle().trim(from: 0, to: min(1, shown)).stroke(part > 1 ? DS.bad : part > 0.8 ? Color(hex: 0xE07A10) : Color(hex: 0x16A35F), style: StrokeStyle(lineWidth: 11, lineCap: .round)).rotationEffect(.degrees(-90))
-            Text("\(Int((part * 100).rounded()))%").font(.subheadline.bold()).monospacedDigit().foregroundStyle(DS.ink)
+        let total = Money.total(trip), kinds = Money.byKind(trip), left = (trip.budget ?? 0) - total
+        VStack(alignment: .leading, spacing: 13) {
+            HStack(alignment: .top) {
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(trip.budget == nil ? L("Потрачено") : left >= 0 ? L("Осталось") : L("Перерасход")).font(.caption).foregroundStyle(DS.mut)
+                    Text(Money.text(trip.budget == nil ? total : abs(left), trip.currency)).font(.system(size: 34, weight: .bold, design: .rounded)).tracking(-0.8).monospacedDigit().contentTransition(.numericText()).foregroundStyle(trip.budget != nil && left < 0 ? DS.bad : DS.ink).lineLimit(1).minimumScaleFactor(0.6)
+                }
+                Spacer()
+                Button(action: setup) { Label(trip.budget.map { L("из \(Money.text($0, trip.currency))") } ?? L("Задать бюджет"), systemImage: "slider.horizontal.3").font(.caption.weight(.semibold)).foregroundStyle(DS.ink).padding(.horizontal, 11).frame(height: 32).background(DS.fill, in: .capsule).contentShape(Rectangle().inset(by: -6)) }.buttonStyle(Press()).accessibilityHint(L("Настроить бюджет, валюту и участников"))
+            }
+            if total > 0 {
+                GeometryReader { g in
+                    let all = max(trip.budget ?? total, total)
+                    HStack(spacing: 2) {
+                        ForEach(kinds, id: \.0) { k, v in RoundedRectangle(cornerRadius: 5).fill(k.tint).opacity(kind == nil || kind == k ? 1 : 0.25).frame(width: grown ? max(6, (g.size.width - CGFloat(kinds.count) * 2) * v / all) : 6) }
+                        RoundedRectangle(cornerRadius: 5).fill(DS.fill)
+                    }
+                }
+                .frame(height: 20).accessibilityHidden(true)
+                ScrollView(.horizontal) {
+                    HStack(spacing: 6) {
+                        ForEach(kinds, id: \.0) { k, v in
+                            Button { withAnimation(DS.quick) { kind = kind == k ? nil : k } } label: {
+                                HStack(spacing: 5) { Image(systemName: k.icon).font(.caption2).foregroundStyle(kind == k ? DS.onSolid : k.tint); Text(k.title).font(.caption.weight(.medium)); Text(Money.text(v.rounded(), trip.currency)).font(.caption.weight(.bold)).monospacedDigit() }
+                                    .foregroundStyle(kind == k ? DS.onSolid : DS.ink).padding(.horizontal, 10).frame(height: 30).background(kind == k ? DS.solid : DS.fill, in: .capsule).contentShape(Rectangle().inset(by: -5))
+                            }
+                            .buttonStyle(Press()).accessibilityAddTraits(kind == k ? .isSelected : [])
+                        }
+                    }
+                    .padding(.horizontal, 14)
+                }
+                .scrollIndicators(.hidden).padding(.horizontal, -14)
+            }
+            if !trip.expenses.isEmpty || trip.budget != nil { days }
         }
-        .frame(width: 88, height: 88).padding(5)
-        .onAppear { withAnimation(calm ? nil : .spring(duration: 0.8, bounce: 0.15)) { shown = part } }
-        .onChange(of: part) { withAnimation(calm ? nil : .spring(duration: 0.6, bounce: 0.15)) { shown = part } }
-        .accessibilityLabel(L("Потрачено \(Int((part * 100).rounded())) процентов"))
+        .padding(14).card(22)
+        .onAppear { withAnimation(calm ? nil : .spring(duration: 0.8, bounce: 0.12)) { grown = true } }
+        .sensoryFeedback(.selection, trigger: day).sensoryFeedback(.selection, trigger: kind)
+    }
+
+    /// Траты по дням без разовых. Пунктир это лимит на сегодня.
+    private var days: some View {
+        let now: Int? = if case .during(let d) = trip.phase(at: store.now) { d } else { nil }
+        let sums = trip.days.indices.map { i in trip.expenses.filter { !$0.oneOff && $0.date == trip.dateText(ofDay: i) }.reduce(0) { $0 + $1.value } }
+        let today = now.flatMap { Money.today(trip, day: $0) }, top = max(sums.max() ?? 0, today?.limit ?? 0, 1)
+        let h: CGFloat = 54
+        return VStack(alignment: .leading, spacing: 7) {
+            if let today {
+                HStack(spacing: 4) {
+                    Text(today.left >= 0 ? L("Сегодня ещё \(Money.text(today.left.rounded(), trip.currency))") : L("Сегодня перерасход \(Money.text(-today.left.rounded(), trip.currency))")).font(.footnote.weight(.semibold)).foregroundStyle(today.left >= 0 ? DS.ink : DS.bad)
+                    Text(L("из \(Money.text(today.limit.rounded(), trip.currency))")).font(.footnote).foregroundStyle(DS.mut)
+                }
+            }
+            ScrollView(.horizontal) {
+                HStack(alignment: .bottom, spacing: 6) {
+                    ForEach(sums.indices, id: \.self) { i in
+                        let on = day == i, over = today.map { sums[i] > $0.limit } ?? false
+                        Button { withAnimation(DS.quick) { day = on ? nil : i } } label: {
+                            VStack(spacing: 4) {
+                                ZStack(alignment: .bottom) {
+                                    RoundedRectangle(cornerRadius: 7).fill(DS.fill).frame(height: h)
+                                    RoundedRectangle(cornerRadius: 7).fill(over ? DS.bad : i == now ? Color(hex: 0x16A35F) : DS.blue.opacity(0.75)).frame(height: grown ? max(sums[i] > 0 ? 6 : 0, h * sums[i] / top) : 0)
+                                    if i == now, let l = today?.limit { Rectangle().fill(DS.ink.opacity(0.5)).frame(height: 1.5).offset(y: -h * l / top + 1) }
+                                }
+                                Text(trip.undated ? "\(i + 1)" : RuDate.short(trip.date(ofDay: i), trip.timeZone)).font(.caption2.weight(i == now || on ? .bold : .regular)).foregroundStyle(i == now || on ? DS.ink : DS.mut).lineLimit(1).minimumScaleFactor(0.7)
+                            }
+                            .frame(width: trip.days.count > 7 ? 40 : nil).frame(maxWidth: trip.days.count > 7 ? nil : .infinity).padding(3).overlay { if on { RoundedRectangle(cornerRadius: 10).strokeBorder(DS.ink, lineWidth: 1.5) } }
+                        }
+                        .buttonStyle(Press()).accessibilityLabel(L("День \(i + 1), \(Money.text(sums[i], trip.currency))"))
+                    }
+                }
+                .containerRelativeFrame(.horizontal, alignment: .leading) { w, _ in trip.days.count > 7 ? CGFloat(trip.days.count) * 52 : w }
+            }
+            .scrollIndicators(.hidden).scrollDisabled(trip.days.count <= 7)
+        }
     }
 }
 

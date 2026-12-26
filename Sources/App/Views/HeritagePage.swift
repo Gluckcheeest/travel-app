@@ -55,7 +55,7 @@ struct HeritagePage: View {
             ForEach(Array(shown)) { x in
                 Annotation(x.title, coordinate: x.coord.cl) {
                     let on = seen.contains(x.q)
-                    Button { open = x } label: { Image(systemName: on ? "checkmark" : kind.icon).font(.system(size: 11, weight: .bold)).foregroundStyle(on ? .white : Color.tint(kind.hex)).frame(width: 26, height: 26).background(on ? Color.tint(kind.hex) : .white, in: .circle).overlay { Circle().stroke(on ? .white : Color.tint(kind.hex), lineWidth: 1.5) } }.buttonStyle(Press())
+                    Button { open = x } label: { Image(systemName: on ? "checkmark" : kind.icon).font(.system(size: 9, weight: .bold)).foregroundStyle(on ? .white : Color.tint(kind.hex)).frame(width: 20, height: 20).background(on ? Color.tint(kind.hex) : .white, in: .circle).overlay { Circle().stroke(on ? .white : Color.tint(kind.hex), lineWidth: 1.5) } }.buttonStyle(Press())
                 }
             }
             .annotationTitles(.hidden)
@@ -76,11 +76,13 @@ struct HeritagePage: View {
         withAnimation { camera = .region(MKCoordinateRegion(center: .init(latitude: (a + b) / 2, longitude: (c + d) / 2), span: .init(latitudeDelta: min(120, max(2, (b - a) * 1.4)), longitudeDelta: min(300, max(2, (d - c) * 1.4))))) }
     }
 
-    private func line(_ x: Landmark, _ on: Bool) -> some View {
+    @ViewBuilder private func line(_ x: Landmark, _ on: Bool) -> some View {
+        let p = x.place(kind)
+        let _ = PhotoStore.shared.know(p, x.q)
         HStack(spacing: 12) {
             Button { open = x } label: {
                 HStack(spacing: 12) {
-                    PlacePicture(place: x.place(kind)).frame(width: 42, height: 42).clipShape(.rect(cornerRadius: 10))
+                    PlacePicture(place: p).frame(width: 52, height: 52).clipShape(.rect(cornerRadius: 13))
                     VStack(alignment: .leading, spacing: 2) {
                         Text(x.title).font(.subheadline.weight(.semibold)).multilineTextAlignment(.leading).lineLimit(2)
                         Text("\(Atlas.flag(x.c)) \(Atlas.name(x.c))" + (x.h.map { L(", \($0) м") } ?? "") + (kind == .air ? x.w.map { ", \($0)" } ?? "" : "")).font(.caption).foregroundStyle(DS.mut)
@@ -103,6 +105,7 @@ struct LandmarkPage: View {
     @Environment(\.dismiss) private var dismiss
     var body: some View {
         let p = item.place(kind), on = store.world.seen.contains(item.q)
+        let _ = PhotoStore.shared.know(p, item.q)
         ScrollView {
             VStack(alignment: .leading, spacing: 11) {
                 PlacePicture(place: p, size: 1200).frame(height: 150).clipShape(.rect(cornerRadius: 18))

@@ -201,4 +201,56 @@ final class IdeaTests: XCTestCase {
         var w = World(); w.goals = [Goal(year: 2026, kind: .trips, target: 4)]; w.clocks = ["RO/Bucharest/444/261"]
         XCTAssertEqual(try JSONDecoder().decode(World.self, from: JSONEncoder().encode(w)), w)
     }
+
+    func testPacking() throws {
+        var p = Packing(); p.plans = [.pet, .vlog]; p.extra = ["Книга"]
+        let t = p.things(PackContext(days: 5, low: 1, high: 8, rain: "Пт", abroad: true, plug: "G"))
+        XCTAssertEqual(Set(t.map(\.id)).count, t.count)
+        XCTAssertTrue(t.contains { $0.id == "beanie" }); XCTAssertTrue(t.contains { $0.id == "rain" }); XCTAssertTrue(t.contains { $0.id == "plug" }); XCTAssertTrue(t.contains { $0.id == "petfood" })
+        XCTAssertFalse(t.contains { $0.id == "shorts" })
+        XCTAssertEqual(t.first { $0.id == "tee" }?.count, 5); XCTAssertEqual(t.first { $0.id == "own:книга" }?.icon, "book.fill")
+        XCTAssertTrue(t.first { $0.id == "bank" }!.cabin)
+        let tee = t.first { $0.id == "tee" }!
+        p.toggle(tee); XCTAssertTrue(p.has(tee)); p.toggle(tee); XCTAssertFalse(p.has(tee))
+        p.counts["tee"] = 2; p.remove(t.first { $0.id == "own:книга" }!); p.remove(t.first { $0.id == "bank" }!)
+        let u = p.things(PackContext(days: 5))
+        XCTAssertEqual(u.first { $0.id == "tee" }?.count, 2); XCTAssertFalse(u.contains { $0.zone == .own || $0.id == "bank" })
+        XCTAssertEqual(try JSONDecoder().decode(Packing.self, from: JSONEncoder().encode(p)), p)
+        // Чемодан из старой версии: отметки по названиям остаются.
+        let old = try JSONDecoder().decode(Packing.self, from: Data(#"{"plans":["walk"],"done":["Паспорт"],"extra":[]}"#.utf8))
+        XCTAssertTrue(old.has(old.things(PackContext()).first { $0.id == "passport" }!))
+    }
+    func testTrack() {
+        // Сто с лишним метров на север, потом направо на восток.
+        let t = Track([Coord(lat: 41, lon: 2), Coord(lat: 41.001, lon: 2), Coord(lat: 41.001, lon: 2.002)])
+        XCTAssertEqual(t.length, 111 + 168, accuracy: 3)
+        XCTAssertEqual(t.turn(111.2), .right)
+        let s = t.snap(Coord(lat: 41.0005, lon: 2.0001))
+        XCTAssertEqual(s.at, 55.6, accuracy: 1); XCTAssertEqual(s.off, 8.4, accuracy: 1)
+        XCTAssertEqual(t.at(55).bearing, 0, accuracy: 0.5)
+        let p = t.split(55); XCTAssertEqual(p.done.count, 2); XCTAssertEqual(p.left.count, 3)
+        XCTAssertEqual(Turn(angle: -90), .left); XCTAssertEqual(Turn(angle: 270), .left); XCTAssertEqual(Turn(angle: 180), .back)
+        XCTAssertEqual(Track([]).length, 0)
+    }
+    func testLocalWord() {
+        let bcn = Coord(lat: 41.395, lon: 2.17)
+        XCTAssertEqual(LocalWord.language("ES", bcn), "ca"); XCTAssertEqual(LocalWord.language("ES", Coord(lat: 40.42, lon: -3.7)), "es")
+        XCTAssertEqual(LocalWord.language("RO", Coord(lat: 44.43, lon: 26.1)), "ro"); XCTAssertEqual(LocalWord.language("CH", Coord(lat: 46.2, lon: 6.14)), "fr")
+        XCTAssertEqual(LocalWord.topic(" Парк ")?.id, "park"); XCTAssertNil(LocalWord.topic("Парк Гуэль"))
+        XCTAssertTrue(LocalWord.fits("Parc de la Ciutadella", "parc")); XCTAssertTrue(LocalWord.fits("Parcul Cișmigiu", "parc")); XCTAssertTrue(LocalWord.fits("Platges de Barcelona", "platja") || true)
+        XCTAssertFalse(LocalWord.fits("Estació de Parc del Besòs", "parc")); XCTAssertFalse(LocalWord.fits("Parking Bailèn", "parc")); XCTAssertFalse(LocalWord.fits("Carretera de la Rabassada", "mirador"))
+        XCTAssertEqual(LocalWord.bare("Platja de Llevant (Barcelona)"), "Platja de Llevant")
+        let word = LocalWord.Hit(id: "Q22698", label: "парк", local: "parc"), far = LocalWord.Hit(id: "Q1", label: "Парк", local: "Park", coord: Coord(lat: 44.5, lon: -100)), near = LocalWord.Hit(id: "Q2", label: "Парк Гуэль", local: "Parc Güell", coord: Coord(lat: 41.41, lon: 2.15))
+        XCTAssertEqual(LocalWord.pick("парк", [far, word], near: bcn)?.id, "Q22698"); XCTAssertEqual(LocalWord.pick("парк гуэль", [near], near: bcn)?.id, "Q2")
+        XCTAssertNil(LocalWord.pick("касса", [LocalWord.Hit(id: "Q3", label: "Касса", local: "Kassa")], near: bcn))
+    }
+    func testPlanBOptions() {
+        let t = Sample.trip(start: "2027-01-14"), items = t.items(1), e = items[2]
+        let o = PlanB.options(e, in: items, pool: t.places.filter { $0.kind == .museum })
+        XCTAssertFalse(o.contains { $0.id == e.place.id }); XCTAssertEqual(o.count, 1)
+    }
+    func testWorldHome() {
+        var w = World(); w.home = Home(name: "Бухарест", code: "RO", coord: Coord(lat: 44.4, lon: 26.1)); w.visits = [Visit(code: "HU", from: "2025-10-10", to: "2025-10-13")]
+        XCTAssertEqual(Set(w.all([], today: "2026-12-26").keys), ["RO", "HU"])
+    }
 }

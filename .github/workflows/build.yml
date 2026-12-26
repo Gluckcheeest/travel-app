@@ -58,7 +58,7 @@ jobs:
           xcrun simctl install "$UDID" "$APP"
           xcrun simctl privacy "$UDID" grant location com.stanislav.travelapp || true
           xcrun simctl status_bar "$UDID" override --time 9:41 --batteryState charged --batteryLevel 100 --wifiBars 3 || true
-          for s in first now nowfull late night before plan planfull conflict empty places place add find trips new money expense budget diary entry locked docs feed feedyoutube feedtiktok world country entry90 sos pack pet menu planB polls blog guide importer share whole wholefull hotel shelf list sorter near guides guidecity passport stats heritage regions visit settings backup timeline atlas build arrange undated undatednow photos photocountry outing memories milestones milestone ladder goals temper calendar lit screens welcome compare qr kits chip chipdone stamps agenda flight radius clocks sky compass tips; do
+          for s in first now nowfull late night before plan planfull conflict empty places place add find trips new money expense budget diary entry locked docs feed feedyoutube feedtiktok world country entry90 sos pack pet menu planB polls blog guide importer share whole wholefull hotel shelf list sorter near guides guidecity passport stats heritage regions visit settings backup timeline atlas build arrange undated undatednow photos photocountry outing memories milestones milestone ladder goals temper calendar lit screens welcome compare qr kits chip chipdone stamps agenda flight radius clocks sky compass tips route routenav packhalf packdone; do
             xcrun simctl terminate "$UDID" com.stanislav.travelapp 2>/dev/null || true
             xcrun simctl launch "$UDID" com.stanislav.travelapp -shot $s -AppleLanguages "(ru)"
             [ $s = late ] && sleep 4 || sleep 5

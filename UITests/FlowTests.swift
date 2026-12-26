@@ -56,6 +56,8 @@ final class FlowTests: XCTestCase {
         app.buttons["Место"].tap()
         XCTAssertTrue(app.buttons["Музей"].waitForExistence(timeout: 10))
         app.buttons["Музей"].tap()
+        app.buttons["Куда добавлять"].tap()
+        app.buttons["Без дня"].tap()
         let save = app.buttons["Сохранить без дня"].firstMatch
         XCTAssertTrue(save.waitForExistence(timeout: 30), "поиск музеев ничего не вернул")
         save.tap()

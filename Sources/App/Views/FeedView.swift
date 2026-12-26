@@ -16,29 +16,33 @@ struct FeedView: View {
     @State private var pasting = false
     @State private var picked: PhotosPickerItem?
     @State private var busy = false
+    @State private var gallery = false
+    @State private var fresh = VideoSearch.on
+    @State private var search = VideoSearch()
 
     var body: some View {
-        let list = store.clips.filter { c in (country == nil || c.code == country || c.places.contains { Atlas.country(at: $0.coord) == country }) && (source == nil || c.source == source) && (kind == nil || c.places.contains { $0.kind == kind }) }
+        let mine = store.clips.filter { c in (country == nil || c.code == country || c.places.contains { Atlas.country(at: $0.coord) == country }) && (source == nil || c.source == source) && (kind == nil || c.places.contains { $0.kind == kind }) }
+        let list = fresh ? search.clips : mine
         ZStack(alignment: .top) {
-            Color(hex: 0x0B0E16).ignoresSafeArea()
-            if list.isEmpty { empty } else {
+            Color.black.ignoresSafeArea()
+            if list.isEmpty { if fresh, search.busy { ProgressView().tint(.white).controlSize(.large).frame(maxHeight: .infinity) } else { empty } } else {
                 ScrollView(.vertical) {
                     LazyVStack(spacing: 0) {
                         ForEach(list) { c in
-                            ClipPage(clip: c, active: (current ?? list.first?.id) == c.id && ui.page == nil && places == nil && !browsing) { places = c }
+                            ClipPage(clip: c, active: (current ?? list.first?.id) == c.id && ui.page == nil && places == nil && !browsing, saved: store.clips.contains { $0.ref == c.ref }, keep: { keep(c) }) { keep(c); places = store.clips.first { $0.ref == c.ref } }
                                 .containerRelativeFrame([.horizontal, .vertical]).id(c.id)
                         }
                     }
                     .scrollTargetLayout()
                 }
-                .scrollTargetBehavior(.paging).scrollPosition(id: $current).scrollIndicators(.hidden)
+                .scrollTargetBehavior(.paging).scrollPosition(id: $current).scrollIndicators(.hidden).ignoresSafeArea()
             }
-            top
+            top(mine)
         }
         .foregroundStyle(.white)
         .overlay { if busy { ProgressView().tint(.white).controlSize(.large).padding(30).background(.black.opacity(0.7), in: .rect(cornerRadius: 18)) } }
         .sheet(item: $places) { ClipPlaces(clipID: $0.id, trip: trip).presentationDetents([.medium, .large]).sheetLook() }
-        .fullScreenCover(isPresented: $browsing) { VideoBrowser(query: trip.title) { u in add([u]) } }
+        .fullScreenCover(isPresented: $browsing) { VideoBrowser(city: trip.title, saved: Set(store.clips.map(\.ref))) { c in keep(c) } }
         .alert(L("Ссылка на видео"), isPresented: $pasting) { PasteAlert { add(ClipLink.links(in: $0)) } } message: { Text(L("YouTube, TikTok или Instagram")) }
         .onChange(of: picked) {
             guard let p = picked else { return }
@@ -46,66 +50,69 @@ struct FeedView: View {
             Task { @MainActor in
                 if let m = try? await p.loadTransferable(type: PickedMovie.self) {
                     let c = Clip(source: .own, ref: m.name, title: trip.title, code: trip.code, date: DayText.text(store.now, tz: .current))
-                    store.addClip(c); current = c.id
+                    store.addClip(c); fresh = false; current = c.id
                 } else { store.toast = Toast(text: L("Видео не открылось"), undo: false) }
                 busy = false
             }
         }
-        .sensoryFeedback(.selection, trigger: current)
-        .onChange(of: ui.clip, initial: true) { if let c = ui.clip { country = nil; source = nil; kind = nil; current = c; ui.clip = nil } }
+        .task(id: trip.title) { if VideoSearch.on { await search.find(L("\(trip.title) что посмотреть")) } }
+        .sensoryFeedback(.selection, trigger: current).sensoryFeedback(.success, trigger: store.clips.count)
+        .onChange(of: ui.clip, initial: true) { if let c = ui.clip { country = nil; source = nil; kind = nil; fresh = false; current = c; ui.clip = nil } }
     }
 
+    private func keep(_ c: Clip) {
+        guard !store.clips.contains(where: { $0.ref == c.ref }) else { return }
+        var x = c; x.code = trip.code; x.date = DayText.text(store.now, tz: .current)
+        store.addClip(x)
+    }
     private func add(_ links: [URL]) {
         guard !links.isEmpty else { store.toast = Toast(text: L("Здесь нет ссылки"), undo: false); return }
         busy = true
         Task { @MainActor in
             let n = await store.addClips(links, trip: trip)
             busy = false
-            if n == 0 { store.toast = Toast(text: L("Это не ролик YouTube, TikTok или Instagram"), undo: false) } else { current = store.clips.first?.id }
+            if n == 0 { store.toast = Toast(text: L("Это не ролик YouTube, TikTok или Instagram"), undo: false) } else { fresh = false; current = store.clips.first?.id }
         }
     }
 
-    private var top: some View {
+    private func top(_ mine: [Clip]) -> some View {
         HStack(spacing: 8) {
-            ScrollView(.horizontal) { HStack(spacing: 8) {
-            if !store.clips.isEmpty {
-                let codes = Set(store.clips.flatMap { c in [c.code].compactMap { $0 } + c.places.compactMap { Atlas.country(at: $0.coord) } }).sorted { Atlas.name($0) < Atlas.name($1) }
-                Menu {
-                    Button(L("Все страны")) { country = nil }
-                    ForEach(codes, id: \.self) { c in Button("\(Atlas.flag(c)) \(Atlas.name(c))") { country = c } }
-                } label: { chip(country.map(Atlas.name) ?? L("Страна"), "globe.europe.africa.fill") }
-                Menu {
-                    Button(L("Все")) { source = nil }
-                    ForEach([Clip.Source.own, .youtube, .tiktok, .instagram], id: \.self) { s in Button(s.title) { source = s } }
-                } label: { chip(source?.title ?? L("Откуда"), "line.3.horizontal.decrease") }
-                let kinds = PlaceKind.allCases.filter { k in store.clips.contains { $0.places.contains { $0.kind == k } } }
-                if !kinds.isEmpty {
-                    Menu {
-                        Button(L("Всё подряд")) { kind = nil }
-                        ForEach(kinds) { k in Button { kind = k } label: { Label(k.title, systemImage: k.icon) } }
-                    } label: { chip(kind?.title ?? L("Что"), kind?.icon ?? "mappin") }
-                }
-            }
-            } }.scrollIndicators(.hidden)
+            if VideoSearch.on {
+                HStack(spacing: 2) { tab(L("Для тебя"), true); tab(L("Моё"), false) }.padding(3).background(.black.opacity(0.35), in: .capsule)
+            } else if !store.clips.isEmpty { Text(L("Моя лента")).font(.headline).shadow(radius: 6) }
             Spacer(minLength: 0)
-            Button { browsing = true } label: { Image(systemName: "magnifyingglass").font(.subheadline.weight(.semibold)).frame(width: 36, height: 36).background(.white.opacity(0.16), in: .circle) }.accessibilityLabel(L("Искать видео"))
+            if !fresh, !store.clips.isEmpty { filter }
+            round("magnifyingglass", L("Искать видео")) { browsing = true }
             Menu {
                 Button { pasting = true } label: { Label(L("Вставить ссылку"), systemImage: "link") }
                 Button { gallery = true } label: { Label(L("Моё видео"), systemImage: "photo.on.rectangle") }
-            } label: { Image(systemName: "plus").font(.subheadline.weight(.semibold)).frame(width: 36, height: 36).background(.white.opacity(0.16), in: .circle) }.accessibilityLabel(L("Добавить видео"))
+            } label: { Image(systemName: "plus").font(.subheadline.weight(.semibold)).frame(width: 36, height: 36).background(.black.opacity(0.35), in: .circle) }.accessibilityLabel(L("Добавить видео"))
         }
-        .buttonStyle(Press()).padding(.horizontal, 14).padding(.top, 6)
+        .padding(.horizontal, 14).padding(.top, 6)
         .photosPicker(isPresented: $gallery, selection: $picked, matching: .videos)
     }
-    @State private var gallery = false
+    private func tab(_ t: String, _ v: Bool) -> some View {
+        Button { withAnimation(DS.quick) { fresh = v; current = nil } } label: { Text(t).font(.footnote.weight(.semibold)).foregroundStyle(fresh == v ? Color(hex: 0x14161B) : .white).padding(.horizontal, 13).frame(height: 30).background(fresh == v ? .white : .clear, in: .capsule) }.accessibilityAddTraits(fresh == v ? .isSelected : [])
+    }
+    private func round(_ i: String, _ t: String, _ go: @escaping () -> Void) -> some View { Button(action: go) { Image(systemName: i).font(.subheadline.weight(.semibold)).frame(width: 36, height: 36).background(.black.opacity(0.35), in: .circle) }.buttonStyle(Press()).accessibilityLabel(t) }
 
-    private func chip(_ t: String, _ i: String) -> some View { Label(t, systemImage: i).font(.footnote.weight(.semibold)).lineLimit(1).padding(.horizontal, 15).frame(minHeight: 38).background(.white.opacity(0.16), in: .capsule) }
+    /// Все фильтры в одной кнопке.
+    private var filter: some View {
+        let codes = Set(store.clips.flatMap { c in [c.code].compactMap { $0 } + c.places.compactMap { Atlas.country(at: $0.coord) } }).sorted { Atlas.name($0) < Atlas.name($1) }
+        let kinds = PlaceKind.allCases.filter { k in store.clips.contains { $0.places.contains { $0.kind == k } } }, on = country != nil || source != nil || kind != nil
+        return Menu {
+            if on { Button { country = nil; source = nil; kind = nil } label: { Label(L("Показать все"), systemImage: "xmark") } }
+            Picker(L("Страна"), selection: $country) { Text(L("Все страны")).tag(String?.none); ForEach(codes, id: \.self) { Text("\(Atlas.flag($0)) \(Atlas.name($0))").tag(String?.some($0)) } }.pickerStyle(.menu)
+            Picker(L("Откуда"), selection: $source) { Text(L("Все")).tag(Clip.Source?.none); ForEach([Clip.Source.own, .youtube, .tiktok, .instagram], id: \.self) { Text($0.title).tag(Clip.Source?.some($0)) } }.pickerStyle(.menu)
+            if !kinds.isEmpty { Picker(L("Что"), selection: $kind) { Text(L("Всё подряд")).tag(PlaceKind?.none); ForEach(kinds) { Label($0.title, systemImage: $0.icon).tag(PlaceKind?.some($0)) } }.pickerStyle(.menu) }
+        } label: { Image(systemName: "line.3.horizontal.decrease").font(.subheadline.weight(.semibold)).foregroundStyle(on ? Color(hex: 0x14161B) : .white).frame(width: 36, height: 36).background(on ? .white : .black.opacity(0.35), in: .circle) }.accessibilityLabel(L("Фильтр"))
+    }
 
     private var empty: some View {
         VStack(spacing: 14) {
             Image(systemName: "play.rectangle.on.rectangle.fill").font(.system(size: 34)).foregroundStyle(DS.sun)
             Text(store.clips.isEmpty ? L("Твоя лента путешествий") : L("Таких видео нет")).font(.title3.bold())
-            if store.clips.isEmpty {
+            if store.clips.isEmpty || fresh {
                 Text(L("Сохраняй ролики о местах и листай их здесь. Из подписи приложение достанет места и поставит в план.")).foregroundStyle(.white.opacity(0.75)).multilineTextAlignment(.center)
                 Button { browsing = true } label: { Label(L("Найти видео: \(trip.title)"), systemImage: "magnifyingglass") }.buttonStyle(Pill(look: .white, wide: true)).padding(.top, 8)
                 HStack(spacing: 8) {
@@ -129,37 +136,47 @@ private struct PasteAlert: View {
     }
 }
 
-/// Один ролик на весь экран. Плеер не перекрываем: так требуют площадки.
-private struct ClipPage: View {
+/// Один ролик на весь экран: видео от края до края, подпись и действия под ним.
+struct ClipPage: View {
     var clip: Clip
     var active: Bool
+    var saved: Bool
+    /// Отступ снизу под панель вкладок.
+    var foot: CGFloat = 92
+    var keep: () -> Void
     var show: () -> Void
     @Environment(Store.self) private var store
     @Environment(\.openURL) private var openURL
 
     var body: some View {
-        VStack(spacing: 0) {
-            ZStack {
-                Color.black
-                if let t = clip.thumb.flatMap(URL.init) { AsyncImage(url: t) { $0.resizable().scaledToFit() } placeholder: { Color.clear } }
-                if active { if let e = clip.embed { WebPlayer(url: e) } else { OwnPlayer(file: clip.ref) } }
-            }
-            .clipShape(.rect(cornerRadius: 16)).padding(.horizontal, clip.tall ? 0 : 8)
-            HStack(alignment: .bottom, spacing: 12) {
-                VStack(alignment: .leading, spacing: 5) {
-                    Text([clip.author, clip.source.title].filter { !$0.isEmpty }.joined(separator: ", ")).font(.caption.weight(.semibold)).foregroundStyle(.white.opacity(0.75)).lineLimit(1)
-                    if !clip.title.isEmpty { Text(clip.title).font(.footnote).lineLimit(2) }
-                    Button(action: show) { Label(clip.places.isEmpty ? L("Достать места") : Fmt.plural(clip.places.count, L("место"), L("места"), L("мест")), systemImage: "mappin.and.ellipse").font(.footnote.bold()).foregroundStyle(DS.ink).padding(.horizontal, 16).frame(minHeight: 34).background(.white, in: .capsule) }.buttonStyle(Press()).padding(.top, 2)
+        GeometryReader { g in
+            let w = g.size.width, tall = min(w * 16 / 9, g.size.height - foot - 58)
+            ZStack(alignment: .top) {
+                if let t = clip.thumb.flatMap(URL.init) { AsyncImage(url: t) { $0.resizable().scaledToFill() } placeholder: { Color.black }.frame(width: w, height: g.size.height).clipped().blur(radius: 40).opacity(0.45) }
+                ZStack {
+                    Color.black
+                    if let t = clip.thumb.flatMap(URL.init) { AsyncImage(url: t) { $0.resizable().aspectRatio(contentMode: clip.tall ? .fill : .fit) } placeholder: { Color.clear } }
+                    if active { if let e = clip.embed { WebPlayer(url: e) } else { OwnPlayer(file: clip.ref) } }
                 }
-                Spacer(minLength: 0)
-                Menu {
-                    if let p = clip.page { Button { openURL(p) } label: { Label(L("Открыть в \(clip.source.title)"), systemImage: "arrow.up.right.square") }; ShareLink(item: p) }
-                    Button(role: .destructive) { store.removeClip(clip.id) } label: { Label(L("Убрать из ленты"), systemImage: "trash") }
-                } label: { Image(systemName: "ellipsis").font(.headline).frame(width: 36, height: 36).background(.white.opacity(0.16), in: .circle) }.accessibilityLabel(L("Действия с видео"))
+                .frame(width: w, height: clip.tall ? tall : w * 9 / 16).clipped()
+                .frame(height: tall, alignment: .center)
+                HStack(alignment: .center, spacing: 10) {
+                    VStack(alignment: .leading, spacing: 1) {
+                        if !clip.title.isEmpty { Text(clip.title).font(.footnote.weight(.semibold)).lineLimit(2) }
+                        Text([clip.author, clip.source.title].filter { !$0.isEmpty }.joined(separator: ", ")).font(.caption2).foregroundStyle(.white.opacity(0.7)).lineLimit(1)
+                    }
+                    Spacer(minLength: 0)
+                    Button(action: show) { Label(clip.places.isEmpty ? L("Места") : "\(clip.places.count)", systemImage: "mappin.and.ellipse").font(.footnote.bold()).foregroundStyle(Color(hex: 0x14161B)).padding(.horizontal, 13).frame(height: 36).background(.white, in: .capsule) }.buttonStyle(Press()).accessibilityLabel(clip.places.isEmpty ? L("Достать места") : Fmt.plural(clip.places.count, L("место"), L("места"), L("мест")))
+                    if clip.source != .own || !saved { Button(action: keep) { Image(systemName: saved ? "bookmark.fill" : "bookmark").contentTransition(.symbolEffect(.replace)).font(.subheadline.weight(.semibold)).foregroundStyle(saved ? DS.sun : .white).frame(width: 36, height: 36).background(.white.opacity(0.16), in: .circle) }.disabled(saved).buttonStyle(Press()).accessibilityLabel(saved ? L("В ленте") : L("Сохранить в ленту")) }
+                    Menu {
+                        if let p = clip.page { Button { openURL(p) } label: { Label(L("Открыть в \(clip.source.title)"), systemImage: "arrow.up.right.square") }; ShareLink(item: p) }
+                        if saved { Button(role: .destructive) { if let i = store.clips.first(where: { $0.ref == clip.ref })?.id { store.removeClip(i) } } label: { Label(L("Убрать из ленты"), systemImage: "trash") } }
+                    } label: { Image(systemName: "ellipsis").font(.subheadline.weight(.bold)).frame(width: 36, height: 36).background(.white.opacity(0.16), in: .circle) }.accessibilityLabel(L("Действия с видео"))
+                }
+                .padding(.horizontal, 14).frame(height: 58).offset(y: tall)
             }
-            .padding(.horizontal, 16).padding(.top, 12).padding(.bottom, 84)
+            .foregroundStyle(.white)
         }
-        .padding(.top, 60)
     }
 }
 
@@ -214,43 +231,79 @@ private struct OwnPlayer: View {
     }
 }
 
-/// Поиск роликов прямо в приложении. Кнопка сохранения оживает на странице ролика.
+/// Поиск роликов. С ключом YouTube показываем обложки сеткой, без ключа страницу YouTube, а сам ролик всегда открывается нашим плеером.
 struct VideoBrowser: View {
-    var query: String
-    var save: (URL) -> Void
+    var city: String
+    var saved: Set<String>
+    var save: (Clip) -> Void
     @Environment(\.dismiss) private var dismiss
-    @State private var site = 0
     @State private var url: URL?
     @State private var text = ""
+    @State private var topic = 0
     @State private var load = 0
-    @State private var saved = Set<String>()
+    @State private var back = 0
+    @State private var playing: Clip?
+    @State private var kept = Set<String>()
+    @State private var search = VideoSearch()
+    private var topics: [String] { [L("что посмотреть"), L("где поесть"), L("смотровые площадки"), L("необычные места"), L("бесплатно"), L("за 1 день"), L("пляжи")] }
 
     var body: some View {
-        let video = url.flatMap { u -> String? in if case .clip(let s, let id, _)? = ClipLink.parse(u) { "\(s.rawValue)\(id)" } else { nil } }
-        VStack(spacing: 8) {
+        VStack(spacing: 10) {
             HStack(spacing: 8) {
-                HStack { Image(systemName: "magnifyingglass").foregroundStyle(DS.mut); TextField(L("Что посмотреть"), text: $text).submitLabel(.search).onSubmit { load += 1 } }.padding(.horizontal, 14).frame(minHeight: 38).background(DS.fill, in: .capsule)
-                Button(L("Готово")) { dismiss() }.fontWeight(.semibold).frame(minHeight: 44)
+                HStack(spacing: 8) { Image(systemName: "magnifyingglass").font(.footnote.weight(.semibold)).foregroundStyle(DS.mut); TextField(L("Что посмотреть"), text: $text).submitLabel(.search).autocorrectionDisabled().onSubmit { topic = -1; go() } }.padding(.horizontal, 13).frame(minHeight: 40).background(DS.fill, in: .capsule)
+                Button { dismiss() } label: { Image(systemName: "xmark").font(.footnote.bold()).frame(width: 38, height: 38).background(DS.fill, in: .circle) }.buttonStyle(Press()).accessibilityLabel(L("Закрыть"))
             }
-            HStack(spacing: 8) { Chip(title: "YouTube", on: site == 0) { site = 0; load += 1 }; Chip(title: "Shorts", on: site == 1) { site = 1; load += 1 }; Chip(title: "TikTok", on: site == 2) { site = 2; load += 1 }; Spacer() }
-            Browser(start: address, load: load, url: $url).clipShape(.rect(cornerRadius: 14))
-            Button { if let url, let video { saved.insert(video); save(url) } } label: {
-                Label(video == nil ? L("Открой ролик, чтобы сохранить") : saved.contains(video!) ? L("В ленте") : L("Сохранить в ленту"), systemImage: video.map(saved.contains) == true ? "checkmark" : "bookmark.fill")
-            }
-            .buttonStyle(Pill(look: .dark, wide: true)).disabled(video == nil || saved.contains(video ?? "")).opacity(video == nil ? 0.45 : 1)
+            .padding(.horizontal, 14)
+            ScrollView(.horizontal) { HStack(spacing: 7) { ForEach(topics.indices, id: \.self) { i in Chip(title: LocalWord.upper(topics[i]), on: topic == i) { topic = i; text = "\(city) \(topics[i])"; go() } } }.padding(.horizontal, 14) }.scrollIndicators(.hidden)
+            if VideoSearch.on { grid } else { Browser(start: address, load: load, back: back, url: $url).ignoresSafeArea(edges: .bottom) }
         }
-        .foregroundStyle(DS.ink).padding(.horizontal, 12).padding(.vertical, 8).background(.ultraThinMaterial)
-        .onAppear { if text.isEmpty { text = L("\(query) что посмотреть"); load = 1 } }
-        .sensoryFeedback(.success, trigger: saved)
+        .foregroundStyle(DS.ink).padding(.top, 8).background(DS.page)
+        .onAppear { if text.isEmpty { text = "\(city) \(topics[0])"; go() } }
+        .onChange(of: url) {
+            // Открыли ролик на странице: показываем его своим плеером, а страницу возвращаем к списку.
+            guard !VideoSearch.on, playing == nil, let u = url, case .clip(let s, let id, let tall)? = ClipLink.parse(u) else { return }
+            back += 1
+            playing = Clip(source: s, ref: id, thumb: "https://i.ytimg.com/vi/\(id)/hqdefault.jpg", tall: tall)
+            Task { @MainActor in if let c = await ClipLoader.load(u), playing?.ref == id { playing?.title = c.title; playing?.author = c.author } }
+        }
+        .fullScreenCover(item: $playing) { p in
+            let c = playing ?? p
+            ZStack(alignment: .topLeading) {
+                Color.black.ignoresSafeArea()
+                ClipPage(clip: c, active: true, saved: saved.contains(c.ref) || kept.contains(c.ref), foot: 40, keep: { kept.insert(c.ref); save(c) }) { kept.insert(c.ref); save(c) }.ignoresSafeArea(edges: .top)
+                Button { playing = nil } label: { Image(systemName: "chevron.down").font(.subheadline.bold()).foregroundStyle(.white).frame(width: 38, height: 38).background(.black.opacity(0.4), in: .circle) }.padding(14).accessibilityLabel(L("Закрыть"))
+            }
+        }
+        .sensoryFeedback(.success, trigger: kept)
     }
-    private var address: URL? {
-        let q = text.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? ""
-        return URL(string: site == 2 ? "https://www.tiktok.com/search?q=\(q)" : "https://m.youtube.com/results?search_query=\(q)\(site == 1 ? "%20%23shorts" : "")")
+
+    private func go() { if VideoSearch.on { Task { await search.find(text) } } else { load += 1 } }
+    private var address: URL? { URL(string: "https://m.youtube.com/results?search_query=\(text.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? "")") }
+
+    private var grid: some View {
+        ScrollView {
+            if search.busy { ProgressView().padding(40) }
+            if search.failed { Text(L("Поиск не ответил. Попробуй позже.")).foregroundStyle(DS.mut).padding(40) }
+            LazyVGrid(columns: [GridItem(.flexible(), spacing: 8), GridItem(.flexible())], spacing: 8) {
+                ForEach(search.clips) { c in
+                    Button { playing = c } label: {
+                        Color.black.aspectRatio(0.62, contentMode: .fit)
+                            .overlay { AsyncImage(url: c.thumb.flatMap(URL.init)) { $0.resizable().scaledToFill() } placeholder: { DS.fill } }
+                            .overlay(alignment: .bottomLeading) { VStack(alignment: .leading, spacing: 1) { Text(c.title).font(.caption.weight(.semibold)).lineLimit(2).multilineTextAlignment(.leading); Text(c.author).font(.caption2).opacity(0.8).lineLimit(1) }.foregroundStyle(.white).padding(10).frame(maxWidth: .infinity, alignment: .leading).background(LinearGradient(colors: [.clear, .black.opacity(0.75)], startPoint: .top, endPoint: .bottom)) }
+                            .clipShape(.rect(cornerRadius: 16))
+                    }
+                    .buttonStyle(Press())
+                }
+            }
+            .padding(.horizontal, 14).padding(.bottom, 30)
+        }
+        .scrollIndicators(.hidden).scrollDismissesKeyboard(.immediately)
     }
 
     private struct Browser: UIViewRepresentable {
         var start: URL?
         var load: Int
+        var back: Int
         @Binding var url: URL?
         func makeCoordinator() -> C { C() }
         func makeUIView(context: Context) -> WKWebView {
@@ -263,6 +316,7 @@ struct VideoBrowser: View {
             return w
         }
         func updateUIView(_ w: WKWebView, context: Context) {
+            if context.coordinator.back != back { context.coordinator.back = back; w.pauseAllMediaPlayback(); if w.canGoBack { w.goBack() } }
             guard context.coordinator.done != load, let start else { return }
             context.coordinator.done = load
             w.load(URLRequest(url: start))
@@ -270,6 +324,7 @@ struct VideoBrowser: View {
         final class C: NSObject, WKNavigationDelegate {
             var watch: NSKeyValueObservation?
             var done = 0
+            var back = 0
             /// Остаёмся в браузере: ссылки вида tiktok:// в другие приложения не уводят.
             func webView(_ w: WKWebView, decidePolicyFor a: WKNavigationAction) async -> WKNavigationActionPolicy { ["http", "https", "about"].contains(a.request.url?.scheme ?? "") ? .allow : .cancel }
         }

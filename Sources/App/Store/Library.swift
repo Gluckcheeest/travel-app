@@ -125,11 +125,12 @@ final class Library {
             return (t, Snaps.outings(s, home: at).reversed(), base, PhotoLore.make(s, home: base) { Cities.shared.byKey($0) })
         }.value
         (towns, outings, homeTown, lore) = r
+        World.photographed = Set(towns.map(\.code))
     }
 
     @MainActor func forget() {
         stop = true
-        snaps = []; towns = []; outings = []; labels = [:]; homeTown = nil; lore = PhotoLore(); covers = [:]
+        snaps = []; towns = []; World.photographed = []; outings = []; labels = [:]; homeTown = nil; lore = PhotoLore(); covers = [:]
         for n in ["snaps.json", "labels.json", "covers.json"] { try? FileManager.default.removeItem(at: Self.dir.appending(path: n)) }
     }
 
@@ -242,7 +243,7 @@ final class Library {
         for (d, la, lo, n, h) in plan { for i in 0..<n { raw.append(.init(id: "demo-\(k)", time: DayText.date(d, tz: utc, minute: 330 + i * 67 % 1080), coord: Coord(lat: la + Double(i % 5) * 0.004, lon: lo + Double(i % 7) * 0.004), alt: h, video: i % 9 == 4, fav: i == 2, screen: false)); k += 1 } }
         for m in 1...12 { for d in [3, 9, 17, 24] { raw.append(.init(id: "demo-\(k)", time: DayText.date(String(format: "2025-%02d-%02d", m, d), tz: utc, minute: 700), coord: Coord(lat: 44.432, lon: 26.106), alt: 80, video: false, fav: false, screen: false)); k += 1 } }
         snaps = Snaps.place(raw, cities: Cities.shared, country: { Atlas.country(at: $0) })
-        towns = Snaps.towns(snaps); homeTown = Snaps.home(snaps)
+        towns = Snaps.towns(snaps); World.photographed = Set(towns.map(\.code)); homeTown = Snaps.home(snaps)
         outings = Snaps.outings(snaps, home: homeTown.flatMap { Cities.shared.byKey($0)?.coord }).reversed()
         lore = PhotoLore.make(snaps, home: homeTown) { Cities.shared.byKey($0) }
         for s in snaps where Int(s.id.dropFirst(5))! % 10 == 3 { labels[s.id] = ["beach", "ocean", "sunset_sunrise"] }

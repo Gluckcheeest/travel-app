@@ -157,6 +157,7 @@ struct StopRow: View {
             .contextMenu {
                 Button { ui.focus = item.place.id; ui.detent = .low; ui.show(item.place.coord) } label: { Label(L("На карте"), systemImage: "map") }
                 Button { Directions.open(item.place, walk: false) } label: { Label(L("Маршрут"), systemImage: "location.north") }
+                Menu { ForEach(MapsApp.allCases) { a in Button(a.title) { Directions.out(item.place, false, a) } } } label: { Label(L("Маршрут в другом приложении"), systemImage: "arrow.up.forward.app") }
                 Button(role: .destructive) { withAnimation(DS.move) { store.removeStop(item.id, day: day) } } label: { Label(L("Убрать из плана"), systemImage: "minus.circle") }
             }
         }

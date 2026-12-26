@@ -9,6 +9,7 @@ extension Mark {
 struct WorldHeader: View {
     @Environment(Store.self) private var store
     var body: some View {
+        let _ = Library.shared.towns.count
         let m = store.world.all(store.trips, today: DayText.text(store.now, tz: .current))
         let n = m.filter { $0.value == .been && Atlas.un.contains($0.key) }.count
         Text(n == 0 ? L("Мир") : Fmt.plural(n, L("страна"), L("страны"), L("стран"))).title().contentTransition(.numericText())
@@ -22,7 +23,9 @@ struct WorldView: View {
     @State private var filter: Mark = .been
 
     var body: some View {
-        let all = store.world.all(store.trips, today: DayText.text(store.now, tz: .current))
+        // Обращение к снимкам нужно, чтобы список обновился, когда они прочитаны.
+        let photos = Dictionary(grouping: Library.shared.towns, by: \.code).mapValues { $0.reduce(0) { $0 + $1.count } }
+        let all = store.world.all(store.trips, today: DayText.text(store.now, tz: .current)), own = store.world.home?.code ?? Library.shared.homeTown.map { String($0.prefix(2)) }
         let list = all.filter { $0.value == filter }.keys.sorted { Atlas.name($0) < Atlas.name($1) }
         let been = all.filter { $0.value == .been && Atlas.un.contains($0.key) }.count
         VStack(alignment: .leading, spacing: 11) {
@@ -62,8 +65,8 @@ struct WorldView: View {
             .padding(.top, 6)
             if list.isEmpty { Text(filter == .been ? L("Нажми на страну на глобусе или собери прошлые поездки из фото.") : filter == .plan ? L("Страны будущих поездок появятся здесь сами.") : L("Отметь страны, куда хочется.")).foregroundStyle(DS.mut) }
             if filter == .been, !list.isEmpty {
-                ScrollView(.horizontal) { HStack(spacing: 14) { ForEach(list, id: \.self) { c in Button { ui.page = .country(c) } label: { Stamp(code: c, date: stampDate(c)) }.buttonStyle(Press()) } }.padding(.horizontal, 24).padding(.vertical, 12) }
-                    .scrollIndicators(.hidden).background(Color(0xF3EFE4, 0x221F18, 0.8, 0.8)).padding(.horizontal, -16)
+                ScrollView(.horizontal) { HStack(spacing: 14) { ForEach(list, id: \.self) { c in Button { ui.page = .country(c) } label: { Stamp(code: c, date: stampDate(c)) }.buttonStyle(Press()) } }.padding(.horizontal, 16).padding(.vertical, 12) }
+                    .scrollIndicators(.hidden).background(Color(0xF3EFE4, 0x221F18, 0.8, 0.8)).clipShape(.rect(cornerRadius: 18))
             }
             ForEach(list, id: \.self) { c in
                 Button { ui.page = .country(c) } label: {
@@ -72,7 +75,9 @@ struct WorldView: View {
                         Text(Atlas.name(c)).font(.subheadline.weight(.semibold)).foregroundStyle(DS.ink)
                         Spacer()
                         let n = store.world.visits.filter { $0.code == c }.count + store.trips.filter { $0.code == c && !$0.isSample }.count + store.world.past.filter { $0.code == c }.count
-                        if n > 0 { Text(Fmt.plural(n, L("поездка"), L("поездки"), L("поездок"))).font(.caption).foregroundStyle(DS.mut) }
+                        if c == own { Tag(text: L("дом"), icon: "house.fill", bg: Color.soft(0x16A35F), fg: Color.tint(0x16834F)) }
+                        else if n > 0 { Text(Fmt.plural(n, L("поездка"), L("поездки"), L("поездок"))).font(.caption).foregroundStyle(DS.mut) }
+                        else if let k = photos[c] { Text(L("\(k) фото")).font(.caption).foregroundStyle(DS.mut) }
                         Image(systemName: "chevron.right").font(.caption.bold()).foregroundStyle(DS.mut)
                     }
                     .contentShape(.rect)

@@ -43,7 +43,11 @@ jobs:
           mv "$RUNNER_TEMP/key.p8" "$KEY"
           echo "KEY_PATH=$KEY" >> "$GITHUB_ENV"
       - name: Project
+        env:
+          YOUTUBE_KEY: ${{ secrets.YOUTUBE_KEY }}
         run: |
+          # Ключ поиска видео необязательный: без него лента открывает страницу YouTube.
+          python3 -c 'import os;p="project.yml";s=open(p).read();k=os.environ.get("YOUTUBE_KEY","").strip();open(p,"w").write(s.replace("YouTubeKey: \"\"","YouTubeKey: \"%s\""%k) if k.replace("-","").replace("_","").isalnum() else s)'
           sudo xcode-select -s "$(ls -d /Applications/Xcode_*.app | grep -vi beta | sort -V | tail -1)"
           brew install xcodegen
           sed -i '' "s/CFBundleVersion: \"1\"/CFBundleVersion: \"${{ github.run_number }}\"/" project.yml

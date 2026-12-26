@@ -41,7 +41,7 @@ struct BlogPage: View {
                         PlacePicture(place: p).frame(width: 56, height: 56).clipShape(.rect(cornerRadius: 12))
                         VStack(alignment: .leading, spacing: 2) { Text(p.name).font(.subheadline.weight(.semibold)); Text((p.closes.map { $0 < s.set } ?? false) ? L("Закроется до заката, в \(Fmt.time(p.closes!))") : L("Приходи к \(Fmt.time(Planner.up5(max(0, s.golden - 15))))")).font(.caption).foregroundStyle(DS.mut) }
                         Spacer()
-                        Button { Directions.open(p, walk: false) } label: { Image(systemName: "location.north.fill").foregroundStyle(DS.blue).frame(width: 44, height: 44).background(DS.fill, in: .circle) }.buttonStyle(Press()).accessibilityLabel(L("Маршрут"))
+                        GoPair(place: p)
                     }
                 }
             }

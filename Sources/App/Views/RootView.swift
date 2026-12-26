@@ -111,7 +111,7 @@ struct RootView: View {
         .onChange(of: phase, initial: true) { if phase == .active, store.trip != nil, let s = Inbox.take() { received(s) } }
         .onChange(of: phase, initial: true) { if phase == .active { Task { @MainActor in try? await Task.sleep(for: .seconds(6)); await AutoCopy.run(store) } } }
         .onAppear {
-            Roads.shared.connect(); resetDay(); prefs.look()
+            Directions.store = store; Whereabouts.shared.refresh(); Roads.shared.connect(); resetDay(); prefs.look()
             if store.trips.isEmpty, store.world == World(), !UserDefaults.standard.bool(forKey: "welcomed"), UserDefaults.standard.string(forKey: "shot") == nil { ui.page = .welcome }
         }
         .task { if !Library.shared.demo { await Library.shared.open(home: store.world.home?.coord) } }

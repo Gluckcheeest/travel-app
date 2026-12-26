@@ -17,7 +17,7 @@ struct SettingsPage: View {
                     row(L("Язык приложения")) { Picker(L("Язык приложения"), selection: $prefs.lang) { Text(verbatim: L("Русский")).tag("ru"); Text(verbatim: "English").tag("en") }.labelsHidden() }; Divider()
                     row(L("Расстояние")) { Picker(L("Расстояние"), selection: $prefs.miles) { Text(L("Километры")).tag(false); Text(L("Мили")).tag(true) }.labelsHidden() }; Divider()
                     row(L("Температура")) { Picker(L("Температура"), selection: $prefs.fahrenheit) { Text(L("Цельсий")).tag(false); Text(L("Фаренгейт")).tag(true) }.labelsHidden() }; Divider()
-                    row(L("Маршруты открывать в")) { Picker(L("Маршруты открывать в"), selection: $prefs.maps) { Text(L("Спрашивать")).tag(MapsApp?.none); ForEach(MapsApp.allCases) { Text($0.title).tag(MapsApp?.some($0)) } }.labelsHidden() }; Divider()
+                    row(L("Маршруты открывать в")) { Picker(L("Маршруты открывать в"), selection: $prefs.maps) { Text("Daleko").tag(MapsApp?.none); ForEach(MapsApp.allCases) { Text($0.title).tag(MapsApp?.some($0)) } }.labelsHidden() }; Divider()
                     Toggle(L("Огни и флаги на глобусе"), isOn: $ui.lights).tint(Color(hex: 0x16A35F)).frame(minHeight: 44)
                 }
                 .padding(.horizontal, 13).card()

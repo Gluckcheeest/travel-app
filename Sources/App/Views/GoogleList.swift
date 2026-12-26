@@ -1,7 +1,7 @@
 import SwiftUI
 import WebKit
 
-/// Список мест Google по ссылке. Страница открывается прямо в приложении, поэтому видно, откуда что взято.
+/// Список мест Google по ссылке: названия читает невидимая страница, места и фото показываем сами.
 struct GoogleListPage: View {
     var url: URL
     @Environment(Store.self) private var store
@@ -16,13 +16,17 @@ struct GoogleListPage: View {
             VStack(alignment: .leading, spacing: 12) {
                 Text(reader.title.isEmpty ? L("Список Google") : reader.title).title().lineLimit(2)
                 switch reader.stage {
-                case .reading: status(reader.total > 0 ? L("Читаю список: \(reader.names.count) из \(reader.total)") : L("Открываю страницу"), reader.total > 0 ? Double(reader.names.count) / Double(reader.total) : 0)
-                case .finding: status(L("Ищу места на карте: \(reader.done) из \(reader.names.count)"), Double(reader.done) / Double(max(1, reader.names.count)))
+                case .reading: status(reader.total > 0 ? L("Читаю список: \(reader.names.count) из \(reader.total)") : L("Открываю список"), reader.total > 0 ? Double(reader.names.count) / Double(reader.total) : 0.04)
+                case .finding: status(L("Ставлю на карту: \(reader.done) из \(reader.names.count)"), Double(reader.done) / Double(max(1, reader.names.count)))
                 case .ready: EmptyView()
-                case .empty: Text(L("На странице не нашлось мест. Проверь, что список открыт по ссылке, и попробуй ещё раз.")).foregroundStyle(DS.bad)
+                case .empty:
+                    Text(L("Список не прочитался. Проверь, что он открыт по ссылке, и попробуй ещё раз.")).foregroundStyle(DS.bad)
+                    Button { reader.again(url) } label: { Label(L("Ещё раз"), systemImage: "arrow.clockwise") }.buttonStyle(Pill(look: .dark, wide: true))
                 }
-                GoogleWeb(reader: reader).frame(height: reader.stage == .ready ? 0 : 300).clipShape(.rect(cornerRadius: 18)).opacity(reader.stage == .ready ? 0 : 1).accessibilityHidden(true)
-                if reader.stage == .reading, reader.names.isEmpty { Text(L("Если Google спросит про cookies, выбери сам прямо здесь.")).font(.caption).foregroundStyle(DS.mut) }
+                if reader.stage == .reading, reader.places.isEmpty {
+                    VStack(spacing: 14) { ForEach(0..<6, id: \.self) { i in HStack(spacing: 12) { RoundedRectangle(cornerRadius: 12).fill(DS.fill).frame(width: 46, height: 46); VStack(alignment: .leading, spacing: 7) { Capsule().fill(DS.fill).frame(width: CGFloat(180 - i % 3 * 34), height: 11); Capsule().fill(DS.fill).frame(width: 100, height: 9) }; Spacer() } } }
+                        .phaseAnimator([1, 0.45]) { v, o in v.opacity(o) } animation: { _ in .easeInOut(duration: 0.7) }.accessibilityHidden(true)
+                }
                 if !reader.places.isEmpty {
                     let near = store.trip.map { t in reader.places.contains { Planner.distance($0.coord, t.center) < 150 } } ?? false
                     if near, let t = store.trip { HStack(spacing: 6) { Chip(title: L("В коллекцию"), icon: "books.vertical.fill", on: !toTrip) { toTrip = false }; Chip(title: L("В «\(t.title)»"), icon: "suitcase.rolling.fill", on: toTrip) { toTrip = true } } }
@@ -32,7 +36,7 @@ struct GoogleListPage: View {
                             let on = !off.contains(p.id)
                             Button { if on { off.insert(p.id) } else { off.remove(p.id) } } label: {
                                 HStack(spacing: 11) {
-                                    Image(systemName: p.kind.icon).font(.footnote.weight(.semibold)).foregroundStyle(p.kind.tint).frame(width: 32, height: 32).background(DS.fill, in: .rect(cornerRadius: 10))
+                                    PlacePicture(place: p, fetch: false).frame(width: 46, height: 46).clipShape(.rect(cornerRadius: 12))
                                     VStack(alignment: .leading, spacing: 1) { Text(p.name).font(.subheadline.weight(.medium)).lineLimit(1); if !p.address.isEmpty { Text(p.address).font(.caption).foregroundStyle(DS.mut).lineLimit(1) } }
                                     Spacer(minLength: 4)
                                     Image(systemName: on ? "checkmark.circle.fill" : "circle").foregroundStyle(on ? DS.blue : DS.mut)
@@ -52,6 +56,8 @@ struct GoogleListPage: View {
             let use = reader.places.filter { !off.contains($0.id) }
             if reader.stage == .ready, !use.isEmpty { Button(L("Сохранить: \(Fmt.plural(use.count, L("место"), L("места"), L("мест")))")) { save(use) }.buttonStyle(Pill(look: .dark, wide: true)).padding(.horizontal, 16).padding(.vertical, 8).background(.ultraThinMaterial) }
         }
+        // Страница работает за экраном: Google отдаёт список только открытому окну.
+        .background { GoogleWeb(reader: reader).frame(width: 390, height: 640).opacity(0.02).allowsHitTesting(false).accessibilityHidden(true) }
         .onAppear { reader.start(url) }
         .onDisappear { reader.stop() }
     }
@@ -80,7 +86,7 @@ final class GoogleReader: NSObject, WKNavigationDelegate {
         let c = WKWebViewConfiguration()
         c.defaultWebpagePreferences.preferredContentMode = .desktop
         c.websiteDataStore = .default()
-        return WKWebView(frame: CGRect(x: 0, y: 0, width: 390, height: 300), configuration: c)
+        return WKWebView(frame: CGRect(x: 0, y: 0, width: 390, height: 640), configuration: c)
     }()
     @ObservationIgnored private var task: Task<Void, Never>?
 
@@ -110,6 +116,20 @@ final class GoogleReader: NSObject, WKNavigationDelegate {
         web.load(URLRequest(url: u))
         task = Task { @MainActor [weak self] in await self?.run() }
     }
+    @MainActor func again(_ u: URL) { task?.cancel(); task = nil; names = []; places = []; missing = []; total = 0; done = 0; title = ""; stage = .reading; start(u) }
+
+    /// Вопрос Google о cookies: отказываемся от необязательных, как просил владелец, и страница идёт дальше к списку.
+    private static let decline = """
+    (function(){
+      if(location.hostname.indexOf('consent.')!==0) return 'no';
+      var f=[].slice.call(document.querySelectorAll('form')).filter(function(x){var i=x.querySelector('input[name=set_eom]'); return i && i.value==='true'})[0];
+      if(!f) return 'wait';
+      var b=f.querySelector('button,input[type=submit]'); if(b) b.click(); else f.submit();
+      return 'done';
+    })()
+    """
+    @MainActor private func passed() async -> Bool { (try? await web.evaluateJavaScript(Self.decline) as? String) == "no" }
+
     @MainActor func stop() { task?.cancel(); web.stopLoading() }
 
     @MainActor func look() async -> Reply? {
@@ -124,9 +144,10 @@ final class GoogleReader: NSObject, WKNavigationDelegate {
 
     @MainActor private func run() async {
         var still = 0, center: Coord?, wait = 0
-        // Страница отдаёт места порциями по двадцать. Пока их нет, ждём до минуты: человек может отвечать на вопрос о cookies.
+        // Страница отдаёт места порциями по двадцать. Пока их нет, ждём до минуты.
         while !Task.isCancelled, still < 9, wait < 80 {
             try? await Task.sleep(for: .milliseconds(750))
+            guard await passed() else { wait += 1; continue }
             guard let r = await look() else { wait += 1; continue }
             if let c = Self.point(r.u) { center = c.0 }
             if let t = r.t, !t.isEmpty { title = t.trimmingCharacters(in: .whitespacesAndNewlines) }

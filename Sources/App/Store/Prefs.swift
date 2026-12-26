@@ -17,7 +17,7 @@ enum Theme: String, CaseIterable, Identifiable {
 @Observable
 final class Prefs {
     static let shared = Prefs()
-    /// nil: спрашивать каждый раз.
+    /// nil: маршрут внутри приложения.
     var maps: MapsApp? { didSet { UserDefaults.standard.set(maps?.rawValue, forKey: "maps") } }
     var miles: Bool { didSet { UserDefaults.standard.set(miles, forKey: "miles") } }
     var fahrenheit: Bool { didSet { UserDefaults.standard.set(fahrenheit, forKey: "fahrenheit") } }

@@ -20,11 +20,11 @@ extension PlaceKind {
     }
 }
 
-/// Своё фото, настоящее фото места или рисунок, пока фото не нашлось.
+/// Своё фото, настоящее фото места или вид улицы у входа. Рисунок остаётся только без сети.
 struct PlacePicture: View {
     var place: Place
     var size = 420
-    /// В поиске фото не качаем: результатов много, а нужны из них единицы.
+    /// В поиске качаем маленькие копии: результатов много, а нужны из них единицы.
     var fetch = true
     @State private var image: UIImage?
 
@@ -36,11 +36,11 @@ struct PlacePicture: View {
             .overlay { if let image { Color.clear.overlay { Image(uiImage: image).resizable().scaledToFill() }.clipped().transition(.opacity) } }
             .clipped()
             .accessibilityHidden(true)
-            .onAppear { if fetch, place.photo == nil { PhotoStore.shared.want(place) } }
-            .task(id: "\(place.photo ?? "")|\(rec?.file ?? "")") {
+            .onAppear { if place.photo == nil { PhotoStore.shared.want(place, light: !fetch) } }
+            .task(id: "\(PhotoStore.key(place))|\(place.photo ?? "")|\(rec?.file ?? "")") {
                 let url: URL? = place.photo.map { Media.dir.appending(path: $0) } ?? rec?.file.map { PhotoStore.dir.appending(path: $0) }
-                guard let url else { image = nil; return }
-                let i = await Media.image(at: url, size: size)
+                let i: UIImage? = if let url { await Media.image(at: url, size: size) } else { await Street.shared.image(place, big: size > 500) }
+                guard !Task.isCancelled else { return }
                 withAnimation(.easeOut(duration: 0.25)) { image = i }
             }
     }

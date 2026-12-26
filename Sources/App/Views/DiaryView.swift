@@ -85,7 +85,7 @@ struct EntryCard: View {
                 if !entry.title.isEmpty, entry.title != place?.name { Text(entry.title).font(.headline).tracking(-0.3) }
                 if !entry.text.isEmpty { Text(entry.text).lineLimit(5) }
             }
-            .foregroundStyle(DS.ink).multilineTextAlignment(.leading).padding(.horizontal, 14).padding(.bottom, 14).padding(.top, entry.photos.isEmpty && entry.art == nil ? 14 : 0)
+            .foregroundStyle(DS.ink).multilineTextAlignment(.leading).padding(.horizontal, 14).padding(.bottom, 14).padding(.top, entry.photos.isEmpty && place == nil ? 14 : 0)
         }
         .frame(maxWidth: .infinity, alignment: .leading).card(18).clipShape(.rect(cornerRadius: 18)).contentShape(.rect)
     }
@@ -93,7 +93,7 @@ struct EntryCard: View {
     @ViewBuilder private var pictures: some View {
         let p = entry.photos
         if p.isEmpty {
-            if let a = entry.art { Color.clear.frame(height: 140).overlay { Image("art-" + a).resizable().scaledToFill() }.clipped() }
+            if let place { PlacePicture(place: place, size: 1200).frame(height: 180) }
         } else if p.count == 1 {
             MediaPicture(name: p[0], size: 1200).frame(height: 180)
         } else {

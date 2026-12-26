@@ -24,6 +24,7 @@ jobs:
           # Логика без экранов собирается и проверяется прямо на Linux.
           mkdir -p P/Sources/Travel P/Tests/TravelTests
           for f in Sources/App/Core/*.swift Sources/Shared/Lang.swift; do grep -hE '^import ' $f | grep -qvE 'Foundation|Observation' || cp $f P/Sources/Travel/; done
+          cp Sources/App/Store/Sample.swift P/Sources/Travel/
           cat > P/Sources/Travel/Linux.swift <<'EOF'
           import Foundation
           enum DocDate { static func text(_ s: String) -> String { s } }

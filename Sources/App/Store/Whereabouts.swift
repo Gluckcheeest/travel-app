@@ -1,7 +1,7 @@
 import CoreLocation
 import Observation
 
-/// Где сейчас телефон. Спрашивает только на экране «Рядом», никуда не отправляет.
+/// Где сейчас телефон. Спрашивает на экране «Рядом» и в маршруте, никуда не отправляет.
 @Observable
 final class Whereabouts: NSObject, CLLocationManagerDelegate {
     static let shared = Whereabouts()
@@ -23,6 +23,8 @@ final class Whereabouts: NSObject, CLLocationManagerDelegate {
         default: denied = false; m.requestLocation()
         }
     }
+    /// Обновляет место, если доступ уже есть. Сам ничего не спрашивает.
+    func refresh() { if demo != nil || m.authorizationStatus == .authorizedWhenInUse || m.authorizationStatus == .authorizedAlways { ask() } }
     func locationManagerDidChangeAuthorization(_ x: CLLocationManager) {
         let s = x.authorizationStatus
         denied = s == .denied || s == .restricted

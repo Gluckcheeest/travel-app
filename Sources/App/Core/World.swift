@@ -152,11 +152,16 @@ struct World: Codable, Hashable {
     func regions(of code: String) -> Set<String> { visits.filter { $0.code == code }.reduce(regions) { $0.union($1.regions) } }
 
     /// Отметки руками, прошлые поездки и поездки из приложения вместе.
+    /// Страны, где есть снимки. Обновляет библиотека.
+    static var photographed: Set<String> = []
     func all(_ trips: [Trip], today: String) -> [String: Mark] {
         var r = marks
         for t in trips where !t.isSample { if let c = t.code { if t.start <= today { r[c] = .been } else if r[c] != .been { r[c] = .plan } } }
         for p in past { r[p.code] = .been }
         for v in visits { r[v.code] = .been }
+        // Страны со снимков и своя страна тоже считаются, даже если поездкой это не было.
+        for c in Self.photographed { r[c] = .been }
+        if let h = home?.code { r[h] = .been }
         return r
     }
 }

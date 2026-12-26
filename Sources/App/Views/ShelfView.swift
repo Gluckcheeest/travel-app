@@ -248,6 +248,7 @@ struct SpotPage: View {
                     HStack(spacing: 8) {
                         if store.trip != nil { Button { store.savePlaces([p]); dismiss() } label: { Label(L("В поездку"), systemImage: "plus") }.buttonStyle(Pill(look: .dark, wide: true)) }
                         Button { Directions.open(p, walk: false) } label: { Label(L("Маршрут"), systemImage: "location.north.fill") }.buttonStyle(Pill(wide: true))
+                        OtherMaps(place: p)
                     }
                     if let u = p.url.flatMap(URL.init) { Button { openURL(u) } label: { Label(L("Сайт"), systemImage: "globe") }.buttonStyle(Pill(wide: true)) }
                     ClipStrip(place: p)

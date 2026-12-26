@@ -217,6 +217,7 @@ struct NowCard: View {
                 HStack(spacing: 8) {
                     Button { Directions.open(n.place, walk: m.leg?.mode == .walk) } label: { Label(L("Маршрут"), systemImage: "location.north.fill") }
                         .buttonStyle(Pill(look: .white, wide: true))
+                    OtherMaps(place: n.place, walk: m.leg?.mode == .walk, look: .clear)
                     Menu {
                         ForEach([15, 30, 45, 60], id: \.self) { x in Button(L("На \(Fmt.span(x))")) { late(x) } }
                     } label: { Label(L("Опаздываю"), systemImage: "clock.arrow.circlepath") }
@@ -266,32 +267,6 @@ struct NowCard: View {
             withAnimation(DS.move) { store.setStops(r, day: day, message: Planner.hasConflicts(r) ? L("Сдвинуто, но не всё успеть. Проверь план") : L("Сдвинуто на \(Fmt.span(by))")) }
         case .lockedNext(let n): store.toast = Toast(text: L("«\(n)» закреплено, время не меняю"), undo: false)
         case .nothing: store.toast = Toast(text: L("Сегодня больше ничего не запланировано"), undo: false)
-        }
-    }
-}
-
-enum Directions {
-    static func open(_ p: Place, walk: Bool) {
-        if let a = Prefs.shared.maps { return go(p, walk, a) }
-        // Меню поверх любого листа, поэтому через UIKit.
-        let a = UIAlertController(title: L("Маршрут"), message: L("Постоянный выбор есть в настройках"), preferredStyle: .actionSheet)
-        for x in MapsApp.allCases { a.addAction(UIAlertAction(title: x.title, style: .default) { _ in go(p, walk, x) }) }
-        a.addAction(UIAlertAction(title: L("Отмена"), style: .cancel))
-        var top = UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.keyWindow }.first?.rootViewController
-        while let next = top?.presentedViewController { top = next }
-        top?.present(a, animated: true)
-    }
-
-    private static func go(_ p: Place, _ walk: Bool, _ app: MapsApp) {
-        let at = "\(p.coord.lat),\(p.coord.lon)"
-        switch app {
-        case .apple:
-            let item = MKMapItem(placemark: MKPlacemark(coordinate: p.coord.cl))
-            item.name = p.name
-            item.openInMaps(launchOptions: [MKLaunchOptionsDirectionsModeKey: walk ? MKLaunchOptionsDirectionsModeWalking : MKLaunchOptionsDirectionsModeTransit])
-        // Если приложения нет, те же ссылки откроются в браузере.
-        case .google: if let u = URL(string: "https://www.google.com/maps/dir/?api=1&destination=\(at)&travelmode=\(walk ? "walking" : "transit")") { UIApplication.shared.open(u) }
-        case .waze: if let u = URL(string: "https://waze.com/ul?ll=\(at)&navigate=yes") { UIApplication.shared.open(u) }
         }
     }
 }

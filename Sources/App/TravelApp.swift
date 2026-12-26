@@ -84,6 +84,12 @@ enum Shots {
         case "country": ui.tab = .world; ui.page = .country("ES")
         case "entry90": store.changeWorld(nil) { w in w.stays = [Stay(from: "2026-10-01", to: "2026-11-20")]; w.passportIssued = "2018-05-01"; w.passportExpires = "2027-03-30" }; ui.page = .tool(.entry)
         case "blog": store.change(nil) { $0.shots = ShotIdeas.make($0); $0.shots[0].done = true }; ui.page = .tool(.blog)
+        case "route", "routenav":
+            Whereabouts.shared.demo = Coord(lat: 41.3962, lon: 2.1722); Whereabouts.shared.ask()
+            Task { @MainActor in try? await Task.sleep(for: .seconds(1)); Directions.demo = s == "routenav"; Directions.open(t.items(1)[1].place, walk: true) }
+        case "packhalf", "packdone":
+            let all = t.pack.things(PackContext(days: 5, low: 5, high: 16, rain: "Пт")).filter(\.packs)
+            store.change(nil) { $0.pack.done = Set((s == "packdone" ? all : Array(all.prefix(13))).map(\.id)) }; ui.page = .tool(.pack)
         case "imports": ui.page = .tool(.importer)
         case _ where Tool(rawValue: s) != nil: ui.page = .tool(Tool(rawValue: s)!)
         case "whole": ui.tab = .plan; ui.whole = true; hotel(store, t)

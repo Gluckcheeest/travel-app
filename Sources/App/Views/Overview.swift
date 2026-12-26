@@ -181,6 +181,7 @@ struct HotelPage: View {
         if id != nil {
             HStack(spacing: 8) {
                 Button { Directions.open(p, walk: false) } label: { Label(L("Маршрут"), systemImage: "location.north.fill") }.buttonStyle(Pill(wide: true))
+                OtherMaps(place: p)
                 Button { ui.page = .place(p.id, day: nil, stop: nil) } label: { Label(L("О месте"), systemImage: "info.circle") }.buttonStyle(Pill(wide: true))
             }
             Button(role: .destructive) { if let id { store.deleteHotel(id) }; dismiss() } label: { Text(L("Убрать жильё")).font(.subheadline.weight(.semibold)).foregroundStyle(DS.bad).frame(maxWidth: .infinity, minHeight: 44) }

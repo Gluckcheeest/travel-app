@@ -59,8 +59,9 @@ extension PlaceKind {
         case .other: "mappin"
         }
     }
-    var tint: Color {
-        let hex: UInt32 = switch self {
+    var tint: Color { .tint(hex) }
+    var hex: UInt32 {
+        switch self {
         case .sight: 0xB91C47
         case .food: 0xA34A06
         case .cafe: 0x8A4F1D
@@ -71,7 +72,6 @@ extension PlaceKind {
         case .stay: 0x5B35B8
         case .move, .other: 0x475061
         }
-        return .tint(hex)
     }
     var soft: Color { DS.fill }
 }

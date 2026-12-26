@@ -42,15 +42,6 @@ final class HandyTests: XCTestCase {
         p.vote(b, for: p.options[0].id)
         XCTAssertEqual(p.options[0].votes, [a])
     }
-    func testPacking() {
-        var p = Packing(); p.plans = [.pet, .vlog]
-        let g = p.groups(days: 5, low: 1, high: 8, rain: true, abroad: true)
-        let all = g.flatMap(\.items)
-        XCTAssertTrue(all.contains("Шапка и перчатки")); XCTAssertTrue(all.contains("Дождевик или зонт")); XCTAssertTrue(all.contains("Корм на 5 дней"))
-        XCTAssertFalse(all.contains("Шорты"))
-        XCTAssertEqual(Set(all).count, all.count)
-        XCTAssertEqual(try JSONDecoder().decode(Packing.self, from: JSONEncoder().encode(p)), p)
-    }
     func testPlanBRain() {
         let t = Sample.trip(start: "2027-01-14")
         let items = t.items(1)
