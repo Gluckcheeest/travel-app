@@ -22,7 +22,8 @@ struct MapLayer: View {
                 }
                 if whole {
                     let all = dots(trip), shown = clear(all)
-                    ForEach(all) { d in
+                    // То же место в другой день: точка легла бы прямо на номер.
+                    ForEach(all.filter { d in shown.contains(d.id) || !all.contains { shown.contains($0.id) && Planner.distance($0.place.coord, d.place.coord) < 0.03 } }) { d in
                         Annotation(d.place.name, coordinate: d.place.coord.cl) {
                             Button { ui.page = .place(d.place.id, day: d.day, stop: d.id) } label: {
                                 if shown.contains(d.id) {

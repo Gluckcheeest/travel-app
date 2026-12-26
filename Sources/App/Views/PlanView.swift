@@ -21,10 +21,11 @@ struct DayBar: View {
                             .id(i)
                         }
                     }
-                    .padding(.horizontal, 6).padding(.trailing, 14).padding(.vertical, 2)
+                    .padding(.horizontal, 6).padding(.trailing, 14).padding(.vertical, 16)
                 }
                 .scrollIndicators(.hidden).padding(.trailing, -16)
                 .mask { HStack(spacing: 0) { LinearGradient(colors: [.clear, .black], startPoint: .leading, endPoint: .trailing).frame(width: 10); Rectangle(); LinearGradient(colors: [.black, .clear], startPoint: .leading, endPoint: .trailing).frame(width: 26) }.padding(.trailing, -16) }
+                .padding(.vertical, -16)
                 .onAppear { if ui.day > 1 { r.scrollTo(ui.day, anchor: .center) } }
                 .onChange(of: ui.day) { withAnimation(DS.quick) { r.scrollTo(ui.day, anchor: .center) } }
             }
