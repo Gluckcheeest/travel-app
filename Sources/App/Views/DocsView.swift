@@ -62,8 +62,8 @@ struct DocsView: View {
 
     private var locked: some View {
         VStack(spacing: 14) {
-            Image(systemName: "faceid").font(.system(size: 46, weight: .light)).foregroundStyle(DS.blue).padding(.top, 90)
-            Text(L("Документы под Face ID")).title()
+            Voyage(icons: [("person.text.rectangle.fill", 0xB02A4E), ("faceid", 0x17191F), ("airplane", 0x1669C0)], hex: 0xB02A4E, height: 170).padding(.top, 84)
+            Text(L("Документы под Face ID")).font(.title2.bold()).tracking(-0.5)
             Text(L("Паспорт, страховка, билеты и брони. Хранятся зашифрованными только на этом телефоне и открываются без интернета.")).foregroundStyle(DS.mut).multilineTextAlignment(.center)
             if let m = vault.message { Text(m).font(.footnote).foregroundStyle(DS.bad).multilineTextAlignment(.center) }
             Button(L("Открыть")) { Task { await vault.unlock() } }.buttonStyle(Pill(look: .dark, wide: true)).padding(.top, 8)
@@ -74,7 +74,7 @@ struct DocsView: View {
     private var unreadable: some View {
         VStack(spacing: 14) {
             Image(systemName: "lock.trianglebadge.exclamationmark.fill").font(.system(size: 40)).foregroundStyle(DS.bad).padding(.top, 90)
-            Text(L("Документы не открываются")).title()
+            Text(L("Документы не открываются")).font(.title2.bold()).tracking(-0.5)
             Text(L("Они зашифрованы ключом, которого на этом телефоне нет. Можно начать заново, старые файлы тогда удалятся.")).foregroundStyle(DS.mut).multilineTextAlignment(.center)
             Button(L("Начать заново")) { vault.reset() }.buttonStyle(Pill(wide: true))
         }
@@ -90,7 +90,7 @@ struct DocsView: View {
             Text(L("Документы")).title()
             Label(L("Доступны без интернета"), systemImage: "wifi.slash").font(.footnote).foregroundStyle(DS.mut)
             ForEach(docs) { d in Button { attach = []; editing = d } label: { DocCard(doc: d, trip: trip, today: DayText.text(store.now, tz: trip?.timeZone ?? .current)) }.buttonStyle(Press()) }
-            if docs.isEmpty { Text(L("Добавь паспорт, страховку, билеты и брони. Приложение подскажет, если срок выходит раньше, чем закончится поездка.")).foregroundStyle(DS.mut) }
+            if docs.isEmpty { Blank(icons: [("person.text.rectangle.fill", 0xB02A4E), ("cross.case.fill", 0x16834F), ("ticket.fill", 0x1669C0)], hex: 0xB02A4E, title: L("Всё под рукой на границе"), text: L("Добавь паспорт, страховку, билеты и брони. Приложение подскажет, если срок выходит раньше, чем закончится поездка.")) }
             Menu {
                 ForEach(DocKind.allCases) { k in Button { attach = []; editing = Doc(kind: k, tripID: k.personal ? nil : trip?.id) } label: { Label(k.title, systemImage: k.icon) } }
             } label: { Label(L("Добавить документ"), systemImage: "plus") }
@@ -129,7 +129,7 @@ private struct DocCard: View {
             } }
         }
         .foregroundStyle(.white).padding(14).frame(maxWidth: .infinity, alignment: .leading)
-        .background(LinearGradient(colors: doc.kind.colors, startPoint: .topLeading, endPoint: .bottomTrailing), in: .rect(cornerRadius: 18))
+        .background(LinearGradient(colors: doc.kind.colors, startPoint: .topLeading, endPoint: .bottomTrailing), in: .rect(cornerRadius: 24, style: .continuous))
         .contentShape(.rect)
     }
     private func day(_ s: String) -> String { DocDate.text(s) }
@@ -190,7 +190,7 @@ struct DocEditor: View {
                     Toggle(L("Для всех поездок"), isOn: Binding(get: { doc.tripID == nil }, set: { doc.tripID = $0 ? nil : store.trip?.id })).tint(Color(hex: 0x16A35F)).frame(minHeight: 44)
                 }
                 .padding(.horizontal, 16).card()
-                TextField(L("Заметка: место, выход, код двери"), text: $doc.note, axis: .vertical).lineLimit(2...8).padding(13).background(DS.fill, in: .rect(cornerRadius: 14))
+                TextField(L("Заметка: место, выход, код двери"), text: $doc.note, axis: .vertical).lineLimit(2...8).field()
                 ForEach(doc.files) { f in
                     HStack(spacing: 12) {
                         Button { viewing = f } label: {

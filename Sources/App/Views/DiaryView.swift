@@ -17,12 +17,7 @@ struct DiaryView: View {
             }
             if let progress { ProgressView(value: progress) { Text(L("Раскладываю фото по дням")).font(.footnote) } }
             if trip.entries.isEmpty, progress == nil {
-                VStack(spacing: 10) {
-                    Image(systemName: "book.pages.fill").font(.system(size: 30)).foregroundStyle(DS.blue).padding(.top, 18)
-                    Text(L("Дневник пока пустой")).font(.headline)
-                    Text(L("Выбери фото из поездки, и они сами разложатся по дням и местам. Останется дописать пару слов.")).foregroundStyle(DS.mut).multilineTextAlignment(.center)
-                }
-                .frame(maxWidth: .infinity)
+                Blank(icons: [("photo.fill", 0x9A2C8F), ("mappin", 0x1669C0), ("book.fill", 0xD0326A)], hex: 0xD0326A, title: L("Дневник пока пустой"), text: L("Выбери фото из поездки, и они сами разложатся по дням и местам. Останется дописать пару слов."))
             }
             ForEach(groups, id: \.key) { date, list in
                 let day = trip.dayIndex(ofDate: date)
@@ -87,15 +82,15 @@ struct EntryCard: View {
             }
             .foregroundStyle(DS.ink).multilineTextAlignment(.leading).padding(.horizontal, 14).padding(.bottom, 14).padding(.top, entry.photos.isEmpty && place == nil ? 14 : 0)
         }
-        .frame(maxWidth: .infinity, alignment: .leading).card(18).clipShape(.rect(cornerRadius: 18)).contentShape(.rect)
+        .frame(maxWidth: .infinity, alignment: .leading).background(DS.card).clipShape(.rect(cornerRadius: 26, style: .continuous)).shadow(color: Color(hex: 0x1E2440).opacity(0.09), radius: 12, y: 5).contentShape(.rect)
     }
 
     @ViewBuilder private var pictures: some View {
         let p = entry.photos
         if p.isEmpty {
-            if let place { PlacePicture(place: place, size: 1200).frame(height: 180) }
+            if let place { PlacePicture(place: place, size: 1200).frame(height: 200) }
         } else if p.count == 1 {
-            MediaPicture(name: p[0], size: 1200).frame(height: 180)
+            MediaPicture(name: p[0], size: 1200).frame(height: 230)
         } else {
             HStack(spacing: 3) {
                 MediaPicture(name: p[0], size: 1000)
@@ -105,7 +100,7 @@ struct EntryCard: View {
                 }
                 .frame(width: 122)
             }
-            .frame(height: 180)
+            .frame(height: 220)
         }
     }
 }
@@ -128,7 +123,7 @@ struct EntryView: View {
             .scrollDismissesKeyboard(.interactively)
             .safeAreaInset(edge: .bottom) {
                 Button(L("Сохранить")) { if let d = draft { store.saveEntry(d); dismiss() } }.buttonStyle(Pill(look: .dark, wide: true)).disabled(empty || loading).opacity(empty || loading ? 0.4 : 1)
-                    .padding(.horizontal, 16).padding(.vertical, 8).background(.ultraThinMaterial)
+                    .padding(.horizontal, 16).padding(.vertical, 8)
             }
             .onAppear {
                 guard draft == nil, let t = store.trip else { return }

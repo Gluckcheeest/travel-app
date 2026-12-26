@@ -54,7 +54,7 @@ struct GoogleListPage: View {
         }
         .safeAreaInset(edge: .bottom) {
             let use = reader.places.filter { !off.contains($0.id) }
-            if reader.stage == .ready, !use.isEmpty { Button(L("Сохранить: \(Fmt.plural(use.count, L("место"), L("места"), L("мест")))")) { save(use) }.buttonStyle(Pill(look: .dark, wide: true)).padding(.horizontal, 16).padding(.vertical, 8).background(.ultraThinMaterial) }
+            if reader.stage == .ready, !use.isEmpty { Button(L("Сохранить: \(Fmt.plural(use.count, L("место"), L("места"), L("мест")))")) { save(use) }.buttonStyle(Pill(look: .dark, wide: true)).padding(.horizontal, 16).padding(.vertical, 8) }
         }
         // Страница работает за экраном: Google отдаёт список только открытому окну.
         .background { GoogleWeb(reader: reader).frame(width: 390, height: 640).opacity(0.02).allowsHitTesting(false).accessibilityHidden(true) }

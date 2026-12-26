@@ -80,7 +80,7 @@ struct MoneyView: View {
                 Button { ui.page = .expense(nil, scan: true) } label: { Label(L("По чеку"), systemImage: "doc.text.viewfinder") }.buttonStyle(Pill(wide: true))
             }
             if trip.expenses.isEmpty {
-                Text(L("Записывай траты в любой валюте. Приложение посчитает остаток, лимит на день и кто кому должен.")).foregroundStyle(DS.mut)
+                Blank(icons: [("fork.knife", 0xA34A06), ("creditcard.fill", 0x16834F), ("person.2.fill", 0x1669C0)], hex: 0x16834F, title: L("Первая трата?"), text: L("Записывай в любой валюте. Приложение посчитает остаток, лимит на день и кто кому должен."))
             } else {
                 if trip.people.count > 1 { debts }
                 list
@@ -90,7 +90,7 @@ struct MoneyView: View {
 
     @ViewBuilder private var debts: some View {
         let d = Money.debts(trip)
-        Text(L("Кто кому должен")).font(.subheadline.bold()).padding(.top, 8)
+        Head(L("Кто кому должен"))
         if d.isEmpty {
             Label(L("Все рассчитались"), systemImage: "checkmark.circle.fill").font(.subheadline.weight(.semibold)).foregroundStyle(Color.tint(0x16834F))
         } else {
@@ -135,7 +135,7 @@ struct MoneyView: View {
             ForEach(items.reversed()) { e in
                 Button { ui.page = .expense(e.id, scan: false) } label: {
                     HStack(spacing: 12) {
-                        Image(systemName: e.kind.icon).foregroundStyle(e.kind.tint).frame(width: 36, height: 36).background(e.kind.tint.opacity(0.12), in: .rect(cornerRadius: 10))
+                        Image(systemName: e.kind.icon).symbolRenderingMode(.hierarchical).foregroundStyle(e.kind.tint).frame(width: 42, height: 42).background(e.kind.tint.opacity(0.15), in: .rect(cornerRadius: 14, style: .continuous))
                         VStack(alignment: .leading, spacing: 1) {
                             Text(e.title.isEmpty ? e.kind.title : e.title).font(.subheadline.weight(.semibold)).multilineTextAlignment(.leading)
                             if trip.people.count > 1 { Text(L("Платит: \(trip.people.first { $0.id == e.payer }?.name ?? "—")")).font(.caption).foregroundStyle(DS.mut) }
@@ -201,7 +201,7 @@ struct MoneyCard: View {
             }
             if !trip.expenses.isEmpty || trip.budget != nil { days }
         }
-        .padding(14).card(22)
+        .padding(16).card(28, glow: 0x16834F)
         .onAppear { withAnimation(calm ? nil : .spring(duration: 0.8, bounce: 0.12)) { grown = true } }
         .sensoryFeedback(.selection, trigger: day).sensoryFeedback(.selection, trigger: kind)
     }
@@ -265,7 +265,7 @@ struct ExpenseView: View {
             .scrollDismissesKeyboard(.interactively)
             .safeAreaInset(edge: .bottom) {
                 Button(id == nil ? L("Записать трату") : L("Сохранить")) { save() }.buttonStyle(Pill(look: .dark, wide: true)).disabled(value == nil).opacity(value == nil ? 0.4 : 1)
-                    .padding(.horizontal, 16).padding(.vertical, 8).background(.ultraThinMaterial)
+                    .padding(.horizontal, 16).padding(.vertical, 8)
             }
             .onAppear(perform: start)
             .task { await Rates.refresh(); if rate.isEmpty { fillRate() } }
@@ -337,7 +337,7 @@ struct ExpenseView: View {
                 Text(id == nil ? L("Новая трата") : L("Трата")).title()
                 Spacer()
                 Button { choosing = true } label: { Label(L("Чек"), systemImage: "doc.text.viewfinder").font(.footnote.weight(.semibold)).padding(.horizontal, 14).frame(minHeight: 34).background(DS.fill, in: .capsule) }.buttonStyle(Press()).foregroundStyle(DS.ink)
-            }
+            }.headRow()
             VStack(spacing: 6) {
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
                     TextField("0", text: $amount).keyboardType(.decimalPad).focused($typing).font(.system(size: 40, weight: .bold, design: .rounded)).monospacedDigit().multilineTextAlignment(.trailing).minimumScaleFactor(0.5)
@@ -381,7 +381,7 @@ struct ExpenseView: View {
             }
             .padding(.horizontal, 16).card()
             if t.people.count > 1 {
-                Text(L("За кого")).font(.subheadline.bold())
+                Head(L("За кого"))
                 HStack(spacing: 8) {
                     ForEach(t.people) { p in
                         let on = d.split.contains(p.id)
@@ -421,7 +421,7 @@ struct BudgetSettings: View {
                     if currency != t.currency, !t.expenses.isEmpty { Text(L("Записанные траты пересчитаются в \(currency) по сегодняшнему курсу.")).font(.caption).foregroundStyle(DS.mut) }
                     if let problem { Text(problem).font(.caption).foregroundStyle(DS.bad) }
                     Button(L("Сохранить")) { save(t) }.buttonStyle(Pill(look: .dark, wide: true))
-                    Text(L("Кто едет")).font(.subheadline.bold()).padding(.top, 8)
+                    Head(L("Кто едет"))
                     VStack(spacing: 0) {
                         ForEach(t.people) { p in
                             HStack {

@@ -52,7 +52,7 @@ struct PhotosPage: View {
                     Text(L("Фото")).title()
                     Spacer()
                     if !lib.snaps.isEmpty { more }
-                }
+                }.headRow()
                 if lib.progress != nil { reading } else if lib.snaps.isEmpty { start } else { search; if let found { results(found) } else { main } }
             }
             .foregroundStyle(DS.ink).padding(.horizontal, 16).padding(.top, 24).padding(.bottom, 30)
@@ -75,8 +75,7 @@ struct PhotosPage: View {
     }
 
     private var start: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Text(L("Телефон прочитает даты и геометки снимков, сам соберёт поездки, города и карту. Ничего не отправляется: ни фото, ни места.")).foregroundStyle(DS.mut)
+        Blank(icons: [("photo.fill", 0x9A2C8F), ("mappin", 0xE8501F), ("globe.europe.africa.fill", 0x1669C0)], hex: 0x9A2C8F, title: L("Твоя карта уже в телефоне"), text: L("Телефон прочитает даты и геометки снимков, сам соберёт поездки, города и карту. Ничего не отправляется: ни фото, ни места.")) {
             if lib.access == .denied {
                 Text(L("Нет доступа к фото. Разреши его в Настройках iPhone: Приложения, Daleko, Фото.")).foregroundStyle(DS.bad)
                 Button(L("Открыть Настройки")) { if let u = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(u) } }.buttonStyle(Pill(look: .dark, wide: true))
@@ -87,11 +86,12 @@ struct PhotosPage: View {
     }
     private var reading: some View {
         VStack(spacing: 10) {
+            Voyage(icons: [("photo.fill", 0x9A2C8F), ("mappin", 0xE8501F), ("flag.fill", 0xC76A00)], hex: 0x9A2C8F)
             Text("\(Int((lib.progress ?? 0) * 100))%").font(.system(size: 40, weight: .bold, design: .rounded)).contentTransition(.numericText()).monospacedDigit()
             Bar(part: lib.progress ?? 0, color: DS.blue)
             Text(L("Читаю геометки")).foregroundStyle(DS.mut)
         }
-        .frame(maxWidth: .infinity).padding(.vertical, 40)
+        .padding(12).padding(.bottom, 6).card(28)
     }
     private func read() { Task { @MainActor in if await lib.ask() { await lib.scan() } } }
 
@@ -112,7 +112,7 @@ struct PhotosPage: View {
                 TextField(L("Закат на море, Испания 2025"), text: $text).autocorrectionDisabled().submitLabel(.search)
                 if !text.isEmpty { Button { text = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(DS.mut) }.accessibilityLabel(L("Очистить")) }
             }
-            .padding(.horizontal, 13).frame(minHeight: 40).background(DS.fill, in: .rect(cornerRadius: 13))
+            .padding(.horizontal, 13).frame(minHeight: 46).background(DS.fill, in: .rect(cornerRadius: 16, style: .continuous))
             if let p = lib.seeing {
                 HStack(spacing: 10) { Bar(part: p, color: DS.blue); Text("\(Int(p * 100))%").font(.caption.monospacedDigit()); Button(L("Пауза")) { lib.pause() }.font(.caption.weight(.semibold)) }
                 Text(L("Телефон учится узнавать, что на снимках. Можно пользоваться дальше.")).font(.caption).foregroundStyle(DS.mut)
@@ -301,7 +301,7 @@ struct PhotoCountryPage: View {
                     Text("\(Atlas.flag(code)) \(townName(town) ?? Atlas.name(code))").title()
                     Spacer()
                     Button(picking ? L("Готово") : L("Выбрать")) { withAnimation(DS.quick) { picking.toggle(); chosen = [] } }.font(.footnote.weight(.semibold)).foregroundStyle(DS.blue)
-                }
+                }.headRow()
                 let v = s.filter(\.video).count
                 Text(v > 0 ? L("\(s.count - v) фото, \(v) видео") : L("\(s.count) фото")).font(.footnote).foregroundStyle(DS.mut)
                 ForEach(months, id: \.key) { m, list in
@@ -383,10 +383,7 @@ struct OutingPage: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
                     Cover(ids: o.covers, size: 900).frame(height: 190).clipShape(.rect(cornerRadius: 20))
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(title).title()
-                        Text("\(span(o.from, o.to)), \(Fmt.plural(o.days, L("день"), L("дня"), L("дней")))").foregroundStyle(DS.mut)
-                    }
+                    Text(title).title("\(span(o.from, o.to)), \(Fmt.plural(o.days, L("день"), L("дня"), L("дней")))")
                     VStack(spacing: 0) {
                         ForEach(Array(o.halts.enumerated()), id: \.element) { i, h in
                             if i > 0 { Divider() }
@@ -444,7 +441,7 @@ struct MemoriesPage: View {
                     Text(L("В прошлые годы")).title()
                     Spacer()
                     DatePicker(L("День"), selection: $day, displayedComponents: .date).labelsHidden()
-                }
+                }.headRow()
                 HStack(spacing: 6) {
                     Chip(title: L("Этот день"), on: !wide) { withAnimation(DS.quick) { wide = false } }
                     Chip(title: L("Эта неделя"), on: wide) { withAnimation(DS.quick) { wide = true } }

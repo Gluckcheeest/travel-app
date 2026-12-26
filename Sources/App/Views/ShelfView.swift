@@ -21,7 +21,7 @@ struct ShelfView: View {
                     TextField(L("Искать в коллекции"), text: $text).autocorrectionDisabled()
                     if !text.isEmpty { Button { text = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(DS.mut).frame(width: 44, height: 44) }.accessibilityLabel(L("Очистить")) }
                 }
-                .padding(.leading, 16).padding(.trailing, 4).frame(minHeight: 42).background(DS.fill, in: .rect(cornerRadius: 13))
+                .padding(.leading, 16).padding(.trailing, 4).frame(minHeight: 46).background(DS.fill, in: .rect(cornerRadius: 16, style: .continuous))
                 filters(s)
                 if text.isEmpty, code == nil, kind == nil { main(s) } else { results(s) }
             }
@@ -36,14 +36,10 @@ struct ShelfView: View {
     private var fromTrips: [Place] { store.trips.filter { !$0.isSample || store.trips.count == 1 }.flatMap(\.places).filter { $0.kind != .stay && $0.kind != .move && !store.world.shelf.has($0) } }
 
     private var empty: some View {
-        VStack(spacing: 12) {
-            Image(systemName: "books.vertical.fill").font(.system(size: 30)).foregroundStyle(DS.blue).padding(.top, 14)
-            Text(L("Все места в одной коллекции")).font(.headline)
-            Text(L("Сохраняй места впрок, раскладывай по спискам и папкам, а потом бери в поездку.")).foregroundStyle(DS.mut).multilineTextAlignment(.center)
+        Blank(icons: [("bookmark.fill", 0x6A45C8), ("list.star", 0x1669C0), ("suitcase.rolling.fill", 0x0E8A66)], hex: 0x6A45C8, title: L("Все места в одной коллекции"), text: L("Сохраняй места впрок, раскладывай по спискам и папкам, а потом бери в поездку.")) {
             Button { ui.page = .find } label: { Label(L("Найти место"), systemImage: "magnifyingglass") }.buttonStyle(Pill(look: .dark, wide: true))
             take
         }
-        .frame(maxWidth: .infinity)
     }
 
     @ViewBuilder private var take: some View {
@@ -86,7 +82,7 @@ struct ShelfView: View {
             .buttonStyle(Press())
         }
         HStack {
-            Text(L("Списки")).font(.subheadline.bold())
+            Head(L("Списки"))
             Spacer()
             Menu { Picker(L("Порядок"), selection: $sort) { ForEach(Shelf.Sort.allCases) { Text($0.title).tag($0.rawValue) } }; if s.lists.count > 1 { Button { ui.page = .arrange } label: { Label(L("Переставить"), systemImage: "line.3.horizontal") } } } label: { Label(Shelf.Sort(rawValue: sort)?.title ?? "", systemImage: "arrow.up.arrow.down").font(.footnote.weight(.semibold)).frame(minHeight: 44) }
         }
@@ -174,7 +170,7 @@ struct ListPage: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 11) {
                 HStack(alignment: .firstTextBaseline) {
-                    Text(l?.title ?? L("Все места")).font(.title2.bold()).tracking(-0.6)
+                    Text(l?.title ?? L("Все места")).title()
                     Spacer()
                     if let l {
                         Menu {
@@ -199,7 +195,9 @@ struct ListPage: View {
                         Button { ui.tab = .places; ui.shown = .shelf; dismiss(); ui.detent = .low; ui.fit(spots.map(\.place)) } label: { Label(L("На карте"), systemImage: "map.fill") }.buttonStyle(Pill(wide: true))
                     }
                     Button { ui.draft = Draft(title: l?.title ?? "", places: spots.map(\.place)); ui.page = .build } label: { Label(L("Собрать план по дням"), systemImage: "wand.and.stars") }.buttonStyle(Pill(wide: true))
-                } else { Text(L("Пока пусто. Открой место в коллекции или в поездке и добавь его в этот список.")).foregroundStyle(DS.mut) }
+                } else {
+                    Blank(icons: [("magnifyingglass", 0x1669C0), ("bookmark.fill", 0x6A45C8), ("wand.and.stars", 0xE8501F)], hex: 0x6A45C8, title: L("Список ждёт места"), text: L("Добавь их поиском или из своей коллекции, а потом собери план по дням.")) { Button { ui.page = .find } label: { Label(L("Найти место"), systemImage: "magnifyingglass") }.buttonStyle(Pill(look: .dark, wide: true)) }
+                }
                 if let l { CoverRow(file: l.cover) { f in set(l.id) { $0.cover = f } } }
                 LazyVStack(spacing: 10) {
                     ForEach(spots) { x in
@@ -242,7 +240,7 @@ struct SpotPage: View {
             if let s = store.world.shelf.spots.first(where: { $0.id == id }) {
                 let p = s.place
                 VStack(alignment: .leading, spacing: 12) {
-                    PlacePicture(place: p, size: 1200).frame(height: 180).clipShape(.rect(cornerRadius: 18))
+                    PlacePicture(place: p, size: 1200).frame(height: 230).clipShape(.rect(cornerRadius: 26, style: .continuous))
                     HStack(alignment: .firstTextBaseline) { Text(p.name).font(.title2.bold()).tracking(-0.6); Spacer(); Tag(text: p.kind.title, icon: p.kind.icon, bg: p.kind.soft, fg: p.kind.tint) }
                     Text([p.address, s.code.map(Atlas.name) ?? ""].filter { !$0.isEmpty }.joined(separator: ", ")).foregroundStyle(DS.mut).textSelection(.enabled)
                     HStack(spacing: 8) {
@@ -252,7 +250,7 @@ struct SpotPage: View {
                     }
                     if let u = p.url.flatMap(URL.init) { Button { openURL(u) } label: { Label(L("Сайт"), systemImage: "globe") }.buttonStyle(Pill(wide: true)) }
                     ClipStrip(place: p)
-                    Text(L("Списки")).font(.subheadline.bold())
+                    Head(L("Списки"))
                     ForEach(store.world.shelf.sorted(.name)) { l in
                         let on = s.lists.contains(l.id)
                         Button { change { if $0.lists.remove(l.id) == nil { $0.lists.insert(l.id) } } } label: {
@@ -264,8 +262,8 @@ struct SpotPage: View {
                         TextField(L("Новый список"), text: $new).submitLabel(.done).onSubmit(create)
                         Button(action: create) { Image(systemName: "plus.circle.fill").font(.title3).foregroundStyle(DS.blue).frame(width: 44, height: 44) }.accessibilityLabel(L("Создать список"))
                     }
-                    .padding(.leading, 16).frame(minHeight: 34).background(DS.fill, in: .rect(cornerRadius: 13))
-                    TextField(L("Заметка"), text: Binding(get: { p.note }, set: { v in change { $0.place.note = v } }), axis: .vertical).lineLimit(3...8).padding(13).background(DS.fill, in: .rect(cornerRadius: 14))
+                    .padding(.leading, 16).frame(minHeight: 46).background(DS.fill, in: .rect(cornerRadius: 16, style: .continuous))
+                    TextField(L("Заметка"), text: Binding(get: { p.note }, set: { v in change { $0.place.note = v } }), axis: .vertical).lineLimit(3...8).field()
                     Button(role: .destructive) { store.changeWorld(L("Место удалено")) { $0.shelf.spots.removeAll { $0.id == id } }; dismiss() } label: { Text(L("Удалить из коллекции")).font(.subheadline.weight(.semibold)).foregroundStyle(DS.bad).frame(maxWidth: .infinity, minHeight: 44) }
                 }
                 .foregroundStyle(DS.ink).padding(.horizontal, 16).padding(.top, 24).padding(.bottom, 30)
@@ -306,7 +304,7 @@ struct SorterPage: View {
                 TextField(s.lists.isEmpty ? L("Назови первый список") : L("Новый список"), text: $name).submitLabel(.done).onSubmit(create)
                 Button(action: create) { Image(systemName: "plus.circle.fill").font(.title3).foregroundStyle(DS.blue).frame(width: 44, height: 44) }.accessibilityLabel(L("Создать список"))
             }
-            .padding(.leading, 16).frame(minHeight: 42).background(DS.fill, in: .rect(cornerRadius: 13))
+            .padding(.leading, 16).frame(minHeight: 46).background(DS.fill, in: .rect(cornerRadius: 16, style: .continuous))
             HStack {
                 Menu { Picker(L("Страна"), selection: $code) { Text(L("Все страны")).tag(String?.none); ForEach(Set(all.compactMap(\.code)).sorted { Atlas.name($0) < Atlas.name($1) }, id: \.self) { Text(Atlas.name($0)).tag(String?.some($0)) } } } label: { Label(code.map(Atlas.name) ?? L("Страна"), systemImage: "line.3.horizontal.decrease").frame(minHeight: 44) }
                 Menu { Picker(L("Тип"), selection: $kind) { Text(L("Все типы")).tag(PlaceKind?.none); ForEach(PlaceKind.allCases) { Text($0.title).tag(PlaceKind?.some($0)) } } } label: { Text(kind?.title ?? L("Тип")).frame(minHeight: 44) }
@@ -351,7 +349,7 @@ struct FindPage: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text(L("Найти место")).title().padding(.top, 24)
-            TextField(L("Название и город"), text: $text).autocorrectionDisabled().submitLabel(.search).padding(.horizontal, 16).frame(minHeight: 34).background(DS.fill, in: .rect(cornerRadius: 13))
+            TextField(L("Название и город"), text: $text).autocorrectionDisabled().submitLabel(.search).padding(.horizontal, 16).frame(minHeight: 46).background(DS.fill, in: .rect(cornerRadius: 16, style: .continuous))
             ScrollView {
                 if state == 1, found.isEmpty { ProgressView().frame(maxWidth: .infinity).padding(40) }
                 if state == 2, found.isEmpty { Text(L("Ничего не нашлось. Добавь город или напиши название на местном языке.")).foregroundStyle(DS.mut).padding(.top, 20) }

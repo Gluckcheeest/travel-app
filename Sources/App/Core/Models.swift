@@ -244,6 +244,8 @@ enum Fmt {
         guard s.count > 4 else { return s }
         return String(s.dropLast(3)) + "\u{00A0}" + s.suffix(3)
     }
+    /// Одно слово без числа.
+    static func word(_ n: Int, _ one: String, _ few: String, _ many: String) -> String { String(plural(n, one, few, many).drop { $0 != " " }.dropFirst()) }
     static func plural(_ n: Int, _ one: String, _ few: String, _ many: String) -> String {
         if Lang.en { return "\(n) \(n == 1 ? one : many)" }
         let x = abs(n) % 100, y = x % 10

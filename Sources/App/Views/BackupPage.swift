@@ -30,7 +30,7 @@ struct BackupPage: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 11) {
                 Text(L("Резервная копия")).title()
-                if let busy { HStack(spacing: 12) { ProgressView(); Text(busy) }.frame(maxWidth: .infinity, minHeight: 60).background(DS.fill, in: .rect(cornerRadius: 14)) }
+                if let busy { HStack(spacing: 12) { ProgressView(); Text(busy) }.frame(maxWidth: .infinity, minHeight: 60).background(DS.fill, in: .rect(cornerRadius: 16, style: .continuous)) }
                 if let problem { Note(text: problem, icon: "exclamationmark.triangle.fill", bad: true) }
                 if let done { Note(text: done, icon: "checkmark.circle.fill") }
                 if let head, let source { restore(head, source) } else { make }
@@ -54,7 +54,7 @@ struct BackupPage: View {
     // MARK: создание
 
     @ViewBuilder private var make: some View {
-        Text(L("Все поездки, дневник, траты, коллекция, мир, лента и фото в одном файле. Сохрани его в iCloud Drive или отправь себе.")).foregroundStyle(DS.mut)
+        Voyage(icons: [("iphone", 0x1669C0), ("doc.zipper", 0x0F6170), ("icloud.fill", 0x2F86DE)], hex: 0x0F6170).rise()
         VStack(alignment: .leading, spacing: 0) {
             Toggle(L("Добавить документы"), isOn: $withDocs.animation(DS.quick)).tint(Color(hex: 0x16A35F)).frame(minHeight: 44)
             Divider()
@@ -69,7 +69,8 @@ struct BackupPage: View {
         } else {
             Button(L("Создать копию, около \(ByteCountFormatter.string(fromByteCount: size, countStyle: .file))")) { create() }.buttonStyle(Pill(look: .dark, wide: true)).disabled(!ready).opacity(ready ? 1 : 0.4)
         }
-        Text(L("Сама, раз в неделю")).font(.subheadline.bold()).padding(.top, 8)
+        Head(L("Сама, раз в неделю"))
+        VStack(alignment: .leading, spacing: 12) {
         if auto {
             VStack(alignment: .leading, spacing: 4) {
                 Text(AutoCopy.last.map { L("Последняя копия: \(DocDate.text(DayText.text($0, tz: .current)))") } ?? L("Копии пока не было")).font(.subheadline.weight(.semibold)).id(stamp)
@@ -82,8 +83,10 @@ struct BackupPage: View {
         } else {
             Button { foldering = true } label: { Label(L("Выбрать папку"), systemImage: "folder.badge.plus") }.buttonStyle(Pill(wide: true))
         }
-        Text(L("Выбери папку в iCloud Drive, и приложение само будет обновлять там копию, когда ты его открываешь. Без пароля и без документов.")).font(.caption).foregroundStyle(DS.mut)
-        Text(L("Вернуть из копии")).font(.subheadline.bold()).padding(.top, 8)
+        Text(L("Выбери папку в iCloud Drive, и приложение само будет обновлять там копию, когда ты его открываешь. Без пароля и без документов.")).font(.footnote).foregroundStyle(DS.mut)
+        }
+        .padding(14).frame(maxWidth: .infinity, alignment: .leading).card()
+        Head(L("Вернуть из копии"))
         Button { picking = true } label: { Label(L("Выбрать файл копии"), systemImage: "arrow.counterclockwise") }.buttonStyle(Pill(wide: true))
     }
 
@@ -116,7 +119,7 @@ struct BackupPage: View {
             Text([Fmt.plural(h.trips, L("поездка"), L("поездки"), L("поездок")), Fmt.plural(h.places, L("место"), L("места"), L("мест")), L("фото и видео: \(h.files)"), h.docs > 0 ? L("документы: \(h.docs)") : nil].compactMap { $0 }.joined(separator: ", ")).foregroundStyle(DS.mut)
         }
         .padding(13).frame(maxWidth: .infinity, alignment: .leading).card()
-        if h.locked { SecureField(L("Пароль от копии"), text: $key).padding(13).background(DS.fill, in: .rect(cornerRadius: 13)) }
+        if h.locked { SecureField(L("Пароль от копии"), text: $key).field() }
         Button(L("Добавить недостающее")) { bring(u, replace: false) }.buttonStyle(Pill(look: .dark, wide: true)).disabled(h.locked && key.isEmpty)
         Text(L("Всё, что есть на телефоне, останется. Из копии добавится то, чего нет.")).font(.caption).foregroundStyle(DS.mut)
         Button(L("Заменить всё")) { replacing = true }.buttonStyle(Pill(wide: true)).disabled(h.locked && key.isEmpty)

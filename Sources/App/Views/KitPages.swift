@@ -18,6 +18,7 @@ struct KitsPage: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
                 Text(L("Инструменты")).title()
+                Voyage(icons: [("clock.fill", 0x1669C0), ("safari.fill", 0x0F6170), ("sun.max.fill", 0xE08A00)], hex: 0x0F6170, height: 110).rise()
                 list(Kit.allCases.map { k in (k.icon, k.title, k.sub, k.hex, Page.kit(k)) })
                 Head(L("Паспорт и планы"))
                 list([("wave.3.right", L("Чип паспорта"), L("Имя, фото и срок по NFC, без интернета"), 0x14614A, .chip), ("seal.fill", L("Штампы в паспорте"), L("Камера прочитает страну и дату"), 0x8A4B10, .stamps), ("calendar", L("Места из календаря"), L("События с адресом в план поездки"), 0xB4470B, .agenda), ("text.viewfinder", L("Билеты со скриншотов"), L("Найти и сохранить в документы"), 0x4338B8, .screens)])
@@ -79,7 +80,7 @@ struct TownSearch: View {
     @FocusState private var on: Bool
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            HStack(spacing: 8) { Image(systemName: "magnifyingglass").foregroundStyle(DS.mut); TextField(L("Город"), text: $text).focused($on).autocorrectionDisabled() }.padding(.horizontal, 13).frame(minHeight: 42).background(DS.fill, in: .rect(cornerRadius: 13)).padding(.top, 24)
+            HStack(spacing: 8) { Image(systemName: "magnifyingglass").foregroundStyle(DS.mut); TextField(L("Город"), text: $text).focused($on).autocorrectionDisabled() }.padding(.horizontal, 13).frame(minHeight: 46).background(DS.fill, in: .rect(cornerRadius: 16, style: .continuous)).padding(.top, 24)
             ForEach(list) { t in
                 Button { done(t); dismiss() } label: { HStack(spacing: 10) { Text(Atlas.flag(t.code)).font(.body); VStack(alignment: .leading, spacing: 0) { Text(t.name).font(.subheadline.weight(.medium)); Text(Atlas.name(t.code)).font(.caption).foregroundStyle(DS.mut) }; Spacer() }.frame(minHeight: 42).contentShape(.rect) }.buttonStyle(Press())
             }

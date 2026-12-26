@@ -28,19 +28,23 @@ struct NowView: View {
         let rest = items.filter { $0.stop.start > minute }.dropFirst()
         if !rest.isEmpty {
             Head(L("Потом"))
-            ForEach(rest) { e in
+            VStack(spacing: 0) {
+            ForEach(Array(rest.enumerated()), id: \.element.id) { i, e in
+                if i > 0 { Divider().padding(.leading, 60) }
                 Button { ui.page = .place(e.place.id, day: d, stop: e.id) } label: {
                     HStack(spacing: 12) {
-                        PlacePicture(place: e.place).frame(width: 36, height: 36).clipShape(.rect(cornerRadius: 10))
-                        Text(e.place.name).font(.subheadline.weight(.semibold)).foregroundStyle(DS.ink).multilineTextAlignment(.leading)
+                        PlacePicture(place: e.place).frame(width: 48, height: 48).clipShape(.rect(cornerRadius: 14, style: .continuous))
+                        VStack(alignment: .leading, spacing: 1) { Text(e.place.name).font(.subheadline.weight(.semibold)).foregroundStyle(DS.ink).multilineTextAlignment(.leading); Text("\(e.place.kind.title), \(Fmt.span(e.stop.duration))").font(.caption).foregroundStyle(DS.mut) }
                         Spacer()
                         if e.stop.locked { Image(systemName: "lock.fill").font(.caption).foregroundStyle(DS.blue).accessibilityLabel(L("закреплено")) }
                         Text(Fmt.time(e.stop.start)).font(.subheadline.weight(.semibold)).monospacedDigit().foregroundStyle(DS.mut)
                     }
-                    .contentShape(.rect)
+                    .padding(.vertical, 8).contentShape(.rect)
                 }
                 .buttonStyle(Press())
             }
+            }
+            .padding(.horizontal, 12).card()
         }
         WeatherCard(trip: trip, day: d, after: minute)
         if let b = Money.today(trip, day: d) { DayBudgetCard(budget: b, currency: trip.currency) }
@@ -61,8 +65,9 @@ struct NowView: View {
                 }
                 .buttonStyle(Pill(look: .white, wide: true)).padding(.top, 10)
             }
-            .foregroundStyle(.white).padding(14).frame(maxWidth: .infinity, alignment: .leading)
-            .background(LinearGradient(colors: [Color(hex: 0x1669C0), Color(hex: 0x1D7F9E)], startPoint: .topLeading, endPoint: .bottomTrailing), in: .rect(cornerRadius: 20))
+            .foregroundStyle(.white).padding(16).padding(.top, 60).frame(maxWidth: .infinity, alignment: .leading)
+            .background { Scene(trip: trip, colors: [Color(hex: 0x14508F), Color(hex: 0x1D7F9E)]) }
+            .clipShape(.rect(cornerRadius: 28, style: .continuous)).shadow(color: Color(hex: 0x14508F).opacity(0.28), radius: 16, y: 8)
             WeatherCard(trip: trip, day: 0)
             if trip.undated { Button { ui.page = .trips } label: { Label(L("Выбрать даты"), systemImage: "calendar") }.buttonStyle(Pill(look: .dark, wide: true)) }
             ToolsGrid()
@@ -88,6 +93,7 @@ struct NowView: View {
     private var after: some View {
         let done = trip.days.indices.flatMap { trip.items($0) }
         return VStack(alignment: .leading, spacing: 12) {
+            TripTicket(trip: trip)
             Text(L("В плане было \(Fmt.plural(Set(done.map(\.place.id)).count, L("место"), L("места"), L("мест"))) и \(Fmt.km(trip.days.indices.reduce(0) { $0 + Planner.totalKm(trip.items($1)) })) пути."))
             ToolsGrid()
             Button(L("Новая поездка")) { ui.page = .newTrip }.buttonStyle(Pill(look: .dark, wide: true))
@@ -185,6 +191,22 @@ struct SunRibbon: View {
     }
 }
 
+/// Фото места во всю карточку, поверх него цвет неба этого часа.
+struct Scene: View {
+    var place: Place?
+    var trip: Trip?
+    var colors: [Color]
+    var body: some View {
+        ZStack {
+            LinearGradient(colors: colors, startPoint: .topLeading, endPoint: .bottomTrailing)
+            if place != nil || trip != nil {
+                Group { if let trip { TripPhoto(trip: trip) } else if let place { PlacePicture(place: place, size: 900) } }
+                LinearGradient(stops: [.init(color: colors[0].opacity(0.15), location: 0), .init(color: colors[0].opacity(0.72), location: 0.5), .init(color: colors[0].opacity(0.94), location: 1)], startPoint: .top, endPoint: .bottom)
+            }
+        }
+    }
+}
+
 struct NowCard: View {
     var day: Int
     var items: [Item]
@@ -199,15 +221,11 @@ struct NowCard: View {
             HStack(alignment: .top, spacing: 12) {
                 VStack(alignment: .leading, spacing: 4) {
                     Text("\(ui.preview == nil ? L("Сейчас") : L("Будет")) \(Fmt.time(minute))").font(.caption.weight(.medium)).opacity(0.8).monospacedDigit()
-                    Text(headline(m)).font(.title3.bold()).tracking(-0.4).fixedSize(horizontal: false, vertical: true)
+                    Text(headline(m)).font(.title.bold()).tracking(-0.7).fixedSize(horizontal: false, vertical: true)
                         .contentTransition(.numericText())
-                    Text(detail(m)).font(.footnote)
+                    Text(detail(m)).font(.subheadline.weight(.medium))
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
-                if let p = m.next?.place ?? m.current?.place {
-                    PlacePicture(place: p).frame(width: 60, height: 60).clipShape(.rect(cornerRadius: 16))
-                        .overlay { RoundedRectangle(cornerRadius: 16).stroke(.white.opacity(0.9), lineWidth: 2) }.rotationEffect(.degrees(3))
-                }
             }
             if let l = m.leg, l.minutes > 0 {
                 Label(l.exact ? l.text : L("\(l.text), примерно"), systemImage: l.mode == .walk ? "figure.walk" : l.mode == .transit ? "tram.fill" : "car.fill")
@@ -234,8 +252,10 @@ struct NowCard: View {
                 .buttonStyle(Pill(look: .white, wide: true)).padding(.top, 14)
             }
         }
-        .foregroundStyle(.white).padding(13)
-        .background(LinearGradient(colors: colors, startPoint: .topLeading, endPoint: .bottomTrailing), in: .rect(cornerRadius: 20))
+        .foregroundStyle(.white).padding(15).padding(.top, m.next == nil && m.current == nil ? 0 : 26)
+        .background { Scene(place: m.next?.place ?? m.current?.place, colors: colors) }
+        .clipShape(.rect(cornerRadius: 28, style: .continuous))
+        .shadow(color: colors[0].opacity(0.28), radius: 16, y: 8)
         .animation(.easeInOut(duration: 0.35), value: colors)
     }
 

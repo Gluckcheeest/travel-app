@@ -73,11 +73,11 @@ struct NearbyView: View {
         let own = (trip.places + store.world.shelf.spots.map(\.place)).filter { $0.kind != .move && Planner.distance($0.coord, c) < 3 }.sorted { Planner.distance($0.coord, c) < Planner.distance($1.coord, c) }
         let known = Heritage.near(c, km: 40).prefix(6)
         if !own.isEmpty {
-            Text(L("Твои места")).font(.subheadline.bold())
+            Head(L("Твои места"))
             ForEach(Array(own.prefix(4))) { p in row(p, c, own: true) }
         }
         if !known.isEmpty {
-            Text(L("Известное вокруг")).font(.subheadline.bold())
+            Head(L("Известное вокруг"))
             ScrollView(.horizontal) {
                 HStack(alignment: .top, spacing: 10) {
                     ForEach(Array(known), id: \.1.id) { k, l, d in
@@ -154,7 +154,7 @@ struct GuidesPage: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 11) {
                 Text(L("Готовые маршруты")).title()
-                TextField(L("Город"), text: $text).autocorrectionDisabled().padding(.horizontal, 16).frame(minHeight: 42).background(DS.fill, in: .rect(cornerRadius: 13))
+                TextField(L("Город"), text: $text).autocorrectionDisabled().field("magnifyingglass")
                 LazyVGrid(columns: [GridItem(.flexible(), spacing: 10, alignment: .top), GridItem(.flexible(), alignment: .top)], spacing: 16) {
                     ForEach(CityGuide.all.filter { text.isEmpty || $0.city.localizedCaseInsensitiveContains(text) || $0.en.localizedCaseInsensitiveContains(text) || $0.country.localizedCaseInsensitiveContains(text) }) { g in
                         Button { ui.page = .guide(g.id) } label: {

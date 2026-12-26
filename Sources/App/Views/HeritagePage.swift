@@ -20,7 +20,7 @@ struct HeritagePage: View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 12, pinnedViews: []) {
                 let n = Heritage.count(kind, seen)
-                HStack(alignment: .firstTextBaseline) { Text(kind.title).title(); Spacer(); Text(L("\(n) из \(all.count)")).font(.subheadline.bold()).monospacedDigit().contentTransition(.numericText()) }
+                HStack(alignment: .firstTextBaseline) { Text(kind.title).title(); Spacer(); Text(L("\(n) из \(all.count)")).font(.subheadline.bold()).monospacedDigit().contentTransition(.numericText()) }.headRow()
                 Bar(part: Double(n) / Double(max(1, all.count)), color: Color.tint(kind.hex))
                 row { ForEach(Heritage.Kind.allCases) { k in Chip(title: k.title, icon: k.icon, on: kind == k) { withAnimation(DS.quick) { kind = k; focus() } } } }
                 map(list, seen).frame(height: 250).clipShape(.rect(cornerRadius: 18))
@@ -31,7 +31,7 @@ struct HeritagePage: View {
                     Chip(title: L("Был"), icon: "checkmark", on: only == 1) { only = only == 1 ? 0 : 1 }
                     Chip(title: L("Не был"), on: only == 2) { only = only == 2 ? 0 : 2 }
                 }
-                TextField(L("Найти"), text: $text).autocorrectionDisabled().padding(.horizontal, 16).frame(minHeight: 42).background(DS.fill, in: .rect(cornerRadius: 13))
+                TextField(L("Найти"), text: $text).autocorrectionDisabled().field("magnifyingglass")
                 if list.isEmpty { Text(L("Ничего не нашлось.")).foregroundStyle(DS.mut) }
                 ForEach(list) { x in line(x, seen.contains(x.q)) }
                 Text(L("Данные Wikidata, декабрь 2026. Часть названий пока только на английском.")).font(.caption).foregroundStyle(DS.mut).padding(.top, 8)
@@ -140,17 +140,17 @@ struct VisitPage: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 11) {
                 Text("\(Atlas.flag(code)) \(Atlas.name(code))").title()
-                TextField(L("Название, например «Выходные в горах»"), text: $v.title).padding(13).background(DS.fill, in: .rect(cornerRadius: 13))
+                TextField(L("Название, например «Выходные в горах»"), text: $v.title).field()
                 VStack(spacing: 0) {
                     DayField(title: L("Приехал"), date: Binding(get: { v.from.isEmpty ? nil : v.from }, set: { if let d = $0 { v.from = d; if v.to < d { v.to = d } } }))
                     Divider()
                     DayField(title: L("Уехал"), date: Binding(get: { v.to.isEmpty ? nil : v.to }, set: { if let d = $0 { v.to = max(d, v.from) } }))
                 }
                 .padding(.horizontal, 16).card()
-                TextField(L("Заметка"), text: $v.note, axis: .vertical).lineLimit(3...8).padding(13).background(DS.fill, in: .rect(cornerRadius: 14))
+                TextField(L("Заметка"), text: $v.note, axis: .vertical).lineLimit(3...8).field()
                 ScrollView(.horizontal) {
                     HStack(spacing: 10) {
-                        PhotosPicker(selection: $picks, maxSelectionCount: 12, matching: .images) { VStack(spacing: 6) { Image(systemName: "photo.badge.plus").font(.title3); Text(L("Фото")).font(.caption.weight(.semibold)) }.foregroundStyle(DS.blue).frame(width: 72, height: 72).background(DS.fill, in: .rect(cornerRadius: 14)) }.buttonStyle(Press())
+                        PhotosPicker(selection: $picks, maxSelectionCount: 12, matching: .images) { VStack(spacing: 6) { Image(systemName: "photo.badge.plus").font(.title3); Text(L("Фото")).font(.caption.weight(.semibold)) }.foregroundStyle(DS.blue).frame(width: 72, height: 72).background(DS.fill, in: .rect(cornerRadius: 16, style: .continuous)) }.buttonStyle(Press())
                         ForEach(v.photos, id: \.self) { f in
                             Color.clear.overlay { if let i = images[f] { Image(uiImage: i).resizable().scaledToFill() } else { DS.fill } }.frame(width: 72, height: 72).clipShape(.rect(cornerRadius: 14))
                                 .overlay(alignment: .topTrailing) { Button { v.photos.removeAll { $0 == f } } label: { Image(systemName: "xmark").font(.caption.bold()).foregroundStyle(.white).frame(width: 26, height: 26).background(.black.opacity(0.6), in: .circle).padding(5) }.accessibilityLabel(L("Убрать фото")) }
@@ -202,7 +202,7 @@ struct RegionsPage: View {
         let n = list.filter { on.contains($0.i) }.count
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 12) {
-                HStack(alignment: .firstTextBaseline) { Text(Atlas.name(code)).title(); Spacer(); Text(L("\(n) из \(list.count)")).font(.subheadline.bold()).contentTransition(.numericText()) }
+                HStack(alignment: .firstTextBaseline) { Text(Atlas.name(code)).title(); Spacer(); Text(L("\(n) из \(list.count)")).font(.subheadline.bold()).contentTransition(.numericText()) }.headRow()
                 RegionMap(regions: list, on: on) { r in hint = r.title; toggle(r) }.frame(height: 330).background(Color(0xEAF3FA, 0x16202F), in: .rect(cornerRadius: 18))
                 Text(hint ?? L("Нажми на регион, где был")).font(.footnote.weight(.semibold)).foregroundStyle(hint == nil ? DS.mut : DS.ink)
                 LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 0) {

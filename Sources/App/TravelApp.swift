@@ -124,7 +124,11 @@ enum Shots {
         case "arrange": shelf(store, t); ui.tab = .places; ui.shown = .shelf; ui.page = .arrange
         case "undated": store.resize(start: Trip.someday, count: 5); ui.tab = .plan; ui.whole = true; ui.detent = .full
         case "undatednow": store.resize(start: Trip.someday, count: 5); ui.detent = .full
-        case "trips": ui.page = .trips
+        case "trips": store.add(CityGuide.all[1].trip(start: "2027-04-09")); store.add(CityGuide.all[2].trip(start: "2026-05-02")); store.select(t.id); ui.page = .trips
+        case "plus": ui.plus = true
+        case "lesson": ui.page = .tool(.importer)
+        case "newempty": ui.page = .newTrip
+        case "newcity": ui.searchText = "Рим"; ui.page = .newTrip
         case "photos": ui.tab = .world; ui.page = .photos
         case "photocountry": ui.page = .photoCountry("HU", nil)
         case "outing": ui.page = .outing(Library.shared.outings.first { $0.codes.contains("HU") && $0.codes.contains("AT") }?.id ?? "")

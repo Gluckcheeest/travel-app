@@ -29,7 +29,7 @@ struct RootView: View {
                         FeedView(trip: trip).transition(.opacity)
                         NavBar()
                     } else if let trip = store.trip {
-                        BottomSheet(detent: $ui.detent, heights: heights) {
+                        BottomSheet(detent: $ui.detent, heights: heights, hex: ui.hue) {
                             SheetHeader(trip: trip)
                         } content: {
                             switch ui.tab {
@@ -49,9 +49,12 @@ struct RootView: View {
                         NavBar()
                     } else {
                         BottomSheet(detent: $ui.detent, heights: heights) {
-                            if ui.tab == .world { WorldHeader() } else { VStack(alignment: .leading, spacing: 4) {
-                                Text(L("Куда едем?")).font(.title2.bold()).tracking(-0.5)
-                                Text(L("Найди город и выбери даты")).font(.footnote).foregroundStyle(DS.mut)
+                            if ui.tab == .world { WorldHeader() } else { HStack(spacing: 12) {
+                                Plate(icon: "airplane.departure", hex: 0x0E8A66, size: 44)
+                                VStack(alignment: .leading, spacing: 1) {
+                                    Text(L("Куда едем?")).font(.title2.bold()).tracking(-0.5)
+                                    Text(L("Найди город и выбери даты")).font(.footnote).foregroundStyle(DS.mut)
+                                }
                             } }
                         } content: {
                             if ui.tab == .world {
@@ -65,11 +68,13 @@ struct RootView: View {
                             }
                         }
                     }
+                    if ui.plus { PlusPanel() }
                     if let t = store.toast { ToastView(toast: t) }
                 }
                 .environment(\.colorScheme, prefs.dark ? .dark : .light)
             }
             .animation(calm ? nil : DS.move, value: store.toast)
+            .toggleStyle(Switch())
         }
         .ignoresSafeArea(.keyboard)
         .preferredColorScheme(ui.night ? .dark : .light)
@@ -91,7 +96,7 @@ struct RootView: View {
                 default: MorePages(page: p)
                 }
             }
-            .sheetLook()
+            .sheetLook(p.lesson, close: p.closes)
         }
         .task {
             while !Task.isCancelled {
@@ -147,11 +152,14 @@ struct RootView: View {
 struct BottomSheet<Header: View, Content: View>: View {
     @Binding var detent: Detent
     var heights: [Detent: CGFloat]
+    /// Цвет раздела: им светится верх панели.
+    var hex: UInt32 = 0x1669C0
     @ViewBuilder var header: Header
     @ViewBuilder var content: Content
     @State private var pull: CGFloat = 0
     @Environment(\.accessibilityReduceMotion) private var calm
 
+    private var shape: UnevenRoundedRectangle { UnevenRoundedRectangle(topLeadingRadius: 36, topTrailingRadius: 36, style: .continuous) }
     private var height: CGFloat {
         let h = (heights[detent] ?? 300) - pull
         let top = heights[.full] ?? 700
@@ -181,15 +189,29 @@ struct BottomSheet<Header: View, Content: View>: View {
         }
         .frame(height: height, alignment: .top)
         .frame(maxWidth: .infinity)
-        .background {
-            UnevenRoundedRectangle(topLeadingRadius: 30, topTrailingRadius: 30, style: .continuous)
-                .fill(.regularMaterial)
-                .overlay { UnevenRoundedRectangle(topLeadingRadius: 30, topTrailingRadius: 30, style: .continuous).fill(DS.page.opacity(0.74)) }
-                .overlay { UnevenRoundedRectangle(topLeadingRadius: 30, topTrailingRadius: 30, style: .continuous).strokeBorder(DS.rim, lineWidth: 1) }
-                .ignoresSafeArea(edges: .bottom)
-                .shadow(color: .black.opacity(0.14), radius: 20, y: -6)
-        }
+        .clipShape(shape)
+        .background { PanelBack(shape: shape, hex: hex, full: detent == .full).ignoresSafeArea(edges: .bottom) }
+        .padding(.horizontal, detent == .full ? 0 : 6)
         .sensoryFeedback(.impact(weight: .light), trigger: detent)
+    }
+}
+
+/// Панель над картой: системное стекло. Развёрнутая до верха светлее, чтобы списки читались.
+private struct PanelBack: View {
+    var shape: UnevenRoundedRectangle
+    var hex: UInt32
+    var full: Bool
+    @Environment(\.accessibilityReduceTransparency) private var solid
+    var body: some View {
+        ZStack {
+            if solid { shape.fill(DS.page) } else if #available(iOS 26, *) { Color.clear.glassEffect(.regular, in: shape); shape.fill(DS.page.opacity(full ? 0.82 : 0.5)) } else {
+                shape.fill(.regularMaterial); shape.fill(DS.page.opacity(full ? 0.8 : 0.6))
+            }
+            SheetGlow(hex: hex).opacity(0.6).clipShape(shape)
+            shape.strokeBorder(DS.rim, lineWidth: 1)
+        }
+        .shadow(color: .black.opacity(0.12), radius: 20, y: -6)
+        .animation(.easeInOut(duration: 0.35), value: hex)
     }
 }
 
@@ -210,7 +232,7 @@ struct SheetHeader: View {
                         SkyIcon(sky: s).font(.body)
                         Text(Sky.deg(s.high)).font(.headline).monospacedDigit().accessibilityLabel(L("днём \(Sky.deg(s.high))"))
                     }
-                }
+                }.headRow()
                 Text(trip.isSample ? (isLive ? L("Поездка-пример. Подвинь солнце по шкале") : L("Поездка-пример")) : trip.country.isEmpty ? trip.title : "\(trip.title), \(trip.country)")
                     .font(.footnote).foregroundStyle(DS.mut)
             case .plan: SegmentBar()
@@ -244,21 +266,9 @@ struct SheetHeader: View {
 
 struct SegmentBar: View {
     @Environment(UIState.self) private var ui
-    @Namespace private var ns
     var body: some View {
-        HStack(spacing: 0) {
-            ForEach(Segment.allCases) { s in
-                Button { withAnimation(DS.quick) { ui.segment = s } } label: {
-                    Text(Lang.word(s.rawValue)).font(.footnote.weight(.semibold)).foregroundStyle(ui.segment == s ? DS.ink : DS.mut)
-                        .frame(maxWidth: .infinity, minHeight: 34)
-                        .background { if ui.segment == s { Capsule().fill(DS.card).overlay { Capsule().strokeBorder(DS.rim, lineWidth: 0.8) }.shadow(color: .black.opacity(0.1), radius: 4, y: 2).matchedGeometryEffect(id: "s", in: ns) } }
-                        .contentShape(.rect)
-                }
-                .buttonStyle(.plain).accessibilityAddTraits(ui.segment == s ? .isSelected : [])
-            }
-        }
-        .padding(3).background(DS.fill, in: .capsule)
-        .sensoryFeedback(.selection, trigger: ui.segment)
+        @Bindable var ui = ui
+        Segments(Segment.allCases.map { ($0, Lang.word($0.rawValue)) }, $ui.segment)
     }
 }
 
@@ -343,15 +353,15 @@ struct NavBar: View {
             HStack(spacing: 0) {
                 ForEach(Tab.allCases) { t in
                     Button {
-                        withAnimation(DS.quick) { ui.tab = t; if ui.detent == .low { ui.detent = .mid } }
+                        withAnimation(DS.quick) { ui.plus = false; ui.tab = t; if ui.detent == .low { ui.detent = .mid } }
                     } label: {
                         VStack(spacing: 2) {
-                            Image(systemName: t.icon).font(.system(size: 17, weight: .semibold))
+                            Image(systemName: t.icon).font(.system(size: 17, weight: .semibold)).symbolEffect(.bounce, value: ui.tab == t)
                             Text(t.title).font(.system(size: 10, weight: .medium)).lineLimit(1).minimumScaleFactor(0.8)
                         }
                         .frame(maxWidth: .infinity).frame(height: 44)
-                        .foregroundStyle(ui.tab == .feed ? .white.opacity(ui.tab == t ? 1 : 0.7) : ui.tab == t ? DS.blue : DS.mut)
-                        .background { if ui.tab == t { Capsule().fill(ui.tab == .feed ? Color.white.opacity(0.18) : DS.blue.opacity(0.1)).matchedGeometryEffect(id: "t", in: ns) } }
+                        .foregroundStyle(ui.tab == .feed ? .white.opacity(ui.tab == t ? 1 : 0.7) : ui.tab == t ? DS.ink : DS.mut)
+                        .background { if ui.tab == t { Capsule().fill(ui.tab == .feed ? Color.white.opacity(0.18) : DS.ink.opacity(0.09)).matchedGeometryEffect(id: "t", in: ns) } }
                         .contentShape(.rect)
                     }
                     .buttonStyle(Press())
@@ -359,21 +369,60 @@ struct NavBar: View {
                 }
             }
             .padding(4).glass(.capsule)
-            Menu {
-                Button { ui.page = .entry(nil) } label: { Label(L("Запись в дневник"), systemImage: "book.fill") }
-                Button { ui.page = .expense(nil, scan: true) } label: { Label(L("Трата по чеку"), systemImage: "doc.text.viewfinder") }
-                Button { ui.page = .expense(nil, scan: false) } label: { Label(L("Трата"), systemImage: "creditcard.fill") }
-                Button { ui.tab = .feed } label: { Label(L("Видео"), systemImage: "play.rectangle.fill") }
-                Button { ui.page = .add } label: { Label(L("Место"), systemImage: "mappin.and.ellipse") }
-            } label: {
-                Image(systemName: "plus").font(.body.weight(.semibold)).foregroundStyle(ui.tab == .feed ? .white : DS.onSolid)
-                    .frame(width: 52, height: 52).background(ui.tab == .feed ? Color.white.opacity(0.2) : DS.solid, in: .circle)
+            Button { withAnimation(.spring(duration: 0.38, bounce: 0.22)) { ui.plus.toggle() } } label: {
+                Image(systemName: "plus").font(.title3.weight(.semibold)).foregroundStyle(ui.tab == .feed ? .white : DS.onSolid).rotationEffect(.degrees(ui.plus ? 45 : 0))
+                    .frame(width: 54, height: 54).background(ui.tab == .feed ? Color.white.opacity(0.2) : DS.solid, in: .circle)
             }
             .buttonStyle(Press()).accessibilityLabel(L("Добавить"))
         }
         .environment(\.colorScheme, ui.tab == .feed || Prefs.shared.dark ? .dark : .light)
         .dynamicTypeSize(...DynamicTypeSize.xLarge)
         .padding(.horizontal, 14).padding(.bottom, 4)
+    }
+}
+
+/// Что добавить: стеклянная панель вырастает из плюса.
+struct PlusPanel: View {
+    @Environment(UIState.self) private var ui
+    var body: some View {
+        ZStack(alignment: .bottom) {
+            Color.black.opacity(0.22).ignoresSafeArea().onTapGesture(perform: close).accessibilityHidden(true).transition(.opacity)
+            VStack(alignment: .leading, spacing: 10) {
+                LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible())], spacing: 10) {
+                    tile(0, "mappin.and.ellipse", 0x1669C0, L("Место"), L("Найти и поставить в план")) { ui.page = .add }
+                    tile(1, "square.and.arrow.down.fill", 0x4338B8, L("Импорт"), L("Ссылка, заметка, скриншот")) { ui.page = .tool(.importer) }
+                    tile(2, "creditcard.fill", 0x16834F, L("Трата"), L("В любой валюте")) { ui.page = .expense(nil, scan: false) }
+                    tile(3, "doc.text.viewfinder", 0x0F6170, L("Трата по чеку"), L("Камера прочитает сумму")) { ui.page = .expense(nil, scan: true) }
+                    tile(4, "book.fill", 0xD0326A, L("Запись в дневник"), L("Фото, голос или пара слов")) { ui.page = .entry(nil) }
+                    tile(5, "play.rectangle.fill", 0xC02860, L("Видео"), L("Места из роликов")) { ui.tab = .feed }
+                }
+                Button { close(); ui.page = .newTrip } label: {
+                    HStack(spacing: 12) { Plate(icon: "airplane.departure", hex: 0xE8501F, size: 38); VStack(alignment: .leading, spacing: 0) { Text(L("Новая поездка")).font(.headline); Text(L("Город, даты и первые места")).font(.caption).foregroundStyle(DS.mut) }; Spacer(); Image(systemName: "chevron.right").font(.caption.bold()).foregroundStyle(DS.mut) }
+                        .foregroundStyle(DS.ink).padding(11).card(20).contentShape(.rect)
+                }
+                .buttonStyle(Press()).rise(6)
+            }
+            .padding(12).background { PanelGlass() }.padding(.horizontal, 12).padding(.bottom, 70)
+            .transition(.scale(scale: 0.3, anchor: .bottomTrailing).combined(with: .opacity))
+        }
+        .accessibilityAddTraits(.isModal)
+    }
+    private func close() { withAnimation(.spring(duration: 0.3, bounce: 0)) { ui.plus = false } }
+    private func tile(_ i: Int, _ icon: String, _ hex: UInt32, _ t: String, _ s: String, _ go: @escaping () -> Void) -> some View {
+        Button { close(); go() } label: {
+            VStack(alignment: .leading, spacing: 9) {
+                Plate(icon: icon, hex: hex, size: 40)
+                VStack(alignment: .leading, spacing: 0) { Text(t).font(.headline).lineLimit(1).minimumScaleFactor(0.75); Text(s).font(.caption).foregroundStyle(DS.mut).lineLimit(2, reservesSpace: true).multilineTextAlignment(.leading) }
+            }
+            .foregroundStyle(DS.ink).padding(12).frame(maxWidth: .infinity, alignment: .leading).card(20).contentShape(.rect)
+        }
+        .buttonStyle(Press()).accessibilityLabel(t).rise(i)
+    }
+}
+private struct PanelGlass: View {
+    var body: some View {
+        let r = RoundedRectangle(cornerRadius: 32, style: .continuous)
+        if #available(iOS 26, *) { Color.clear.glassEffect(.regular, in: r) } else { r.fill(.regularMaterial).shadow(color: .black.opacity(0.15), radius: 24, y: 8) }
     }
 }
 
@@ -388,7 +437,7 @@ struct ToastView: View {
             }
         }
         .padding(.horizontal, 16).padding(.vertical, 6).frame(minHeight: 48)
-        .background(Color(hex: 0x23272F), in: .rect(cornerRadius: 18))
+        .background(Color(hex: 0x23272F).opacity(0.94), in: .rect(cornerRadius: 22, style: .continuous))
         .padding(.horizontal, 16).padding(.bottom, 68)
         .transition(.move(edge: .bottom).combined(with: .opacity))
         .id(toast.id)

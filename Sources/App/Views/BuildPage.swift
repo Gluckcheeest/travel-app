@@ -23,7 +23,7 @@ struct BuildPage: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 11) {
                 Text(L("Собрать план")).title()
-                TextField(L("Название"), text: $title).padding(13).background(DS.fill, in: .rect(cornerRadius: 13))
+                TextField(L("Название"), text: $title).field()
                 let list = Dictionary(grouping: codes.values) { $0 }.mapValues(\.count).sorted { ($0.value, $1.key) > ($1.value, $0.key) }
                 if list.count > 1 {
                     ScrollView(.horizontal) { HStack(spacing: 8) { ForEach(list, id: \.key) { c, n in Chip(title: "\(Atlas.flag(c)) \(Atlas.name(c)) \(n)", on: code == c) { withAnimation(DS.quick) { code = code == c ? nil : c; fit(all) } } } }.padding(.horizontal, 16) }.scrollIndicators(.hidden).padding(.horizontal, -16)
@@ -139,7 +139,7 @@ struct ArrangePage: View {
     @AppStorage("shelfSort") private var sort = Shelf.Sort.recent.rawValue
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            HStack { Text(L("Порядок списков")).title(); Spacer(); Button(L("Готово")) { dismiss() }.font(.subheadline.weight(.semibold)).frame(minHeight: 44) }.padding(.horizontal, 16).padding(.top, 24)
+            HStack { Text(L("Порядок списков")).title(); Spacer() }.padding(.horizontal, 16).padding(.top, 24)
             Text(L("Потяни список за полоски справа.")).font(.footnote).foregroundStyle(DS.mut).padding(.horizontal, 16)
             List {
                 ForEach(store.world.shelf.lists) { l in
@@ -167,8 +167,7 @@ struct TimelinePage: View {
             VStack(alignment: .leading, spacing: 11) {
                 Text(L("Хроника")).title()
                 if j.isEmpty {
-                    Text(L("Здесь соберутся все поездки по годам. Запиши прошлые вручную или найди их по фото.")).foregroundStyle(DS.mut)
-                    Button { ui.page = .tool(.photos) } label: { Label(L("Из фото"), systemImage: "photo.stack") }.buttonStyle(Pill(look: .dark, wide: true))
+                    Blank(icons: [("photo.stack.fill", 0x9A2C8F), ("clock.arrow.circlepath", 0x6A45C8), ("flag.fill", 0xC76A00)], hex: 0x6A45C8, title: L("Твоя история в дороге"), text: L("Здесь соберутся все поездки по годам. Запиши прошлые вручную или найди их по фото.")) { Button { ui.page = .tool(.photos) } label: { Label(L("Из фото"), systemImage: "photo.stack") }.buttonStyle(Pill(look: .dark, wide: true)) }
                 }
                 ForEach(years, id: \.key) { y, list in
                     HStack(alignment: .firstTextBaseline) {

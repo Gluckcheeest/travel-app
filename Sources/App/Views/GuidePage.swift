@@ -8,25 +8,38 @@ struct GuidePage: View {
     @State private var chat: [Line] = []
     @State private var text = ""
     private struct Line: Identifiable { let id = UUID(); var me: Bool; var text: String; var answer: Answer? }
-    private let ideas = [L("Что дальше?"), L("Где встретить закат?"), L("Что поесть рядом?"), L("Сколько могу потратить?"), L("Какая погода?"), L("Что завтра?")]
+    private let ideas: [(String, String, UInt32)] = [(L("Что дальше?"), "location.north.fill", 0x1669C0), (L("Где встретить закат?"), "sunset.fill", 0xE8501F), (L("Что поесть рядом?"), "fork.knife", 0xA34A06), (L("Сколько могу потратить?"), "creditcard.fill", 0x16834F), (L("Какая погода?"), "cloud.sun.fill", 0x2F6BD8), (L("Что завтра?"), "calendar", 0x6A45C8)]
 
     var body: some View {
         VStack(spacing: 0) {
             ScrollViewReader { r in
                 ScrollView {
                     VStack(alignment: .leading, spacing: 10) {
-                        VStack(spacing: 10) {
-                            Circle().fill(RadialGradient(colors: [DS.sun, Color(hex: 0xF0803A), Color(hex: 0xC02860)], center: .init(x: 0.35, y: 0.3), startRadius: 2, endRadius: 62)).frame(width: 56, height: 56).shadow(color: Color(hex: 0xF0803A).opacity(0.45), radius: 18, y: 8)
-                            Text(L("Куда идём дальше?")).title()
-                            Text(L("Отвечаю по твоему плану, погоде и бюджету. Без интернет-догадок.")).font(.caption).foregroundStyle(DS.mut).multilineTextAlignment(.center)
+                        HStack(spacing: 12) {
+                            Circle().fill(RadialGradient(colors: [DS.sun, Color(hex: 0xF0803A), Color(hex: 0xC02860)], center: .init(x: 0.35, y: 0.3), startRadius: 2, endRadius: 62)).frame(width: 50, height: 50).shadow(color: Color(hex: 0xF0803A).opacity(0.45), radius: 14, y: 6).scaleEffect(chat.isEmpty ? 1 : 0.8)
+                            VStack(alignment: .leading, spacing: 1) {
+                                Text(L("Куда идём дальше?")).font(.title2.bold()).tracking(-0.5)
+                                Text(L("Отвечаю по твоему плану, погоде и бюджету. Без интернет-догадок.")).font(.footnote).foregroundStyle(DS.mut).fixedSize(horizontal: false, vertical: true)
+                            }
                         }
-                        .frame(maxWidth: .infinity).padding(.top, 34).padding(.bottom, 10)
+                        .padding(.trailing, 44).padding(.top, 24).padding(.bottom, 8)
+                        if chat.isEmpty {
+                            LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible())], spacing: 10) {
+                                ForEach(ideas.indices, id: \.self) { i in
+                                    Button { ask(ideas[i].0) } label: {
+                                        VStack(alignment: .leading, spacing: 14) { Plate(icon: ideas[i].1, hex: ideas[i].2, size: 40); Text(ideas[i].0).font(.headline).foregroundStyle(DS.ink).multilineTextAlignment(.leading).lineLimit(2, reservesSpace: true) }
+                                            .padding(14).frame(maxWidth: .infinity, alignment: .leading).card().contentShape(.rect)
+                                    }
+                                    .buttonStyle(Press()).accessibilityLabel(ideas[i].0).rise(i)
+                                }
+                            }
+                        }
                         ForEach(chat) { m in
                             VStack(alignment: .leading, spacing: 10) {
                                 Text(m.text)
-                                if let a = m.answer, let b = a.button { Button(b) { act(a.action) }.font(.footnote.bold()).foregroundStyle(DS.ink).padding(.horizontal, 16).frame(minHeight: 34).background(.white, in: .capsule).buttonStyle(Press()) }
+                                if let a = m.answer, let b = a.button { Button(b) { act(a.action) }.font(.footnote.bold()).foregroundStyle(DS.ink).padding(.horizontal, 16).frame(minHeight: 34).background(DS.card, in: .capsule).buttonStyle(Press()) }
                             }
-                            .foregroundStyle(m.me ? .white : DS.ink).padding(14).background(m.me ? DS.blue : DS.fill, in: .rect(cornerRadius: 16))
+                            .foregroundStyle(m.me ? DS.onSolid : DS.ink).padding(14).background(m.me ? DS.solid : DS.card, in: .rect(cornerRadius: 22, style: .continuous))
                             .frame(maxWidth: .infinity, alignment: m.me ? .trailing : .leading).padding(m.me ? .leading : .trailing, 40).id(m.id)
                         }
                     }
@@ -34,10 +47,10 @@ struct GuidePage: View {
                 }
                 .onChange(of: chat.count) { if let l = chat.last { withAnimation { r.scrollTo(l.id, anchor: .bottom) } } }
             }
-            ScrollView(.horizontal) { HStack(spacing: 8) { ForEach(ideas, id: \.self) { i in Chip(title: i, on: false) { ask(i) } } }.padding(.horizontal, 16) }.scrollIndicators(.hidden)
+            if !chat.isEmpty { ScrollView(.horizontal) { HStack(spacing: 8) { ForEach(ideas, id: \.0) { i in Chip(title: i.0, icon: i.1, on: false) { ask(i.0) } } }.padding(.horizontal, 16).padding(.vertical, 2) }.scrollIndicators(.hidden) }
             HStack(spacing: 8) {
-                TextField(L("Спроси про поездку"), text: $text).submitLabel(.send).onSubmit { ask(text) }.padding(.horizontal, 16).frame(minHeight: 42).background(DS.fill, in: .capsule)
-                Button { ask(text) } label: { Image(systemName: "arrow.up").font(.subheadline.bold()).foregroundStyle(DS.onSolid).frame(width: 42, height: 42).background(DS.solid, in: .circle) }.buttonStyle(Press()).accessibilityLabel(L("Отправить"))
+                TextField(L("Спроси про поездку"), text: $text).submitLabel(.send).onSubmit { ask(text) }.padding(.horizontal, 18).frame(minHeight: 50).track(.capsule)
+                Button { ask(text) } label: { Image(systemName: "arrow.up").font(.subheadline.bold()).foregroundStyle(DS.onSolid).frame(width: 50, height: 50).background(DS.solid, in: .circle) }.buttonStyle(Press()).accessibilityLabel(L("Отправить"))
             }
             .padding(.horizontal, 16).padding(.vertical, 10)
         }

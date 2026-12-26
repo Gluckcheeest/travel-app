@@ -117,32 +117,32 @@ struct SOSPage: View {
             if let main {
                 Button { call(main) } label: {
                     HStack { VStack(alignment: .leading, spacing: 0) { Text(main).font(.system(size: 60, weight: .bold, design: .rounded)); Text(L("Скорая, полиция, пожарные")).font(.subheadline.weight(.semibold)) }; Spacer(); Image(systemName: "phone.fill").font(.title) }
-                        .foregroundStyle(.white).padding(16).background(Color(hex: 0xC4213A), in: .rect(cornerRadius: 20))
+                        .foregroundStyle(.white).padding(16).background(LinearGradient(colors: [Color(hex: 0xE0405A), Color(hex: 0xB3172F)], startPoint: .topLeading, endPoint: .bottomTrailing), in: .rect(cornerRadius: 28, style: .continuous))
                 }
                 .buttonStyle(Press()).accessibilityLabel(L("Позвонить \(main)"))
             } else {
                 Note(text: L("Номер для этой страны не проверен. Узнай его на официальном сайте страны или в отеле и впиши здесь до поездки."), icon: "exclamationmark.triangle.fill", bad: true)
             }
-            if let info, !info.more.isEmpty { HStack(spacing: 8) { ForEach(info.more, id: \.1) { n, p in Button { call(p) } label: { VStack(spacing: 0) { Text(p).font(.title3.bold()); Text(n).font(.caption) }.foregroundStyle(DS.ink).frame(maxWidth: .infinity, minHeight: 64).background(DS.fill, in: .rect(cornerRadius: 14)) }.buttonStyle(Press()) } } }
+            if let info, !info.more.isEmpty { HStack(spacing: 8) { ForEach(info.more, id: \.1) { n, p in Button { call(p) } label: { VStack(spacing: 0) { Text(p).font(.title3.bold()); Text(n).font(.caption) }.foregroundStyle(DS.ink).frame(maxWidth: .infinity, minHeight: 64).background(DS.fill, in: .rect(cornerRadius: 16, style: .continuous)) }.buttonStyle(Press()) } } }
             if let info, trip.sos == nil { SourceLink(title: L("\(info.source), проверено \(Emergency.checked)"), url: info.url) }
             HStack {
                 TextField(main == nil ? L("Номер экстренной службы") : L("Свой номер, если нужен другой"), text: $number).keyboardType(.phonePad)
                 Button(L("Сохранить")) { let n = number.filter { "+0123456789".contains($0) }; store.change(L("Номер сохранён")) { $0.sos = n.isEmpty ? nil : n } }.fontWeight(.semibold).frame(minHeight: 44)
             }
-            .padding(.horizontal, 16).background(DS.fill, in: .rect(cornerRadius: 13))
-            Text(L("Показать таксисту")).font(.subheadline.bold()).padding(.top, 6)
+            .padding(.horizontal, 16).background(DS.fill, in: .rect(cornerRadius: 16, style: .continuous))
+            Head(L("Показать таксисту"))
             VStack(alignment: .leading, spacing: 6) {
                 Text(Phrase.taxi.text(lang)).font(.body)
                 Text(address.isEmpty ? L("Впиши адрес ниже") : address).font(.title2.bold()).textSelection(.enabled)
             }
-            .foregroundStyle(DS.ink).padding(16).frame(maxWidth: .infinity, alignment: .leading).background(DS.sun, in: .rect(cornerRadius: 18))
+            .foregroundStyle(DS.ink).padding(16).frame(maxWidth: .infinity, alignment: .leading).background(DS.sun, in: .rect(cornerRadius: 26, style: .continuous))
             HStack { Button { Speaker.say(Phrase.taxi.text(lang) + " " + address, lang) } label: { Label(L("Произнести"), systemImage: "speaker.wave.2.fill") }.buttonStyle(Pill(wide: true)) }
-            TextField(L("Адрес отеля на местном языке"), text: $address, axis: .vertical).padding(13).background(DS.fill, in: .rect(cornerRadius: 13))
+            TextField(L("Адрес отеля на местном языке"), text: $address, axis: .vertical).field()
                 .onChange(of: address) { saveAddress() }
-            ForEach([Phrase.help, .doctor]) { PhraseRow(phrase: $0, lang: lang) }
-            Text(L("Посольство")).font(.subheadline.bold()).padding(.top, 6)
+            VStack(spacing: 0) { PhraseRow(phrase: .help, lang: lang); Divider(); PhraseRow(phrase: .doctor, lang: lang) }.padding(.horizontal, 13).padding(.vertical, 4).card()
+            Head(L("Посольство"))
             Menu { ForEach(Atlas.un.sorted { Atlas.name($0) < Atlas.name($1) }, id: \.self) { c in Button(Atlas.name(c)) { store.changeWorld(nil) { $0.citizenship = c }; embassy = []; asked = false } } } label: {
-                HStack { Text(L("Гражданство")); Spacer(); Text(store.world.citizenship.map(Atlas.name) ?? L("Выбрать")).foregroundStyle(DS.blue) }.foregroundStyle(DS.ink).padding(.horizontal, 16).frame(minHeight: 34).background(DS.fill, in: .rect(cornerRadius: 13))
+                HStack { Text(L("Гражданство")); Spacer(); Text(store.world.citizenship.map(Atlas.name) ?? L("Выбрать")).foregroundStyle(DS.blue) }.foregroundStyle(DS.ink).padding(.horizontal, 16).frame(minHeight: 46).background(DS.fill, in: .rect(cornerRadius: 16, style: .continuous))
             }
             if let c = store.world.citizenship {
                 Button { find(c) } label: { Label(searching ? L("Ищу") : L("Найти ближайшее"), systemImage: "magnifyingglass") }.buttonStyle(Pill(wide: true)).disabled(searching)
@@ -203,16 +203,19 @@ struct PetPage: View {
         VStack(alignment: .leading, spacing: 11) {
             Text(L("С питомцем")).title()
             Toggle(L("Беру питомца с собой"), isOn: Binding(get: { on }, set: { v in store.change(v ? L("Вещи питомца добавлены в чемодан") : nil) { if v { $0.pack.plans.insert(.pet) } else { $0.pack.plans.remove(.pet) } } })).font(.subheadline.weight(.semibold)).tint(Color(hex: 0x16A35F)).padding(13).card()
-            Text(L("Собака, кошка или хорёк в ЕС")).font(.subheadline.bold()).padding(.top, 6)
+            Head(L("Собака, кошка или хорёк в ЕС"))
+            VStack(alignment: .leading, spacing: 13) {
             step(L("Микрочип"), L("Ставят раньше прививки от бешенства или в один день с ней"))
             step(L("Прививка от бешенства"), L("С 12 недель. После первой должно пройти не меньше 21 дня"))
             step(L("Документ"), L("Между странами ЕС европейский паспорт питомца, из страны вне ЕС ветеринарный сертификат ЕС"))
             step(L("Анализ на антитела к бешенству"), L("Нужен при въезде из большинства стран вне ЕС. Начинай заранее и проверь свою страну на сайте"))
             step(L("Обработка от ленточного червя"), L("Для Финляндии, Ирландии, Мальты, Норвегии и Северной Ирландии. Срок до въезда уточни у ветеринара"))
+            }
+            .padding(14).card()
             SourceLink(title: L("Правила ЕС, проверено 25 декабря 2026"), url: "https://europa.eu/youreurope/citizens/travel/carry/pets-and-other-animals/index_en.htm")
             SourceLink(title: L("Въезд с питомцем из страны вне ЕС"), url: "https://food.ec.europa.eu/animals/live-animal-movements/dogs-cats-and-ferrets/bringing-pet-eu-non-eu-country_en")
-            Text(L("Спросить на месте")).font(.subheadline.bold()).padding(.top, 6)
-            PhraseRow(phrase: .dog, lang: Phrase.lang(trip.code))
+            Head(L("Спросить на месте"))
+            PhraseRow(phrase: .dog, lang: Phrase.lang(trip.code)).padding(.horizontal, 13).padding(.vertical, 4).card()
             Button { ui.searchText = L("ветеринар"); ui.page = .add } label: { Label(L("Ветеринар рядом"), systemImage: "cross.case.fill") }.buttonStyle(Pill(wide: true))
             Button { ui.searchText = "парк"; ui.page = .add } label: { Label(L("Парки для прогулки"), systemImage: "tree.fill") }.buttonStyle(Pill(wide: true))
         }
@@ -242,6 +245,9 @@ struct PollsPage: View {
                 Text(L("Кто голосует")).font(.footnote).foregroundStyle(DS.mut)
                 ScrollView(.horizontal) { HStack(spacing: 8) { ForEach(trip.people) { p in Chip(title: p.name, on: me == p.id) { who = p.id } } }.padding(.horizontal, 16) }.scrollIndicators(.hidden).padding(.horizontal, -16)
             } else { Note(text: L("Добавь попутчиков в настройках бюджета или отправь им поездку: голоса соберутся из их файлов.")) }
+            if trip.polls.isEmpty, !adding {
+                Blank(icons: [("questionmark", 0x1669C0), ("hand.thumbsup.fill", 0x16834F), ("crown.fill", 0xC76A00)], hex: 0x16834F, title: L("Куда идём вечером?"), text: L("Предложи пару мест, соберите голоса, и победитель встанет в план."))
+            }
             ForEach(trip.polls) { p in
                 VStack(alignment: .leading, spacing: 10) {
                     HStack { Text(p.question).font(.subheadline.bold()); Spacer(); Button { store.change(L("Опрос удалён")) { $0.polls.removeAll { $0.id == p.id } } } label: { Image(systemName: "trash").foregroundStyle(DS.mut).frame(width: 44, height: 36) }.accessibilityLabel(L("Удалить опрос")) }
@@ -267,13 +273,13 @@ struct PollsPage: View {
 
     private var form: some View {
         VStack(alignment: .leading, spacing: 10) {
-            TextField(L("Вопрос: куда идём вечером?"), text: $question).padding(13).background(DS.fill, in: .rect(cornerRadius: 13))
-            Text(L("Варианты")).font(.subheadline.bold())
+            TextField(L("Вопрос: куда идём вечером?"), text: $question).field()
+            Head(L("Варианты"))
             ForEach(trip.places.filter { $0.kind != .move && $0.kind != .stay }) { p in
                 let on = picked.contains(p.id)
                 Button { if on { picked.remove(p.id) } else { picked.insert(p.id) } } label: { HStack { Image(systemName: on ? "checkmark.circle.fill" : "circle").foregroundStyle(on ? DS.blue : DS.mut); Text(p.name).foregroundStyle(DS.ink); Spacer() }.frame(minHeight: 40).contentShape(.rect) }.buttonStyle(Press())
             }
-            TextField(L("Свои варианты через запятую"), text: $custom).padding(13).background(DS.fill, in: .rect(cornerRadius: 13))
+            TextField(L("Свои варианты через запятую"), text: $custom).field()
             let own = custom.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
             Button(L("Создать")) {
                 let o = trip.places.filter { picked.contains($0.id) }.map { PollOption(title: $0.name, placeID: $0.id) } + own.map { PollOption(title: $0) }
@@ -293,8 +299,8 @@ struct SharePage: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 11) {
             Text(L("Поездка на всех")).title()
-            Text(L("Отправь файл друзьям в любой мессенджер. У кого есть приложение, откроет его одним касанием. Когда друзья пришлют файл обратно, их места, траты и голоса добавятся к твоим.")).foregroundStyle(DS.mut)
-            TextField(L("Как тебя подписать"), text: $name).padding(13).background(DS.fill, in: .rect(cornerRadius: 13))
+            TripTicket(trip: trip).rise()
+            TextField(L("Как тебя подписать"), text: $name).field("person.fill")
             if let u = file { ShareLink(item: u) { Label(L("Отправить поездку"), systemImage: "square.and.arrow.up") }.buttonStyle(Pill(look: .dark, wide: true)) }
             Note(text: L("В файле план, места, траты и опросы. Дневник, фото, документы и чемодан остаются только у тебя."), icon: "lock.fill")
             ShareLink(item: Story.places(trip)) { Label(L("Список мест текстом"), systemImage: "list.bullet") }.buttonStyle(Pill(wide: true))
@@ -309,6 +315,33 @@ struct SharePage: View {
     }
 }
 
+/// Поездка билетом с вырезами: то, что получат друзья.
+struct TripTicket: View {
+    var trip: Trip
+    var body: some View {
+        VStack(spacing: 0) {
+            TripPhoto(trip: trip).frame(height: 150).overlay { LinearGradient(colors: [.clear, .black.opacity(0.6)], startPoint: .center, endPoint: .bottom) }
+                .overlay(alignment: .bottomLeading) { VStack(alignment: .leading, spacing: 0) { Text(trip.title).font(.title.bold()).tracking(-0.7); Text(trip.country) }.foregroundStyle(.white).padding(16) }
+            HStack {
+                part(L("Когда"), RuDate.range(trip)); Spacer(); part(L("Места"), "\(trip.places.count)"); Spacer(); part(L("Едут"), "\(trip.people.count)")
+            }
+            .padding(.horizontal, 18).padding(.vertical, 16)
+        }
+        .background(DS.card).clipShape(Cut())
+        .overlay { Line().stroke(DS.grab, style: StrokeStyle(lineWidth: 1.5, dash: [4, 5])).frame(height: 1).padding(.horizontal, 20).offset(y: 150).frame(maxHeight: .infinity, alignment: .top) }
+        .shadow(color: Color(hex: 0x1E2440).opacity(0.13), radius: 16, y: 7).accessibilityElement(children: .combine)
+    }
+    private func part(_ t: String, _ v: String) -> some View { VStack(alignment: .leading, spacing: 1) { Text(t).font(.caption).foregroundStyle(DS.mut); Text(v).font(.headline).lineLimit(1).minimumScaleFactor(0.7) } }
+    private struct Line: Shape { func path(in r: CGRect) -> Path { Path { $0.move(to: r.origin); $0.addLine(to: CGPoint(x: r.maxX, y: r.minY)) } } }
+    private struct Cut: Shape {
+        func path(in r: CGRect) -> Path {
+            var p = Path(roundedRect: r, cornerRadius: 26, style: .continuous)
+            for x in [r.minX, r.maxX] { p = p.subtracting(Path(ellipseIn: CGRect(x: x - 11, y: 139, width: 22, height: 22))) }
+            return p
+        }
+    }
+}
+
 struct IncomingPage: View {
     @Environment(Store.self) private var store
     @Environment(UIState.self) private var ui
@@ -320,14 +353,14 @@ struct IncomingPage: View {
                 let same = store.trips.contains { $0.id == t.id }
                 VStack(alignment: .leading, spacing: 11) {
                     Text(t.title).title()
-                    Text("\(RuDate.range(t)), \(Fmt.plural(t.places.count, L("место"), L("места"), L("мест")))").foregroundStyle(DS.mut)
+                    TripTicket(trip: t)
                     if same {
                         Button(L("Обновить мою поездку")) { store.accept(t, merge: true, me: t.myID); done() }.buttonStyle(Pill(look: .dark, wide: true))
                         Text(L("Новое добавится, изменения из файла заменят старое. Дневник и чемодан не изменятся.")).font(.caption).foregroundStyle(DS.mut)
                     } else {
-                        Text(L("Кто из них ты?")).font(.subheadline.bold())
+                        Head(L("Кто из них ты?"))
                         ForEach(t.people) { p in Chip(title: p.name, on: me == p.id) { me = p.id; name = "" } }
-                        TextField(L("Меня тут нет, моё имя"), text: $name).padding(13).background(DS.fill, in: .rect(cornerRadius: 13)).onChange(of: name) { if !name.isEmpty { me = nil } }
+                        TextField(L("Меня тут нет, моё имя"), text: $name).field().onChange(of: name) { if !name.isEmpty { me = nil } }
                         Button(L("Добавить поездку")) {
                             var x = t, id = me
                             if id == nil { let p = Person(name: name.trimmingCharacters(in: .whitespaces)); x.people.append(p); id = p.id }
@@ -360,39 +393,35 @@ struct ImportPage: View {
     @State private var shelf = false
 
     @State private var writing = false
+    @State private var step = 0
+    @State private var total = 0
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            HStack {
-                Text(L("Импорт мест")).title()
-                Spacer()
-                Menu {
-                    Button { shelf = false } label: { Label(L("В «\(trip.title)»"), systemImage: shelf ? "suitcase" : "checkmark") }
-                    Button { shelf = true } label: { Label(L("В коллекцию"), systemImage: shelf ? "checkmark" : "books.vertical") }
-                } label: {
-                    HStack(spacing: 5) { Text(shelf ? L("В коллекцию") : L("В «\(trip.title)»")); Image(systemName: "chevron.down").font(.system(size: 9, weight: .bold)) }.font(.footnote.weight(.semibold)).foregroundStyle(DS.ink).padding(.horizontal, 11).frame(height: 32).background(DS.fill, in: .capsule)
+            Text(L("Импорт мест")).title()
+            Segments([(false, L("В «\(trip.title)»")), (true, L("В коллекцию"))], $shelf)
+            if busy { reading } else if found.isEmpty {
+                VStack(spacing: 14) {
+                    PhoneDemo()
+                    PasteButton(payloadType: String.self) { s in Task { @MainActor in text = s.joined(separator: "\n"); search() } }.buttonBorderShape(.capsule).tint(DS.solid).controlSize(.large)
                 }
-            }
-            VStack(spacing: 14) {
-                HStack(spacing: -8) {
-                    ForEach(Array([("map.fill", 0x16834F as UInt32), ("list.star", 0x1669C0), ("note.text", 0xA35C00), ("photo.fill", 0x9A2C8F)].enumerated()), id: \.offset) { i, x in
-                        Image(systemName: x.0).font(.title3).foregroundStyle(.white).frame(width: 54, height: 54).background(Color(hex: x.1), in: .rect(cornerRadius: 15)).overlay { RoundedRectangle(cornerRadius: 15).strokeBorder(.white.opacity(0.7), lineWidth: 1.5) }
-                            .rotationEffect(.degrees([-9.0, 5, -4, 8][i])).offset(y: [3.0, -4, 2, -2][i])
+                .padding(16).frame(maxWidth: .infinity).card(28, glow: 0x4338B8).rise()
+                if writing || !text.isEmpty {
+                    VStack(spacing: 10) {
+                        TextField(L("Каждое место с новой строки"), text: $text, axis: .vertical).lineLimit(4...10).autocorrectionDisabled().field()
+                        Button { search() } label: { Label(L("Найти места"), systemImage: "sparkle.magnifyingglass") }.buttonStyle(Pill(look: .dark, wide: true)).disabled(text.isEmpty).opacity(text.isEmpty ? 0.4 : 1)
                     }
+                    .transition(.opacity)
                 }
-                .padding(.top, 6).accessibilityHidden(true)
-                VStack(spacing: 2) { Text(L("Скопируй и вставь")).font(.headline); Text(L("Список Google, ссылку Карт или заметку")).font(.footnote).foregroundStyle(DS.mut) }
-                HStack(spacing: 8) {
-                    PasteButton(payloadType: String.self) { s in Task { @MainActor in text = s.joined(separator: "\n"); search() } }.buttonBorderShape(.capsule).tint(DS.blue).controlSize(.regular)
-                    ScreenshotPicker { i in busy = true; Task { @MainActor in for x in i { text += (text.isEmpty ? "" : "\n") + (await TextReader.rows(x)).filter { $0.filter(\.isLetter).count >= 4 }.joined(separator: "\n") }; search() } }.fixedSize()
+                Head(L("Другие способы"))
+                LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible())], spacing: 10) {
+                    ScreenshotPicker(tile: true) { i in busy = true; Task { @MainActor in for x in i { text += (text.isEmpty ? "" : "\n") + (await TextReader.rows(x)).filter { $0.filter(\.isLetter).count >= 4 }.joined(separator: "\n") }; search() } }.rise(1)
+                    Button { withAnimation(DS.move) { writing.toggle() } } label: { WayTile(icon: "note.text", hex: 0xC76A00, title: L("Заметка"), sub: L("Напиши или вставь список")) }.buttonStyle(Press()).rise(2)
+                    Button { ui.page = nil; ui.tab = .feed } label: { WayTile(icon: "play.rectangle.fill", hex: 0xC02860, title: L("Видео"), sub: L("Места из ролика YouTube или TikTok")) }.buttonStyle(Press()).rise(3)
+                    Button { ui.page = shelf ? .find : .add } label: { WayTile(icon: "magnifyingglass", hex: 0x1669C0, title: L("Найти самому"), sub: L("По названию или на карте рядом")) }.buttonStyle(Press()).rise(4)
                 }
+                Label(L("Ещё быстрее: в любом приложении нажми «Поделиться» и выбери Daleko."), systemImage: "square.and.arrow.up").font(.footnote).foregroundStyle(DS.mut).padding(.top, 2)
             }
-            .padding(.vertical, 16).padding(.horizontal, 12).frame(maxWidth: .infinity).card(22)
-            if writing || !text.isEmpty {
-                TextField("Casa Vicens\nEl Xampanyet", text: $text, axis: .vertical).lineLimit(3...10).autocorrectionDisabled().padding(13).background(DS.fill, in: .rect(cornerRadius: 14))
-                Button(L("Найти места")) { search() }.buttonStyle(Pill(look: .dark, wide: true)).disabled(busy || text.isEmpty).opacity(busy || text.isEmpty ? 0.4 : 1)
-            } else { Button { withAnimation(DS.move) { writing = true } } label: { Label(L("Написать самому"), systemImage: "keyboard").font(.footnote.weight(.semibold)).foregroundStyle(DS.blue).frame(maxWidth: .infinity, minHeight: 36) } }
-            if busy { ProgressView().frame(maxWidth: .infinity) }
             ForEach(found) { p in
                 let on = chosen.contains(p.id)
                 Button { if on { chosen.remove(p.id) } else { chosen.insert(p.id) } } label: {
@@ -400,6 +429,7 @@ struct ImportPage: View {
                 }
                 .buttonStyle(Press()).accessibilityAddTraits(on ? .isSelected : [])
             }
+            if !found.isEmpty, !busy { Button { withAnimation(DS.move) { found = []; chosen = []; text = "" } } label: { Label(L("Начать заново"), systemImage: "arrow.counterclockwise") }.buttonStyle(Pill(wide: true)) }
             if !missing.isEmpty { Text(L("Не нашлось: \(missing.joined(separator: ", "))")).font(.caption).foregroundStyle(DS.mut) }
             if !chosen.isEmpty {
                 Button(L("Сохранить: \(chosen.count)")) {
@@ -414,11 +444,24 @@ struct ImportPage: View {
         .onAppear { if let t = store.inbox, text.isEmpty { text = t; search() } }
     }
 
+    /// Идёт поиск: дорога рисуется, найденные места выстраиваются под ней.
+    private var reading: some View {
+        VStack(spacing: 12) {
+            Voyage(icons: [("doc.text.magnifyingglass", 0x4338B8), ("mappin", 0xE8501F), ("photo.fill", 0x9A2C8F)], hex: 0x4338B8)
+            Text(total > 0 ? L("Ищу место \(min(step + 1, total)) из \(total)") : L("Читаю текст")).font(.headline).contentTransition(.numericText())
+            Bar(part: total > 0 ? Double(step) / Double(total) : 0.05, color: DS.solid)
+        }
+        .padding(12).padding(.bottom, 4).card(28)
+    }
+
     private func search() {
         store.inbox = nil
-        busy = true; found = []; missing = []; chosen = []
+        withAnimation(DS.move) { busy = true }; found = []; missing = []; chosen = []; step = 0; total = 0
         Task { @MainActor in
-            for x in Importer.parse(text).prefix(40) {
+            let list = Array(Importer.parse(text).prefix(40))
+            total = list.count
+            for x in list {
+                defer { withAnimation(DS.quick) { step += 1 } }
                 var item = x
                 if case .short(let u) = x, let (_, r) = try? await URLSession.shared.data(from: u), let real = r.url { item = Importer.isList(real) ? x : Importer.link(real) ?? x }
                 // Список мест или страница, которую не прочитать запросом: открываем её саму.
@@ -429,7 +472,7 @@ struct ImportPage: View {
                 case .short(let u): missing.append(u.absoluteString)
                 }
             }
-            busy = false
+            withAnimation(DS.move) { busy = false }
         }
     }
     private func add(_ p: Place) { guard !found.contains(where: { $0.name == p.name }) else { return }; withAnimation(DS.quick) { found.append(p) }; chosen.insert(p.id) }

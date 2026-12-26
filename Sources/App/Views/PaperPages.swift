@@ -88,7 +88,7 @@ struct StampsPage: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
                 Text(L("Штампы в паспорте")).title()
-                Text(L("Сними страницы со штампами. Телефон предложит страну и дату, а ты подтвердишь. Снимки страниц не сохраняются.")).foregroundStyle(DS.mut)
+                if found.isEmpty, !busy { Voyage(icons: [("camera.fill", 0x1669C0), ("text.viewfinder", 0x6A45C8), ("seal.fill", 0x16834F)], hex: 0x6A45C8).rise() }
                 HStack(spacing: 8) {
                     if Scanner.available { Button { scanning = true } label: { Label(L("Снять"), systemImage: "camera.viewfinder") }.buttonStyle(Pill(look: .dark, wide: true)) }
                     ScreenshotPicker(title: L("Из фото")) { read($0) }
@@ -158,7 +158,7 @@ struct AgendaPage: View {
                     Text(L("Нет доступа к календарю. Разреши его в Настройках iPhone: Приложения, Daleko, Календари.")).foregroundStyle(DS.mut)
                     Button(L("Открыть Настройки")) { if let u = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(u) } }.buttonStyle(Pill(wide: true))
                 } else if let events {
-                    if events.isEmpty { Text(L("Событий с адресом на ближайший год нет.")).foregroundStyle(DS.mut) }
+                    if events.isEmpty { Blank(icons: [("calendar", 0xE8501F), ("mappin.slash", 0x50555E), ("fork.knife", 0xA34A06)], hex: 0xE8501F, title: L("Событий с адресом нет"), text: L("Добавь адрес ужину или концерту в календаре, и событие появится здесь.")) }
                     ForEach(events) { e in
                         HStack(spacing: 11) {
                             VStack(spacing: 0) { Text("\(DayText.parts(e.date).2)").font(.headline); Text(MonthText.title(String(e.date.prefix(7))).prefix(3).lowercased()).font(.caption2).foregroundStyle(DS.mut) }.frame(width: 38)
@@ -166,11 +166,12 @@ struct AgendaPage: View {
                             Spacer(minLength: 4)
                             if busy == e.id { ProgressView() } else if added.contains(e.id) { Image(systemName: "checkmark.circle.fill").foregroundStyle(Color.tint(0x16834F)) } else { Button { add(e) } label: { Image(systemName: "plus").font(.footnote.bold()).foregroundStyle(DS.onSolid).frame(width: 32, height: 32).background(DS.solid, in: .circle).contentShape(Rectangle().inset(by: -6)) }.accessibilityLabel(L("Добавить")) }
                         }
-                        .padding(10).card(14)
+                        .padding(11).card(20)
                     }
                 } else {
-                    Text(L("Покажу события с адресом: ужин, концерт, встречу. Выбранное станет местом в поездке, а если дата подходит, встанет в план дня.")).foregroundStyle(DS.mut)
-                    Button { load() } label: { Label(L("Показать события"), systemImage: "calendar") }.buttonStyle(Pill(look: .dark, wide: true))
+                    Blank(icons: [("fork.knife", 0xA34A06), ("music.note", 0x6A45C8), ("calendar", 0xE8501F)], hex: 0xE8501F, title: L("Что уже запланировано?"), text: L("Покажу события с адресом. Выбранное станет местом в поездке, а если дата подходит, встанет в план дня.")) {
+                        Button { load() } label: { Label(L("Показать события"), systemImage: "calendar") }.buttonStyle(Pill(look: .dark, wide: true))
+                    }
                 }
             }
             .foregroundStyle(DS.ink).padding(.horizontal, 16).padding(.top, 24).padding(.bottom, 30)

@@ -33,10 +33,10 @@ struct PlacesView: View {
             HStack(spacing: 8) {
                 Button { ui.page = .add } label: {
                     Label(L("Найти место"), systemImage: "magnifyingglass").foregroundStyle(DS.mut)
-                        .frame(maxWidth: .infinity, minHeight: 40, alignment: .leading).padding(.horizontal, 13).background(DS.fill, in: .rect(cornerRadius: 13))
+                        .frame(maxWidth: .infinity, minHeight: 40, alignment: .leading).padding(.horizontal, 13).background(DS.fill, in: .rect(cornerRadius: 16, style: .continuous))
                 }
                 .buttonStyle(Press())
-                Button { ui.page = .tool(.importer) } label: { Label(L("Импорт"), systemImage: "square.and.arrow.down").font(.footnote.weight(.semibold)).foregroundStyle(DS.ink).padding(.horizontal, 13).frame(minHeight: 40).background(DS.fill, in: .rect(cornerRadius: 13)) }.buttonStyle(Press()).accessibilityHint(L("Из ссылок, заметок и скриншотов"))
+                Button { ui.page = .tool(.importer) } label: { Label(L("Импорт"), systemImage: "square.and.arrow.down").font(.footnote.weight(.semibold)).foregroundStyle(DS.ink).padding(.horizontal, 13).frame(minHeight: 46).background(DS.fill, in: .rect(cornerRadius: 16, style: .continuous)) }.buttonStyle(Press()).accessibilityHint(L("Из ссылок, заметок и скриншотов"))
             }
             if !trip.places.isEmpty {
                 ScrollView(.horizontal) {
@@ -50,7 +50,10 @@ struct PlacesView: View {
                 .scrollIndicators(.hidden).padding(.horizontal, -16)
             }
             if trip.places.isEmpty {
-                Text(L("Здесь будут все места поездки. Сохраняй сюда и то, что ещё не попало в план.")).foregroundStyle(DS.mut)
+                Blank(icons: [("magnifyingglass", 0x1669C0), ("mappin", 0x0E8A66), ("calendar", 0xE8501F)], hex: 0x0E8A66, title: L("Собери места поездки"), text: L("Ищи, импортируй списком или возьми готовый маршрут. По дням разложим потом.")) {
+                    Button { ui.page = .add } label: { Label(L("Найти место"), systemImage: "magnifyingglass") }.buttonStyle(Pill(look: .dark, wide: true))
+                    Button { ui.page = .guides } label: { Label(L("Готовые маршруты"), systemImage: "signpost.right.fill") }.buttonStyle(Pill(wide: true))
+                }
             }
             if shown.isEmpty, !trip.places.isEmpty { Text(loose ? L("Все места уже разложены по дням.") : L("Таких мест пока нет.")).foregroundStyle(DS.mut) }
             LazyVGrid(columns: [GridItem(.flexible(), spacing: 10, alignment: .top), GridItem(.flexible(), alignment: .top)], spacing: 16) {
@@ -59,10 +62,10 @@ struct PlacesView: View {
                     let stop = d.flatMap { i in trip.days[i].stops.first { $0.placeID == p.id }?.id }
                     Button { ui.page = .place(p.id, day: d, stop: stop) } label: {
                         VStack(alignment: .leading, spacing: 7) {
-                            PlacePicture(place: p).aspectRatio(1.35, contentMode: .fit).clipShape(.rect(cornerRadius: 16))
+                            PlacePicture(place: p).aspectRatio(1.12, contentMode: .fit).clipShape(.rect(cornerRadius: 22, style: .continuous))
                                 .overlay(alignment: .bottomLeading) { if let d { Tag(text: L("День \(d + 1)"), bg: DS.day(d), fg: .white).padding(8) } }
-                            Text(p.name).font(.footnote.bold()).foregroundStyle(DS.ink).multilineTextAlignment(.leading)
-                            Tag(text: p.kind.title, icon: p.kind.icon, bg: p.kind.soft, fg: p.kind.tint)
+                            Text(p.name).font(.subheadline.weight(.semibold)).foregroundStyle(DS.ink).multilineTextAlignment(.leading)
+                            Tag(text: p.kind.title, icon: p.kind.icon, bg: Color.soft(p.kind.hex), fg: p.kind.tint)
                         }
                     }
                     .buttonStyle(Press())

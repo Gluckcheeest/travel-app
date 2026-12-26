@@ -10,19 +10,23 @@ struct Overview: View {
         let km = trip.days.indices.reduce(0) { $0 + Planner.totalKm(trip.items($1)) }
         let loose = trip.places.filter { trip.dayIndex(of: $0.id) == nil && $0.kind != .stay }
         VStack(alignment: .leading, spacing: 12) {
-            Text(L("\(Fmt.plural(trip.days.count, L("день"), L("дня"), L("дней"))), \(Fmt.km(km)) пути")).font(.subheadline.bold())
+            Text(L("\(Fmt.plural(trip.days.count, L("день"), L("дня"), L("дней"))), \(Fmt.km(km)) пути")).font(.headline)
             ForEach(trip.hotels.sorted { $0.from < $1.from }) { h in HotelRow(hotel: h, trip: trip, day: nil) }
             if trip.undated { Button { ui.page = .trips } label: { Label(L("Выбрать даты"), systemImage: "calendar") }.buttonStyle(Pill(look: .dark, wide: true)) }
             Button { ui.page = .hotel(nil) } label: {
-                Label(trip.hotels.isEmpty ? L("Где ночуем? Добавить жильё") : L("Ещё жильё"), systemImage: "plus").font(.subheadline.weight(.semibold)).foregroundStyle(DS.ink)
-                    .frame(maxWidth: .infinity, minHeight: 44).overlay { RoundedRectangle(cornerRadius: 14).strokeBorder(DS.grab, style: StrokeStyle(lineWidth: 1.5, dash: [5, 5])) }.contentShape(.rect)
+                HStack(spacing: 12) {
+                    Plate(icon: "bed.double.fill", hex: 0x5B35B8, size: trip.hotels.isEmpty ? 40 : 30)
+                    VStack(alignment: .leading, spacing: 1) { Text(trip.hotels.isEmpty ? L("Где ночуем?") : L("Ещё жильё")).font(.subheadline.weight(.semibold)); if trip.hotels.isEmpty { Text(L("Дорога каждого дня начнётся отсюда")).font(.caption).foregroundStyle(DS.mut) } }
+                    Spacer(); Image(systemName: "plus").font(.subheadline.bold())
+                }
+                .foregroundStyle(DS.ink).padding(.horizontal, 13).padding(.vertical, 10).overlay { RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(DS.grab, style: StrokeStyle(lineWidth: 1.5, dash: [5, 5])) }.contentShape(.rect)
             }
             .buttonStyle(Press())
             ForEach(trip.days.indices, id: \.self) { d in day(d) }
             if !loose.isEmpty {
                 Button { ui.shown = .trip; ui.tab = .places } label: {
                     HStack { Image(systemName: "tray.fill").foregroundStyle(DS.mut); Text(L("Без дня: \(loose.count)")).font(.subheadline.weight(.semibold)); Spacer(); Image(systemName: "chevron.right").font(.caption.bold()).foregroundStyle(DS.mut) }
-                        .foregroundStyle(DS.ink).padding(.horizontal, 16).frame(minHeight: 34).background(DS.fill, in: .rect(cornerRadius: 14)).contentShape(.rect)
+                        .foregroundStyle(DS.ink).padding(.horizontal, 16).frame(minHeight: 46).background(DS.fill, in: .rect(cornerRadius: 16, style: .continuous)).contentShape(.rect)
                 }
                 .buttonStyle(Press())
             }
@@ -40,13 +44,16 @@ struct Overview: View {
                     Text(items.isEmpty ? L("Пусто") : "\(Fmt.km(Planner.totalKm(items))), \(Fmt.plural(items.count, L("место"), L("места"), L("мест")))").font(.caption).foregroundStyle(DS.mut)
                 }
                 if !items.isEmpty {
-                    HStack(spacing: 6) {
-                        ForEach(items.prefix(5)) { e in PlacePicture(place: e.place).frame(maxWidth: .infinity).frame(height: 56).clipShape(.rect(cornerRadius: 10)) }
-                        if items.count > 5 { Text("+\(items.count - 5)").font(.subheadline.weight(.semibold)).foregroundStyle(DS.mut).frame(maxWidth: .infinity).frame(height: 56).background(DS.fill, in: .rect(cornerRadius: 10)) }
+                    HStack(spacing: 5) {
+                        ForEach(Array(items.prefix(5).enumerated()), id: \.element.id) { i, e in
+                            PlacePicture(place: e.place).frame(maxWidth: .infinity).frame(height: 64).clipShape(.rect(cornerRadius: 14, style: .continuous))
+                                .overlay { if i == 4, items.count > 5 { RoundedRectangle(cornerRadius: 14, style: .continuous).fill(.black.opacity(0.5)); Text("+\(items.count - 4)").font(.headline).foregroundStyle(.white) } }
+                        }
                     }
+                    Text(items.map(\.place.name).joined(separator: ", ")).font(.caption).foregroundStyle(DS.mut).lineLimit(1)
                 }
             }
-            .foregroundStyle(DS.ink).padding(12).card(16).contentShape(.rect)
+            .foregroundStyle(DS.ink).padding(12).card(22).contentShape(.rect)
         }
         .buttonStyle(Press())
     }
@@ -63,7 +70,7 @@ struct HotelRow: View {
         if let p = trip.place(hotel.placeID) {
             Button { ui.page = .hotel(hotel.id) } label: {
                 HStack(spacing: 12) {
-                    Image(systemName: hotel.kind.icon).font(.body).foregroundStyle(PlaceKind.stay.tint).frame(width: 36, height: 36).background(PlaceKind.stay.soft, in: .rect(cornerRadius: 10))
+                    Plate(icon: hotel.kind.icon, hex: 0x5B35B8, size: 38)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(p.name).font(.subheadline.weight(.semibold)).foregroundStyle(DS.ink).lineLimit(1)
                         Text(line(p)).font(.caption).foregroundStyle(DS.mut).lineLimit(2).multilineTextAlignment(.leading)
@@ -71,7 +78,7 @@ struct HotelRow: View {
                     Spacer(minLength: 0)
                     Tag(text: Fmt.plural(hotel.nights, L("ночь"), L("ночи"), L("ночей")), icon: "moon.fill", bg: PlaceKind.stay.soft, fg: PlaceKind.stay.tint)
                 }
-                .padding(10).card(16).contentShape(.rect)
+                .padding(11).card(22).contentShape(.rect)
             }
             .buttonStyle(Press())
         }
@@ -129,7 +136,7 @@ struct HotelPage: View {
             Image(systemName: "magnifyingglass").foregroundStyle(DS.mut)
             TextField(h.kind == .hotel ? L("Название отеля или адрес") : L("Адрес"), text: $text).autocorrectionDisabled().submitLabel(.search)
         }
-        .padding(.horizontal, 16).frame(minHeight: 34).background(DS.fill, in: .rect(cornerRadius: 13))
+        .padding(.horizontal, 16).frame(minHeight: 46).background(DS.fill, in: .rect(cornerRadius: 16, style: .continuous))
         .task(id: text) { await find(t) }
         if busy { ProgressView().frame(maxWidth: .infinity) }
         let own = t.places.filter { $0.kind == .stay }
@@ -176,7 +183,7 @@ struct HotelPage: View {
             HStack { Text(L("Выезд до")); Spacer(); MinutePicker(minute: $h.checkOut) }.frame(minHeight: 44)
         }
         .padding(.horizontal, 16).card()
-        TextField(L("Заметка: код двери, номер брони"), text: $h.note, axis: .vertical).lineLimit(2...6).padding(13).background(DS.fill, in: .rect(cornerRadius: 14))
+        TextField(L("Заметка: код двери, номер брони"), text: $h.note, axis: .vertical).lineLimit(2...6).field()
         Button(L("Сохранить")) { h.placeID = p.id; store.saveHotel(h, place: p); dismiss() }.buttonStyle(Pill(look: .dark, wide: true)).disabled(n == 0).opacity(n == 0 ? 0.4 : 1)
         if id != nil {
             HStack(spacing: 8) {

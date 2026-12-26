@@ -39,13 +39,14 @@ struct PlanView: View {
     }
 
     private var empty: some View {
-        VStack(spacing: 12) {
-            Image(systemName: "map.fill").font(.system(size: 30)).foregroundStyle(DS.day(ui.day)).padding(.top, 18)
-            Text(L("День пока пустой")).font(.headline)
-            Text(L("Добавь место, а свободное время с учётом дороги подберётся само.")).foregroundStyle(DS.mut).multilineTextAlignment(.center)
-            Button { ui.page = .add } label: { Label(L("Найти место"), systemImage: "magnifyingglass") }.buttonStyle(Pill(look: .dark, wide: true)).padding(.top, 6)
+        Blank(icons: [("magnifyingglass", 0x1669C0), ("mappin", DS.dayHex(ui.day)), ("fork.knife", 0xA34A06)], hex: DS.dayHex(ui.day), title: L("День пока пустой"), text: L("Добавь место, а свободное время с учётом дороги подберётся само.")) {
+            Button { ui.page = .add } label: { Label(L("Найти место"), systemImage: "magnifyingglass") }.buttonStyle(Pill(look: .dark, wide: true))
+            HStack(spacing: 8) {
+                let loose = trip.places.filter { trip.dayIndex(of: $0.id) == nil && $0.kind != .stay }.count
+                if loose > 0 { Button { ui.shown = .trip; ui.tab = .places } label: { Label(L("Без дня: \(loose)"), systemImage: "tray.fill") }.buttonStyle(Pill(wide: true)) }
+                Button { ui.page = .tool(.importer) } label: { Label(L("Импорт"), systemImage: "square.and.arrow.down") }.buttonStyle(Pill(wide: true))
+            }
         }
-        .frame(maxWidth: .infinity)
     }
 
     @ViewBuilder private func timeline(_ items: [Item]) -> some View {
@@ -64,20 +65,20 @@ struct PlanView: View {
                 }
                 .font(.subheadline.weight(.semibold)).frame(minHeight: 44)
             }
-            .foregroundStyle(DS.bad).padding(.horizontal, 16).padding(.vertical, 4).background(DS.badBG, in: .rect(cornerRadius: 14))
+            .foregroundStyle(DS.bad).padding(.horizontal, 16).padding(.vertical, 6).background(DS.badBG, in: .rect(cornerRadius: 18, style: .continuous))
         }
-        HStack(spacing: 8) {
-            Image(systemName: "sun.max.fill").symbolRenderingMode(.multicolor)
-            Text(L("Начало дня")).font(.footnote.weight(.semibold))
+        HStack(spacing: 10) {
+            Image(systemName: "sun.max.fill").symbolRenderingMode(.multicolor).frame(width: 30, height: 30).background(Color.soft(0xF0A020), in: .circle)
+            Text(L("Начало дня")).font(.subheadline.weight(.semibold))
             Spacer()
             MinutePicker(minute: Binding(get: { items[0].stop.start }, set: { store.begin(day: ui.day, at: $0) }))
         }
-        .padding(.leading, 14).padding(.trailing, 6).frame(minHeight: 38).background(DS.fill, in: .rect(cornerRadius: 13))
+        .padding(.horizontal, 10).frame(minHeight: 46).track(.rect(cornerRadius: 18, style: .continuous))
         let now: Int? = if case .during(let d) = trip.phase(at: store.now), d == ui.day { DayText.minute(store.now, tz: trip.timeZone) } else { nil }
         VStack(alignment: .leading, spacing: 0) {
             ForEach(Array(items.enumerated()), id: \.element.id) { i, e in
-                if i > 0 { LegRow(leg: Planner.leg(items[i - 1].place, e.place, by: e.stop.by), by: e.stop.by) { store.travel(e.id, day: ui.day, by: $0) } }
-                StopRow(item: e, day: ui.day, conflict: Planner.conflict(items, i), past: now.map { e.stop.end <= $0 } ?? false,
+                if i > 0 { LegRow(leg: Planner.leg(items[i - 1].place, e.place, by: e.stop.by), by: e.stop.by, from: items[i - 1].place, to: e.place) { store.travel(e.id, day: ui.day, by: $0) } }
+                StopRow(item: e, number: i + 1, day: ui.day, conflict: Planner.conflict(items, i), past: now.map { e.stop.end <= $0 } ?? false,
                         current: now.map { e.stop.start <= $0 && $0 < e.stop.end } ?? false)
             }
         }
@@ -85,30 +86,56 @@ struct PlanView: View {
     }
 }
 
+/// Дорога между местами. Нажатие показывает все способы с минутами.
 private struct LegRow: View {
     var leg: Leg
     var by: Leg.Mode?
+    var from: Place
+    var to: Place
     var pick: (Leg.Mode?) -> Void
+    @State private var open = false
     var body: some View {
-        Menu {
-            Picker(L("Как добраться"), selection: Binding(get: { by }, set: pick)) {
-                Label(L("Само подберёт"), systemImage: "wand.and.stars").tag(Leg.Mode?.none)
-                Label(L("Пешком"), systemImage: "figure.walk").tag(Leg.Mode?.some(.walk))
-                Label(L("Транспорт"), systemImage: "tram.fill").tag(Leg.Mode?.some(.transit))
-                Label(L("Машина"), systemImage: "car.fill").tag(Leg.Mode?.some(.ride))
+        HStack(spacing: 10) {
+            Line().stroke(DS.grab, style: StrokeStyle(lineWidth: 2.5, lineCap: .round, dash: [1, 6])).frame(width: 2.5, height: 36).frame(width: 40)
+            if leg.minutes == 0 { Text(L("рядом")).font(.caption).foregroundStyle(DS.mut) } else {
+                Button { open = true } label: {
+                    HStack(spacing: 6) {
+                        Image(systemName: Self.icon(leg.mode)).foregroundStyle(Self.tint(leg.mode)).contentTransition(.symbolEffect(.replace))
+                        Text("\(leg.exact ? "" : "≈ ")\(Fmt.span(leg.minutes))").fontWeight(.semibold).foregroundStyle(DS.ink)
+                        Text(Fmt.km(leg.km)).foregroundStyle(DS.mut)
+                        Image(systemName: "chevron.down").font(.system(size: 8, weight: .heavy)).foregroundStyle(DS.mut)
+                    }
+                    .font(.caption).monospacedDigit().padding(.horizontal, 11).frame(height: 28).background(DS.fill, in: .capsule).contentShape(Rectangle().inset(by: -6))
+                }
+                .buttonStyle(Press()).accessibilityLabel(leg.text).accessibilityHint(L("Выбрать, как добираться"))
+                .popover(isPresented: $open) { choice.presentationCompactAdaptation(.popover) }
             }
-        } label: { row }
-        .buttonStyle(.plain).accessibilityHint(L("Выбрать, как добираться"))
-    }
-    private var row: some View {
-        HStack(spacing: 8) {
-            Line().stroke(DS.grab, style: StrokeStyle(lineWidth: 2, lineCap: .round, dash: [1, 5])).frame(width: 2, height: 22)
-            Image(systemName: leg.mode == .walk ? "figure.walk" : leg.mode == .transit ? "tram.fill" : "car.fill")
-            Text(leg.minutes == 0 ? L("рядом") : leg.exact ? "\(leg.text), \(Fmt.km(leg.km))" : leg.text)
-            if leg.minutes > 0 { Image(systemName: "chevron.up.chevron.down").font(.caption2) }
+            Spacer(minLength: 0)
         }
-        .font(.caption).foregroundStyle(DS.mut).padding(.leading, 80).contentShape(.rect)
     }
+    private var choice: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text(L("Как доберёмся?")).font(.headline)
+            HStack(spacing: 8) {
+                ForEach(Leg.Mode.allCases, id: \.self) { m in
+                    let l = Planner.leg(from, to, by: m), on = leg.mode == m
+                    Button { pick(m); open = false } label: {
+                        VStack(spacing: 5) {
+                            Image(systemName: Self.icon(m)).font(.title3).foregroundStyle(on ? DS.onSolid : Self.tint(m))
+                            Text(Fmt.span(l.minutes)).font(.footnote.weight(.bold)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.7)
+                            Text(m == .walk ? L("Пешком") : m == .transit ? L("Транспорт") : L("Машина")).font(.caption2).opacity(0.7)
+                        }
+                        .foregroundStyle(on ? DS.onSolid : DS.ink).frame(width: 84, height: 82).background(on ? DS.solid : DS.fill, in: .rect(cornerRadius: 18, style: .continuous))
+                    }
+                    .buttonStyle(Press()).accessibilityAddTraits(on ? .isSelected : [])
+                }
+            }
+            if by != nil { Button { pick(nil); open = false } label: { Label(L("Пусть подберёт само"), systemImage: "wand.and.stars").font(.footnote.weight(.semibold)).foregroundStyle(DS.mut).frame(minHeight: 32) }.buttonStyle(Press()) }
+        }
+        .padding(14).sensoryFeedback(.selection, trigger: open)
+    }
+    static func icon(_ m: Leg.Mode) -> String { m == .walk ? "figure.walk" : m == .transit ? "tram.fill" : "car.fill" }
+    static func tint(_ m: Leg.Mode) -> Color { m == .walk ? .tint(0x16834F) : m == .transit ? .tint(0x1669C0) : .tint(0x6A45C8) }
     private struct Line: Shape {
         func path(in r: CGRect) -> Path { Path { $0.move(to: CGPoint(x: r.midX, y: r.minY)); $0.addLine(to: CGPoint(x: r.midX, y: r.maxY)) } }
     }
@@ -116,6 +143,7 @@ private struct LegRow: View {
 
 struct StopRow: View {
     var item: Item
+    var number: Int
     var day: Int
     var conflict: Conflict?
     var past: Bool
@@ -124,19 +152,23 @@ struct StopRow: View {
     @Environment(UIState.self) private var ui
 
     var body: some View {
-        HStack(spacing: 8) {
-            Text(Fmt.time(item.stop.start)).font(.footnote.bold()).monospacedDigit().contentTransition(.numericText())
-                .lineLimit(1).minimumScaleFactor(0.7).frame(width: 40, alignment: .leading)
+        HStack(spacing: 10) {
+            VStack(spacing: 1) {
+                Text(Fmt.time(item.stop.start)).font(.footnote.bold()).contentTransition(.numericText())
+                Text(Fmt.time(item.stop.end)).font(.caption2).foregroundStyle(DS.mut).contentTransition(.numericText())
+            }
+            .monospacedDigit().lineLimit(1).minimumScaleFactor(0.7).frame(width: 40)
             HStack(spacing: 0) {
                 Button { ui.page = .place(item.place.id, day: day, stop: item.id) } label: {
                     HStack(spacing: 12) {
-                        PlacePicture(place: item.place).frame(width: 50, height: 50).clipShape(.rect(cornerRadius: 12))
+                        PlacePicture(place: item.place).frame(width: 66, height: 66).clipShape(.rect(cornerRadius: 16, style: .continuous))
+                            .overlay(alignment: .topLeading) { Text("\(number)").font(.system(size: 11, weight: .bold)).foregroundStyle(.white).frame(width: 21, height: 21).background(DS.day(day), in: .circle).overlay { Circle().strokeBorder(.white, lineWidth: 1.5) }.offset(x: -5, y: -5) }
                         VStack(alignment: .leading, spacing: 4) {
-                            Text(item.place.name).font(.subheadline.weight(.semibold)).foregroundStyle(DS.ink).multilineTextAlignment(.leading)
+                            Text(item.place.name).font(.subheadline.weight(.semibold)).foregroundStyle(DS.ink).multilineTextAlignment(.leading).lineLimit(2)
                             if let conflict {
                                 Tag(text: conflict.text, icon: "exclamationmark.triangle.fill", bg: DS.badBG, fg: DS.bad)
                             } else {
-                                Tag(text: Fmt.span(item.stop.duration), icon: "clock.fill")
+                                HStack(spacing: 5) { Tag(text: item.place.kind.title, icon: item.place.kind.icon, bg: Color.soft(item.place.kind.hex), fg: item.place.kind.tint); Text(Fmt.span(item.stop.duration)).font(.caption).foregroundStyle(DS.mut).lineLimit(1).fixedSize() }
                             }
                         }
                         Spacer(minLength: 0)
@@ -145,15 +177,16 @@ struct StopRow: View {
                 }
                 .buttonStyle(Press())
                 Button { store.toggleLock(item.id, day: day) } label: {
-                    Image(systemName: item.stop.locked ? "lock.fill" : "lock.open").contentTransition(.symbolEffect(.replace))
-                        .foregroundStyle(item.stop.locked ? DS.blue : DS.mut).frame(width: 44, height: 44).contentShape(.rect)
+                    Image(systemName: item.stop.locked ? "lock.fill" : "lock.open").font(.footnote.weight(.semibold)).contentTransition(.symbolEffect(.replace))
+                        .foregroundStyle(item.stop.locked ? DS.ink : DS.mut.opacity(0.7)).frame(width: 40, height: 44).contentShape(.rect)
                 }
                 .buttonStyle(Press())
                 .sensoryFeedback(.selection, trigger: item.stop.locked)
                 .accessibilityLabel(item.stop.locked ? L("Открепить время") : L("Закрепить время"))
             }
-            .padding(7).card(16)
-            .overlay { if current { RoundedRectangle(cornerRadius: 16).stroke(DS.day(day), lineWidth: 2) } }
+            .padding(8).padding(.leading, 2).card(22, glow: current ? DS.dayHex(day) : nil)
+            .overlay { if current { RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(DS.day(day), lineWidth: 2) } }
+            .overlay(alignment: .topTrailing) { if current { Text(L("сейчас")).font(.caption2.bold()).foregroundStyle(.white).padding(.horizontal, 8).padding(.vertical, 3).background(DS.day(day), in: .capsule).offset(x: -12, y: -8) } }
             .contextMenu {
                 Button { ui.focus = item.place.id; ui.detent = .low; ui.show(item.place.coord) } label: { Label(L("На карте"), systemImage: "map") }
                 Button { Directions.open(item.place, walk: false) } label: { Label(L("Маршрут"), systemImage: "location.north") }

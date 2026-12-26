@@ -31,7 +31,7 @@ struct WorldView: View {
         VStack(alignment: .leading, spacing: 11) {
             if been > 0 {
                 let goal = [5, 10, 25, 50, 75, 100, 150, 193].first { $0 > been } ?? 193
-                HStack(spacing: 10) { Bar(part: Double(been) / Double(goal), color: Color(hex: 0xF08C1B)); if goal > been { Text(L("ещё \(goal - been) до \(goal)")).font(.caption).foregroundStyle(DS.mut).fixedSize() } }
+                HStack(spacing: 10) { Ruler(part: Double(been) / Double(goal), color: Color(hex: 0xF08C1B)); if goal > been { Text(L("ещё \(goal - been) до \(goal)")).font(.caption).foregroundStyle(DS.mut).fixedSize() } }
             }
             if Library.shared.snaps.isEmpty {
                 Button { ui.page = .photos } label: { Row(icon: "photo.stack.fill", title: L("Собрать карту из фото"), sub: L("Страны, города и поездки по геометкам"), hex: 0x9A2C8F) { Image(systemName: "chevron.right").font(.caption2.bold()).foregroundStyle(DS.mut) }.padding(.horizontal, 12).padding(.vertical, 3).card() }.buttonStyle(Press())
@@ -63,7 +63,13 @@ struct WorldView: View {
                 Button { ui.page = .countries } label: { Image(systemName: "plus").font(.footnote.bold()).foregroundStyle(DS.onSolid).frame(width: 34, height: 34).background(DS.solid, in: .circle).contentShape(Rectangle().inset(by: -5)) }.buttonStyle(Press()).accessibilityLabel(L("Отметить"))
             }
             .padding(.top, 6)
-            if list.isEmpty { Text(filter == .been ? L("Нажми на страну на глобусе или собери прошлые поездки из фото.") : filter == .plan ? L("Страны будущих поездок появятся здесь сами.") : L("Отметь страны, куда хочется.")).foregroundStyle(DS.mut) }
+            if list.isEmpty {
+                Blank(icons: [("globe.europe.africa.fill", 0x2F6BD8), (filter.icon, filter == .been ? 0xC76A00 : filter == .plan ? 0x1669C0 : 0xB02A66), ("flag.fill", 0x16834F)], hex: filter == .been ? 0xC76A00 : filter == .plan ? 0x1669C0 : 0xB02A66,
+                      title: filter == .been ? L("Отметь первую страну") : filter == .plan ? L("Куда дальше?") : L("О чём мечтаешь?"),
+                      text: filter == .been ? L("Нажми на страну на глобусе или собери прошлые поездки из фото.") : filter == .plan ? L("Страны будущих поездок появятся здесь сами.") : L("Отметь страны, куда хочется.")) {
+                    if filter != .plan { Button { ui.page = .countries } label: { Label(L("Выбрать страны"), systemImage: "plus") }.buttonStyle(Pill(look: .dark, wide: true)) }
+                }
+            }
             if filter == .been, !list.isEmpty {
                 ScrollView(.horizontal) { HStack(spacing: 14) { ForEach(list, id: \.self) { c in Button { ui.page = .country(c) } label: { Stamp(code: c, date: stampDate(c)) }.buttonStyle(Press()) } }.padding(.horizontal, 16).padding(.vertical, 12) }
                     .scrollIndicators(.hidden).background(Color(0xF3EFE4, 0x221F18, 0.8, 0.8)).clipShape(.rect(cornerRadius: 18))
@@ -201,7 +207,7 @@ struct CountriesPage: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text(L("Где был и куда хочешь")).title().padding(.top, 24)
-            HStack { Image(systemName: "magnifyingglass").foregroundStyle(DS.mut); TextField(L("Страна"), text: $text).autocorrectionDisabled() }.padding(.horizontal, 16).frame(minHeight: 34).background(DS.fill, in: .rect(cornerRadius: 13))
+            TextField(L("Страна"), text: $text).autocorrectionDisabled().field("magnifyingglass")
             ScrollView {
                 LazyVStack(spacing: 2) {
                     ForEach(Self.all.filter { text.isEmpty || $0.1.localizedCaseInsensitiveContains(text) }, id: \.0) { c, n in

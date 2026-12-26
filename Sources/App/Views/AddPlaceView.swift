@@ -26,7 +26,7 @@ struct AddPlaceView: View {
                 Text(L("Найти место")).title()
                 Spacer()
                 if let t = store.trip { target(t) }
-            }
+            }.headRow()
             .padding(.top, 24)
             field
             ScrollView {
@@ -71,7 +71,7 @@ struct AddPlaceView: View {
                 .foregroundStyle(DS.blue).padding(.bottom, 9).transition(.move(edge: .top).combined(with: .opacity)).accessibilityElement(children: .combine)
             }
         }
-        .padding(.leading, 13).padding(.trailing, 4).background(DS.fill, in: .rect(cornerRadius: 13)).clipShape(.rect(cornerRadius: 13))
+        .padding(.leading, 13).padding(.trailing, 4).background(DS.fill, in: .rect(cornerRadius: 16, style: .continuous)).clipShape(.rect(cornerRadius: 13))
         .animation(DS.quick, value: local)
     }
 

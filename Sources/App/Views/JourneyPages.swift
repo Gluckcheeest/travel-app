@@ -63,7 +63,7 @@ struct MilestonesPage: View {
         let near = Milestones.near(all), done = all.filter(\.done).count
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 12) {
-                HStack(alignment: .firstTextBaseline) { Text(L("Вехи")).title(); Spacer(); if !all.isEmpty { Text(L("пройдено \(done) из \(all.count)")).font(.footnote).foregroundStyle(DS.mut) } }
+                HStack(alignment: .firstTextBaseline) { Text(L("Вехи")).title(); Spacer(); if !all.isEmpty { Text(L("пройдено \(done) из \(all.count)")).font(.footnote).foregroundStyle(DS.mut) } }.headRow()
                 ScrollView(.horizontal) {
                     HStack(spacing: 6) {
                         Chip(title: L("Все"), on: group == nil) { withAnimation(DS.quick) { group = nil } }
@@ -150,7 +150,7 @@ struct MilestonePage: View {
                 VStack(alignment: .leading, spacing: 12) {
                     HStack(spacing: 13) {
                         Ring3(part: m.part, icon: m.icon, hex: m.hex, size: 58)
-                        VStack(alignment: .leading, spacing: 2) { Text(m.title).title(); Text(m.sub).font(.footnote).foregroundStyle(DS.mut) }
+                        Text(m.title).title(m.sub)
                     }
                     if m.codes.isEmpty { ladder(m) } else {
                         // Набор на глобусе: где был и чего не хватает.
@@ -225,35 +225,120 @@ struct GoalsPage: View {
     @State private var year = 2026
     var body: some View {
         let j = store.journeys(), home = store.world.home?.code, now = Int(store.today.prefix(4)) ?? 2026
-        let mine = store.world.goals.filter { $0.year == year }
+        let mine = store.world.goals.filter { $0.year == year }.map { ($0, Goal.progress($0.kind, year: year, j, home: home, snaps: Library.shared.snaps)) }
+        let free = Goal.Kind.allCases.filter { k in !mine.contains { $0.0.kind == k } }
         ScrollView {
-            VStack(alignment: .leading, spacing: 12) {
-                HStack { Text(L("Цели на \(String(year))")).title().contentTransition(.numericText()); Spacer(); Stepper(L("Год"), value: $year.animation(DS.quick), in: now - 10...now + 5).labelsHidden() }
-                ForEach(mine) { g in
-                    let v = Goal.progress(g.kind, year: year, j, home: home, snaps: Library.shared.snaps)
-                    HStack(spacing: 12) {
-                        Ring3(part: Double(v) / Double(max(1, g.target)), icon: g.kind.icon, hex: g.kind.hex, size: 44)
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(g.kind.title).font(.subheadline.weight(.medium))
-                            Text(v >= g.target ? L("Готово: \(v) из \(g.target)") : L("\(v) из \(g.target)")).font(.footnote).foregroundStyle(DS.mut).contentTransition(.numericText())
-                        }
-                        Spacer()
-                        Stepper(g.kind.title, value: Binding(get: { g.target }, set: { t in store.changeWorld(nil) { w in if let i = w.goals.firstIndex(where: { $0.id == g.id }) { w.goals[i].target = t } } }), in: 1...365).labelsHidden()
-                    }
-                    .padding(12).card()
-                    .contextMenu { Button(role: .destructive) { store.changeWorld(L("Цель убрана")) { $0.goals.removeAll { $0.id == g.id } } } label: { Label(L("Убрать цель"), systemImage: "trash") } }
+            VStack(alignment: .leading, spacing: 14) {
+                Text(L("Цели на \(String(year))")).title().contentTransition(.numericText())
+                HStack(spacing: 10) {
+                    Round(icon: "chevron.left", label: L("Прошлый год"), size: 34) { withAnimation(DS.move) { year = max(now - 10, year - 1) } }
+                    Text(String(year)).font(.title3.weight(.bold)).monospacedDigit().contentTransition(.numericText(value: Double(year))).frame(maxWidth: .infinity)
+                    Round(icon: "chevron.right", label: L("Следующий год"), size: 34) { withAnimation(DS.move) { year = min(now + 5, year + 1) } }
                 }
-                let free = Goal.Kind.allCases.filter { k in !mine.contains { $0.kind == k } }
+                if mine.isEmpty {
+                    Blank(icons: [("flag.fill", 0xC76A00), ("target", 0xD0326A), ("building.2.fill", 0x1669C0)], hex: 0xD0326A, title: L("Каким будет твой \(String(year))?"), text: L("Выбери, чего хочется, а приложение само посчитает прогресс.")).rise()
+                } else {
+                    GoalRings(goals: mine.map { ($0.0.kind, Double($0.1) / Double(max(1, $0.0.target))) }, left: left(now)).rise().id(year)
+                    ForEach(Array(mine.enumerated()), id: \.element.0.id) { i, x in card(x.0, x.1).rise(i + 1) }
+                }
                 if !free.isEmpty {
-                    Head(mine.isEmpty ? L("Чего хочется в этом году?") : L("Ещё"))
-                    Wrap(gap: 6, line: 6) { ForEach(free) { k in Chip(title: "\(k.title): \(k.usual)", icon: k.icon, on: false) { store.changeWorld(nil) { $0.goals.append(Goal(year: year, kind: k, target: k.usual)) } } } }
+                    Head(mine.isEmpty ? L("Чего хочется в этом году?") : L("Добавить ещё"))
+                    LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible())], spacing: 10) {
+                        ForEach(Array(free.enumerated()), id: \.element) { i, k in
+                            Button { withAnimation(DS.move) { store.changeWorld(nil) { $0.goals.append(Goal(year: year, kind: k, target: k.usual)) } } } label: {
+                                VStack(alignment: .leading, spacing: 10) {
+                                    HStack(alignment: .top) { Plate(icon: k.icon, hex: k.hex, size: 40); Spacer(); Image(systemName: "plus.circle.fill").font(.title2).foregroundStyle(DS.solid) }
+                                    VStack(alignment: .leading, spacing: 0) { Text(k.title).font(.headline).lineLimit(1).minimumScaleFactor(0.8); Text(L("например, \(k.usual)")).font(.footnote).foregroundStyle(DS.mut) }
+                                }
+                                .padding(13).frame(maxWidth: .infinity, alignment: .leading).card().contentShape(.rect)
+                            }
+                            .buttonStyle(Press()).accessibilityLabel(L("Добавить цель: \(k.title)")).rise(i + 2)
+                        }
+                    }
                 }
-                Text(L("Прогресс считается сам: по поездкам, визитам и снимкам.")).font(.caption).foregroundStyle(DS.mut)
             }
             .foregroundStyle(DS.ink).padding(.horizontal, 16).padding(.top, 24).padding(.bottom, 30)
         }
         .onAppear { year = now }
-        .sensoryFeedback(.selection, trigger: store.world.goals)
+        .sensoryFeedback(.success, trigger: store.world.goals.count)
+    }
+
+    private func left(_ now: Int) -> String {
+        if year < now { return L("Год закончился") }
+        if year > now { return L("Год ещё впереди") }
+        let d = DayText.days(from: store.today, to: "\(year)-12-31")
+        return L("До конца года \(Fmt.plural(d, L("день"), L("дня"), L("дней")))")
+    }
+    private func card(_ g: Goal, _ v: Int) -> some View {
+        let done = v >= g.target
+        return VStack(alignment: .leading, spacing: 11) {
+            HStack(spacing: 12) {
+                Plate(icon: done ? "checkmark" : g.kind.icon, hex: g.kind.hex, size: 40)
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(g.kind.title).font(.headline)
+                    Text(done ? L("Готово: \(v) из \(g.target)") : L("Осталось \(g.target - v)")).font(.footnote).foregroundStyle(DS.mut).contentTransition(.numericText())
+                }
+                Spacer()
+                Steps(title: g.kind.title, value: Binding(get: { g.target }, set: { t in store.changeWorld(nil) { w in if let i = w.goals.firstIndex(where: { $0.id == g.id }) { w.goals[i].target = t } } }), range: 1...365)
+            }
+            Ruler(part: Double(v) / Double(max(1, g.target)), color: Color.tint(g.kind.hex))
+        }
+        .padding(13).card()
+        .contextMenu { Button(role: .destructive) { withAnimation(DS.move) { store.changeWorld(L("Цель убрана")) { $0.goals.removeAll { $0.id == g.id } } } } label: { Label(L("Убрать цель"), systemImage: "trash") } }
+    }
+}
+
+/// Линейка: пройденное сплошным, остаток делениями.
+struct Ruler: View {
+    var part: Double
+    var color: Color
+    @State private var shown = 0.0
+    @Environment(\.accessibilityReduceMotion) private var calm
+    var body: some View {
+        GeometryReader { g in
+            let w = g.size.width * min(1, max(0, shown))
+            ZStack(alignment: .leading) {
+                HStack(spacing: 0) { ForEach(0..<41, id: \.self) { i in Rectangle().fill(DS.ink.opacity(i % 10 == 0 ? 0.35 : 0.14)).frame(width: 1.5, height: i % 10 == 0 ? 10 : 6); if i < 40 { Spacer(minLength: 0) } } }
+                Capsule().fill(color).frame(width: max(shown > 0 ? 8 : 0, w), height: 8)
+                Capsule().fill(DS.ink).frame(width: 3, height: 14).offset(x: max(0, w - 1.5))
+            }
+            .frame(maxHeight: .infinity)
+        }
+        .frame(height: 14).accessibilityHidden(true)
+        .onAppear { withAnimation(calm ? nil : .spring(duration: 0.8, bounce: 0.1).delay(0.15)) { shown = part } }
+        .onChange(of: part) { withAnimation(DS.move) { shown = part } }
+    }
+}
+
+/// Год одним рисунком: по кольцу на каждую цель, дорожки как на стадионе.
+private struct GoalRings: View {
+    var goals: [(Goal.Kind, Double)]
+    var left: String
+    @State private var on = false
+    @Environment(\.accessibilityReduceMotion) private var calm
+    var body: some View {
+        let done = goals.filter { $0.1 >= 1 }.count
+        HStack(spacing: 18) {
+            ZStack {
+                ForEach(goals.indices, id: \.self) { i in
+                    let c = Color(hex: goals[i].0.hex), size = 150 - CGFloat(i) * 27
+                    ZStack {
+                        Circle().stroke(c.opacity(0.16), lineWidth: 10)
+                        Circle().trim(from: 0, to: on ? min(1, max(0.015, goals[i].1)) : 0).stroke(AngularGradient(colors: [c.opacity(0.65), c], center: .center, startAngle: .zero, endAngle: .degrees(360)), style: StrokeStyle(lineWidth: 10, lineCap: .round)).rotationEffect(.degrees(-90))
+                            .animation(calm ? nil : .spring(duration: 1, bounce: 0.12).delay(Double(i) * 0.12), value: on)
+                    }
+                    .frame(width: size, height: size)
+                }
+            }
+            .frame(width: 160, height: 160).accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 8) {
+                Text(done == goals.count ? L("Всё выполнено") : L("Готово \(done) из \(goals.count)")).font(.title3.weight(.bold)).tracking(-0.4).contentTransition(.numericText())
+                Text(left).font(.footnote).foregroundStyle(DS.mut)
+                VStack(alignment: .leading, spacing: 4) { ForEach(goals.indices, id: \.self) { i in HStack(spacing: 6) { Circle().fill(Color(hex: goals[i].0.hex)).frame(width: 7, height: 7); Text(goals[i].0.title).font(.caption).lineLimit(1).minimumScaleFactor(0.8) } } }
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(16).card(28, glow: 0xD0326A).onAppear { on = true }
     }
 }
 
@@ -268,7 +353,7 @@ struct TemperPage: View {
                 HStack {
                     Text(L("Какой ты путешественник")).title(); Spacer()
                     if let card { ShareLink(item: Image(uiImage: card), preview: SharePreview(L("Какой я путешественник"), image: Image(uiImage: card))) { Image(systemName: "square.and.arrow.up").font(.subheadline.bold()).frame(width: 36, height: 36).background(DS.fill, in: .circle) } }
-                }
+                }.headRow()
                 if let t = Temper.make(l) {
                     TemperCard(t: t).clipShape(.rect(cornerRadius: 20))
                         .task { let r = ImageRenderer(content: TemperCard(t: t).frame(width: 360)); r.scale = 3; card = r.uiImage }
@@ -328,7 +413,7 @@ struct CalendarPage: View {
                         Button { withAnimation(DS.quick) { year += 1; day = nil } } label: { Image(systemName: "chevron.right").frame(width: 34, height: 34) }.accessibilityLabel(L("Следующий год"))
                     }
                     .font(.footnote.bold()).background(DS.fill, in: .capsule)
-                }
+                }.headRow()
                 if count.isEmpty { Text(L("За этот год поездок не записано.")).foregroundStyle(DS.mut) } else {
                     Text(L("\(Fmt.plural(count.reduce(0) { $0 + $1.value }, L("день"), L("дня"), L("дней"))) в пути")).font(.subheadline.bold())
                     Wrap(gap: 10, line: 6) { ForEach(count, id: \.key) { c, n in Button { ui.page = .country(c) } label: { HStack(spacing: 5) { RoundedRectangle(cornerRadius: 3).fill(Self.color(c)).frame(width: 11, height: 11); Text("\(Atlas.name(c)) \(n)").font(.footnote) } }.buttonStyle(Press()) } }
@@ -392,7 +477,7 @@ struct LitPage: View {
         ZStack(alignment: .top) {
             LitMap(points: points).ignoresSafeArea()
             VStack(alignment: .leading, spacing: 2) {
-                Text(points.isEmpty ? L("Карта пока тёмная") : L("Открыто \(Fmt.whole(Double(cells.count))) км²")).font(.title3.bold()).contentTransition(.numericText())
+                Text(points.isEmpty ? L("Карта пока тёмная") : L("Открыто \(Fmt.whole(Double(cells.count))) км²")).font(.title3.bold()).contentTransition(.numericText()).padding(.trailing, 40)
                 Text(points.isEmpty ? L("Она загорится там, где есть твои снимки и места.") : L("Светится там, где ты снимал и куда ездил")).font(.footnote).opacity(0.75)
                 if !cells.isEmpty {
                     let next = [100, 1000, 5000, 10000, 50000, 100000].first { $0 > cells.count } ?? 100000

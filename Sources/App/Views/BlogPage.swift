@@ -35,7 +35,7 @@ struct BlogPage: View {
             .foregroundStyle(.white).padding(14).frame(maxWidth: .infinity, alignment: .leading).background(LinearGradient(colors: [Color(hex: 0xB8452A), Color(hex: 0x7D2F5E)], startPoint: .topLeading, endPoint: .bottomTrailing), in: .rect(cornerRadius: 20))
             let views = trip.places.filter { $0.kind == .view || $0.kind == .nature }.sorted { ($0.kind == .view ? 0 : 1) < ($1.kind == .view ? 0 : 1) }
             if !views.isEmpty {
-                Text(L("Где встретить")).font(.subheadline.bold()).padding(.top, 6)
+                Head(L("Где встретить"))
                 ForEach(views.prefix(3)) { p in
                     HStack(spacing: 12) {
                         PlacePicture(place: p).frame(width: 56, height: 56).clipShape(.rect(cornerRadius: 12))
@@ -56,7 +56,7 @@ struct BlogPage: View {
             .buttonStyle(Press()).accessibilityAddTraits(s.done ? .isSelected : [])
             .contextMenu { Button(role: .destructive) { store.change(L("Кадр убран")) { $0.shots.removeAll { $0.id == s.id } } } label: { Label(L("Убрать"), systemImage: "trash") } }
         }
-        HStack { TextField(L("Свой кадр"), text: $text).submitLabel(.done).onSubmit(add); Button(action: add) { Image(systemName: "plus.circle.fill").font(.title3).foregroundStyle(DS.blue).frame(width: 44, height: 44) }.accessibilityLabel(L("Добавить кадр")) }.padding(.leading, 16).frame(minHeight: 34).background(DS.fill, in: .rect(cornerRadius: 13))
+        HStack { TextField(L("Свой кадр"), text: $text).submitLabel(.done).onSubmit(add); Button(action: add) { Image(systemName: "plus.circle.fill").font(.title3).foregroundStyle(DS.blue).frame(width: 44, height: 44) }.accessibilityLabel(L("Добавить кадр")) }.padding(.leading, 16).frame(minHeight: 46).background(DS.fill, in: .rect(cornerRadius: 16, style: .continuous))
         Button { ui.page = .entry(nil) } label: { Label(L("Голосовая заметка в дневник"), systemImage: "mic.fill") }.buttonStyle(Pill(wide: true))
     }
 
@@ -79,7 +79,7 @@ struct BlogPage: View {
     private func copy(_ title: String, _ s: String) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack { Text(title).font(.subheadline.bold()); Spacer(); Button { UIPasteboard.general.string = s; store.toast = Toast(text: L("\(title): скопировано"), undo: false) } label: { Label(L("Копировать"), systemImage: "doc.on.doc").font(.footnote.weight(.semibold)).frame(minHeight: 44) } }
-            Text(s).font(.footnote).lineLimit(9).frame(maxWidth: .infinity, alignment: .leading).padding(13).background(DS.fill, in: .rect(cornerRadius: 14)).textSelection(.enabled)
+            Text(s).font(.footnote).lineLimit(9).frame(maxWidth: .infinity, alignment: .leading).field().textSelection(.enabled)
         }
         .padding(.top, 6)
     }

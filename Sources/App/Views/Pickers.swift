@@ -96,10 +96,14 @@ struct FormRow<V: View>: View {
 
 struct ScreenshotPicker: View {
     var title = L("Скриншоты")
+    var tile = false
     var done: ([UIImage]) -> Void
     @State private var items: [PhotosPickerItem] = []
     var body: some View {
-        PhotosPicker(selection: $items, maxSelectionCount: 10, matching: .images) { Label(title, systemImage: "photo.on.rectangle") }.buttonStyle(Pill(wide: true))
+        PhotosPicker(selection: $items, maxSelectionCount: 10, matching: .images) {
+            if tile { WayTile(icon: "photo.on.rectangle", hex: 0x9A2C8F, title: title, sub: L("Прочитаю названия с картинки")) } else { Label(title, systemImage: "photo.on.rectangle").font(.subheadline.weight(.semibold)).foregroundStyle(DS.ink).frame(maxWidth: .infinity, minHeight: 44).track(.capsule) }
+        }
+            .buttonStyle(Press())
             .onChange(of: items) {
                 let x = items
                 guard !x.isEmpty else { return }

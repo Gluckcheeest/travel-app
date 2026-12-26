@@ -6,62 +6,154 @@ struct SettingsPage: View {
     @Environment(UIState.self) private var ui
     @State private var prefs = Prefs.shared
     @State private var cache = 0
+    @State private var photo: UIImage?
 
     var body: some View {
         @Bindable var ui = ui
         ScrollView {
-            VStack(alignment: .leading, spacing: 11) {
+            VStack(alignment: .leading, spacing: 14) {
                 Text(L("Настройки")).title()
-                Picker(L("Тема"), selection: $prefs.theme) { ForEach(Theme.allCases) { Text($0.title).tag($0) } }.pickerStyle(.segmented)
+                traveller.rise()
+                Head(L("Тема"))
+                HStack(spacing: 10) { ForEach(Theme.allCases) { look($0) } }.rise(1)
+                Head(L("Иконка на экране"))
+                icons.rise(2)
+                Head(L("Единицы и язык"))
                 VStack(spacing: 0) {
-                    row(L("Язык приложения")) { Picker(L("Язык приложения"), selection: $prefs.lang) { Text(verbatim: L("Русский")).tag("ru"); Text(verbatim: "English").tag("en") }.labelsHidden() }; Divider()
-                    row(L("Расстояние")) { Picker(L("Расстояние"), selection: $prefs.miles) { Text(L("Километры")).tag(false); Text(L("Мили")).tag(true) }.labelsHidden() }; Divider()
-                    row(L("Температура")) { Picker(L("Температура"), selection: $prefs.fahrenheit) { Text(L("Цельсий")).tag(false); Text(L("Фаренгейт")).tag(true) }.labelsHidden() }; Divider()
-                    row(L("Маршруты открывать в")) { Picker(L("Маршруты открывать в"), selection: $prefs.maps) { Text("Daleko").tag(MapsApp?.none); ForEach(MapsApp.allCases) { Text($0.title).tag(MapsApp?.some($0)) } }.labelsHidden() }; Divider()
-                    Toggle(L("Огни и флаги на глобусе"), isOn: $ui.lights).tint(Color(hex: 0x16A35F)).frame(minHeight: 44)
+                    pick("character.bubble.fill", 0x4F6BD8, L("Язык"), [("ru", "Русский"), ("en", "English")], $prefs.lang); line
+                    pick("ruler.fill", 0xC76A00, L("Расстояние"), [(false, L("км")), (true, L("мили"))], $prefs.miles); line
+                    pick("thermometer.medium", 0xD0326A, L("Температура"), [(false, "°C"), (true, "°F")], $prefs.fahrenheit)
                 }
-                .padding(.horizontal, 13).card()
-                Text(L("Иконка")).font(.subheadline.bold())
-                ScrollView(.horizontal) {
-                    HStack(spacing: 14) {
-                        ForEach(Prefs.icons, id: \.0) { k, n in
-                            Button { Task { await prefs.setIcon(k) } } label: {
-                                VStack(spacing: 6) {
-                                    Image("icon-" + k).resizable().frame(width: 50, height: 50).clipShape(.rect(cornerRadius: 12)).padding(3).overlay { RoundedRectangle(cornerRadius: 15).stroke(prefs.icon == k ? DS.blue : .clear, lineWidth: 2.5) }
-                                    Text(n).font(.caption.weight(.semibold)).foregroundStyle(DS.ink)
-                                }
-                            }
-                            .buttonStyle(Press()).accessibilityAddTraits(prefs.icon == k ? .isSelected : [])
-                        }
+                .padding(.horizontal, 13).padding(.vertical, 4).card().rise(3)
+                Head(L("Карты"))
+                VStack(spacing: 0) {
+                    Menu {
+                        Picker(L("Маршруты открывать в"), selection: $prefs.maps) { Text("Daleko").tag(MapsApp?.none); ForEach(MapsApp.allCases) { Text($0.title).tag(MapsApp?.some($0)) } }
+                    } label: { Row(icon: "location.north.fill", title: L("Маршруты открывать в"), hex: 0x1669C0) { value(prefs.maps?.title ?? "Daleko", "chevron.up.chevron.down") }.padding(.vertical, 3) }.buttonStyle(.plain)
+                    line
+                    Toggle(isOn: $ui.lights) { Row(icon: "globe.europe.africa.fill", title: L("Огни и флаги на глобусе"), hex: 0x274A78) }.padding(.vertical, 3)
+                }
+                .padding(.horizontal, 13).padding(.vertical, 2).card().rise(4)
+                Head(L("Данные"))
+                VStack(spacing: 0) {
+                    link("house.fill", 0x16834F, L("Дом"), L("От него считаются километры"), store.world.home?.name ?? L("Указать"), .home); line
+                    link("externaldrive.fill.badge.icloud", 0x0F6170, L("Резервная копия"), L("Всё в одном файле"), nil, .backup); line
+                    Row(icon: "arrow.down.circle.fill", title: L("Скачанные фото и дороги"), sub: ByteCountFormatter.string(fromByteCount: Int64(cache), countStyle: .file), hex: 0x6A45C8) {
+                        Button(L("Очистить")) { PhotoStore.shared.clear(); Roads.shared.clear(); withAnimation { cache = 0 } }.font(.footnote.weight(.semibold)).padding(.horizontal, 12).frame(height: 32).track(.capsule).buttonStyle(Press()).disabled(cache == 0).opacity(cache == 0 ? 0.4 : 1)
                     }
-                    .padding(.horizontal, 16)
+                    .padding(.vertical, 3); line
+                    Button { UserDefaults.standard.removeObject(forKey: "lessons"); store.toast = Toast(text: L("Подсказки снова появятся на экранах"), undo: false); ui.page = nil } label: { Row(icon: "questionmark.bubble.fill", title: L("Показать подсказки снова"), sub: L("Объяснения на каждом экране"), hex: 0xE8501F) { arrow }.padding(.vertical, 3) }.buttonStyle(Press())
                 }
-                .scrollIndicators(.hidden).padding(.horizontal, -16)
-                VStack(spacing: 0) {
-                    Button { ui.page = .home } label: { row(L("Дом")) { Text(store.world.home?.name ?? L("Указать")).foregroundStyle(DS.blue) } }.buttonStyle(.plain); Divider()
-                    Button { ui.page = .passport } label: { row(L("Паспорт путешественника")) { arrow } }.buttonStyle(.plain); Divider()
-                    Button { ui.page = .backup } label: { row(L("Резервная копия")) { arrow } }.buttonStyle(.plain); Divider()
-                    row(L("Скачанные фото и дороги")) { Text(ByteCountFormatter.string(fromByteCount: Int64(cache), countStyle: .file)).foregroundStyle(DS.mut); Button(L("Очистить")) { PhotoStore.shared.clear(); Roads.shared.clear(); cache = 0 }.foregroundStyle(DS.blue) }
-                }
-                .padding(.horizontal, 13).card()
-                Text(L("Скачаются снова, когда понадобятся. Твои фото, поездки и документы не тронутся.")).font(.caption).foregroundStyle(DS.mut)
-                Text(L("Откуда данные")).font(.subheadline.bold())
-                VStack(alignment: .leading, spacing: 10) {
-                    SourceLink(title: L("Карты, поиск и дороги: Apple"), url: "https://www.apple.com/maps/")
-                    SourceLink(title: L("Наследие, парки, горы, аэропорты: Wikidata, CC0"), url: "https://www.wikidata.org")
-                    SourceLink(title: L("Регионы и контуры стран: Natural Earth"), url: "https://www.naturalearthdata.com")
-                    SourceLink(title: L("Фото мест: Википедия и Wikimedia Commons"), url: "https://commons.wikimedia.org")
-                    SourceLink(title: L("Города и страны: GeoNames, CC BY 4.0"), url: "https://www.geonames.org")
-                    SourceLink(title: L("Курсы валют: open.er-api.com"), url: "https://www.exchangerate-api.com")
-                }
+                .padding(.horizontal, 13).padding(.vertical, 2).card().rise(5)
+                Text(L("Фото и дороги скачаются снова, когда понадобятся. Твои снимки, поездки и документы не тронутся.")).font(.caption).foregroundStyle(DS.mut).padding(.horizontal, 4)
+                DisclosureGroup {
+                    VStack(alignment: .leading, spacing: 10) {
+                        SourceLink(title: L("Карты, поиск и дороги: Apple"), url: "https://www.apple.com/maps/")
+                        SourceLink(title: L("Наследие, парки, горы, аэропорты: Wikidata, CC0"), url: "https://www.wikidata.org")
+                        SourceLink(title: L("Регионы и контуры стран: Natural Earth"), url: "https://www.naturalearthdata.com")
+                        SourceLink(title: L("Фото мест: Википедия и Wikimedia Commons"), url: "https://commons.wikimedia.org")
+                        SourceLink(title: L("Города и страны: GeoNames, CC BY 4.0"), url: "https://www.geonames.org")
+                        SourceLink(title: L("Курсы валют: open.er-api.com"), url: "https://www.exchangerate-api.com")
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading).padding(.vertical, 8)
+                } label: { Row(icon: "checkmark.seal.fill", title: L("Откуда данные"), hex: 0x50555E) }
+                    .padding(.horizontal, 13).padding(.vertical, 5).card()
+                Text("Daleko \(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "")").font(.caption).foregroundStyle(DS.mut).frame(maxWidth: .infinity)
             }
             .foregroundStyle(DS.ink).padding(.horizontal, 16).padding(.top, 24).padding(.bottom, 30)
         }
         .onAppear { cache = PhotoStore.shared.bytes + Roads.bytes }
-        .sensoryFeedback(.selection, trigger: prefs.icon)
+        .task(id: store.world.photo) { photo = if let f = store.world.photo { await Media.image(f, size: 240) } else { nil } }
+        .sensoryFeedback(.selection, trigger: prefs.icon).sensoryFeedback(.selection, trigger: prefs.theme)
     }
-    private var arrow: some View { Image(systemName: "chevron.right").font(.caption2.bold()).foregroundStyle(DS.mut) }
-    private func row(_ t: String, @ViewBuilder _ v: () -> some View) -> some View { HStack { Text(t); Spacer(); v() }.frame(minHeight: 44).contentShape(.rect) }
+
+    /// Карточка владельца: лицо, имя и три числа. Ведёт в паспорт.
+    private var traveller: some View {
+        let w = store.world, been = w.all(store.trips, today: store.today).filter { $0.value == .been }.count
+        return Button { ui.page = .passport } label: {
+            VStack(spacing: 14) {
+                HStack(spacing: 13) {
+                    ZStack {
+                        Circle().fill(LinearGradient(colors: [Color(hex: 0x5C9DF0), Color(hex: 0x1669C0)], startPoint: .topLeading, endPoint: .bottomTrailing))
+                        if let photo { Image(uiImage: photo).resizable().scaledToFill() } else if let c = w.name.first { Text(String(c)).font(.title.bold()).foregroundStyle(.white) } else { Image(systemName: "figure.walk").font(.title2.weight(.semibold)).foregroundStyle(.white) }
+                    }
+                    .frame(width: 60, height: 60).clipShape(.circle).overlay { Circle().strokeBorder(.white.opacity(0.7), lineWidth: 2) }
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(w.name.isEmpty ? L("Путешественник") : w.name).font(.title3.weight(.bold)).tracking(-0.4)
+                        Text(w.name.isEmpty ? L("Добавь имя и фото в паспорт") : L("Открыть паспорт")).font(.footnote).foregroundStyle(DS.mut)
+                    }
+                    Spacer(); arrow
+                }
+                HStack(spacing: 8) {
+                    number(been, Fmt.word(been, L("страна"), L("страны"), L("стран")))
+                    let t = store.trips.filter { !$0.isSample }.count + w.visits.count + w.past.count
+                    number(t, Fmt.word(t, L("поездка"), L("поездки"), L("поездок")))
+                    number(w.shelf.spots.count, L("в коллекции"))
+                }
+            }
+            .padding(14).card(28, glow: 0x4F6BD8).contentShape(.rect)
+        }
+        .buttonStyle(Press())
+    }
+    private func number(_ n: Int, _ t: String) -> some View {
+        VStack(alignment: .leading, spacing: 0) { Text("\(n)").font(.title3.weight(.bold)).monospacedDigit(); Text(t).font(.caption).foregroundStyle(DS.mut).lineLimit(1).minimumScaleFactor(0.8) }
+            .padding(.horizontal, 12).padding(.vertical, 9).frame(maxWidth: .infinity, alignment: .leading).background(DS.fill, in: .rect(cornerRadius: 15, style: .continuous))
+    }
+
+    /// Тема маленьким экраном: видно, что выбираешь.
+    private func look(_ t: Theme) -> some View {
+        let on = prefs.theme == t
+        return Button { withAnimation(DS.move) { prefs.theme = t } } label: {
+            VStack(spacing: 7) {
+                ZStack {
+                    mini(false); if t == .dark { mini(true) }
+                    if t == .system { mini(true).mask { GeometryReader { g in Path { p in p.move(to: CGPoint(x: g.size.width, y: 0)); p.addLine(to: CGPoint(x: g.size.width, y: g.size.height)); p.addLine(to: CGPoint(x: 0, y: g.size.height)); p.closeSubpath() } } } }
+                }
+                .frame(height: 104).clipShape(.rect(cornerRadius: 18, style: .continuous))
+                .overlay { RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(on ? DS.solid : DS.line, lineWidth: on ? 2.5 : 1) }
+                HStack(spacing: 4) { if on { Image(systemName: "checkmark").font(.caption2.bold()) }; Text(t.title).font(.footnote.weight(on ? .bold : .medium)).lineLimit(1).minimumScaleFactor(0.75) }
+            }
+            .contentShape(.rect)
+        }
+        .buttonStyle(Press()).accessibilityAddTraits(on ? .isSelected : [])
+    }
+    private func mini(_ dark: Bool) -> some View {
+        ZStack(alignment: .bottom) {
+            LinearGradient(colors: dark ? [Color(hex: 0x1C2A4A), Color(hex: 0x0D1019)] : [Color(hex: 0xCFE6D2), Color(hex: 0xBFDDF3)], startPoint: .top, endPoint: .bottom)
+            Voyage.Road().stroke(dark ? Color(hex: 0x74B7FF) : Color(hex: 0x1669C0), style: StrokeStyle(lineWidth: 2, lineCap: .round, dash: [4, 4])).frame(height: 44).frame(maxHeight: .infinity, alignment: .top).padding(.top, 6)
+            VStack(alignment: .leading, spacing: 5) { ForEach(0..<2, id: \.self) { i in HStack(spacing: 5) { RoundedRectangle(cornerRadius: 4).fill(i == 0 ? Color(hex: 0xE8501F) : Color(hex: 0x0E8A66)).frame(width: 13, height: 13); Capsule().fill(dark ? .white.opacity(0.35) : .black.opacity(0.2)).frame(height: 5) } } }
+                .padding(9).background(dark ? Color(hex: 0x1D2230) : .white, in: .rect(cornerRadius: 12)).padding(6)
+        }
+    }
+
+    private var icons: some View {
+        ScrollView(.horizontal) {
+            HStack(spacing: 14) {
+                ForEach(Prefs.icons, id: \.0) { k, n in
+                    let on = prefs.icon == k
+                    Button { Task { await prefs.setIcon(k) } } label: {
+                        VStack(spacing: 6) {
+                            Image("icon-" + k).resizable().frame(width: 60, height: 60).clipShape(.rect(cornerRadius: 15, style: .continuous)).padding(4).overlay { RoundedRectangle(cornerRadius: 19, style: .continuous).stroke(on ? DS.solid : .clear, lineWidth: 2.5) }.scaleEffect(on ? 1 : 0.94)
+                            Text(n).font(.caption.weight(on ? .bold : .medium))
+                        }
+                    }
+                    .buttonStyle(Press()).accessibilityAddTraits(on ? .isSelected : [])
+                }
+            }
+            .padding(.horizontal, 16).padding(.vertical, 2)
+        }
+        .scrollIndicators(.hidden).padding(.horizontal, -16).animation(.spring(duration: 0.35, bounce: 0.3), value: prefs.icon)
+    }
+
+    private var line: some View { Divider().padding(.leading, 45) }
+    private var arrow: some View { Image(systemName: "chevron.right").font(.caption.bold()).foregroundStyle(DS.mut) }
+    private func value(_ t: String, _ i: String) -> some View { HStack(spacing: 5) { Text(t).lineLimit(1); Image(systemName: i).font(.caption2.bold()) }.foregroundStyle(DS.mut) }
+    private func link(_ i: String, _ h: UInt32, _ t: String, _ s: String, _ v: String?, _ p: Page) -> some View {
+        Button { ui.page = p } label: { Row(icon: i, title: t, sub: s, hex: h) { value(v ?? "", "chevron.right") }.padding(.vertical, 3) }.buttonStyle(Press())
+    }
+    private func pick<V: Hashable>(_ i: String, _ h: UInt32, _ t: String, _ o: [(V, String)], _ b: Binding<V>) -> some View {
+        Row(icon: i, title: t, hex: h) { Segments(o, b).frame(width: 176) }.padding(.vertical, 5)
+    }
 }
 
 /// Город, откуда ездим: от него считаются километры.
@@ -74,10 +166,11 @@ struct HomePage: View {
         VStack(alignment: .leading, spacing: 12) {
             Text(L("Где твой дом?")).title().padding(.top, 24)
             Text(L("От него считаются километры и дни за границей. Хранится только на телефоне.")).foregroundStyle(DS.mut)
-            TextField(store.world.home?.name ?? L("Город"), text: $text).autocorrectionDisabled().padding(.horizontal, 16).frame(minHeight: 34).background(DS.fill, in: .rect(cornerRadius: 13))
+            TextField(store.world.home?.name ?? L("Город"), text: $text).autocorrectionDisabled().field("magnifyingglass")
+            if cities.isEmpty { Voyage(icons: [("house.fill", 0x16834F), ("airplane", 0x1669C0), ("flag.fill", 0xE8501F)], hex: 0x16834F) }
             ForEach(cities.prefix(6)) { c in
                 Button { store.changeWorld(L("Дом: \(c.name)")) { $0.home = Home(name: c.name, code: c.code ?? Atlas.country(at: c.coord), coord: c.coord) }; dismiss() } label: {
-                    HStack { Image(systemName: "house.fill").foregroundStyle(DS.blue).frame(width: 44, height: 44).background(Color.soft(0x1669C0), in: .rect(cornerRadius: 10)); VStack(alignment: .leading) { Text(c.name).font(.subheadline.bold()); Text(c.country).font(.caption).foregroundStyle(DS.mut) }; Spacer() }.contentShape(.rect)
+                    HStack { Plate(icon: "house.fill", hex: 0x16834F, size: 40); VStack(alignment: .leading) { Text(c.name).font(.subheadline.bold()); Text(c.country).font(.caption).foregroundStyle(DS.mut) }; Spacer() }.contentShape(.rect)
                 }
                 .buttonStyle(Press())
             }

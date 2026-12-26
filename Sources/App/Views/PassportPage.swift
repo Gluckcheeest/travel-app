@@ -23,7 +23,7 @@ struct PassportPage: View {
                 if let card {
                     ShareLink(item: Image(uiImage: card), preview: SharePreview(L("Мой паспорт путешественника"), image: Image(uiImage: card))) { Image(systemName: "square.and.arrow.up").font(.body.bold()).frame(width: 36, height: 36).background(glow ? Color.white.opacity(0.16) : DS.fill, in: .circle) }.accessibilityLabel(L("Поделиться паспортом"))
                 }
-            }
+            }.headRow()
             .foregroundStyle(glow ? .white : DS.ink).padding(.horizontal, 16).padding(.top, 28)
             Spacer(minLength: 0)
             ScrollView(.horizontal) {
@@ -242,7 +242,7 @@ struct StatsPage: View {
                 HStack {
                     Text(L("Мои поездки")).title(); Spacer()
                     if let card { ShareLink(item: Image(uiImage: card), preview: SharePreview(L("Мои поездки"), image: Image(uiImage: card))) { Label(L("Поделиться"), systemImage: "square.and.arrow.up").font(.footnote.weight(.semibold)) } }
-                }
+                }.headRow()
                 StatsCard(stats: s, marks: marks).clipShape(.rect(cornerRadius: 22))
                 if w.home == nil {
                     Button { ui.page = .home } label: { Label(L("Указать дом, чтобы посчитать километры"), systemImage: "house.fill") }.buttonStyle(Pill(wide: true))

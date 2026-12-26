@@ -367,7 +367,7 @@ struct ClipPlaces: View {
                     }
                     .contextMenu { Button(role: .destructive) { store.changeClip(clipID) { $0.places.removeAll { $0.id == p.id } } } label: { Label(L("Убрать"), systemImage: "trash") } }
                 }
-                HStack { TextField(L("Добавить место из видео"), text: $text).submitLabel(.search).onSubmit(find); Button(action: find) { Image(systemName: "arrow.right.circle.fill").font(.title3).foregroundStyle(DS.blue).frame(width: 44, height: 44) }.accessibilityLabel(L("Найти место")) }.padding(.leading, 16).frame(minHeight: 34).background(DS.fill, in: .rect(cornerRadius: 13))
+                HStack { TextField(L("Добавить место из видео"), text: $text).submitLabel(.search).onSubmit(find); Button(action: find) { Image(systemName: "arrow.right.circle.fill").font(.title3).foregroundStyle(DS.blue).frame(width: 44, height: 44) }.accessibilityLabel(L("Найти место")) }.padding(.leading, 16).frame(minHeight: 46).background(DS.fill, in: .rect(cornerRadius: 16, style: .continuous))
                 if (clip?.places ?? []).isEmpty, !busy {
                     HStack(spacing: 12) {
                         Text(L("Скопируй подпись ролика, места найдутся сами.")).font(.caption).foregroundStyle(DS.mut).frame(maxWidth: .infinity, alignment: .leading)
