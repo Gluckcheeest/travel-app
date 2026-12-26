@@ -243,11 +243,11 @@ struct Grid3: View {
                 .buttonStyle(Press()).accessibilityAddTraits(on ? .isSelected : [])
             }
         }
-        .fullScreenCover(item: $open) { PhotoViewer(list: snaps, at: $0.id) }
+        .fullScreenCover(item: $open) { SnapViewer(list: snaps, at: $0.id) }
     }
 }
 
-struct PhotoViewer: View {
+struct SnapViewer: View {
     var list: [Snap]
     @State var at: String
     @Environment(\.dismiss) private var dismiss
