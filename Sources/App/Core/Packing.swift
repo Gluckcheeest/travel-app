@@ -195,7 +195,7 @@ struct Packing: Codable, Hashable {
         let t = s.lowercased()
         let table: [(String, [String])] = [("eyeglasses", ["очк", "glasses"]), ("eye.fill", ["линз", "lens"]), ("scissors", ["бритв", "razor", "ножниц"]), ("tube", ["космет", "крем", "cream", "makeup"]), ("ear.fill", ["беруш", "earplug"]),
             ("book.fill", ["книг", "book"]), ("bottle", ["бутыл", "вода", "bottle", "шампун"]), ("backpack.fill", ["рюкзак", "backpack", "сумк", "bag"]), ("moon.zzz.fill", ["подуш", "маск", "pillow", "mask"]), ("lock.fill", ["замок", "lock"]),
-            ("gift.fill", ["подар", "gift"]), ("ipad", ["планшет", "ipad", "tablet"]), ("gamecontroller.fill", ["игр", "game"]), ("applewatch", ["часы", "watch"]), ("tee", ["футбол", "рубаш", "shirt"]), ("shoe", ["обув", "кроссов", "shoe"]), ("banknote.fill", ["налич", "деньг", "cash"])]
+            ("gift.fill", ["подар", "gift"]), ("ipad.landscape", ["планшет", "ipad", "tablet"]), ("gamecontroller.fill", ["игр", "game"]), ("applewatch", ["часы", "watch"]), ("tee", ["футбол", "рубаш", "shirt"]), ("shoe", ["обув", "кроссов", "shoe"]), ("banknote.fill", ["налич", "деньг", "cash"])]
         return table.first { $0.1.contains { t.contains($0) } }?.0 ?? "tag.fill"
     }
 

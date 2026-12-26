@@ -29,15 +29,22 @@ struct WorldPages: View {
 
 extension Store {
     func journeys() -> [Journey] { Journey.all(trips, world, today: today, center: { Atlas.byCode[$0]?.coord }) }
+    /// Итоги поездок с учётом найденных по фото. Один счёт на всё приложение: в паспорте, вехах и статистике числа совпадают.
+    func totals() -> Stats {
+        let lib = Library.shared, home = world.home?.code ?? lib.homeTown.map { String($0.prefix(2)) }
+        var s = Stats.make(trips, world, today: today, center: { Atlas.byCode[$0]?.coord }, continent: Regions.continent)
+        s.trips = max(s.trips, lib.outings.count)
+        s.days = max(s.days, DayMap.make(journeys(), snaps: lib.snaps).filter { $0.value != home }.count)
+        return s
+    }
     /// Сводка для вех и характера.
     func lore() -> Lore {
         let lib = Library.shared, home = world.home?.code ?? lib.homeTown.map { String($0.prefix(2)) }
-        let s = Stats.make(trips, world, today: today, center: { Atlas.byCode[$0]?.coord }, continent: Regions.continent)
+        let s = totals()
         var l = Lore()
         l.been = Set(world.all(trips, today: today).filter { $0.value == .been }.keys)
-        l.continents = s.continents; l.trips = max(s.trips, lib.outings.count); l.km = s.km ?? 0
-        let map = DayMap.make(journeys(), snaps: lib.snaps)
-        l.days = max(s.days, map.filter { $0.value != home }.count)
+        l.continents = s.continents; l.trips = s.trips; l.km = s.km ?? 0
+        l.days = s.days
         l.regions = world.regions.union(world.visits.flatMap { $0.regions }).count
         let t = lib.towns.filter { !$0.passing }
         let trip = Set(trips.filter { !$0.isSample && $0.start <= today }.map(\.title))
@@ -63,7 +70,7 @@ struct MilestonesPage: View {
         let near = Milestones.near(all), done = all.filter(\.done).count
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 12) {
-                HStack(alignment: .firstTextBaseline) { Text(L("Вехи")).title(); Spacer(); if !all.isEmpty { Text(L("пройдено \(done) из \(all.count)")).font(.footnote).foregroundStyle(DS.mut) } }.headRow()
+                Text(L("Вехи")).title(all.isEmpty ? nil : L("Пройдено \(done) из \(all.count)"))
                 ScrollView(.horizontal) {
                     HStack(spacing: 6) {
                         Chip(title: L("Все"), on: group == nil) { withAnimation(DS.quick) { group = nil } }
@@ -74,11 +81,11 @@ struct MilestonesPage: View {
                 .scrollIndicators(.hidden).scrollClipDisabled().padding(.horizontal, -16)
                 if group == nil, !near.isEmpty {
                     Head(L("Почти готово"))
-                    VStack(spacing: 0) { ForEach(Array(near.enumerated()), id: \.element.id) { i, m in if i > 0 { Divider() }; line(m) } }.padding(.horizontal, 13).card()
+                    ScrollView(.horizontal) { HStack(spacing: 10) { ForEach(near) { soon($0) } }.padding(.horizontal, 16) }.scrollIndicators(.hidden).scrollClipDisabled().padding(.horizontal, -16)
                 }
                 ForEach(Milestone.Group.allCases.filter { group == nil || $0 == group }) { g in
-                    let list = all.filter { $0.group == g }.sorted { ($0.done ? 1 : 0, $1.part) < ($1.done ? 1 : 0, $0.part) }
-                    if group == nil { Head(g.title) }
+                    let list = all.filter { m in m.group == g && (group != nil || !near.contains { $0.id == m.id }) }.sorted { ($0.done ? 1 : 0, $1.part) < ($1.done ? 1 : 0, $0.part) }
+                    if group == nil, !list.isEmpty { Head(g.title) }
                     LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8, alignment: .top), count: 3), spacing: 8) { ForEach(list) { badge($0) } }
                 }
                 Text(L("Вехи видишь только ты. Здесь нет очков и сравнения с другими.")).font(.caption).foregroundStyle(DS.mut)
@@ -87,16 +94,16 @@ struct MilestonesPage: View {
         }
         .onAppear { all = Milestones.all(store.lore(), town: townName) }
     }
-    private func line(_ m: Milestone) -> some View {
+    /// Веха, до которой рукой подать: крупно, сколько осталось.
+    private func soon(_ m: Milestone) -> some View {
         Button { ui.page = .milestone(m.id) } label: {
-            HStack(spacing: 11) {
-                Ring3(part: m.part, icon: m.icon, hex: m.hex, size: 38)
-                VStack(alignment: .leading, spacing: 1) { Text(m.title).font(.subheadline.weight(.medium)); Text(left(m)).font(.caption).foregroundStyle(DS.mut).lineLimit(1) }
-                Spacer(); Image(systemName: "chevron.right").font(.caption2.bold()).foregroundStyle(DS.mut)
+            VStack(alignment: .leading, spacing: 12) {
+                Ring3(part: m.part, icon: m.icon, hex: m.hex, size: 54)
+                VStack(alignment: .leading, spacing: 1) { Text(m.title).font(.subheadline.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.8); Text(left(m)).font(.caption).foregroundStyle(DS.mut).lineLimit(2, reservesSpace: true).multilineTextAlignment(.leading) }
             }
-            .frame(minHeight: 52).contentShape(.rect)
+            .padding(14).frame(width: 148, alignment: .leading).card(24, glow: m.hex).contentShape(.rect)
         }
-        .buttonStyle(Press())
+        .buttonStyle(Press()).accessibilityElement(children: .combine)
     }
     private func left(_ m: Milestone) -> String {
         let miss = m.missing(store.lore().been)
@@ -106,10 +113,10 @@ struct MilestonesPage: View {
         Button { ui.page = .milestone(m.id) } label: {
             VStack(spacing: 6) {
                 Ring3(part: m.part, icon: m.icon, hex: m.hex, size: 46)
-                Text(m.title).font(.caption.weight(.semibold)).multilineTextAlignment(.center).lineLimit(2).minimumScaleFactor(0.85).frame(maxHeight: .infinity, alignment: .top)
+                Text(m.title).font(.caption.weight(.semibold)).multilineTextAlignment(.center).lineLimit(2).minimumScaleFactor(0.85)
                 Text(m.done ? L("пройдено") : "\(Fmt.whole(m.now)) / \(Fmt.whole(m.goal))").font(.caption2).foregroundStyle(DS.mut).monospacedDigit()
             }
-            .padding(.vertical, 11).padding(.horizontal, 5).frame(maxWidth: .infinity).frame(height: 122).card(16).contentShape(.rect)
+            .padding(.vertical, 12).padding(.horizontal, 5).frame(maxWidth: .infinity).frame(height: 128, alignment: .top).card(20).contentShape(.rect)
         }
         .buttonStyle(Press()).accessibilityElement(children: .combine)
     }

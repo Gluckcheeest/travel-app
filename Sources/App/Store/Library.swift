@@ -55,7 +55,7 @@ final class Library {
         if self.home != home { self.home = home; if ready { await digest() } }
         guard !ready, !busy else { return }
         busy = true
-        let r = await Task.detached(priority: .userInitiated) { (Self.read("snaps.json", [Snap].self) ?? [], Self.read("labels.json", [String: [String]].self) ?? [:], Self.read("covers.json", [String: String].self) ?? [:]) }.value
+        let r = await Task.detached(priority: .userInitiated) { (Self.read("snaps.json", [Snap].self) ?? [], Self.read("labels.json", [String: [String]].self) ?? [:], Self.read("covers2.json", [String: String].self) ?? [:]) }.value
         snaps = r.0; labels = r.1; covers = r.2
         busy = false
         if !snaps.isEmpty { await digest() }
@@ -131,7 +131,7 @@ final class Library {
     @MainActor func forget() {
         stop = true
         snaps = []; towns = []; World.photographed = []; outings = []; labels = [:]; homeTown = nil; lore = PhotoLore(); covers = [:]
-        for n in ["snaps.json", "labels.json", "covers.json"] { try? FileManager.default.removeItem(at: Self.dir.appending(path: n)) }
+        for n in ["snaps.json", "labels.json", "covers2.json"] { try? FileManager.default.removeItem(at: Self.dir.appending(path: n)) }
     }
 
     // MARK: что на снимках
@@ -209,16 +209,28 @@ final class Library {
         guard let first = ids.first else { return nil }
         if ids.count == 1 || demo { return first }
         if let c = covers[first] { return c }
-        let list = Array(ids.prefix(12))
+        // Смотрим кадры со всей поездки, а не первые подряд: первые часто сняты в машине или в номере.
+        let step = max(1, ids.count / 20), list = Array(stride(from: 0, to: ids.count, by: step).map { ids[$0] }.prefix(20))
         let best = await Task.detached(priority: .userInitiated) { () -> String in
             var top = (first, -1.0)
-            for id in list { if let i = await Self.picture(id, 120, net: false), let v = Self.score(i), v > top.1 { top = (id, v) } }
+            for id in list { if let i = await Self.picture(id, 300, net: false), let s = Self.score(i) { let v = s + Self.charm(i); if v > top.1 { top = (id, v) } } }
             return top.0
         }.value
         covers[first] = best
         let c = covers
-        Task.detached { Self.write(c, "covers.json") }
+        Task.detached { Self.write(c, "covers2.json") }
         return best
+    }
+    /// Виды, улицы и море лучше дверей, машин и чеков.
+    static func charm(_ i: UIImage) -> Double {
+        guard let cg = i.cgImage else { return 0 }
+        let r = VNClassifyImageRequest()
+        try? VNImageRequestHandler(cgImage: cg).perform([r])
+        let good: Set<String> = ["outdoor", "sky", "blue_sky", "sunset_sunrise", "beach", "ocean", "sea", "water", "mountain", "hill", "forest", "tree", "park", "garden", "cityscape", "building", "structure", "tower", "castle", "bridge", "street", "monument", "fountain", "snow", "lake", "river", "landscape", "land", "harbour", "boat"]
+        let bad: Set<String> = ["door", "indoor", "furniture", "interior_room", "bathroom", "bedroom", "vehicle", "automobile", "car", "document", "receipt", "screenshot", "printed_page", "computer", "phone", "wheel", "textile", "clothing", "food", "machine", "tool", "elevator", "container"]
+        var v = 0.0
+        for x in r.results ?? [] where x.confidence > 0.25 { if good.contains(x.identifier) { v += Double(x.confidence) * 0.6 } else if bad.contains(x.identifier) { v -= Double(x.confidence) * 0.7 } }
+        return max(-1.6, min(1.6, v))
     }
     /// Чем ближе яркость к средней и чем больше деталей, тем лучше кадр.
     static func score(_ i: UIImage) -> Double? {

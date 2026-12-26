@@ -190,7 +190,7 @@ struct Blank<Actions: View>: View {
     }
 }
 extension Blank where Actions == EmptyView {
-    init(icons: [(String, UInt32)], hex: UInt32 = 0x1669C0, title: String, text: String) { self.init(icons: icons, hex: hex, title: title, text: text) { EmptyView() } }
+    init(icons: [(String, UInt32)], hex: UInt32 = 0x1669C0, title: String, text: String, art: CGFloat = 132) { self.init(icons: icons, hex: hex, title: title, text: text, art: art) { EmptyView() } }
 }
 
 /// Блоки появляются по очереди снизу, один раз.

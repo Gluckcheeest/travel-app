@@ -55,7 +55,7 @@ extension Page {
         case .compare: return l("compare", "qrcode", 0x16834F, L("Где были оба и куда хотите вместе"), [("qrcode", L("Покажи свой код"), L("В нём имя и список стран, больше ничего.")), ("camera.viewfinder", L("Сними код друга"), L("Камерой прямо отсюда.")), ("heart.fill", L("Найдите общее"), L("Карта покажет, где были оба и о чём мечтаете вместе."))])
         case .glist: return l("glist", "list.star", 0x16834F, L("Места из списка по ссылке"))
         case .kits: return l("kits", "wrench.and.screwdriver.fill", 0x0F6170, L("Мелочи, которые выручают в дороге"))
-        case .kit: return l("kit", "wrench.and.screwdriver.fill", 0x0F6170)
+        case .kit(let k): return l("kit-" + k.rawValue, k.icon, k.hex, k.sub)
         case .chip: return l("chip", "wave.3.right", 0x14614A, L("Имя, фото и срок прямо из паспорта"))
         case .stamps: return l("stamps", "seal.fill", 0x6A45C8, L("Страны из старых штампов"), [("camera.fill", L("Сними страницу"), L("Можно несколько подряд или взять фото из галереи.")), ("text.viewfinder", L("Проверь найденное"), L("Телефон предложит страну и дату, ты подтвердишь.")), ("lock.fill", L("Снимки не сохраняются"), L("Остаётся только запись о поездке."))])
         case .agenda: return l("agenda", "calendar.badge.plus", 0xE8501F, L("Ужины, концерты и встречи в план"), [("calendar", L("Открой события"), L("Покажу те, у которых есть адрес.")), ("checkmark.circle.fill", L("Выбери нужные"), L("Они станут местами поездки.")), ("clock.fill", L("Время уже стоит"), L("Если дата подходит, место встанет в план дня."))])

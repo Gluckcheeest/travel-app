@@ -36,11 +36,11 @@ struct MenuPage: View {
 
     private func say(_ p: Phrase, _ lang: String) -> some View {
         VStack(alignment: .leading, spacing: 3) {
-            HStack(alignment: .top) { Text(p.text(lang)).font(.subheadline.weight(.semibold)).lineLimit(3).minimumScaleFactor(0.85); Spacer(minLength: 2); Image(systemName: "speaker.wave.2.fill").font(.caption).foregroundStyle(DS.ink).symbolEffect(.bounce, value: spoken == p) }
-            Spacer(minLength: 0)
+            HStack(alignment: .top) { Text(p.text(lang)).font(.subheadline.weight(.semibold)).lineLimit(3).minimumScaleFactor(0.85); Spacer(minLength: 2); Image(systemName: "speaker.wave.2.fill").font(.caption).foregroundStyle(DS.mut).symbolEffect(.bounce, value: spoken == p) }
             Text(p.own).font(.caption).foregroundStyle(DS.mut).lineLimit(2)
+            Spacer(minLength: 0)
         }
-        .foregroundStyle(DS.ink).padding(12).frame(maxWidth: .infinity, minHeight: 82, alignment: .topLeading).card(16).contentShape(.rect)
+        .foregroundStyle(DS.ink).padding(12).frame(maxWidth: .infinity, minHeight: 70, maxHeight: .infinity, alignment: .topLeading).card(20).contentShape(.rect)
         .onTapGesture { spoken = nil; spoken = p; Speaker.say(p.text(lang), lang) }
         .onLongPressGesture { big = p }
         .sensoryFeedback(.impact, trigger: big)
@@ -78,7 +78,7 @@ struct MenuPage: View {
                 Note(text: L("Метки состава ставятся по словам перевода и могут ошибиться. При аллергии всегда спрашивай официанта."), icon: "exclamationmark.triangle.fill", bad: true)
             }
             Head(L("Сказать официанту"))
-            LazyVGrid(columns: [GridItem(.flexible(), spacing: 8), GridItem(.flexible())], spacing: 8) { ForEach([Phrase.advise, .bill, .water, .card, .nuts, .mild, .dog]) { say($0, lang) } }
+            LazyVGrid(columns: [GridItem(.flexible(), spacing: 8), GridItem(.flexible())], spacing: 8) { ForEach([Phrase.advise, .bill, .water, .card, .nuts, .mild]) { say($0, lang) } }
             Text(L("Нажми, и телефон скажет. Удержи, чтобы показать крупно.")).font(.caption).foregroundStyle(DS.mut)
         }
         .fullScreenCover(item: $big) { p in

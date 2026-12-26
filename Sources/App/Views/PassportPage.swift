@@ -10,6 +10,7 @@ struct PassportPage: View {
     @State private var editing = false
     @State private var card: UIImage?
     @State private var photo: UIImage?
+    @Environment(\.colorScheme) private var scheme
 
     var body: some View {
         let w = store.world, all = w.all(store.trips, today: store.today)
@@ -19,18 +20,18 @@ struct PassportPage: View {
             HStack {
                 Text(L("Паспорт")).title().foregroundStyle(glow ? .white : DS.ink)
                 Spacer()
-                Button { editing = true } label: { Image(systemName: "pencil").font(.body.bold()).frame(width: 36, height: 36).background(glow ? Color.white.opacity(0.16) : DS.fill, in: .circle) }.accessibilityLabel(L("Имя и фото"))
+                Button { editing = true } label: { RoundFace(icon: "pencil").environment(\.colorScheme, glow ? .dark : scheme) }.buttonStyle(Press()).glass(.circle).accessibilityLabel(L("Имя и фото"))
                 if let card {
-                    ShareLink(item: Image(uiImage: card), preview: SharePreview(L("Мой паспорт путешественника"), image: Image(uiImage: card))) { Image(systemName: "square.and.arrow.up").font(.body.bold()).frame(width: 36, height: 36).background(glow ? Color.white.opacity(0.16) : DS.fill, in: .circle) }.accessibilityLabel(L("Поделиться паспортом"))
+                    ShareLink(item: Image(uiImage: card), preview: SharePreview(L("Мой паспорт путешественника"), image: Image(uiImage: card))) { RoundFace(icon: "square.and.arrow.up").environment(\.colorScheme, glow ? .dark : scheme) }.buttonStyle(Press()).glass(.circle).accessibilityLabel(L("Поделиться паспортом"))
                 }
             }.headRow()
-            .foregroundStyle(glow ? .white : DS.ink).padding(.horizontal, 16).padding(.top, 28)
+            .foregroundStyle(glow ? .white : DS.ink).padding(.horizontal, 16).padding(.top, 24)
             Spacer(minLength: 0)
             ScrollView(.horizontal) {
                 LazyHStack(spacing: 0) {
                     ForEach(0..<count, id: \.self) { i in
                         Group {
-                            if i == 0 { PassportCover(glow: glow) } else if i == 1 { PassportData(world: w, photo: photo, countries: been.count, glow: glow) } else if i < 2 + sheets { PassportStamps(codes: Array(been.dropFirst((i - 2) * 6).prefix(6)), dates: dates, number: i - 1, glow: glow) } else { PassportTotals(stats: stats, glow: glow) }
+                            if i == 0 { PassportCover(glow: glow) } else if i == 1 { PassportData(world: w, photo: photo, countries: been.count, glow: glow) } else if i < 2 + sheets { PassportStamps(codes: Array(been.dropFirst((i - 2) * 6).prefix(6)), dates: dates, number: i - 1, glow: glow) } else { PassportTotals(stats: stats, codes: been, glow: glow) }
                         }
                         .aspectRatio(0.7, contentMode: .fit).padding(.horizontal, 26)
                         .containerRelativeFrame(.horizontal)
@@ -43,8 +44,8 @@ struct PassportPage: View {
             }
             .scrollTargetBehavior(.paging).scrollPosition(id: $page).scrollIndicators(.hidden)
             HStack(spacing: 6) { ForEach(0..<count, id: \.self) { i in Capsule().fill(glow ? .white : DS.ink).opacity(page == i ? 1 : 0.2).frame(width: page == i ? 20 : 6, height: 6) } }.animation(DS.quick, value: page).accessibilityHidden(true)
-            Button { withAnimation(.easeInOut(duration: 0.35)) { glow.toggle() } } label: { Label(L("Подсветка"), systemImage: glow ? "flashlight.on.fill" : "flashlight.off.fill").font(.footnote.weight(.semibold)).padding(.horizontal, 16).frame(minHeight: 38).foregroundStyle(glow ? .white : DS.ink).background(glow ? Color(hex: 0x5C2BD6) : DS.fill, in: .capsule) }
-                .buttonStyle(Press()).accessibilityAddTraits(glow ? .isSelected : [])
+            Button { withAnimation(.easeInOut(duration: 0.35)) { glow.toggle() } } label: { Label(L("Подсветка"), systemImage: glow ? "flashlight.on.fill" : "flashlight.off.fill").foregroundStyle(glow ? .white : DS.ink) }
+                .buttonStyle(Pill(look: glow ? .clear : .soft)).accessibilityAddTraits(glow ? .isSelected : [])
             Spacer(minLength: 0)
         }
         .padding(.bottom, 20)
@@ -60,7 +61,7 @@ struct PassportPage: View {
         }
     }
 
-    private var stats: Stats { Stats.make(store.trips, store.world, today: store.today, center: { Atlas.byCode[$0]?.coord }, continent: Regions.continent) }
+    private var stats: Stats { store.totals() }
     private var dates: [String: String] {
         var r: [String: String] = [:]
         for p in store.world.past { r[p.code] = max(r[p.code] ?? "", p.to) }
@@ -93,11 +94,13 @@ private struct Rosette: Shape {
 
 private struct Paper: View {
     var glow: Bool
+    /// Страница с цифрами: узор уходит в угол и бледнеет, чтобы текст читался.
+    var quiet = false
     var body: some View {
         ZStack {
             LinearGradient(colors: glow ? [Color(hex: 0x24125C), Color(hex: 0x180B40)] : [Color(hex: 0xF7F3E6), Color(hex: 0xE4EFE4)], startPoint: .topLeading, endPoint: .bottomTrailing)
-            Rosette(lobes: 7).stroke(glow ? Color(hex: 0x54F0C0) : Color(hex: 0x1F6A50), lineWidth: 0.7).opacity(glow ? 0.75 : 0.16).padding(-40)
-            if glow { Rosette(lobes: 12, rings: 4).stroke(Color(hex: 0xFF6FD8), lineWidth: 1).opacity(0.8).padding(70) }
+            Rosette(lobes: 7).stroke(glow ? Color(hex: 0x54F0C0) : Color(hex: 0x1F6A50), lineWidth: 0.7).opacity(quiet ? (glow ? 0.16 : 0.09) : glow ? 0.75 : 0.16).padding(-40).offset(x: quiet ? 130 : 0, y: quiet ? 150 : 0)
+            if glow { Rosette(lobes: 12, rings: 4).stroke(Color(hex: 0xFF6FD8), lineWidth: 1).opacity(quiet ? 0.18 : 0.8).padding(70).offset(x: quiet ? 130 : 0, y: quiet ? 150 : 0) }
         }
     }
 }
@@ -186,17 +189,20 @@ private struct PassportStamps: View {
 
 private struct PassportTotals: View {
     var stats: Stats
+    var codes: [String]
     var glow: Bool
     var body: some View {
         ZStack {
-            Paper(glow: glow)
-            VStack(alignment: .leading, spacing: 16) {
+            Paper(glow: glow, quiet: true)
+            VStack(alignment: .leading, spacing: 14) {
                 Text(L("Итоги")).font(.system(size: 26, weight: .heavy, design: .serif))
                 line(Fmt.plural(stats.countries, L("страна"), L("страны"), L("стран")), Fmt.plural(stats.continents, L("континент"), L("континента"), L("континентов")))
                 line(Fmt.plural(stats.trips, L("поездка"), L("поездки"), L("поездок")), Fmt.plural(stats.days, L("день в пути"), L("дня в пути"), L("дней в пути")))
                 if let k = stats.km { line(Fmt.km(k), String(format: "%.1f", k / 40075).replacingOccurrences(of: ".", with: Lang.decimal) + L(" оборота Земли")) }
                 if let f = stats.furthest { line(L("Дальше всего: \(f.name)"), L("\(Fmt.km(f.value)) от дома")) }
-                Spacer()
+                if let l = stats.longest, l.value > 1 { line(L("Дольше всего: \(l.name)"), Fmt.plural(Int(l.value), L("день"), L("дня"), L("дней"))) }
+                Spacer(minLength: 0)
+                Wrap(gap: 6, line: 4) { ForEach(codes.prefix(24), id: \.self) { Text(Atlas.flag($0)).font(.title2) } }
             }
             .frame(maxWidth: .infinity, alignment: .leading).foregroundStyle(glow ? Color(hex: 0xEDE7FF) : Color(hex: 0x14342A)).padding(22)
         }
@@ -235,7 +241,7 @@ struct StatsPage: View {
     @State private var card: UIImage?
 
     var body: some View {
-        let w = store.world, s = Stats.make(store.trips, w, today: store.today, center: { Atlas.byCode[$0]?.coord }, continent: Regions.continent)
+        let w = store.world, s = store.totals()
         let marks = w.all(store.trips, today: store.today)
         ScrollView {
             VStack(alignment: .leading, spacing: 11) {

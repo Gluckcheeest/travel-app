@@ -253,4 +253,32 @@ final class IdeaTests: XCTestCase {
         var w = World(); w.home = Home(name: "Бухарест", code: "RO", coord: Coord(lat: 44.4, lon: 26.1)); w.visits = [Visit(code: "HU", from: "2025-10-10", to: "2025-10-13")]
         XCTAssertEqual(Set(w.all([], today: "2026-12-26").keys), ["RO", "HU"])
     }
+
+    /// Запасной прогноз: дни собираются по поясу поездки, осадки складываются, обрывок в конце не показывается.
+    func testMetFeed() throws {
+        func step(_ t: String, _ c: Double, one: Double? = nil, six: (Double, Double, Double)? = nil, _ code: String = "rain") -> String {
+            var d = "\"instant\":{\"details\":{\"air_temperature\":\(c)}}"
+            if let one { d += ",\"next_1_hours\":{\"summary\":{\"symbol_code\":\"\(code)\"},\"details\":{\"precipitation_amount\":\(one)}}" }
+            if let six { d += ",\"next_6_hours\":{\"summary\":{\"symbol_code\":\"\(code)\"},\"details\":{\"air_temperature_min\":\(six.0),\"air_temperature_max\":\(six.1),\"precipitation_amount\":\(six.2)}}" }
+            return "{\"time\":\"\(t)\",\"data\":{\(d)}}"
+        }
+        var l = (10..<23).map { step("2027-01-14T\($0):00:00Z", Double($0), one: 0.2) }
+        l += [step("2027-01-14T23:00:00Z", 9, six: (5, 9, 0), "clearsky_night"), step("2027-01-15T05:00:00Z", 6, six: (6, 11, 2), "clearsky_day"), step("2027-01-15T11:00:00Z", 12, six: (12, 17, 0), "partlycloudy_day"), step("2027-01-15T17:00:00Z", 13, six: (8, 13, 0), "fair_night"), step("2027-01-15T23:00:00Z", 7)]
+        let r = MetFeed.days(Data("{\"properties\":{\"timeseries\":[\(l.joined(separator: ","))]}}".utf8), tz: TimeZone(identifier: "Europe/Madrid")!)
+        XCTAssertEqual(r.map(\.date), ["2027-01-14", "2027-01-15"])
+        XCTAssertEqual(r[0].high, 22); XCTAssertTrue(r[0].wet); XCTAssertEqual(r[0].icon, "cloud.rain")
+        XCTAssertEqual(r[1].high, 17); XCTAssertEqual(r[1].low, 5); XCTAssertEqual(r[1].icon, "cloud.sun"); XCTAssertEqual(r[1].mm ?? 0, 2, accuracy: 0.01)
+        XCTAssertTrue(MetFeed.days(Data("{}".utf8), tz: .current).isEmpty)
+    }
+    /// Старый сохранённый прогноз без миллиметров читается.
+    func testOldSky() throws {
+        let s = try JSONDecoder().decode(Sky.self, from: Data("{\"date\":\"2027-01-14\",\"icon\":\"sun.max\",\"text\":\"\",\"low\":1,\"high\":2,\"rain\":70}".utf8))
+        XCTAssertNil(s.mm); XCTAssertEqual(s.drops, "70%")
+    }
+    func testKnownPlaces() {
+        let t = Sample.trip(start: "2027-01-14")
+        let bal = t.places.first { $0.art == "batllo" }!, hotel = t.places.first { $0.art == "hotel" }!
+        XCTAssertGreaterThanOrEqual(Known.names(bal).map { PhotoMatch.score($0, "Каса-Батльо") }.max() ?? 0, 0.6)
+        XCTAssertTrue(Known.vague(hotel)); XCTAssertFalse(Known.vague(bal))
+    }
 }

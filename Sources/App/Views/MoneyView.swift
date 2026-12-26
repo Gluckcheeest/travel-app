@@ -13,7 +13,8 @@ extension Spend {
         case .other: "circle.grid.2x2.fill"
         }
     }
-    var tint: Color {
+    var tint: Color { .tint(hex) }
+    var hex: UInt32 {
         let h: UInt32 = switch self {
         case .food: 0xC25A06
         case .transport: 0x1669C0
@@ -23,7 +24,7 @@ extension Spend {
         case .health: 0x16834F
         case .other: 0x5B626D
         }
-        return Color.tint(h)
+        return h
     }
 }
 
@@ -265,7 +266,7 @@ struct ExpenseView: View {
             .scrollDismissesKeyboard(.interactively)
             .safeAreaInset(edge: .bottom) {
                 Button(id == nil ? L("Записать трату") : L("Сохранить")) { save() }.buttonStyle(Pill(look: .dark, wide: true)).disabled(value == nil).opacity(value == nil ? 0.4 : 1)
-                    .padding(.horizontal, 16).padding(.vertical, 8)
+                    .dock()
             }
             .onAppear(perform: start)
             .task { await Rates.refresh(); if rate.isEmpty { fillRate() } }
@@ -336,17 +337,19 @@ struct ExpenseView: View {
             HStack {
                 Text(id == nil ? L("Новая трата") : L("Трата")).title()
                 Spacer()
-                Button { choosing = true } label: { Label(L("Чек"), systemImage: "doc.text.viewfinder").font(.footnote.weight(.semibold)).padding(.horizontal, 14).frame(minHeight: 34).track(.capsule) }.buttonStyle(Press()).foregroundStyle(DS.ink)
+                Button { choosing = true } label: { Label(L("Чек"), systemImage: "doc.text.viewfinder").font(.footnote.weight(.semibold)).padding(.horizontal, 14).frame(height: 38).track(.capsule) }.buttonStyle(Press()).foregroundStyle(DS.ink)
             }.headRow()
             VStack(spacing: 6) {
-                HStack(alignment: .firstTextBaseline, spacing: 8) {
-                    TextField("0", text: $amount).keyboardType(.decimalPad).focused($typing).font(.system(size: 40, weight: .bold, design: .rounded)).monospacedDigit().multilineTextAlignment(.trailing).minimumScaleFactor(0.5)
-                        .accessibilityLabel(L("Сумма"))
+                // Число и валюта стоят по центру вместе, а не по разным краям.
+                HStack(alignment: .firstTextBaseline, spacing: 6) {
+                    TextField("0", text: $amount).keyboardType(.decimalPad).focused($typing).font(.system(size: 56, weight: .bold, design: .rounded)).monospacedDigit().fixedSize().frame(minWidth: 40).accessibilityLabel(L("Сумма"))
                     Menu {
                         ForEach(codes(t), id: \.self) { c in Button(Money.sign(c) == c ? c : "\(c)  \(Money.sign(c))") { draft?.currency = c; fillRate() } }
-                    } label: { HStack(spacing: 4) { Text(Money.sign(d.currency)); Image(systemName: "chevron.up.chevron.down").font(.caption.bold()) }.font(.title3.bold()).foregroundStyle(DS.ink).frame(minWidth: 64, minHeight: 44, alignment: .leading) }
+                    } label: { HStack(spacing: 4) { Text(Money.sign(d.currency)); Image(systemName: "chevron.down").font(.caption.bold()) }.font(.title2.bold()).foregroundStyle(DS.mut).frame(minHeight: 44).contentShape(Rectangle().inset(by: -6)) }
                         .accessibilityLabel(L("Валюта \(d.currency)"))
                 }
+                .minimumScaleFactor(0.4).frame(maxWidth: .infinity).contentShape(.rect).onTapGesture { typing = true }
+                if let line = effect(t, d) { Text(line).font(.footnote).foregroundStyle(DS.mut).contentTransition(.numericText()) }
                 if reading { ProgressView(L("Читаю чек")) }
                 if let hint { Text(hint).font(.caption).foregroundStyle(DS.mut) }
                 if d.currency != t.currency {
@@ -363,13 +366,27 @@ struct ExpenseView: View {
                     }
                 }
             }
-            .padding(13).frame(maxWidth: .infinity).background(DS.fill, in: .rect(cornerRadius: 18))
-            ScrollView(.horizontal) {
-                HStack(spacing: 8) { ForEach(Spend.allCases) { k in Chip(title: k.title, icon: k.icon, on: d.kind == k) { draft?.kind = k; if id == nil { draft?.oneOff = k == .stay } } } }.padding(.horizontal, 16)
+            .padding(.horizontal, 14).padding(.vertical, 18).frame(maxWidth: .infinity).card(28, glow: d.kind.hex)
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: 7), spacing: 6) {
+                ForEach(Spend.allCases) { k in
+                    let on = d.kind == k
+                    Button { withAnimation(DS.quick) { draft?.kind = k; if id == nil { draft?.oneOff = k == .stay } } } label: {
+                        VStack(spacing: 5) {
+                            Plate(icon: k.icon, hex: k.hex, size: 40).saturation(on ? 1 : 0.55).opacity(on ? 1 : 0.6).scaleEffect(on ? 1.08 : 1)
+                            Text(k.title).font(.system(size: 10, weight: on ? .bold : .medium)).foregroundStyle(on ? DS.ink : DS.mut).lineLimit(1).minimumScaleFactor(0.7)
+                        }
+                        .frame(maxWidth: .infinity).contentShape(Rectangle().inset(by: -3))
+                    }
+                    .buttonStyle(Press()).accessibilityLabel(k.title).accessibilityAddTraits(on ? .isSelected : [])
+                }
             }
-            .scrollIndicators(.hidden).scrollClipDisabled().padding(.horizontal, -16)
+            .sensoryFeedback(.selection, trigger: d.kind)
+            let names = usual(t, d)
+            if d.title.isEmpty, !names.isEmpty {
+                ScrollView(.horizontal) { HStack(spacing: 8) { ForEach(names, id: \.self) { n in Chip(title: n, on: false) { draft?.title = n } } }.padding(.horizontal, 16) }.scrollIndicators(.hidden).scrollClipDisabled().padding(.horizontal, -16)
+            }
             VStack(spacing: 0) {
-                TextField(L("На что"), text: bind(\.title, "")).frame(minHeight: 44)
+                HStack(spacing: 10) { Image(systemName: "pencil").font(.footnote.weight(.semibold)).foregroundStyle(DS.mut); TextField(L("На что"), text: bind(\.title, "")) }.frame(minHeight: 48)
                 Divider()
                 DatePicker(L("День"), selection: Binding(get: { DayText.date(d.date, tz: t.timeZone) }, set: { draft?.date = DayText.text($0, tz: t.timeZone) }), displayedComponents: .date).environment(\.timeZone, t.timeZone).frame(minHeight: 44)
                 if t.people.count > 1 {
@@ -396,6 +413,19 @@ struct ExpenseView: View {
         .padding(.horizontal, 16).padding(.top, 24).padding(.bottom, 20)
     }
 
+    /// Что останется на сегодня после этой траты.
+    private func effect(_ t: Trip, _ d: Expense) -> String? {
+        guard id == nil, let v = value, v > 0, !d.oneOff, let i = t.days.indices.first(where: { t.dateText(ofDay: $0) == d.date }), let b = Money.today(t, day: i) else { return nil }
+        let left = b.left - v
+        return left >= 0 ? L("На день останется \(Money.text(left.rounded(), t.currency))") : L("Перерасход за день \(Money.text(-left.rounded(), t.currency))")
+    }
+    /// Подсказки названия: прошлые траты этого вида и места сегодняшнего плана.
+    private func usual(_ t: Trip, _ d: Expense) -> [String] {
+        let kinds: [PlaceKind] = switch d.kind { case .food: [.food, .cafe]; case .tickets: [.museum, .sight, .view]; case .stay: [.stay]; case .shopping: [.shop]; default: [] }
+        let day = t.days.indices.first { t.dateText(ofDay: $0) == d.date }.map { t.items($0).map(\.place).filter { kinds.contains($0.kind) }.map(\.name) } ?? []
+        var seen = Set<String>()
+        return Array((day + t.expenses.reversed().filter { $0.kind == d.kind }.map(\.title)).filter { !$0.isEmpty && seen.insert($0).inserted }.prefix(6))
+    }
     private func codes(_ t: Trip) -> [String] { ([t.currency] + Set(t.expenses.map(\.currency)).sorted() + Money.popular).reduce(into: []) { if !$0.contains($1) { $0.append($1) } } }
 }
 

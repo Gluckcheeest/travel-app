@@ -518,12 +518,15 @@ struct ImportPage: View {
                 }
                 Label(L("Ещё быстрее: в любом приложении нажми «Поделиться» и выбери Daleko."), systemImage: "square.and.arrow.up").font(.footnote).foregroundStyle(DS.mut).padding(.top, 2)
             }
-            ForEach(found) { p in
-                let on = chosen.contains(p.id)
-                Button { if on { chosen.remove(p.id) } else { chosen.insert(p.id) } } label: {
-                    HStack(spacing: 12) { PlacePicture(place: p, fetch: false).frame(width: 42, height: 42).clipShape(.rect(cornerRadius: 12)); VStack(alignment: .leading, spacing: 2) { Text(p.name).font(.subheadline.weight(.semibold)).foregroundStyle(DS.ink); Text(p.address).font(.caption).foregroundStyle(DS.mut).lineLimit(1) }; Spacer(); Image(systemName: on ? "checkmark.circle.fill" : "circle").font(.title3).foregroundStyle(on ? DS.ink : DS.mut) }.contentShape(.rect)
+            if !found.isEmpty {
+                VStack(spacing: 0) {
+                    ForEach(found) { p in
+                        if p.id != found.first?.id { Divider().padding(.leading, 62) }
+                        let on = chosen.contains(p.id)
+                        Button { if on { chosen.remove(p.id) } else { chosen.insert(p.id) } } label: { PlaceLine(place: p, sub: p.address, fetch: false) { Check(on: on) } }.buttonStyle(Press()).accessibilityAddTraits(on ? .isSelected : [])
+                    }
                 }
-                .buttonStyle(Press()).accessibilityAddTraits(on ? .isSelected : [])
+                .padding(.horizontal, 12).padding(.vertical, 4).card(24)
             }
             if !found.isEmpty, !busy { Button { withAnimation(DS.move) { found = []; chosen = []; text = "" } } label: { Label(L("Начать заново"), systemImage: "arrow.counterclockwise") }.buttonStyle(Pill(wide: true)) }
             if !missing.isEmpty { Text(L("Не нашлось: \(missing.joined(separator: ", "))")).font(.caption).foregroundStyle(DS.mut) }

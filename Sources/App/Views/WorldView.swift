@@ -125,19 +125,31 @@ struct Stamp: View {
 struct CountryPage: View {
     var code: String
 
+    /// Сколько пройдено: кольцо, число и переход.
+    private func part(_ t: String, _ i: String, _ h: UInt32, _ n: Int, _ all: Int, _ go: @escaping () -> Void) -> some View {
+        Button(action: go) {
+            HStack(spacing: 10) {
+                Ring3(part: Double(n) / Double(max(1, all)), icon: i, hex: h, size: 40)
+                VStack(alignment: .leading, spacing: 0) { Text(t).font(.footnote.weight(.semibold)); Text(L("\(n) из \(all)")).font(.caption).foregroundStyle(DS.mut).monospacedDigit() }
+                Spacer(minLength: 0); Image(systemName: "chevron.right").font(.caption2.bold()).foregroundStyle(DS.mut)
+            }
+            .foregroundStyle(DS.ink).padding(11).frame(maxWidth: .infinity).card(22).contentShape(.rect)
+        }
+        .buttonStyle(Press())
+    }
+
     /// Страна начинается с её столицы.
     private var hero: some View {
         let f = Facts.all[code], place = f?.capitalCoord.map { Place(name: f?.capital ?? "", kind: .sight, coord: $0) }
-        return ZStack {
-            LinearGradient(colors: [Color(hex: 0xE08A2E), Color(hex: 0x9A4410)], startPoint: .topLeading, endPoint: .bottomTrailing)
-            if let place { PlacePicture(place: place, size: 1000) }
+        return Hero(height: 300) {
+            ZStack {
+                LinearGradient(colors: [Color(hex: 0xE08A2E), Color(hex: 0x9A4410)], startPoint: .topLeading, endPoint: .bottomTrailing)
+                if let place { PlacePicture(place: place, size: 1000) }
+            }
+        } over: {
+            HStack(spacing: 12) { Text(Atlas.flag(code)).font(.system(size: 42)); VStack(alignment: .leading, spacing: 0) { Text(Atlas.name(code)).font(.system(size: 32, weight: .bold)).tracking(-0.9).lineLimit(1).minimumScaleFactor(0.6); if let c = f?.capital { Text(L("Столица: \(c)")).font(.subheadline) } } }
         }
-        .frame(height: 190)
-        .overlay { LinearGradient(colors: [.clear, .black.opacity(0.68)], startPoint: .center, endPoint: .bottom) }
-        .overlay(alignment: .bottomLeading) {
-            HStack(spacing: 10) { Text(Atlas.flag(code)).font(.system(size: 36)); VStack(alignment: .leading, spacing: 0) { Text(Atlas.name(code)).font(.title.bold()).tracking(-0.7).lineLimit(1).minimumScaleFactor(0.6); if let c = f?.capital { Text(c).font(.subheadline) } } }.foregroundStyle(.white).padding(14)
-        }
-        .clipShape(.rect(cornerRadius: 26, style: .continuous)).accessibilityElement(children: .combine)
+        .accessibilityElement(children: .combine)
     }
 
     @Environment(Store.self) private var store
@@ -149,21 +161,27 @@ struct CountryPage: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
                 hero
-                HStack(spacing: 10) {
-                    if Library.shared.towns.contains(where: { $0.code == code }) { Button { ui.page = .photoCountry(code, nil) } label: { Image(systemName: "photo.stack").font(.subheadline.weight(.semibold)).frame(width: 36, height: 36).track(.circle) }.buttonStyle(Press()).accessibilityLabel(L("Фото")) }
+                HStack(spacing: 6) {
                     ForEach(Mark.allCases) { m in
-                        Chip(title: m.title, icon: m.icon, on: store.world.marks[code] == m) {
-                            store.changeWorld(nil) { $0.marks[code] = $0.marks[code] == m ? nil : m }
+                        let on = store.world.marks[code] == m
+                        Button { withAnimation(DS.quick) { store.changeWorld(nil) { $0.marks[code] = on ? nil : m } } } label: {
+                            Label(m.title, systemImage: m.icon).labelStyle(.titleAndIcon).font(.footnote.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.8).foregroundStyle(on ? DS.onSolid : DS.ink).frame(maxWidth: .infinity, minHeight: 40).chipBack(on).contentShape(.capsule)
                         }
+                        .buttonStyle(Press()).accessibilityAddTraits(on ? .isSelected : [])
                     }
-                    Spacer(minLength: 0)
-                    Button { ui.page = .visit(nil, code) } label: { Label(L("Визит"), systemImage: "plus").font(.footnote.weight(.semibold)).foregroundStyle(DS.onSolid).padding(.horizontal, 12).frame(minHeight: 34).background(DS.solid, in: .capsule) }.buttonStyle(Press())
+                }
+                .sensoryFeedback(.selection, trigger: store.world.marks[code])
+                HStack(spacing: 8) {
+                    Button { ui.page = .visit(nil, code) } label: { Label(L("Записать визит"), systemImage: "plus") }.buttonStyle(Pill(look: .dark, wide: true))
+                    if Library.shared.towns.contains(where: { $0.code == code }) { Round(icon: "photo.stack", label: L("Фото"), size: 48) { ui.page = .photoCountry(code, nil) } }
                 }
                 let visits = store.world.visits.filter { $0.code == code }.sorted { $0.from > $1.from }, r = Regions.of(code)
-                HStack(spacing: 8) {
-                    if !r.isEmpty { Button { ui.page = .regions(code) } label: { Text(L("Регионы: \(r.filter { store.world.regions(of: code).contains($0.i) }.count) из \(r.count)")) }.buttonStyle(Pill(wide: true)) }
-                    let u = Heritage.all(.unesco).filter { $0.c == code }
-                    if !u.isEmpty { Button { ui.page = .heritage(code) } label: { Text(L("ЮНЕСКО: \(u.filter { store.world.seen.contains($0.q) }.count) из \(u.count)")) }.buttonStyle(Pill(wide: true)) }
+                let u = Heritage.all(.unesco).filter { $0.c == code }
+                if !r.isEmpty || !u.isEmpty {
+                    HStack(spacing: 10) {
+                        if !r.isEmpty { part(L("Регионы"), "map.fill", 0xC76A00, r.filter { store.world.regions(of: code).contains($0.i) }.count, r.count) { ui.page = .regions(code) } }
+                        if !u.isEmpty { part(L("ЮНЕСКО"), "building.columns.fill", 0x8A4B10, u.filter { store.world.seen.contains($0.q) }.count, u.count) { ui.page = .heritage(code) } }
+                    }
                 }
                 CountryFacts(code: code)
                 ForEach(visits) { v in
@@ -213,35 +231,69 @@ struct CountryPage: View {
     }
 }
 
+/// Отметить страны: сверху выбираешь, что отмечаешь, дальше одно касание по стране.
 struct CountriesPage: View {
     @Environment(Store.self) private var store
     @State private var text = ""
+    @State private var mode = Mark.been
+    @State private var part: String?
     private static let all = Atlas.countries.map { ($0.i, $0.name) }.filter { $0.0 != "AQ" }.sorted { $0.1 < $1.1 }
+    private static let parts = ["eu", "as", "af", "na", "sa", "oc"]
+    private static func name(_ p: String) -> String { switch p { case "eu": L("Европа"); case "as": L("Азия"); case "af": L("Африка"); case "na": L("Северная Америка"); case "sa": L("Южная Америка"); default: L("Океания") } }
+
     var body: some View {
+        let marks = store.world.marks
         VStack(alignment: .leading, spacing: 12) {
             Text(L("Где был и куда хочешь")).title().padding(.top, 24)
+            Segments(Mark.allCases.map { m in (m, "\(m.title) \(marks.filter { $0.value == m }.count)") }, $mode)
             TextField(L("Страна"), text: $text).autocorrectionDisabled().field("magnifyingglass")
             ScrollView {
-                LazyVStack(spacing: 2) {
-                    ForEach(Self.all.filter { text.isEmpty || $0.1.localizedCaseInsensitiveContains(text) }, id: \.0) { c, n in
-                        HStack(spacing: 6) {
-                            Text(Atlas.flag(c)).font(.title3)
-                            Text(n).font(.subheadline.weight(.medium)).lineLimit(2)
-                            Spacer()
-                            ForEach(Mark.allCases) { m in
-                                let on = store.world.marks[c] == m
-                                Button { store.changeWorld(nil) { $0.marks[c] = on ? nil : m } } label: {
-                                    Image(systemName: m.icon).font(.caption.bold()).foregroundStyle(on ? DS.onSolid : DS.mut).frame(width: 34, height: 34).background(on ? m.tint : DS.fill, in: .circle).frame(width: 42, height: 44)
-                                }
-                                .buttonStyle(Press()).accessibilityLabel("\(n): \(m.title)").accessibilityAddTraits(on ? .isSelected : [])
-                            }
+                VStack(alignment: .leading, spacing: 14) {
+                    if text.isEmpty {
+                        ScrollView(.horizontal) {
+                            HStack(spacing: 8) { ForEach(Self.parts.filter { p in Self.all.contains { Regions.continent($0.0) == p } }, id: \.self) { p in Chip(title: Self.name(p), on: part == p) { withAnimation(DS.quick) { part = part == p ? nil : p } } } }.padding(.horizontal, 16)
                         }
-                        .frame(minHeight: 42)
+                        .scrollIndicators(.hidden).scrollClipDisabled().padding(.horizontal, -16)
+                        let mine = Self.all.filter { marks[$0.0] == mode }
+                        if !mine.isEmpty, part == nil { group(mode.title, mine) }
+                        ForEach(Self.parts.filter { part == nil || part == $0 }, id: \.self) { p in
+                            let l = Self.all.filter { Regions.continent($0.0) == p }
+                            if !l.isEmpty { group(Self.name(p), l) }
+                        }
+                        let rest = Self.all.filter { c in !Self.parts.contains { $0 == Regions.continent(c.0) } }
+                        if part == nil, !rest.isEmpty { group(L("Другие"), rest) }
+                    } else {
+                        let l = Self.all.filter { $0.1.localizedCaseInsensitiveContains(text) }
+                        if l.isEmpty { Text(L("Такой страны нет в списке.")).foregroundStyle(DS.mut).padding(.top, 12) } else { group(L("Нашлось"), l) }
                     }
                 }
+                .padding(.bottom, 40)
             }
-            .scrollDismissesKeyboard(.immediately)
+            .scrollIndicators(.hidden).scrollDismissesKeyboard(.immediately)
         }
-        .padding(.horizontal, 16).sensoryFeedback(.selection, trigger: store.world.marks)
+        .foregroundStyle(DS.ink).padding(.horizontal, 16).sensoryFeedback(.selection, trigger: store.world.marks)
+    }
+
+    private func group(_ title: String, _ l: [(String, String)]) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack { Text(title).font(.headline); Spacer(); Text(L("\(l.filter { store.world.marks[$0.0] == mode }.count) из \(l.count)")).font(.caption).foregroundStyle(DS.mut).monospacedDigit().contentTransition(.numericText()) }
+            LazyVStack(spacing: 0) {
+                ForEach(l, id: \.0) { c, n in
+                    let m = store.world.marks[c]
+                    Button { withAnimation(DS.quick) { store.changeWorld(nil) { $0.marks[c] = m == mode ? nil : mode } } } label: {
+                        HStack(spacing: 11) {
+                            Text(Atlas.flag(c)).font(.title2)
+                            Text(n).font(.subheadline.weight(.medium)).multilineTextAlignment(.leading)
+                            Spacer(minLength: 4)
+                            if let m, m != mode { Label(m.title, systemImage: m.icon).labelStyle(.titleAndIcon).font(.caption).foregroundStyle(DS.mut) }
+                            Check(on: m == mode)
+                        }
+                        .frame(minHeight: 48).contentShape(.rect)
+                    }
+                    .buttonStyle(Press()).accessibilityLabel("\(n): \(mode.title)").accessibilityAddTraits(m == mode ? .isSelected : [])
+                }
+            }
+            .padding(.horizontal, 13).padding(.vertical, 4).card(24)
+        }
     }
 }

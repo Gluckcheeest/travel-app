@@ -93,6 +93,8 @@ struct RoutePage: View {
     @State private var list = false
     @State private var scene: MKLookAroundScene?
     @State private var looking = false
+    /// Высота нижней панели: подпись «Карты» держится прямо над ней.
+    @State private var low: CGFloat = 300
 
     var body: some View {
         ZStack {
@@ -138,6 +140,8 @@ struct RoutePage: View {
                 if nav.done > 1 { MapPolyline(coordinates: s.done.map(\.cl)).stroke(DS.mut.opacity(0.55), style: StrokeStyle(lineWidth: 6, lineCap: .round, lineJoin: .round)) }
                 MapPolyline(coordinates: s.left.map(\.cl)).stroke(.white, style: StrokeStyle(lineWidth: 11, lineCap: .round, lineJoin: .round))
                 MapPolyline(coordinates: s.left.map(\.cl)).stroke(color, style: StrokeStyle(lineWidth: 7, lineCap: .round, lineJoin: .round))
+                // Дорога кончается у края здания: дальше до места пунктир, чтобы линия не обрывалась в стороне.
+                if let end = way.track.points.last, Planner.distance(end, nav.place.coord) > 0.012 { MapPolyline(coordinates: [end.cl, nav.place.coord.cl]).stroke(color, style: StrokeStyle(lineWidth: 5, lineCap: .round, dash: [1, 9])) }
             } else if nav.mode == .transit {
                 MapPolyline(coordinates: [nav.origin.cl, nav.place.coord.cl]).stroke(color, style: StrokeStyle(lineWidth: 4, lineCap: .round, dash: [2, 9]))
             }
@@ -156,9 +160,9 @@ struct RoutePage: View {
                 }
             }
         }
-        .mapStyle(.standard(elevation: .realistic, emphasis: .muted, pointsOfInterest: .excludingAll))
+        .mapStyle(.standard(elevation: .flat, emphasis: .muted, pointsOfInterest: .excludingAll))
         .mapControls {}
-        .safeAreaPadding(EdgeInsets(top: nav.stage == .going ? 120 : 70, leading: 26, bottom: nav.stage == .going ? 190 : 330, trailing: 26))
+        .safeAreaPadding(EdgeInsets(top: nav.stage == .going ? 120 : 70, leading: 26, bottom: max(120, low + 6), trailing: 26))
         .onMapCameraChange(frequency: .continuous) { heading = $0.camera.heading }
         .ignoresSafeArea()
     }
@@ -215,7 +219,8 @@ struct RoutePage: View {
             }
         }
         .padding(14).frame(maxWidth: .infinity)
-        .background { RoundedRectangle(cornerRadius: 28).fill(.regularMaterial).overlay { RoundedRectangle(cornerRadius: 28).fill(DS.page.opacity(0.7)) }.overlay { RoundedRectangle(cornerRadius: 28).strokeBorder(DS.rim, lineWidth: 1) }.shadow(color: .black.opacity(0.16), radius: 18, y: 6) }
+        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { low = $0 }
+        .modifier(PanelLook())
     }
 
     private func arrival(_ minutes: Int) -> String {
@@ -299,11 +304,32 @@ struct RoutePage: View {
     }
 
     private var arrived: some View {
-        HStack(spacing: 14) {
-            PlacePicture(place: nav.place).frame(width: 72, height: 72).clipShape(.rect(cornerRadius: 18)).keyframeAnimator(initialValue: 1.0, trigger: nav.stage) { v, s in v.scaleEffect(s) } keyframes: { _ in SpringKeyframe(1.12, duration: 0.25); SpringKeyframe(1, duration: 0.35) }
-            VStack(alignment: .leading, spacing: 2) { Text(nav.live ? L("Ты на месте") : L("Вот и весь путь")).font(.title3.bold()); Text(nav.place.name).font(.footnote).foregroundStyle(DS.mut).lineLimit(2) }
-            Spacer(minLength: 0)
-            if nav.live { Button(L("Готово")) { dismiss() }.buttonStyle(Pill(look: .dark)) } else { circle("arrow.counterclockwise", L("Ещё раз")) { nav.stop(); fit() } }
+        VStack(alignment: .leading, spacing: 14) {
+            HStack(spacing: 14) {
+                PlacePicture(place: nav.place).frame(width: 72, height: 72).clipShape(.rect(cornerRadius: 20, style: .continuous)).keyframeAnimator(initialValue: 1.0, trigger: nav.stage) { v, s in v.scaleEffect(s) } keyframes: { _ in SpringKeyframe(1.12, duration: 0.25); SpringKeyframe(1, duration: 0.35) }
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(nav.live ? L("Ты на месте") : L("Вот и весь путь")).font(.title3.bold())
+                    Text(nav.place.name).font(.subheadline).lineLimit(1)
+                    if let w = nav.way { Text("\(Fmt.span(w.minutes)), \(Fmt.km(w.track.length / 1000))").font(.caption).foregroundStyle(DS.mut) }
+                }
+                Spacer(minLength: 0)
+            }
+            HStack(spacing: 8) {
+                Button(L("Готово")) { dismiss() }.buttonStyle(Pill(look: .dark, wide: true))
+                if scene != nil { Round(icon: "binoculars.fill", label: L("Осмотреться"), size: 48) { looking = true } }
+                Round(icon: "arrow.counterclockwise", label: L("Ещё раз"), size: 48) { nav.stop(); fit() }
+                OtherMaps(place: nav.place, walk: nav.mode == .walk, size: 48)
+            }
+        }
+    }
+}
+
+/// Панель поверх карты: стекло с подложкой, чтобы текст читался над любым районом.
+private struct PanelLook: ViewModifier {
+    func body(content: Content) -> some View {
+        let r = RoundedRectangle(cornerRadius: 32, style: .continuous)
+        if #available(iOS 26, *) { content.background(DS.page.opacity(0.55), in: r).glassEffect(.regular, in: r) } else {
+            content.background { r.fill(.regularMaterial).overlay { r.fill(DS.page.opacity(0.6)) }.overlay { r.strokeBorder(DS.rim, lineWidth: 1) }.shadow(color: .black.opacity(0.16), radius: 18, y: 6) }
         }
     }
 }

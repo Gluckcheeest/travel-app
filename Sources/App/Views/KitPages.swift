@@ -13,17 +13,52 @@ enum Kit: String, CaseIterable, Identifiable {
 }
 
 struct KitsPage: View {
+    @Environment(Store.self) private var store
     @Environment(UIState.self) private var ui
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
                 Text(L("Инструменты")).title()
-                Voyage(icons: [("clock.fill", 0x1669C0), ("safari.fill", 0x0F6170), ("sun.max.fill", 0xE08A00)], hex: 0x0F6170, height: 110).rise()
-                list(Kit.allCases.map { k in (k.icon, k.title, k.sub, k.hex, Page.kit(k)) })
+                // Плитки сразу показывают ответ: открывать нужно, только если хочется подробнее.
+                LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible())], spacing: 10) {
+                    ForEach(Array(Kit.allCases.enumerated()), id: \.element) { i, k in Button { ui.page = .kit(k) } label: { tile(k) }.buttonStyle(Press()).rise(i) }
+                    Button { ui.page = .tool(.photos) } label: { tile("photo.stack.fill", 0x9A2C8F, L("Из фото"), L("Найти"), L("прошлые поездки по снимкам")) }.buttonStyle(Press()).rise(7)
+                }
                 Head(L("Паспорт и планы"))
                 list([("wave.3.right", L("Чип паспорта"), L("Имя, фото и срок по NFC, без интернета"), 0x14614A, .chip), ("seal.fill", L("Штампы в паспорте"), L("Камера прочитает страну и дату"), 0x8A4B10, .stamps), ("calendar", L("Места из календаря"), L("События с адресом в план поездки"), 0xB4470B, .agenda), ("text.viewfinder", L("Билеты со скриншотов"), L("Найти и сохранить в документы"), 0x4338B8, .screens)])
             }
             .foregroundStyle(DS.ink).padding(.horizontal, 16).padding(.top, 24).padding(.bottom, 30)
+        }
+    }
+    private func tile(_ k: Kit) -> some View { let l = live(k); return tile(k.icon, k.hex, k.title, l.0, l.1) }
+    private func tile(_ i: String, _ h: UInt32, _ name: String, _ big: String, _ small: String) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack { Plate(icon: i, hex: h, size: 32); Text(name).font(.footnote.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.8); Spacer(minLength: 0) }
+            VStack(alignment: .leading, spacing: 0) {
+                Text(big).font(.system(size: 23, weight: .bold, design: .rounded)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.5).contentTransition(.numericText())
+                Text(small).font(.caption).foregroundStyle(DS.mut).lineLimit(1).minimumScaleFactor(0.75)
+            }
+        }
+        .foregroundStyle(DS.ink).padding(13).frame(maxWidth: .infinity, alignment: .leading).card(24, glow: h).contentShape(.rect).accessibilityElement(children: .combine)
+    }
+    /// Живой ответ инструмента: число и пояснение.
+    private func live(_ k: Kit) -> (String, String) {
+        let home = store.baseTown, there = store.tripTown, town = there ?? home, code = store.trip?.code ?? store.world.home?.code
+        switch k {
+        case .flight:
+            if let a = home, let b = there, a.id != b.id { return ("≈ " + Fmt.span(Geo.flight(Planner.distance(a.coord, b.coord))), "\(a.name) – \(b.name)") }
+            return (L("Откуда?"), L("время и расстояние"))
+        case .radius: return (Fmt.km(5), L("пешком от центра за час"))
+        case .clocks: return town.map { (Fmt.time(DayText.minute(store.now, tz: $0.tz)), $0.name) } ?? ("24:00", L("время в городах"))
+        case .sky:
+            guard let t = town, let s = Sun(t.coord, day: store.now, tz: t.tz) else { return (L("Солнце"), L("закат и луна")) }
+            return (Fmt.time(s.set), L("закат, \(t.name)"))
+        case .compass: return (L("Север"), L("и где твой дом"))
+        case .money:
+            let a = store.trip?.currency ?? "EUR", b = store.world.home?.code.flatMap { Facts.all[$0]?.c } ?? (a == "USD" ? "EUR" : "USD")
+            guard a != b, let r = Rates.rate(a, b) else { return (a, L("любая валюта")) }
+            return (Money.text((r * 100).rounded() / 100, b), L("за 1 \(a)"))
+        case .tips: let h = Tips.habit(code); return (h.high == 0 ? L("Не нужны") : h.low == 0 ? L("до \(h.high)%") : "\(h.low)–\(h.high)%", code.map(Atlas.name) ?? L("обычаи стран"))
         }
     }
     private func list(_ r: [(String, String, String, UInt32, Page)]) -> some View {
@@ -104,44 +139,96 @@ extension Store {
     var tripTown: Town? { trip.flatMap { Cities.shared.at($0.center)?.town } }
 }
 
+/// Полёт посадочным талоном: города крупно, время вылета двигаешь, прилёт по местному считается сам.
 private struct FlightKit: View {
     @Environment(Store.self) private var store
     @State private var a: Town?
     @State private var b: Town?
     @State private var stops: [Town] = []
-    @State private var adding = false
+    @State private var pick: Pick?
+    @State private var out = 600
+    @State private var turn = 0.0
+    private enum Pick: String, Identifiable { case from, to, stop; var id: String { rawValue } }
+
     var body: some View {
         VStack(spacing: 0) {
-            TownField(title: L("Откуда"), town: $a)
-            ForEach(Array(stops.enumerated()), id: \.element.id) { i, s in
-                Divider()
-                HStack { Text(L("Пересадка")).foregroundStyle(DS.mut); Spacer(); Text("\(Atlas.flag(s.code)) \(s.name)").fontWeight(.medium); Button { withAnimation(DS.quick) { _ = stops.remove(at: i) } } label: { Image(systemName: "minus.circle.fill").foregroundStyle(DS.bad) }.accessibilityLabel(L("Убрать")) }.frame(minHeight: 44)
+            HStack(alignment: .center, spacing: 8) {
+                end(a, L("Откуда"), .leading) { pick = .from }
+                Button { withAnimation(.spring(duration: 0.45, bounce: 0.25)) { swap(&a, &b); stops.reverse(); turn += 180 } } label: { Image(systemName: "airplane").font(.subheadline.weight(.semibold)).foregroundStyle(DS.ink).rotationEffect(.degrees(turn)).frame(width: 42, height: 42).contentShape(.circle) }
+                    .buttonStyle(Press()).glass(.circle).disabled(a == nil && b == nil).accessibilityLabel(L("Поменять местами"))
+                end(b, L("Куда"), .trailing) { pick = .to }
             }
-            Divider()
-            TownField(title: L("Куда"), town: $b)
+            .padding(16)
+            ForEach(Array(stops.enumerated()), id: \.element.id) { i, s in
+                Divider().padding(.horizontal, 16)
+                HStack(spacing: 10) { Image(systemName: "arrow.triangle.branch").font(.footnote).foregroundStyle(DS.mut); Text(L("Пересадка")).foregroundStyle(DS.mut); Spacer(); Text("\(Atlas.flag(s.code)) \(s.name)").fontWeight(.semibold); Button { withAnimation(DS.quick) { _ = stops.remove(at: i) } } label: { Image(systemName: "xmark").font(.caption.bold()).foregroundStyle(DS.mut).frame(width: 34, height: 40).contentShape(.rect) }.accessibilityLabel(L("Убрать")) }.padding(.leading, 16).padding(.trailing, 6).frame(minHeight: 44)
+            }
+            if let a, let b { times(a, b) }
         }
-        .padding(.horizontal, 13).card()
+        .card(28, glow: 0x1669C0)
         .onAppear { if a == nil { a = store.baseTown; b = store.tripTown; if a?.id == b?.id { b = nil } } }
-        .sheet(isPresented: $adding) { TownSearch { t in withAnimation(DS.quick) { stops.append(t) } }.sheetLook() }
+        .sheet(item: $pick) { p in TownSearch { t in withAnimation(DS.quick) { switch p { case .from: a = t; case .to: b = t; case .stop: stops.append(t) } } }.sheetLook() }
+        .sensoryFeedback(.impact(weight: .light), trigger: turn)
         if let a, let b {
             let path = [a] + stops + [b], legs = zip(path, path.dropFirst()).map { Planner.distance($0.coord, $1.coord) }, sum = legs.reduce(0, +), direct = Planner.distance(a.coord, b.coord)
             Map(initialPosition: .automatic, interactionModes: [.pan, .zoom]) {
                 ForEach(Array(zip(path, path.dropFirst()).enumerated()), id: \.offset) { _, p in MapPolyline(coordinates: Geo.arc(p.0.coord, p.1.coord).map(\.cl)).stroke(DS.route, style: StrokeStyle(lineWidth: 3, lineCap: .round)) }
                 ForEach(path) { t in Annotation(t.name, coordinate: t.coord.cl) { Circle().fill(.white).frame(width: 12, height: 12).overlay { Circle().strokeBorder(Color(hex: 0x1669C0), lineWidth: 3) } } }
             }
-            .mapStyle(.standard(elevation: .realistic, pointsOfInterest: .excludingAll)).id(path.map(\.id).joined()).frame(height: 230).clipShape(.rect(cornerRadius: 20))
+            .mapStyle(.standard(elevation: .flat, emphasis: .muted, pointsOfInterest: .excludingAll)).id(path.map(\.id).joined()).frame(height: 230).clipShape(.rect(cornerRadius: 24, style: .continuous))
             HStack(spacing: 8) {
                 fact(Fmt.km(sum), stops.isEmpty ? L("по прямой") : L("весь путь"))
-                fact("≈ " + Fmt.span(legs.reduce(0) { $0 + Geo.flight($1) }), L("в воздухе"))
+                fact("\(Int((sum / 40075 * 100).rounded()))%", L("оборота Земли"))
                 fact(Geo.gap(a.tz, b.tz, at: store.now), L("разница"))
             }
             if !stops.isEmpty { Text(L("С пересадками длиннее прямого на \(Fmt.km(sum - direct))")).font(.footnote).foregroundStyle(DS.mut) }
+            lag((b.tz.secondsFromGMT(for: store.now) - a.tz.secondsFromGMT(for: store.now)) / 3600)
         }
-        Button { adding = true } label: { Label(L("Пересадка"), systemImage: "plus") }.buttonStyle(Pill(wide: true))
+        Button { pick = .stop } label: { Label(L("Пересадка"), systemImage: "plus") }.buttonStyle(Pill(wide: true))
         Text(L("Время примерное: 830 км/ч и полчаса на взлёт и посадку. Без ожидания в аэропортах.")).font(.caption).foregroundStyle(DS.mut)
     }
+
+    private func end(_ t: Town?, _ hint: String, _ side: HorizontalAlignment, _ go: @escaping () -> Void) -> some View {
+        Button(action: go) {
+            VStack(alignment: side, spacing: 2) {
+                Text(hint).font(.caption).foregroundStyle(DS.mut)
+                Text(t.flatMap(port) ?? t.map { String($0.name.prefix(3)).uppercased() } ?? "?").font(.system(size: 34, weight: .bold, design: .rounded)).tracking(1).contentTransition(.numericText())
+                Text(t.map { "\(Atlas.flag($0.code)) \($0.name)" } ?? L("Выбрать")).font(.footnote.weight(.medium)).lineLimit(1).minimumScaleFactor(0.75)
+            }
+            .foregroundStyle(DS.ink).frame(maxWidth: .infinity, alignment: Alignment(horizontal: side, vertical: .center)).contentShape(.rect)
+        }
+        .buttonStyle(Press()).accessibilityLabel("\(hint): \(t?.name ?? L("Выбрать"))")
+    }
+    /// Код ближайшего аэропорта, если он рядом с городом.
+    private func port(_ t: Town) -> String? {
+        Heritage.all(.air).filter { $0.w != nil && Planner.distance($0.coord, t.coord) < 60 }.min { Planner.distance($0.coord, t.coord) < Planner.distance($1.coord, t.coord) }?.w
+    }
+    private func times(_ a: Town, _ b: Town) -> some View {
+        let path = [a] + stops + [b], air = zip(path, path.dropFirst()).reduce(0) { $0 + Geo.flight(Planner.distance($1.0.coord, $1.1.coord)) } + stops.count * 90
+        let day = DayText.text(store.now, tz: a.tz), land = DayText.date(day, tz: a.tz, minute: out).addingTimeInterval(Double(air) * 60)
+        let next = DayText.days(from: day, to: DayText.text(land, tz: b.tz))
+        return VStack(spacing: 0) {
+            // Линия отрыва, как у талона.
+            Capsule().stroke(DS.grab, style: StrokeStyle(lineWidth: 1.2, dash: [4, 5])).frame(height: 1).padding(.horizontal, 16)
+            HStack(alignment: .top) {
+                VStack(alignment: .leading, spacing: 4) { Text(L("Вылет")).font(.caption).foregroundStyle(DS.mut); MinutePicker(minute: $out).frame(height: 32) }
+                Spacer()
+                VStack(spacing: 4) { Text(stops.isEmpty ? L("В воздухе") : L("В пути")).font(.caption).foregroundStyle(DS.mut); Text("≈ " + Fmt.span(air)).font(.subheadline.weight(.semibold)).contentTransition(.numericText()).frame(height: 32) }
+                Spacer()
+                VStack(alignment: .trailing, spacing: 4) { Text(L("Прилёт")).font(.caption).foregroundStyle(DS.mut); HStack(alignment: .top, spacing: 2) { Text(Fmt.time(DayText.minute(land, tz: b.tz))).font(.title3.weight(.bold)).monospacedDigit().contentTransition(.numericText()); if next > 0 { Text("+\(next)").font(.caption2.bold()).foregroundStyle(DS.mut) } }.frame(height: 32) }
+            }
+            .padding(16).animation(DS.quick, value: out)
+        }
+    }
+    /// Что почувствует тело: совет зависит от разницы поясов.
+    @ViewBuilder private func lag(_ gap: Int) -> some View {
+        let n = abs(gap)
+        Row(icon: n < 3 ? "face.smiling.fill" : gap > 0 ? "sunrise.fill" : "sunset.fill", title: n == 0 ? L("Часы переводить не нужно") : n < 3 ? L("Джетлага почти не будет") : L("Привыкать около \(Fmt.plural(max(1, n * 2 / 3), L("день"), L("дня"), L("дней")))"),
+            sub: n == 0 ? L("Там то же время, что и дома") : n < 3 ? L("Часы сдвинутся на \(Fmt.span(n * 60))") : gap > 0 ? L("Летишь на восток: за пару дней ложись раньше") : L("Летишь на запад: за пару дней ложись позже"), hex: 0xE08A00)
+            .padding(.horizontal, 13).padding(.vertical, 6).card()
+    }
 }
-private func fact(_ a: String, _ b: String) -> some View { VStack(spacing: 1) { Text(a).font(.subheadline.bold()).lineLimit(1).minimumScaleFactor(0.6).monospacedDigit(); Text(b).font(.caption2).foregroundStyle(DS.mut).lineLimit(1) }.frame(maxWidth: .infinity).padding(.vertical, 10).padding(.horizontal, 4).card(14) }
+private func fact(_ a: String, _ b: String) -> some View { VStack(spacing: 1) { Text(a).font(.subheadline.bold()).lineLimit(1).minimumScaleFactor(0.6).monospacedDigit(); Text(b).font(.caption2).foregroundStyle(DS.mut).lineLimit(1) }.frame(maxWidth: .infinity).padding(.vertical, 11).padding(.horizontal, 4).card(18) }
 
 private struct RadiusKit: View {
     @Environment(Store.self) private var store

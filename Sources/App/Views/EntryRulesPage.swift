@@ -12,11 +12,8 @@ struct EntryRulesPage: View {
     var body: some View {
         let w = store.world, code = trip.code ?? "", zone = Schengen.zone.contains(code), eu = zone || Schengen.eu.contains(code)
         VStack(alignment: .leading, spacing: 12) {
-            HStack(spacing: 9) {
-                if let c = trip.code { Text(Atlas.flag(c)).font(.title2) }
-                Text(L("Въезд\(trip.code.map { ": " + Atlas.name($0) } ?? "")")).title()
-            }
-            Picker(L("Кто едет"), selection: Binding(get: { w.euStatus }, set: { v in withAnimation(DS.move) { store.changeWorld(nil) { $0.euStatus = v } } })) { Text(L("Еду как гость")).tag(false); Text(L("Паспорт ЕС или местный ВНЖ")).tag(true) }.pickerStyle(.segmented)
+            Text(L("Въезд\(trip.code.map { ": " + Atlas.name($0) } ?? "")")).title()
+            Segments([(false, L("Еду как гость")), (true, L("Паспорт или ВНЖ ЕС"))], Binding(get: { w.euStatus }, set: { v in withAnimation(DS.move) { store.changeWorld(nil) { $0.euStatus = v } } }))
             if w.euStatus { free } else if zone || trip.code == nil { counter(w) }
             VStack(spacing: 0) {
                 passport(w, eu)
@@ -24,8 +21,9 @@ struct EntryRulesPage: View {
                 visa
                 if !w.euStatus, zone { Divider().padding(.leading, 43); stays(w); Divider().padding(.leading, 43); border }
             }
-            .padding(.horizontal, 12).card()
+            .padding(.horizontal, 12).padding(.vertical, 6).card(24)
             HStack { Text(L("Решает пограничник, а правила меняются.")).font(.caption).foregroundStyle(DS.mut); Spacer(); Sources(list: links(eu)) }
+            if let c = trip.code { Head(L("Пригодится в стране")); CountryFacts(code: c, brief: true) }
         }
         .onAppear { if on == nil { on = trip.undated ? store.today : max(trip.start, store.today) } }
         .sensoryFeedback(.selection, trigger: open)
@@ -100,7 +98,7 @@ struct EntryRulesPage: View {
     private func line<V: View>(_ k: String, _ icon: String, _ title: String, _ sub: String, _ s: State3, @ViewBuilder _ more: () -> V) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             Button { withAnimation(DS.move) { open = open == k ? nil : k } } label: {
-                Row(icon: icon, title: title, sub: sub, hex: s == .ok ? 0x16834F : s == .bad ? 0xC4213A : 0x1669C0) {
+                Row(icon: icon, title: title, sub: sub, hex: s == .bad ? 0xC4213A : ["pass": 0x14614A, "visa": 0x4338B8, "stays": 0xB4470B][k] ?? 0x0F6170) {
                     HStack(spacing: 8) {
                         if s != .ask { Image(systemName: s == .ok ? "checkmark.circle.fill" : "exclamationmark.circle.fill").foregroundStyle(s == .ok ? Color.tint(0x16834F) : DS.bad) }
                         Image(systemName: "chevron.down").font(.caption2.bold()).foregroundStyle(DS.mut).rotationEffect(.degrees(open == k ? 180 : 0))

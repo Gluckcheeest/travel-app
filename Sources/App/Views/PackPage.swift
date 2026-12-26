@@ -59,7 +59,7 @@ struct PackingPage: View {
                 ShareLink(item: Packing.text(all, done: on)) { Label(L("Отправить список"), systemImage: "square.and.arrow.up") }
                 if !trip.pack.hidden.isEmpty { Button { store.change(nil) { $0.pack.hidden = [] } } label: { Label(L("Вернуть убранное: \(trip.pack.hidden.count)"), systemImage: "arrow.uturn.backward") } }
                 Button(role: .destructive) { store.change(L("Чемодан разобран")) { if home { $0.pack.back = [] } else { $0.pack.done = [] } } } label: { Label(L("Снять все отметки"), systemImage: "arrow.counterclockwise") }
-            } label: { Image(systemName: "ellipsis").font(.footnote.bold()).foregroundStyle(DS.ink).frame(width: 38, height: 38).track(.circle) }.accessibilityLabel(L("Ещё"))
+            } label: { RoundFace(icon: "ellipsis").glass(.circle) }.accessibilityLabel(L("Ещё"))
         }.headRow()
     }
 
@@ -198,7 +198,7 @@ struct SuitcaseView: View {
             RoundedRectangle(cornerRadius: 16).strokeBorder(Color(0x15559C, 0x5FA5E8, 0.25, 0.25), style: StrokeStyle(lineWidth: 1, dash: [4, 4])).padding(11)
             if x.isEmpty { Text(hint).font(.caption.weight(.semibold)).foregroundStyle(Color(0x15559C, 0x8FC4F5, 0.55, 0.6)).frame(width: w, height: h) }
             ForEach(Array(x.enumerated()), id: \.element.id) { i, t in
-                Glyph(name: t.icon, size: s * 0.68).foregroundStyle(Color.tint(t.zone.hex)).matchedGeometryEffect(id: t.id, in: fly)
+                Glyph(name: t.icon, size: min(46, s * 0.72)).foregroundStyle(Color.tint(t.zone.hex)).matchedGeometryEffect(id: t.id, in: fly)
                     .rotationEffect(.degrees(Double((t.id.unicodeScalars.reduce(0) { $0 + Int($1.value) }) % 25) - 12))
                     .position(x: 17 + (CGFloat(i % cols) + 0.5) * iw / CGFloat(cols), y: 17 + (CGFloat(i / cols) + 0.5) * s).transition(.opacity)
             }
@@ -208,7 +208,7 @@ struct SuitcaseView: View {
 
     /// Самая крупная клетка, при которой все вещи помещаются.
     static func side(_ n: Int, _ w: CGFloat, _ h: CGFloat) -> CGFloat {
-        for c in 4...14 { let s = w / CGFloat(c); if c * Int(h / s) >= n { return s } }
+        for c in 3...14 { let s = w / CGFloat(c); if c * Int(h / s) >= n { return s } }
         return w / 14
     }
 

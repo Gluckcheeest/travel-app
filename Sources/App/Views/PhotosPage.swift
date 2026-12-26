@@ -102,7 +102,7 @@ struct PhotosPage: View {
             Button { ui.page = .strange } label: { Label(L("Странные даты"), systemImage: "calendar.badge.exclamationmark") }
             if lib.access == .limited { Button { if let u = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(u) } } label: { Label(L("Открыть доступ ко всем фото"), systemImage: "lock.open") } }
             Button(role: .destructive) { lib.forget() } label: { Label(L("Забыть список"), systemImage: "trash") }
-        } label: { Image(systemName: "ellipsis").font(.subheadline.bold()).frame(width: 36, height: 36).track(.circle).contentShape(Rectangle().inset(by: -5)) }.accessibilityLabel(L("Ещё"))
+        } label: { RoundFace(icon: "ellipsis").glass(.circle) }.accessibilityLabel(L("Ещё"))
     }
 
     private var search: some View {
@@ -533,10 +533,34 @@ struct ScreensPage: View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 12) {
                 Text(L("Билеты со скриншотов")).title()
-                Text(L("Телефон прочитает последние скриншоты и предложит сохранить билеты и брони в документы под Face ID. Проверь дату и номер перед сохранением.")).foregroundStyle(DS.mut)
-                if let progress { HStack(spacing: 10) { Bar(part: progress, color: DS.ink); Text("\(Int(progress * 100))%").font(.caption.monospacedDigit()) } }
-                else { Button(done ? L("Искать ещё раз") : L("Найти билеты")) { go() }.buttonStyle(Pill(look: done ? .soft : .dark, wide: true)) }
-                if done, found.isEmpty { Text(L("Билетов и броней не нашлось.")).foregroundStyle(DS.mut) }
+                if let progress {
+                    VStack(spacing: 12) {
+                        Voyage(icons: [("text.viewfinder", 0x4338B8), ("ticket.fill", 0x9A2C8F), ("lock.doc.fill", 0x0F6170)], hex: 0x9A2C8F, height: 118)
+                        HStack { Text(L("Читаю скриншоты")).font(.headline); Spacer(); Text("\(Int(progress * 100))%").font(.headline).monospacedDigit().contentTransition(.numericText()) }
+                        Bar(part: progress, color: DS.solid)
+                        Text(found.isEmpty ? L("Всё остаётся на телефоне") : L("Уже нашлось: \(found.count)")).font(.caption).foregroundStyle(DS.mut).frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                    .padding(13).card(28)
+                } else if found.isEmpty {
+                    Blank(icons: [("text.viewfinder", 0x4338B8), ("airplane", 0x1669C0), ("lock.doc.fill", 0x0F6170)], hex: 0x9A2C8F, title: done ? L("Билетов и броней не нашлось") : L("Билеты уже в телефоне"), text: done ? L("Сделай скриншот билета или брони и загляни сюда ещё раз.") : L("Прочитаю последние скриншоты и предложу сохранить найденное в документы под Face ID.")) {
+                        Button { start() } label: { Label(done ? L("Искать ещё раз") : L("Найти билеты"), systemImage: "sparkle.magnifyingglass") }.buttonStyle(Pill(look: .dark, wide: true))
+                    }
+                    let shots = Library.shared.snaps.filter(\.screen).suffix(9).reversed().map(\.id)
+                    if !shots.isEmpty {
+                        Head(L("Последние скриншоты"))
+                        ScrollView(.horizontal) { HStack(spacing: 8) { ForEach(shots, id: \.self) { Thumb(id: $0, size: 300).frame(width: 84, height: 160).clipShape(.rect(cornerRadius: 16, style: .continuous)) } }.padding(.horizontal, 16) }.scrollIndicators(.hidden).scrollClipDisabled().padding(.horizontal, -16)
+                    }
+                    Head(L("Что узнаю"))
+                    LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible())], spacing: 10) {
+                        WayTile(icon: "airplane", hex: 0x1669C0, title: L("Посадочный"), sub: L("Рейс, дата и код брони"))
+                        WayTile(icon: "bed.double.fill", hex: 0x5B35B8, title: L("Отель"), sub: L("Название и номер брони"))
+                        WayTile(icon: "tram.fill", hex: 0x0F6170, title: L("Поезд и автобус"), sub: L("Маршрут и день"))
+                        WayTile(icon: "ticket.fill", hex: 0xC02860, title: L("Вход и концерт"), sub: L("Дата и номер билета"))
+                    }
+                } else {
+                    Text(L("Проверь дату и номер перед сохранением.")).foregroundStyle(DS.mut)
+                    Button { start() } label: { Label(L("Искать ещё раз"), systemImage: "arrow.clockwise") }.buttonStyle(Pill(wide: true))
+                }
                 ForEach(found, id: \.id) { x in
                     HStack(spacing: 12) {
                         Thumb(id: x.id, size: 260).frame(width: 54, height: 78).clipShape(.rect(cornerRadius: 10))
@@ -554,6 +578,13 @@ struct ScreensPage: View {
             .foregroundStyle(DS.ink).padding(.horizontal, 16).padding(.top, 24).padding(.bottom, 30)
         }
         .task { if Library.shared.demo { found = [("demo-4", TicketText(kind: .flight, title: "OTP – BCN, W43151", number: "K7QP2M", date: "2027-01-14")), ("demo-6", TicketText(kind: .stay, title: "Hotel Jazz Barcelona", number: "4820116", date: "2027-01-14"))]; done = true } }
+    }
+    /// Список снимков мог ещё не загрузиться: сначала доступ и чтение, потом поиск.
+    private func start() {
+        Task { @MainActor in
+            if Library.shared.snaps.isEmpty { guard await Library.shared.ask() else { store.toast = Toast(text: L("Нет доступа к фото"), undo: false); return }; await Library.shared.scan() }
+            go()
+        }
     }
     private func go() {
         let ids = Library.shared.snaps.filter(\.screen).suffix(250).reversed().map(\.id), today = store.today

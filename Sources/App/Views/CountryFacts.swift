@@ -3,21 +3,21 @@ import SwiftUI
 /// Справка о стране плитками: время, деньги, розетки, дорога.
 struct CountryFacts: View {
     var code: String
+    /// Только то, что нужно в дороге: для экрана въезда.
+    var brief = false
     @Environment(Store.self) private var store
     var body: some View {
         if let f = Facts.all[code] {
             let tz = f.tz, me = store.world.home.flatMap { Cities.shared.at($0.coord)?.town.tz } ?? .current
             VStack(alignment: .leading, spacing: 10) {
-                LazyVGrid(columns: [GridItem(.flexible(), spacing: 8), GridItem(.flexible())], spacing: 8) {
-                    if let c = f.capital { cell("building.columns.fill", L("Столица"), c, near(f)) }
-                    if let tz { cell("clock.fill", L("Там сейчас"), Fmt.time(DayText.minute(store.now, tz: tz)), Geo.gap(me, tz, at: store.now)) }
-                    cell("banknote.fill", L("Валюта"), f.c, rate(f.c))
-                    cell("phone.fill", L("Код и домен"), "+\(f.f)", f.t)
-                    if let d = f.d { cell("car.fill", L("Движение"), d == "l" ? L("левостороннее") : L("правостороннее"), differs(d)) }
-                    if let e = Emergency.info(code) { cell("sos", L("Экстренный"), e.main, e.source) }
-                    cell("person.2.fill", L("Население"), people(f.p), f.a > 0 ? L("\(Fmt.whole(Double(f.a))) км²") : nil)
-                    if !f.languages.isEmpty { cell("character.bubble.fill", L("Языки"), f.languages, nil) }
+                VStack(spacing: 0) {
+                    let r = rows(f, tz, me)
+                    ForEach(Array(stride(from: 0, to: r.count, by: 2)), id: \.self) { i in
+                        if i > 0 { Divider() }
+                        HStack(alignment: .top, spacing: 10) { r[i]; if i + 1 < r.count { r[i + 1] } else { Color.clear.frame(maxWidth: .infinity, maxHeight: 1) } }.padding(.vertical, 11)
+                    }
                 }
+                .padding(.horizontal, 13).padding(.vertical, 3).card(24)
                 if let g = f.g {
                     HStack(spacing: 12) {
                         ForEach(Array(g.prefix(4)), id: \.self) { k in VStack(spacing: 3) { Plug(kind: k).frame(width: 36, height: 36); Text(String(k)).font(.caption2.weight(.semibold)) } }
@@ -27,22 +27,43 @@ struct CountryFacts: View {
                         }
                         Spacer(minLength: 0)
                     }
-                    .padding(12).card()
+                    .padding(12).card(22)
                 }
-                if let tz, let c = f.capitalCoord, let s = Sun(c, day: store.now, tz: tz) {
+                if !brief, let tz, let c = f.capitalCoord, let s = Sun(c, day: store.now, tz: tz) {
                     Label(L("\(f.capital ?? ""): восход \(Fmt.time(s.rise)), закат \(Fmt.time(s.set))"), systemImage: "sun.horizon.fill").font(.footnote).foregroundStyle(DS.mut)
                 }
-                Text(L("Данные GeoNames и Wikidata. Экстренные номера сверены \(Emergency.checked).")).font(.caption2).foregroundStyle(DS.mut)
+                if !brief { Text(L("Данные GeoNames и Wikidata. Экстренные номера сверены \(Emergency.checked).")).font(.caption2).foregroundStyle(DS.mut) }
             }
         }
     }
-    private func cell(_ i: String, _ a: String, _ b: String, _ c: String?) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            HStack(spacing: 5) { Image(systemName: i).font(.system(size: 10, weight: .semibold)); Text(a).font(.caption) }.foregroundStyle(DS.mut)
-            Text(b).font(.subheadline.weight(.semibold)).lineLimit(2).minimumScaleFactor(0.8)
-            if let c { Text(c).font(.caption).foregroundStyle(DS.mut).lineLimit(1).minimumScaleFactor(0.8) }
+    private func rows(_ f: Facts, _ tz: TimeZone?, _ me: TimeZone) -> [Cell] {
+        var r: [Cell] = []
+        func add(_ i: String, _ h: UInt32, _ a: String, _ b: String, _ c: String?) { r.append(Cell(icon: i, hex: h, name: a, value: b, note: c)) }
+        if let tz { add("clock.fill", 0x4338B8, L("Там сейчас"), Fmt.time(DayText.minute(store.now, tz: tz)), Geo.gap(me, tz, at: store.now)) }
+        add("banknote.fill", 0x16834F, L("Валюта"), f.c, rate(f.c))
+        if let e = Emergency.info(code) { add("sos", 0xC4213A, L("Экстренный"), e.main, e.source) }
+        add("phone.fill", 0x0F6170, L("Код и домен"), "+\(f.f)", f.t)
+        if let d = f.d { add("car.fill", 0x6A45C8, L("Движение"), d == "l" ? L("левостороннее") : L("правостороннее"), differs(d)) }
+        if !f.languages.isEmpty { add("character.bubble.fill", 0xC02860, L("Языки"), f.languages, nil) }
+        if !brief {
+            if let c = f.capital { add("building.columns.fill", 0x8A4B10, L("Столица"), c, near(f)) }
+            add("person.2.fill", 0xB4470B, L("Население"), people(f.p), f.a > 0 ? L("\(Fmt.whole(Double(f.a))) км²") : nil)
         }
-        .padding(11).frame(maxWidth: .infinity, minHeight: 68, alignment: .topLeading).card(15).accessibilityElement(children: .combine)
+        return r
+    }
+    private struct Cell: View {
+        var icon: String, hex: UInt32, name: String, value: String, note: String?
+        var body: some View {
+            HStack(alignment: .top, spacing: 9) {
+                Plate(icon: icon, hex: hex, size: 30)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(name).font(.caption2).foregroundStyle(DS.mut)
+                    Text(value).font(.subheadline.weight(.semibold)).lineLimit(3).minimumScaleFactor(0.75).fixedSize(horizontal: false, vertical: true)
+                    if let note { Text(note).font(.caption2).foregroundStyle(DS.mut).lineLimit(1).minimumScaleFactor(0.8) }
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .topLeading).accessibilityElement(children: .combine)
+        }
     }
     private func people(_ n: Int) -> String { n >= 1_000_000 ? L("\(String(format: "%.1f", Double(n) / 1_000_000).replacingOccurrences(of: ".", with: Lang.decimal)) млн") : Fmt.whole(Double(n)) }
     private func near(_ f: Facts) -> String? {
