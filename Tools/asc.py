@@ -37,6 +37,11 @@ if __name__ == "__main__":
         if e.code == 401: fail("Apple не принял ключ: по форме все значения верные, но файл .p8 не от этого Key ID, либо в ID опечатка")
         fail(f"App Store Connect ответил {e.code}")
     if not n: fail("Ключ работает, но приложения с нашим Bundle ID в App Store Connect нет")
+    q = urllib.request.Request("https://api.appstoreconnect.apple.com/v1/bundleIds?filter[identifier]=com.stanislav.travelapp&fields[bundleIds]=identifier,seedId", headers={"Authorization": "Bearer " + token()})
+    seeds = [x["attributes"]["seedId"] for x in json.load(urllib.request.urlopen(q, timeout=30))["data"] if x["attributes"]["identifier"] == "com.stanislav.travelapp"]
+    if not seeds: fail("В аккаунте нет App ID com.stanislav.travelapp")
+    if team not in seeds: fail("APPLE_TEAM_ID не совпадает с командой этого ключа")
+    print("Team ID верный")
     with open(env["GITHUB_ENV"], "a") as f:
         for k, v in clean.items():
             print("::add-mask::" + v); f.write(f"{k}={v}\n")
