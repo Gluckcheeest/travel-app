@@ -36,6 +36,10 @@ jobs:
           for n in ASC_KEY_ID ASC_ISSUER_ID ASC_PRIVATE_KEY APPLE_TEAM_ID; do [ -n "${!n}" ] || { echo "::error::Нет секрета $n"; exit 1; }; done
           python3 Tools/key.py "$RUNNER_TEMP/key.p8"
           python3 Tools/asc.py "$RUNNER_TEMP/key.p8"
+          mkdir -p "$HOME/private_keys"
+          KEY="$HOME/private_keys/AuthKey_$(printf %s "$ASC_KEY_ID" | tr -cd 'A-Z0-9').p8"
+          mv "$RUNNER_TEMP/key.p8" "$KEY"
+          echo "KEY_PATH=$KEY" >> "$GITHUB_ENV"
       - name: Project
         run: |
           sudo xcode-select -s "$(ls -d /Applications/Xcode_*.app | grep -vi beta | sort -V | tail -1)"
@@ -68,12 +72,22 @@ jobs:
           PLIST
           sed 's/>upload</>export</' export.plist > check.plist
           run() { xcodebuild -exportArchive -archivePath build/Travel.xcarchive -exportOptionsPlist "$1" -exportPath "$2" -allowProvisioningUpdates \
-            -authenticationKeyPath "$RUNNER_TEMP/key.p8" -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID"; }
+            -authenticationKeyPath "$KEY_PATH" -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID"; }
           run check.plist build/check
           unzip -q build/check/*.ipa -d build/ipa
           codesign -d --entitlements - --xml build/ipa/Payload/Travel.app > ent.plist
           grep -q "com.apple.developer.weatherkit" ent.plist || { echo "::error::В подписи нет WeatherKit. Включи его у App ID на вкладках Capabilities и App Services"; exit 1; }
           run export.plist build/out
+      - name: Why it failed
+        if: failure()
+        run: |
+          find "${TMPDIR:-/tmp}" /var/folders -name "*.xcdistributionlogs" -maxdepth 6 2>/dev/null | sort -u | while read -r d; do
+            find "$d" -type f | while read -r l; do
+              echo "== $(basename "$l")"
+              grep -iE "error|fail|status|denied|forbid|agreement|unauthor|capabilit|group" "$l" | grep -viE "bearer|authorization:|session|token|cookie" \
+                | sed -E 's/eyJ[A-Za-z0-9_.-]+/JWT/g; s/[A-Za-z0-9+\/=]{80,}/DATA/g' | cut -c1-400 | sort -u | head -40
+            done
+          done
       - name: Forget key
         if: always()
-        run: rm -f "$RUNNER_TEMP/key.p8"
+        run: rm -rf "$RUNNER_TEMP/key.p8" "$HOME/private_keys"
