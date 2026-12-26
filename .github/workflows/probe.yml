@@ -1,0 +1,10 @@
+on: {push: {branches: [probe-a]}}
+permissions: {contents: write}
+jobs:
+  p:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 p.py > /tmp/o.txt 2>&1 || true
+      - run: |
+          mkdir o && cp /tmp/o.txt o/ && cd o && git init -q -b probe-out && git config user.name ci && git config user.email c@e.com && git add . && git commit -qm x && git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" probe-out
