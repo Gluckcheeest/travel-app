@@ -175,7 +175,7 @@ struct BottomSheet<Header: View, Content: View>: View {
             .accessibilityElement(children: .contain)
             .accessibilityAction(named: L("Развернуть панель")) { detent = .full }
             .accessibilityAction(named: L("Свернуть панель")) { detent = .low }
-            ScrollView { content.font(.subheadline).foregroundStyle(DS.ink).padding(.horizontal, 16).padding(.bottom, 110) }
+            ScrollView { content.font(.subheadline).controlSize(.small).foregroundStyle(DS.ink).padding(.horizontal, 16).padding(.bottom, 110) }
                 .scrollIndicators(.hidden)
                 .scrollDismissesKeyboard(.interactively)
         }

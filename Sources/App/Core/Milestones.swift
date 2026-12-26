@@ -202,7 +202,7 @@ enum Milestones {
         return r
     }
     /// Почти готовые: начаты, не закрыты, ближе всего к цели.
-    static func near(_ m: [Milestone]) -> [Milestone] { Array(m.filter { !$0.done && $0.now > 0 && $0.part >= 0.4 }.sorted { $0.part > $1.part }.prefix(6)) }
+    static func near(_ m: [Milestone]) -> [Milestone] { Array(m.filter { !$0.done && $0.now > 0 && $0.part >= 0.4 && $0.id != "polar" && $0.id != "summit" }.sorted { $0.part > $1.part }.prefix(6)) }
     static func degree(_ v: Double) -> String { String(format: "%.1f°", v).replacingOccurrences(of: ".", with: Lang.decimal) }
 }
 

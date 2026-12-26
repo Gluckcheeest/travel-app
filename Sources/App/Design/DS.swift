@@ -165,7 +165,7 @@ extension View {
     func title() -> some View { font(.title3.bold()).tracking(-0.3).foregroundStyle(DS.ink) }
     /// Стеклянный лист: карта едва видна, текст читается.
     func sheetLook() -> some View {
-        font(.subheadline).presentationCornerRadius(30).presentationDragIndicator(.visible)
+        font(.subheadline).controlSize(.small).presentationCornerRadius(30).presentationDragIndicator(.visible)
             .presentationBackground { Rectangle().fill(.regularMaterial).overlay(DS.page.opacity(0.78)) }
             .preferredColorScheme(Prefs.shared.dark ? .dark : .light)
     }

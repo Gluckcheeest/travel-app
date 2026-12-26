@@ -421,8 +421,8 @@ private struct LitMap: UIViewRepresentable {
     func makeCoordinator() -> C { C() }
     func makeUIView(context: Context) -> MKMapView {
         let m = MKMapView()
-        m.overrideUserInterfaceStyle = .dark
-        m.preferredConfiguration = MKStandardMapConfiguration(elevationStyle: .flat, emphasisStyle: .muted)
+        m.overrideUserInterfaceStyle = .light
+        m.preferredConfiguration = MKStandardMapConfiguration(elevationStyle: .flat, emphasisStyle: .default)
         m.pointOfInterestFilter = .excludingAll; m.showsCompass = false; m.isPitchEnabled = false; m.isRotateEnabled = false
         m.layoutMargins = .init(top: 0, left: 8, bottom: 30, right: 8)
         m.delegate = context.coordinator
@@ -434,7 +434,8 @@ private struct LitMap: UIViewRepresentable {
         m.removeOverlays(m.overlays)
         m.addOverlay(Fog(points), level: .aboveLabels)
         // Сразу показываем место, где снято больше всего.
-        let near = Dictionary(grouping: points) { "\(Int($0.lat / 4)),\(Int($0.lon / 6))" }.values.max { $0.count < $1.count } ?? points
+        let lons = points.map(\.lon)
+        let near = (lons.max() ?? 0) - (lons.min() ?? 0) < 60 ? points : Dictionary(grouping: points) { "\(Int($0.lat / 4)),\(Int($0.lon / 6))" }.values.max { $0.count < $1.count } ?? points
         guard !near.isEmpty else { return }
         var r = MKMapRect.null
         for p in near { r = r.union(MKMapRect(origin: MKMapPoint(p.cl), size: MKMapSize(width: 1, height: 1))) }
@@ -455,11 +456,11 @@ private struct LitMap: UIViewRepresentable {
     final class FogRenderer: MKOverlayRenderer {
         override func draw(_ rect: MKMapRect, zoomScale z: MKZoomScale, in g: CGContext) {
             guard let fog = overlay as? Fog else { return }
-            g.setFillColor(UIColor(red: 0.02, green: 0.03, blue: 0.09, alpha: 0.72).cgColor)
+            g.setFillColor(UIColor(red: 0.02, green: 0.03, blue: 0.09, alpha: 0.86).cgColor)
             g.fill(self.rect(for: rect))
             // Радиус: километр на земле, но не меньше 9 точек на экране.
             let mid = MKMapPoint(x: rect.midX, y: rect.midY).coordinate.latitude
-            let r = max(MKMapPointsPerMeterAtLatitude(mid) * 1100, Double(9 / z)), wide = rect.insetBy(dx: -r, dy: -r)
+            let r = max(MKMapPointsPerMeterAtLatitude(mid) * 1100, Double(15 / z)), wide = rect.insetBy(dx: -r, dy: -r)
             var list: [MKMapPoint] = []
             let s = Fog.side
             let y0 = Int(wide.minY / s), y1 = Int(wide.maxY / s), x0 = Int(wide.minX / s), x1 = Int(wide.maxX / s)

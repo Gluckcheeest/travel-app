@@ -124,7 +124,7 @@ private struct DocCard: View {
             if !doc.files.isEmpty || w != nil { HStack(spacing: 6) {
                 if !doc.files.isEmpty { Tag(text: Fmt.plural(doc.files.count, L("файл"), L("файла"), L("файлов")), icon: "paperclip", bg: .white.opacity(0.2), fg: .white) }
                 if let w {
-                    Tag(text: w == .expired ? L("Срок вышел") : w == .beforeTripEnds ? L("Кончится до конца поездки") : L("Меньше 3 месяцев после поездки"), icon: "exclamationmark.triangle.fill", bg: DS.badBG, fg: DS.bad)
+                    Tag(text: w == .expired ? L("Срок вышел") : w == .beforeTripEnds ? L("Кончится до конца поездки") : L("Меньше 3 месяцев после поездки"), icon: "exclamationmark.triangle.fill", bg: .white.opacity(0.92), fg: Color(hex: 0xB3213A))
                 }
             } }
         }

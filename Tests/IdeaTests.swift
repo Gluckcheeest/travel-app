@@ -165,7 +165,7 @@ final class IdeaTests: XCTestCase {
     }
     /// Список Google: названия, счётчик и дозагрузка при прокрутке на учебной странице с такой же разметкой.
     @MainActor func testGoogleList() async throws {
-        let row = "'<button style=\\"height:90px;display:block\\"><img><div><div>Место '+i+'</div><div>4.7 (89)</div><div>Cafe</div></div></button>'"
+        let row = #"'<button style="height:90px;display:block"><img><div><div>Место '+i+'</div><div>4.7 (89)</div><div>Cafe</div></div></button>'"#
         let html = """
         <html><body><div role="main"><h1>Phuket [ by TEST ]</h1><h2>Имя · 43 places · Shared list</h2><button>Save</button><button>Share</button>
         <div id="b" style="height:300px;overflow:auto"></div></div>

@@ -15,7 +15,7 @@ struct ToolPage: View {
     var tool: Tool
     @Environment(Store.self) private var store
     var body: some View {
-        if tool == .guide, let t = store.trip { GuidePage(trip: t) } else {
+        if tool == .photos { PhotosPage() } else if tool == .guide, let t = store.trip { GuidePage(trip: t) } else {
             ScrollView {
                 Group {
                     if let t = store.trip {

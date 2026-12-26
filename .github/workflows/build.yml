@@ -49,11 +49,12 @@ jobs:
         run: |
           APP=build/Build/Products/Debug-iphonesimulator/Travel.app
           xcrun simctl install "$UDID" "$APP"
+          xcrun simctl privacy "$UDID" grant location com.stanislav.travelapp || true
           xcrun simctl status_bar "$UDID" override --time 9:41 --batteryState charged --batteryLevel 100 --wifiBars 3 || true
           for s in first now nowfull late night before plan planfull conflict empty places place add find trips new money expense budget diary entry locked docs feed feedyoutube feedtiktok world country entry90 sos pack pet menu planB polls blog guide importer share whole wholefull hotel shelf list sorter near guides guidecity passport stats heritage regions visit settings backup timeline atlas build arrange undated undatednow photos photocountry outing memories milestones milestone ladder goals temper calendar lit screens welcome compare qr kits chip chipdone stamps agenda flight radius clocks sky compass tips; do
             xcrun simctl terminate "$UDID" com.stanislav.travelapp 2>/dev/null || true
             xcrun simctl launch "$UDID" com.stanislav.travelapp -shot $s -AppleLanguages "(ru)"
-            [ $s = late ] && sleep 4 || sleep 7
+            [ $s = late ] && sleep 4 || sleep 5
             case $s in places|feedyoutube|feedtiktok) sleep 25;; esac
             xcrun simctl io "$UDID" screenshot out/$s.png
           done
@@ -61,14 +62,14 @@ jobs:
           for s in nowfull planfull places wholefull money diary docs place world country photos milestones settings stats kits calendar feed heritage tips; do
             xcrun simctl terminate "$UDID" com.stanislav.travelapp 2>/dev/null || true
             xcrun simctl launch "$UDID" com.stanislav.travelapp -shot $s -theme dark -AppleLanguages "(ru)"
-            sleep 7
+            sleep 5
             xcrun simctl io "$UDID" screenshot out/dark_$s.png
           done
           # То же на английском.
           for s in nowfull planfull whole places world menu settings entry90 backup build milestones photos kits country; do
             xcrun simctl terminate "$UDID" com.stanislav.travelapp 2>/dev/null || true
             xcrun simctl launch "$UDID" com.stanislav.travelapp -shot $s -forceLang en -AppleLanguages "(en)"
-            sleep 8
+            sleep 5
             xcrun simctl io "$UDID" screenshot out/en_$s.png
           done
       - name: Watch

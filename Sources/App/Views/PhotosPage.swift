@@ -441,7 +441,7 @@ struct MemoriesPage: View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 12) {
                 HStack {
-                    Text(wide ? L("Неделя в прошлые годы") : L("В этот день")).title()
+                    Text(L("В прошлые годы")).title()
                     Spacer()
                     DatePicker(L("День"), selection: $day, displayedComponents: .date).labelsHidden()
                 }
