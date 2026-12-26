@@ -102,7 +102,17 @@ final class UIState {
     /// Ролик, который надо открыть в ленте.
     var clip: UUID?
     var detent: Detent = .mid
-    var page: Page?
+    /// Открытый лист. Новый экран поверх открытого сменяется в том же листе, а прежний ждёт под кнопкой «Назад».
+    var page: Page? {
+        didSet {
+            guard page != oldValue else { return }
+            if let page { last = page; if let oldValue, !popping { trail.append(oldValue) } } else { trail = [] }
+        }
+    }
+    private(set) var last: Page?
+    private(set) var trail: [Page] = []
+    @ObservationIgnored private var popping = false
+    func back() { popping = true; page = trail.popLast(); popping = false }
     /// Открыта панель «Добавить».
     var plus = false
     /// Цвет раздела.

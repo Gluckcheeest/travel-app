@@ -29,7 +29,6 @@ struct DayBar: View {
                 .onChange(of: ui.day) { withAnimation(DS.quick) { r.scrollTo(ui.day, anchor: .center) } }
             }
         }
-        .minimumScaleFactor(1)
     }
 }
 

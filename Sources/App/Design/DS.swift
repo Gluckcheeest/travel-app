@@ -188,7 +188,7 @@ extension View {
     func title(_ line: String? = nil) -> some View { modifier(TitleLook(line: line)) }
     /// Строка заголовка с кнопками справа: оставляет место кнопкам листа.
     func headRow() -> some View { modifier(HeadRow()) }
-    func sheetLook(_ lesson: Lesson? = nil, close: Bool = true) -> some View { modifier(SheetLook(lesson: lesson, close: close)) }
+    func sheetLook(_ lesson: Lesson? = nil, close: Bool = true, back: (() -> Void)? = nil) -> some View { modifier(SheetLook(lesson: lesson, close: close, back: back)) }
 }
 private struct TrackIfOff: ViewModifier {
     var on: Bool

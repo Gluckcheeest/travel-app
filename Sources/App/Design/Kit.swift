@@ -228,9 +228,11 @@ struct Lesson: Equatable {
 private struct LessonKey: EnvironmentKey { static let defaultValue: Lesson? = nil }
 private struct SheetKey: EnvironmentKey { static let defaultValue = false }
 private struct HeadKey: EnvironmentKey { static let defaultValue = false }
+private struct BackKey: EnvironmentKey { static let defaultValue = false }
 extension EnvironmentValues {
     var lesson: Lesson? { get { self[LessonKey.self] } set { self[LessonKey.self] = newValue } }
     var inSheet: Bool { get { self[SheetKey.self] } set { self[SheetKey.self] = newValue } }
+    var hasBack: Bool { get { self[BackKey.self] } set { self[BackKey.self] = newValue } }
     var inHead: Bool { get { self[HeadKey.self] } set { self[HeadKey.self] = newValue } }
 }
 private extension Optional where Wrapped == Lesson { var room: CGFloat { self?.steps.isEmpty == false ? 88 : 44 } }
@@ -240,10 +242,12 @@ struct TitleLook: ViewModifier {
     @Environment(\.lesson) private var lesson
     @Environment(\.inSheet) private var sheet
     @Environment(\.inHead) private var head
+    @Environment(\.hasBack) private var back
     func body(content: Content) -> some View {
         if sheet {
             HStack(spacing: 12) {
-                if let lesson { Plate(icon: lesson.icon, hex: lesson.hex, size: 44).shadow(color: Color(hex: lesson.hex).opacity(0.3), radius: 8, y: 4) }
+                // Место значка занимает кнопка «Назад», когда есть куда вернуться.
+                if back { Color.clear.frame(width: 38, height: 38) } else if let lesson { Plate(icon: lesson.icon, hex: lesson.hex, size: 44).shadow(color: Color(hex: lesson.hex).opacity(0.3), radius: 8, y: 4) }
                 VStack(alignment: .leading, spacing: 1) {
                     content.font(.title2.weight(.bold)).tracking(-0.5).lineLimit(head ? 1 : 2).minimumScaleFactor(0.7)
                     if let l = line ?? (head ? nil : lesson?.line) { Text(l).font(.footnote).foregroundStyle(DS.mut).lineLimit(2).fixedSize(horizontal: false, vertical: true) }
@@ -359,10 +363,13 @@ extension PlaceLine where T == EmptyView { init(place: Place, sub: String? = nil
 struct SheetLook: ViewModifier {
     var lesson: Lesson?
     var close: Bool
+    var back: (() -> Void)?
     @State private var moved = false
     func body(content: Content) -> some View {
         content
             .modifier(ScrollWatch(moved: $moved)).mask { EdgeFade(on: moved) }
+            .environment(\.hasBack, back != nil)
+            .overlay(alignment: .topLeading) { if let back { Round(icon: "chevron.left", label: L("Назад"), action: back).padding(.top, 27).padding(.leading, 16) } }
             .environment(\.lesson, lesson).environment(\.inSheet, true)
             .font(.subheadline).controlSize(.small).toggleStyle(Switch()).tint(DS.ink).scrollIndicators(.hidden)
             .overlay(alignment: .topTrailing) { if close { SheetTools(lesson: lesson).padding(.top, 27).padding(.trailing, 14) } }

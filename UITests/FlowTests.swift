@@ -29,6 +29,42 @@ final class FlowTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["День перестроен"].waitForExistence(timeout: 10))
     }
 
+    /// Экраны сменяются в одном листе: переход, «Назад», отметка страны одним касанием, опрос в одно касание.
+    func testTaps() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["-AppleLanguages", "(ru)", "-shot", "kits"]
+        app.launch()
+        for name in ["Полёт", "Чаевые", "Валюты"] {
+            let b = app.buttons.containing(NSPredicate(format: "label CONTAINS %@", name)).firstMatch
+            XCTAssertTrue(b.waitForExistence(timeout: 15), name); b.tap()
+            let back = app.buttons["Назад"]
+            XCTAssertTrue(back.waitForExistence(timeout: 8), "нет «Назад»: \(name)"); back.tap()
+            XCTAssertTrue(app.staticTexts["Инструменты"].waitForExistence(timeout: 8))
+            XCTAssertFalse(app.buttons["Назад"].exists)
+        }
+        app.terminate()
+        app.launchArguments = ["-AppleLanguages", "(ru)", "-shot", "countries"]
+        app.launch()
+        let be = app.buttons["Австрия: Был"].firstMatch
+        XCTAssertTrue(be.waitForExistence(timeout: 15)); be.tap()
+        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label == %@ AND selected == true", "Австрия: Был")).firstMatch.waitForExistence(timeout: 5), "страна не отметилась")
+        app.terminate()
+        app.launchArguments = ["-AppleLanguages", "(ru)", "-shot", "polls"]
+        app.launch()
+        let ask = app.buttons["Что смотрим?"].firstMatch
+        XCTAssertTrue(ask.waitForExistence(timeout: 15)); ask.tap()
+        XCTAssertTrue(app.staticTexts["Что смотрим?"].firstMatch.waitForExistence(timeout: 5))
+        app.terminate()
+        app.launchArguments = ["-AppleLanguages", "(ru)", "-shot", "place"]
+        app.launch()
+        let less = app.buttons["Меньше"]
+        XCTAssertTrue(less.waitForExistence(timeout: 15)); less.tap()
+        XCTAssertTrue(app.buttons["Сохранить"].waitForExistence(timeout: 5), "изменение времени не заметили")
+        app.buttons["Закрыть"].tap()
+        XCTAssertTrue(app.buttons["Поездка"].waitForExistence(timeout: 5))
+    }
+
     private func close(_ app: XCUIApplication) {
         app.coordinate(withNormalizedOffset: .init(dx: 0.5, dy: 0.085)).press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: .init(dx: 0.5, dy: 0.95)))
     }

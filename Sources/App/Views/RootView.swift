@@ -31,6 +31,8 @@ struct RootView: View {
                     } else if let trip = store.trip {
                         BottomSheet(detent: $ui.detent, heights: heights, hex: ui.hue) {
                             SheetHeader(trip: trip)
+                        } pinned: {
+                            if ui.tab == .plan, ui.segment == .plan { DayBar(trip: trip).font(.subheadline).foregroundStyle(DS.ink).padding(.horizontal, 16).padding(.bottom, 10) }
                         } content: {
                             switch ui.tab {
                             case .now: NowView(trip: trip)
@@ -81,26 +83,7 @@ struct RootView: View {
         }
         .ignoresSafeArea(.keyboard)
         .preferredColorScheme(ui.night ? .dark : .light)
-        .sheet(item: $ui.page) { p in
-            Group {
-                switch p {
-                case .add: AddPlaceView()
-                case .trips: TripsView()
-                case .newTrip: NewTripPage()
-                case .docs: DocsView()
-                case .budget: BudgetSettings()
-                case .expense(let id, let scan): ExpenseView(id: id, scan: scan)
-                case .entry(let id): EntryView(id: id)
-                case .tool(let t): ToolPage(tool: t)
-                case .country(let c): CountryPage(code: c)
-                case .countries: CountriesPage()
-                case .incoming: IncomingPage()
-                case .place(let id, let day, let stop): PlaceView(placeID: id, day: day, stopID: stop)
-                default: MorePages(page: p)
-                }
-            }
-            .sheetLook(p.lesson, close: p.closes)
-        }
+        .sheet(isPresented: Binding(get: { ui.page != nil }, set: { if !$0 { ui.page = nil } })) { SheetPages() }
         .task {
             while !Task.isCancelled {
                 store.tick()
@@ -152,12 +135,45 @@ struct RootView: View {
     }
 }
 
-struct BottomSheet<Header: View, Content: View>: View {
+/// Все экраны поверх карты в одном листе: смена экрана не закрывает лист, поэтому нажатия не теряются.
+private struct SheetPages: View {
+    @Environment(UIState.self) private var ui
+    @Environment(\.accessibilityReduceMotion) private var calm
+    var body: some View {
+        // Пока лист уезжает, экран остаётся прежним, а не пустеет.
+        if let p = ui.page ?? ui.last {
+            Group {
+                switch p {
+                case .add: AddPlaceView()
+                case .trips: TripsView()
+                case .newTrip: NewTripPage()
+                case .docs: DocsView()
+                case .budget: BudgetSettings()
+                case .expense(let id, let scan): ExpenseView(id: id, scan: scan)
+                case .entry(let id): EntryView(id: id)
+                case .tool(let t): ToolPage(tool: t)
+                case .country(let c): CountryPage(code: c)
+                case .countries: CountriesPage()
+                case .incoming: IncomingPage()
+                case .place(let id, let day, let stop): PlaceView(placeID: id, day: day, stopID: stop)
+                default: MorePages(page: p)
+                }
+            }
+            .id(p.id).transition(.opacity)
+            .sheetLook(p.lesson, close: p.closes, back: ui.trail.isEmpty ? nil : { ui.back() })
+            .animation(calm ? nil : .easeOut(duration: 0.2), value: p.id)
+        }
+    }
+}
+
+struct BottomSheet<Header: View, Pinned: View, Content: View>: View {
     @Binding var detent: Detent
     var heights: [Detent: CGFloat]
     /// Цвет раздела: им светится верх панели.
     var hex: UInt32 = 0x1669C0
     @ViewBuilder var header: Header
+    /// Под шапкой, но не ездит со списком и не тянет панель.
+    @ViewBuilder var pinned: Pinned
     @ViewBuilder var content: Content
     @State private var pull: CGFloat = 0
     @Environment(\.accessibilityReduceMotion) private var calm
@@ -186,6 +202,7 @@ struct BottomSheet<Header: View, Content: View>: View {
             .accessibilityElement(children: .contain)
             .accessibilityAction(named: L("Развернуть панель")) { detent = .full }
             .accessibilityAction(named: L("Свернуть панель")) { detent = .low }
+            pinned
             ScrollView { content.font(.subheadline).controlSize(.small).foregroundStyle(DS.ink).padding(.horizontal, 16).padding(.bottom, 110) }
                 .scrollIndicators(.hidden)
                 .scrollDismissesKeyboard(.interactively)
@@ -196,6 +213,12 @@ struct BottomSheet<Header: View, Content: View>: View {
         .background { PanelBack(shape: shape, hex: hex, full: detent == .full).ignoresSafeArea(edges: .bottom) }
         .padding(.horizontal, detent == .full ? 0 : 6)
         .sensoryFeedback(.impact(weight: .light), trigger: detent)
+    }
+}
+
+extension BottomSheet where Pinned == EmptyView {
+    init(detent: Binding<Detent>, heights: [Detent: CGFloat], hex: UInt32 = 0x1669C0, @ViewBuilder header: () -> Header, @ViewBuilder content: () -> Content) {
+        self.init(detent: detent, heights: heights, hex: hex, header: header, pinned: { EmptyView() }, content: content)
     }
 }
 
@@ -240,7 +263,6 @@ struct SheetHeader: View {
                     .font(.footnote).foregroundStyle(DS.mut)
             case .plan:
                 SegmentBar()
-                if ui.segment == .plan { DayBar(trip: trip).padding(.top, 8) }
             case .places:
                 switch ui.shown {
                 case .trip: Text(trip.places.isEmpty ? L("Места") : Fmt.plural(trip.places.count, L("место"), L("места"), L("мест"))).title()

@@ -145,6 +145,15 @@ enum Shots {
         case "compare": seed(store); ui.page = .compare(MapCard(name: "Макс", been: ["ES", "IT", "FR", "HU", "PT"], dream: ["JP", "IS"]).link)
         case "qr": seed(store); ui.page = .compare(nil)
         case "kits": ui.page = .kits
+        case "countries": seed(store); ui.page = .countries
+        case "hotelnew": ui.tab = .plan; ui.page = .hotel(nil)
+        case "findspot": ui.page = .find
+        case "spot": shelf(store, t); ui.tab = .places; ui.shown = .shelf; ui.page = .spot(store.world.shelf.spots[0].id)
+        case "expensenew": ui.tab = .plan; ui.segment = .money; ui.page = .expense(nil, scan: false)
+        case "placebal": ui.tab = .plan; if let e = t.items(0).first(where: { $0.place.art == "batllo" }) { ui.page = .place(e.place.id, day: 0, stop: e.id) }
+        case "screensnew": Library.shared.openDemo(today: "2027-01-15"); ui.page = .screens
+        case "arrived": Whereabouts.shared.demo = Coord(lat: 41.3962, lon: 2.1722); Whereabouts.shared.ask()
+            Task { @MainActor in try? await Task.sleep(for: .seconds(1)); Directions.demo = true; Directions.open(t.items(1)[1].place, walk: true) }
         case "chip", "chipdone": ui.page = .chip
         case "stamps": store.changeWorld(nil) { $0.visits = [Visit(code: "GE", title: L("Штамп в паспорте"), from: "2023-05-02", to: "2023-05-02"), Visit(code: "TR", title: L("Штамп в паспорте"), from: "2024-09-14", to: "2024-09-14")] }; ui.page = .stamps
         case "agenda": ui.page = .agenda
