@@ -36,7 +36,6 @@ struct PlaceView: View {
             toDay = day ?? ui.day
         }
         .task {
-            guard let c = store.trip?.place(placeID)?.coord else { return }
             if let p = store.trip?.place(placeID), let t = await About.of(p) { withAnimation(DS.move) { about = t } }
         }
         .task {

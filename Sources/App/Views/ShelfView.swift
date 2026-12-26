@@ -73,11 +73,11 @@ struct ShelfView: View {
         if left > 0 {
             Button { ui.page = .sorter } label: {
                 HStack(spacing: 12) {
-                    Image(systemName: "tray.full.fill").font(.body).foregroundStyle(.white).frame(width: 36, height: 36).background(Color(hex: 0x6A45C8), in: .rect(cornerRadius: 10))
+                    Plate(icon: "tray.full.fill", hex: 0x6A45C8, size: 38)
                     VStack(alignment: .leading, spacing: 1) { Text(L("Разобрать по спискам")).font(.subheadline.weight(.semibold)); Text(L("Без списка: \(left)")).font(.caption).foregroundStyle(DS.mut) }
                     Spacer(); Image(systemName: "chevron.right").font(.caption.bold())
                 }
-                .foregroundStyle(DS.ink).padding(10).background(Color.soft(0x6A45C8), in: .rect(cornerRadius: 16)).contentShape(.rect)
+                .foregroundStyle(DS.ink).padding(12).card(22, glow: 0x6A45C8).contentShape(.rect)
             }
             .buttonStyle(Press())
         }
@@ -89,10 +89,10 @@ struct ShelfView: View {
         let lists = s.sorted(Shelf.Sort(rawValue: sort) ?? .recent)
         ForEach(s.folders, id: \.self) { f in
             DisclosureGroup {
-                VStack(spacing: 8) { ForEach(lists.filter { $0.folder == f }) { row($0, s) } }.padding(.top, 6)
+                grid(lists.filter { $0.folder == f }, s).padding(.top, 6)
             } label: { Label("\(f), \(lists.filter { $0.folder == f }.count)", systemImage: "folder.fill").font(.subheadline.weight(.semibold)).foregroundStyle(DS.ink).frame(minHeight: 40) }
         }
-        ForEach(lists.filter { $0.folder == nil }) { row($0, s) }
+        grid(lists.filter { $0.folder == nil }, s)
         if s.spots.count > 0 { Button { ui.page = .list(nil) } label: { Label(L("Все места: \(s.spots.count)"), systemImage: "square.grid.2x2.fill") }.buttonStyle(Pill(wide: true)) }
         HStack(spacing: 8) {
             Button { naming = true } label: { Label(L("Список"), systemImage: "plus") }.buttonStyle(Pill(look: .dark, wide: true))
@@ -101,26 +101,33 @@ struct ShelfView: View {
         take
     }
 
+    private func grid(_ l: [SpotList], _ s: Shelf) -> some View {
+        LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible())], spacing: 10) { ForEach(l) { row($0, s) } }
+    }
+    /// Список обложкой: одно крупное фото и два маленьких.
     private func row(_ l: SpotList, _ s: Shelf) -> some View {
-        let p = s.spots(in: l.id), n = Set(p.compactMap(\.code)).count
+        let p = s.spots(in: l.id), n = Set(p.compactMap(\.code)).count, face = Array(p.suffix(3).reversed())
         return Button { ui.page = .list(l.id) } label: {
-            HStack(spacing: 14) {
-                ZStack {
-                    if let c = l.cover { StoredImage(file: c).frame(width: 44, height: 44).clipShape(.rect(cornerRadius: 12)) } else {
-                    ForEach(Array(p.suffix(3).enumerated()), id: \.element.id) { i, x in
-                        PlacePicture(place: x.place).frame(width: 42, height: 42).clipShape(.rect(cornerRadius: 10)).overlay { RoundedRectangle(cornerRadius: 10).stroke(.white, lineWidth: 2) }.rotationEffect(.degrees(Double(i - 1) * 7)).offset(x: Double(i - 1) * 3)
-                    }
-                    if p.isEmpty { Image(systemName: "list.bullet").foregroundStyle(DS.mut).frame(width: 42, height: 42).background(DS.fill, in: .rect(cornerRadius: 10)) }
+            Group {
+                if let c = l.cover { StoredImage(file: c, size: 600) } else if face.isEmpty {
+                    ZStack { LinearGradient(colors: [Color(hex: 0x8E6FE0), Color(hex: 0x4338B8)], startPoint: .topLeading, endPoint: .bottomTrailing); Image(systemName: "bookmark.fill").font(.largeTitle).foregroundStyle(.white.opacity(0.35)) }
+                } else {
+                    HStack(spacing: 2) {
+                        PlacePicture(place: face[0].place)
+                        if face.count > 1 { VStack(spacing: 2) { ForEach(face.dropFirst()) { PlacePicture(place: $0.place) } }.frame(width: 54) }
                     }
                 }
-                .frame(width: 60, height: 58)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(l.title).font(.subheadline.weight(.semibold)).foregroundStyle(DS.ink).lineLimit(1)
-                    Text(Fmt.plural(p.count, L("место"), L("места"), L("мест")) + (n > 1 ? ", \(Fmt.plural(n, L("страна"), L("страны"), L("стран")))" : "")).font(.caption).foregroundStyle(DS.mut)
-                }
-                Spacer(); Image(systemName: "chevron.right").font(.caption.bold()).foregroundStyle(DS.mut)
             }
-            .contentShape(.rect)
+            .frame(height: 150).frame(maxWidth: .infinity)
+            .overlay { LinearGradient(colors: [.clear, .black.opacity(0.7)], startPoint: .init(x: 0.5, y: 0.35), endPoint: .bottom) }
+            .overlay(alignment: .bottomLeading) {
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(l.title).font(.headline).lineLimit(1)
+                    Text(Fmt.plural(p.count, L("место"), L("места"), L("мест")) + (n > 1 ? ", \(Fmt.plural(n, L("страна"), L("страны"), L("стран")))" : "")).font(.caption).lineLimit(1).minimumScaleFactor(0.8)
+                }
+                .foregroundStyle(.white).padding(12)
+            }
+            .clipShape(.rect(cornerRadius: 24, style: .continuous)).contentShape(.rect)
         }
         .buttonStyle(Press())
     }

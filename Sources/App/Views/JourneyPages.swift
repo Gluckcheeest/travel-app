@@ -355,7 +355,7 @@ struct TemperPage: View {
                     if let card { ShareLink(item: Image(uiImage: card), preview: SharePreview(L("Какой я путешественник"), image: Image(uiImage: card))) { Image(systemName: "square.and.arrow.up").font(.subheadline.bold()).frame(width: 36, height: 36).background(DS.fill, in: .circle) } }
                 }.headRow()
                 if let t = Temper.make(l) {
-                    TemperCard(t: t).clipShape(.rect(cornerRadius: 20))
+                    TemperCard(t: t).clipShape(.rect(cornerRadius: 28, style: .continuous))
                         .task { let r = ImageRenderer(content: TemperCard(t: t).frame(width: 360)); r.scale = 3; card = r.uiImage }
                     VStack(spacing: 0) {
                         ForEach(Array(t.traits.enumerated()), id: \.element.id) { i, x in
@@ -370,8 +370,7 @@ struct TemperPage: View {
                     .padding(.horizontal, 13).card()
                     Text(L("Это не тест: только твои поездки и снимки.")).font(.caption).foregroundStyle(DS.mut)
                 } else {
-                    Text(L("Характер станет виден, когда на карте будет три страны. Сейчас: \(l.been.count).")).foregroundStyle(DS.mut)
-                    Button { ui.page = .photos } label: { Label(L("Собрать из фото"), systemImage: "photo.stack.fill") }.buttonStyle(Pill(look: .dark, wide: true))
+                    Blank(icons: [("mountain.2.fill", 0x187A3B), ("building.2.fill", 0x1669C0), ("beach.umbrella.fill", 0xE8501F)], hex: 0x8B2C6B, title: L("Горы, города или море?"), text: L("Характер станет виден, когда на карте будет три страны. Сейчас: \(l.been.count).")) { Button { ui.page = .photos } label: { Label(L("Собрать из фото"), systemImage: "photo.stack.fill") }.buttonStyle(Pill(look: .dark, wide: true)) }
                 }
             }
             .foregroundStyle(DS.ink).padding(.horizontal, 16).padding(.top, 24).padding(.bottom, 30)
@@ -414,7 +413,7 @@ struct CalendarPage: View {
                     }
                     .font(.footnote.bold()).background(DS.fill, in: .capsule)
                 }.headRow()
-                if count.isEmpty { Text(L("За этот год поездок не записано.")).foregroundStyle(DS.mut) } else {
+                if count.isEmpty { Blank(icons: [("calendar", 0xB4470B), ("airplane", 0x1669C0), ("photo.fill", 0x9A2C8F)], hex: 0xB4470B, title: L("В \(y) пока тихо"), text: L("За этот год поездок не записано.")) } else {
                     Text(L("\(Fmt.plural(count.reduce(0) { $0 + $1.value }, L("день"), L("дня"), L("дней"))) в пути")).font(.subheadline.bold())
                     Wrap(gap: 10, line: 6) { ForEach(count, id: \.key) { c, n in Button { ui.page = .country(c) } label: { HStack(spacing: 5) { RoundedRectangle(cornerRadius: 3).fill(Self.color(c)).frame(width: 11, height: 11); Text("\(Atlas.name(c)) \(n)").font(.footnote) } }.buttonStyle(Press()) } }
                 }

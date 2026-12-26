@@ -140,6 +140,7 @@ struct HotelPage: View {
         .task(id: text) { await find(t) }
         if busy { ProgressView().frame(maxWidth: .infinity) }
         let own = t.places.filter { $0.kind == .stay }
+        if text.isEmpty, own.isEmpty { Blank(icons: [("magnifyingglass", 0x1669C0), ("bed.double.fill", 0x5B35B8), ("sunrise.fill", 0xE8501F)], hex: 0x5B35B8, title: L("Где твоя база?"), text: L("Найди отель или впиши адрес квартиры. В плане появятся заезд, выезд и дорога от двери.")) }
         if text.isEmpty, !own.isEmpty { Text(L("Из мест поездки")).font(.subheadline.bold()) }
         ForEach(text.isEmpty ? own : found) { p in
             Button { var x = p; x.kind = .stay; withAnimation(DS.move) { place = x } } label: {

@@ -42,7 +42,7 @@ struct AddPlaceView: View {
         }
         .padding(.horizontal, 16)
         .onAppear {
-            if ui.searchText.isEmpty { typing = true } else { text = ui.searchText; ui.searchText = "" }
+            if ui.searchText.isEmpty { } else { text = ui.searchText; ui.searchText = "" }
             Whereabouts.shared.refresh()
         }
         .task(id: "\(text)|\(here)") { await search() }
@@ -71,7 +71,7 @@ struct AddPlaceView: View {
                 .foregroundStyle(DS.blue).padding(.bottom, 9).transition(.move(edge: .top).combined(with: .opacity)).accessibilityElement(children: .combine)
             }
         }
-        .padding(.leading, 13).padding(.trailing, 4).background(DS.fill, in: .rect(cornerRadius: 16, style: .continuous)).clipShape(.rect(cornerRadius: 13))
+        .padding(.leading, 15).padding(.trailing, 4).padding(.vertical, 4).background(DS.fill, in: .rect(cornerRadius: 18, style: .continuous)).clipShape(.rect(cornerRadius: 18, style: .continuous))
         .animation(DS.quick, value: local)
     }
 
@@ -97,7 +97,35 @@ struct AddPlaceView: View {
     private func day(_ t: Trip, _ i: Int) -> String { t.undated ? L("День \(i + 1)") : L("День \(i + 1), \(RuDate.short(t.date(ofDay: i), t.timeZone))") }
 
     private var suggestions: some View {
-        Tiles(count: 4) { ForEach(ideas, id: \.0) { t, icon, k in Tile(icon: icon, title: t == L("Смотровая площадка") ? L("Вид") : t, hex: k.hex) { typing = false; text = t } } }.padding(.top, 4)
+        VStack(alignment: .leading, spacing: 0) {
+            Tiles(count: 4) { ForEach(ideas, id: \.0) { t, icon, k in Tile(icon: icon, title: t == L("Смотровая площадка") ? L("Вид") : t, hex: k.hex) { typing = false; text = t } } }.padding(.top, 4)
+            known.padding(.top, 14)
+        }
+        .padding(.bottom, 60)
+    }
+
+    /// Чего ещё нет в поездке: места готового маршрута и наследие рядом.
+    @ViewBuilder private var known: some View {
+        if let t = store.trip {
+            let guide = CityGuide.all.first { Planner.distance($0.coord, t.center) < 40 }.map { g in g.days.flatMap { $0 }.map(g.place) } ?? []
+            let all = guide.isEmpty ? Heritage.near(t.center, km: 40).prefix(12).map { $0.1.place($0.0) } : guide
+            let list = all.filter { p in !t.places.contains { Planner.distance($0.coord, p.coord) < 0.12 } }
+            if !list.isEmpty {
+                Head(L("Известное рядом"))
+                LazyVGrid(columns: [GridItem(.flexible(), spacing: 10, alignment: .top), GridItem(.flexible(), alignment: .top)], spacing: 12) {
+                    ForEach(list.prefix(10), id: \.name) { p in
+                        VStack(alignment: .leading, spacing: 5) {
+                            PlacePicture(place: p).frame(height: 118).clipShape(.rect(cornerRadius: 20, style: .continuous))
+                                .overlay(alignment: .topTrailing) {
+                                    Button { withAnimation(DS.move) { store.plan(p, day: loose ? nil : ui.day) } } label: { RoundFace(icon: "plus", size: 34) }.buttonStyle(Press()).glass(.circle).padding(8).accessibilityLabel(L("Добавить «\(p.name)»"))
+                                }
+                            Text(p.name).font(.subheadline.weight(.semibold)).lineLimit(1)
+                            Text("\(p.kind.title), \(Fmt.km(Planner.distance(t.center, p.coord)))").font(.caption).foregroundStyle(DS.mut).lineLimit(1)
+                        }
+                    }
+                }
+            }
+        }
     }
 
     private var skeleton: some View {

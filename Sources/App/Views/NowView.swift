@@ -66,7 +66,7 @@ struct NowView: View {
                 .buttonStyle(Pill(look: .white, wide: true)).padding(.top, 10)
             }
             .foregroundStyle(.white).padding(16).padding(.top, 60).frame(maxWidth: .infinity, alignment: .leading)
-            .background { Scene(trip: trip, colors: [Color(hex: 0x14508F), Color(hex: 0x1D7F9E)]) }
+            .background { Backdrop(trip: trip, colors: [Color(hex: 0x14508F), Color(hex: 0x1D7F9E)]) }
             .clipShape(.rect(cornerRadius: 28, style: .continuous)).shadow(color: Color(hex: 0x14508F).opacity(0.28), radius: 16, y: 8)
             WeatherCard(trip: trip, day: 0)
             if trip.undated { Button { ui.page = .trips } label: { Label(L("Выбрать даты"), systemImage: "calendar") }.buttonStyle(Pill(look: .dark, wide: true)) }
@@ -192,7 +192,7 @@ struct SunRibbon: View {
 }
 
 /// Фото места во всю карточку, поверх него цвет неба этого часа.
-struct Scene: View {
+struct Backdrop: View {
     var place: Place?
     var trip: Trip?
     var colors: [Color]
@@ -253,7 +253,7 @@ struct NowCard: View {
             }
         }
         .foregroundStyle(.white).padding(15).padding(.top, m.next == nil && m.current == nil ? 0 : 26)
-        .background { Scene(place: m.next?.place ?? m.current?.place, colors: colors) }
+        .background { Backdrop(place: m.next?.place ?? m.current?.place, colors: colors) }
         .clipShape(.rect(cornerRadius: 28, style: .continuous))
         .shadow(color: colors[0].opacity(0.28), radius: 16, y: 8)
         .animation(.easeInOut(duration: 0.35), value: colors)
