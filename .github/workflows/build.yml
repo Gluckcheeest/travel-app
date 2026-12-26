@@ -32,6 +32,9 @@ jobs:
           UDID=$(xcrun simctl list devices available | grep -E "iPhone 1[5-9] Pro \(|iPhone 1[5-9] \(" | tail -1 | grep -oE '[0-9A-F]{8}-[0-9A-F-]{27}')
           echo "UDID=$UDID" >> $GITHUB_ENV
           xcrun simctl boot "$UDID" && xcrun simctl bootstatus "$UDID" -b
+      - name: Compile
+        run: |
+          xcodebuild build -project Travel.xcodeproj -scheme Travel -destination "id=$UDID" -derivedDataPath build CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO -IDEBuildingContinueBuildingAfterErrors=YES > build.log 2>&1 || { tail -3 build.log; exit 1; }
       - name: Build and test
         run: |
           set -o pipefail

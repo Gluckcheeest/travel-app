@@ -67,8 +67,8 @@ struct Plug: View {
             let s = z.width, ink = GraphicsContext.Shading.color(DS.ink)
             c.fill(Path(roundedRect: CGRect(x: 0, y: 0, width: s, height: s), cornerRadius: s * 0.28), with: .color(DS.fill))
             c.stroke(Path(roundedRect: CGRect(x: 0.5, y: 0.5, width: s - 1, height: s - 1), cornerRadius: s * 0.28), with: .color(DS.line), lineWidth: 1)
-            func dot(_ x: Double, _ y: Double, _ r: Double = 0.06) { c.fill(Path(ellipseIn: CGRect(x: (x - r) * s, y: (y - r) * s, width: r * 2 * s, height: r * 2 * s)), with: ink) }
-            func slot(_ x: Double, _ y: Double, _ w: Double, _ h: Double, _ a: Double = 0) {
+            func dot(_ x: CGFloat, _ y: CGFloat, _ r: CGFloat = 0.06) { c.fill(Path(ellipseIn: CGRect(x: (x - r) * s, y: (y - r) * s, width: r * 2 * s, height: r * 2 * s)), with: ink) }
+            func slot(_ x: CGFloat, _ y: CGFloat, _ w: CGFloat, _ h: CGFloat, _ a: Double = 0) {
                 var g = c; g.translateBy(x: x * s, y: y * s); g.rotate(by: .degrees(a))
                 g.fill(Path(roundedRect: CGRect(x: -w * s / 2, y: -h * s / 2, width: w * s, height: h * s), cornerRadius: s * 0.015), with: ink)
             }
