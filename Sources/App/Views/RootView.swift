@@ -16,9 +16,9 @@ struct RootView: View {
             let full = g.size.height - 56
             let heights: [Detent: CGFloat] = [.low: 186, .mid: g.size.height * (store.trip != nil && ui.tab == .now ? 0.63 : 0.56), .full: full]
             ZStack(alignment: .bottom) {
-                MapLayer(bottom: heights[ui.detent == .full ? .mid : ui.detent] ?? 300)
+                MapLayer(bottom: g.size.height * 0.6)
                 if ui.tab == .world { GlobeScreen(trip: store.trip, bottom: heights[ui.detent == .full ? .mid : ui.detent] ?? 300).transition(.opacity) }
-                LinearGradient(colors: [(ui.night ? Color(hex: 0x0B1020) : .white).opacity(0.75), .clear], startPoint: .top, endPoint: .bottom)
+                LinearGradient(colors: [(ui.night ? Color(hex: 0x101012) : .white).opacity(0.75), .clear], startPoint: .top, endPoint: .bottom)
                     .frame(height: g.safeAreaInsets.top + 26).frame(maxHeight: .infinity, alignment: .top)
                     .ignoresSafeArea().allowsHitTesting(false)
                 if store.trip != nil, ui.tab != .feed {
@@ -401,7 +401,7 @@ struct PlusPanel: View {
         ZStack(alignment: .bottom) {
             Color.black.opacity(0.22).ignoresSafeArea().onTapGesture(perform: close).accessibilityHidden(true).transition(.opacity)
             VStack(alignment: .leading, spacing: 10) {
-                LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible())], spacing: 10) {
+                LazyVGrid(columns: [GridItem(.flexible(), spacing: 8), GridItem(.flexible())], spacing: 8) {
                     tile(0, "mappin.and.ellipse", 0x1669C0, L("Место"), L("Найти и поставить в план")) { ui.page = .add }
                     tile(1, "square.and.arrow.down.fill", 0x4338B8, L("Импорт"), L("Ссылка, заметка, скриншот")) { ui.page = .tool(.importer) }
                     tile(2, "creditcard.fill", 0x16834F, L("Трата"), L("В любой валюте")) { ui.page = .expense(nil, scan: false) }
@@ -423,11 +423,12 @@ struct PlusPanel: View {
     private func close() { withAnimation(.spring(duration: 0.3, bounce: 0)) { ui.plus = false } }
     private func tile(_ i: Int, _ icon: String, _ hex: UInt32, _ t: String, _ s: String, _ go: @escaping () -> Void) -> some View {
         Button { close(); go() } label: {
-            VStack(alignment: .leading, spacing: 9) {
-                Plate(icon: icon, hex: hex, size: 40)
-                VStack(alignment: .leading, spacing: 0) { Text(t).font(.headline).lineLimit(1).minimumScaleFactor(0.75); Text(s).font(.caption).foregroundStyle(DS.mut).lineLimit(2, reservesSpace: true).multilineTextAlignment(.leading) }
+            HStack(spacing: 10) {
+                Plate(icon: icon, hex: hex, size: 38)
+                VStack(alignment: .leading, spacing: 1) { Text(t).font(.subheadline.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.75); Text(s).font(.caption2).foregroundStyle(DS.mut).lineLimit(2).multilineTextAlignment(.leading) }
+                Spacer(minLength: 0)
             }
-            .foregroundStyle(DS.ink).padding(12).frame(maxWidth: .infinity, alignment: .leading).card(20).contentShape(.rect)
+            .foregroundStyle(DS.ink).padding(10).frame(maxWidth: .infinity, minHeight: 66).card(20).contentShape(.rect)
         }
         .buttonStyle(Press()).accessibilityLabel(t).rise(i)
     }

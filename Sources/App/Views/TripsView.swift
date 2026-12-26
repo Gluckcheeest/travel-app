@@ -84,7 +84,6 @@ struct TripsView: View {
             .background(DS.card).clipShape(.rect(cornerRadius: big ? 28 : 24, style: .continuous)).contentShape(.rect)
         }
         .buttonStyle(Press())
-        .shadow(color: Color(hex: 0x1E2440).opacity(0.12), radius: 14, y: 6)
         .overlay(alignment: .topTrailing) { menu(t).padding(10) }
         .accessibilityAddTraits(big ? .isSelected : [])
     }

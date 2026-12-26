@@ -16,7 +16,7 @@ struct GuidePage: View {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 10) {
                         HStack(spacing: 12) {
-                            Circle().fill(RadialGradient(colors: [DS.sun, Color(hex: 0xF0803A), Color(hex: 0xC02860)], center: .init(x: 0.35, y: 0.3), startRadius: 2, endRadius: 62)).frame(width: 50, height: 50).shadow(color: Color(hex: 0xF0803A).opacity(0.45), radius: 14, y: 6).scaleEffect(chat.isEmpty ? 1 : 0.8)
+                            Circle().fill(RadialGradient(colors: [Color(hex: 0xFFC2A3), Color(hex: 0xFF6B3D), Color(hex: 0xC43A10)], center: .init(x: 0.35, y: 0.3), startRadius: 2, endRadius: 62)).frame(width: 50, height: 50).shadow(color: Color(hex: 0xEB4E1F).opacity(0.3), radius: 12, y: 6).scaleEffect(chat.isEmpty ? 1 : 0.8)
                             VStack(alignment: .leading, spacing: 1) {
                                 Text(L("Куда идём дальше?")).font(.title2.bold()).tracking(-0.5)
                                 Text(L("Отвечаю по твоему плану, погоде и бюджету. Без интернет-догадок.")).font(.footnote).foregroundStyle(DS.mut).fixedSize(horizontal: false, vertical: true)

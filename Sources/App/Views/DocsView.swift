@@ -129,7 +129,7 @@ private struct DocCard: View {
             } }
         }
         .foregroundStyle(.white).padding(14).frame(maxWidth: .infinity, alignment: .leading)
-        .background(LinearGradient(colors: doc.kind.colors, startPoint: .topLeading, endPoint: .bottomTrailing), in: .rect(cornerRadius: 24, style: .continuous))
+        .background(doc.kind.colors.last ?? DS.night, in: .rect(cornerRadius: 24, style: .continuous))
         .contentShape(.rect)
     }
     private func day(_ s: String) -> String { DocDate.text(s) }

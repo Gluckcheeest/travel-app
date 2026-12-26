@@ -26,11 +26,11 @@ private struct Plain: View {
     var big: Bool
     var body: some View {
         GeometryReader { g in
-            let s = min(g.size.width, g.size.height), c = Color(hex: place.kind.hex)
+            let s = min(g.size.width, g.size.height)
             ZStack {
-                LinearGradient(colors: [c.opacity(0.62), c], startPoint: .topLeading, endPoint: .bottomTrailing)
-                Voyage.Road().stroke(.white.opacity(0.16), style: StrokeStyle(lineWidth: max(1.5, s / 34), lineCap: .round, dash: [s / 14, s / 11]))
-                Image(systemName: place.kind.icon).font(.system(size: s * 0.36, weight: .semibold)).foregroundStyle(.white.opacity(0.92))
+                DS.knob
+                Voyage.Road().stroke(DS.ink.opacity(0.09), style: StrokeStyle(lineWidth: max(1.5, s / 34), lineCap: .round, dash: [s / 14, s / 11]))
+                Image(systemName: place.kind.icon).font(.system(size: big ? min(56, s * 0.3) : s * 0.36, weight: .semibold)).foregroundStyle(place.kind.tint)
             }
             .frame(width: g.size.width, height: g.size.height)
         }

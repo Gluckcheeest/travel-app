@@ -25,7 +25,7 @@ struct Overview: View {
                 }
                 .foregroundStyle(DS.ink).padding(12).card(22)
             }
-            Button { ui.page = .hotel(nil) } label: {
+            if !trip.hotels.isEmpty { Button { ui.page = .hotel(nil) } label: { Label(L("Ещё жильё"), systemImage: "plus").font(.footnote.weight(.semibold)).foregroundStyle(DS.mut).frame(minHeight: 30).contentShape(Rectangle().inset(by: -7)) }.buttonStyle(Press()).padding(.leading, 4).padding(.vertical, -4) } else { Button { ui.page = .hotel(nil) } label: {
                 HStack(spacing: 12) {
                     Plate(icon: "bed.double.fill", hex: 0x5B35B8, size: trip.hotels.isEmpty && known == nil ? 40 : 30)
                     VStack(alignment: .leading, spacing: 1) { Text(known != nil ? L("Другое жильё") : trip.hotels.isEmpty ? L("Где ночуем?") : L("Ещё жильё")).font(.subheadline.weight(.semibold)); if trip.hotels.isEmpty, known == nil { Text(L("Дорога каждого дня начнётся отсюда")).font(.caption).foregroundStyle(DS.mut) } }
@@ -33,7 +33,7 @@ struct Overview: View {
                 }
                 .foregroundStyle(DS.ink).padding(.horizontal, 13).padding(.vertical, 10).overlay { RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(DS.grab, style: StrokeStyle(lineWidth: 1.5, dash: [5, 5])) }.contentShape(.rect)
             }
-            .buttonStyle(Press())
+            .buttonStyle(Press()) }
             ForEach(trip.days.indices, id: \.self) { d in day(d) }
             if !loose.isEmpty {
                 Button { ui.shown = .trip; ui.tab = .places } label: {

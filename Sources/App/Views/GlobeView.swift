@@ -85,12 +85,12 @@ enum Globe {
         let disc = CGRect(x: center.x - r, y: center.y - r, width: r * 2, height: r * 2)
         let space = CGColorSpace(name: CGColorSpace.sRGB)!
         func gradient(_ a: UIColor, _ b: UIColor) -> CGGradient { CGGradient(colorsSpace: space, colors: [a.cgColor, b.cgColor] as CFArray, locations: [0, 1])! }
-        g.drawRadialGradient(gradient(UIColor(red: 0.35, green: 0.62, blue: 1, alpha: 0.35), UIColor(red: 0.35, green: 0.62, blue: 1, alpha: 0)), startCenter: center, startRadius: r * 0.97, endCenter: center, endRadius: r * 1.13, options: [])
+        g.drawRadialGradient(gradient(UIColor(red: 0.62, green: 0.72, blue: 0.9, alpha: 0.26), UIColor(red: 0.62, green: 0.72, blue: 0.9, alpha: 0)), startCenter: center, startRadius: r * 0.97, endCenter: center, endRadius: r * 1.13, options: [])
         g.saveGState()
         g.addEllipse(in: disc); g.clip()
-        g.drawRadialGradient(gradient(UIColor(red: 0.13, green: 0.31, blue: 0.58, alpha: 1), UIColor(red: 0.04, green: 0.11, blue: 0.27, alpha: 1)), startCenter: CGPoint(x: center.x - r * 0.3, y: center.y - r * 0.35), startRadius: 0, endCenter: center, endRadius: r * 1.05, options: .drawsAfterEndLocation)
+        g.drawRadialGradient(gradient(UIColor(red: 0.17, green: 0.2, blue: 0.27, alpha: 1), UIColor(red: 0.05, green: 0.06, blue: 0.09, alpha: 1)), startCenter: CGPoint(x: center.x - r * 0.3, y: center.y - r * 0.35), startRadius: 0, endCenter: center, endRadius: r * 1.05, options: .drawsAfterEndLocation)
         g.setLineWidth(max(0.5, r / 420)); g.setLineJoin(.round)
-        g.setStrokeColor(UIColor(red: 0.05, green: 0.12, blue: 0.27, alpha: 1).cgColor)
+        g.setStrokeColor(UIColor(red: 0.08, green: 0.09, blue: 0.13, alpha: 1).cgColor)
         for c in Atlas.countries {
             let m = marks[c.i]
             g.setFillColor(color(m))
@@ -112,7 +112,7 @@ enum Globe {
                 if q.front { let s = max(5, r / 45); g.fillEllipse(in: CGRect(x: q.p.x - s / 2, y: q.p.y - s / 2, width: s, height: s)) }
             }
         }
-        g.drawRadialGradient(gradient(.clear, UIColor(red: 0.01, green: 0.03, blue: 0.1, alpha: 0.55)), startCenter: CGPoint(x: center.x - r * 0.25, y: center.y - r * 0.3), startRadius: r * 0.6, endCenter: center, endRadius: r * 1.1, options: [])
+        g.drawRadialGradient(gradient(.clear, UIColor(red: 0.01, green: 0.01, blue: 0.03, alpha: 0.5)), startCenter: CGPoint(x: center.x - r * 0.25, y: center.y - r * 0.3), startRadius: r * 0.6, endCenter: center, endRadius: r * 1.1, options: [])
         if lights { glow(g, l, center: center, r: r) }
         g.restoreGState()
         if lights { flags(g, l, center: center, r: r, marks: marks) }
@@ -156,7 +156,7 @@ struct GlobeScreen: View {
             let center = CGPoint(x: g.size.width / 2, y: 66 + (free - 40) / 2)
             let r = min(g.size.width * 0.44, (free - 96) / 2)
             ZStack {
-                RadialGradient(colors: [Color(hex: 0x1B2C57), Color(hex: 0x070B1C)], center: .top, startRadius: 0, endRadius: g.size.height * 0.8)
+                RadialGradient(colors: [Color(hex: 0x1F2229), Color(hex: 0x0A0A0C)], center: .top, startRadius: 0, endRadius: g.size.height * 0.8)
                 GlobeCanvas(look: ui.globe, marks: store.world.all(store.trips, today: DayText.text(store.now, tz: .current)), center: center, radius: r, pin: trip?.center, lights: ui.lights)
             }
             .contentShape(.rect)

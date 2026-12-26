@@ -52,8 +52,7 @@ struct PlanBPage: View {
                 VStack(alignment: .leading, spacing: 0) { Text(t).font(.subheadline.bold()).lineLimit(1).minimumScaleFactor(0.8); Text(sub).font(.caption2).opacity(0.85).lineLimit(1).minimumScaleFactor(0.8) }
                 Spacer(minLength: 0)
             }
-            .foregroundStyle(.white).padding(12).frame(maxWidth: .infinity, minHeight: 62).background(LinearGradient(colors: hex.map { Color(hex: $0) }, startPoint: .topLeading, endPoint: .bottomTrailing), in: .rect(cornerRadius: 18))
-            .overlay { if on { RoundedRectangle(cornerRadius: 18).strokeBorder(.white, lineWidth: 2).padding(2) } }
+            .foregroundStyle(on ? DS.onSolid : DS.ink).padding(12).frame(maxWidth: .infinity, minHeight: 60).background(on ? DS.solid : DS.card, in: .rect(cornerRadius: 20, style: .continuous))
         }
         .buttonStyle(Press()).accessibilityLabel(t).accessibilityAddTraits(on ? .isSelected : [])
     }

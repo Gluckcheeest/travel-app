@@ -49,12 +49,11 @@ struct EntryRulesPage: View {
             Image(systemName: "checkmark.seal.fill").font(.system(size: 34)).symbolRenderingMode(.hierarchical)
             VStack(alignment: .leading, spacing: 1) { Text(L("Счётчик 90 дней не нужен")).font(.headline); Text(L("Так с паспортом страны ЕС, а с ВНЖ или визой D только в стране, которая их выдала. В соседних странах с ними снова 90 дней.")).font(.caption).opacity(0.9) }
         }
-        .foregroundStyle(.white).padding(14).frame(maxWidth: .infinity, alignment: .leading).background(LinearGradient(colors: [Color(hex: 0x1C8A57), Color(hex: 0x14604A)], startPoint: .topLeading, endPoint: .bottomTrailing), in: .rect(cornerRadius: 20))
+        .foregroundStyle(.white).padding(14).frame(maxWidth: .infinity, alignment: .leading).background(DS.night, in: .rect(cornerRadius: 20))
     }
 
     private func counter(_ w: World) -> some View {
         let date = on ?? store.today, r = Schengen.check(w.stays, on: date), bad = r.firstOver != nil || r.canStay == 0
-        let colors: [UInt32] = bad ? [0xC4213A, 0x7E1B3C] : [0x1669C0, 0x17708C]
         return VStack(alignment: .leading, spacing: 12) {
             HStack(alignment: .top) {
                 VStack(alignment: .leading, spacing: 0) {
@@ -73,7 +72,7 @@ struct EntryRulesPage: View {
                 DatePicker(L("Въезд"), selection: Binding(get: { DayText.date(date, tz: utc) }, set: { d in withAnimation(DS.quick) { on = DayText.text(d, tz: utc) } }), displayedComponents: .date).labelsHidden().environment(\.timeZone, utc).colorScheme(.dark)
             }
         }
-        .foregroundStyle(.white).padding(14).background(LinearGradient(colors: colors.map { Color(hex: $0) }, startPoint: .topLeading, endPoint: .bottomTrailing), in: .rect(cornerRadius: 20))
+        .foregroundStyle(.white).padding(14).background(bad ? Color(hex: 0xB3213A) : DS.night, in: .rect(cornerRadius: 20))
     }
     private let utc = TimeZone(secondsFromGMT: 0)!
 

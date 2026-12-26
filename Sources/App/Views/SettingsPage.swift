@@ -74,7 +74,7 @@ struct SettingsPage: View {
             VStack(spacing: 14) {
                 HStack(spacing: 13) {
                     ZStack {
-                        Circle().fill(LinearGradient(colors: [Color(hex: 0x5C9DF0), Color(hex: 0x1669C0)], startPoint: .topLeading, endPoint: .bottomTrailing))
+                        Circle().fill(DS.night)
                         if let photo { Image(uiImage: photo).resizable().scaledToFill() } else if let c = w.name.first { Text(String(c)).font(.title.bold()).foregroundStyle(.white) } else { Image(systemName: "figure.walk").font(.title2.weight(.semibold)).foregroundStyle(.white) }
                     }
                     .frame(width: 60, height: 60).clipShape(.circle).overlay { Circle().strokeBorder(.white.opacity(0.7), lineWidth: 2) }
@@ -119,8 +119,8 @@ struct SettingsPage: View {
     }
     private func mini(_ dark: Bool) -> some View {
         ZStack(alignment: .bottom) {
-            LinearGradient(colors: dark ? [Color(hex: 0x1C2A4A), Color(hex: 0x0D1019)] : [Color(hex: 0xCFE6D2), Color(hex: 0xBFDDF3)], startPoint: .top, endPoint: .bottom)
-            Voyage.Road().stroke(dark ? Color(hex: 0x74B7FF) : Color(hex: 0x1669C0), style: StrokeStyle(lineWidth: 2, lineCap: .round, dash: [4, 4])).frame(height: 44).frame(maxHeight: .infinity, alignment: .top).padding(.top, 6)
+            (dark ? Color(hex: 0x101012) : Color(hex: 0xE4E5E3))
+            Voyage.Road().stroke(DS.accent, style: StrokeStyle(lineWidth: 2, lineCap: .round, dash: [4, 4])).frame(height: 44).frame(maxHeight: .infinity, alignment: .top).padding(.top, 6)
             VStack(alignment: .leading, spacing: 5) { ForEach(0..<2, id: \.self) { i in HStack(spacing: 5) { RoundedRectangle(cornerRadius: 4).fill(i == 0 ? Color(hex: 0xE8501F) : Color(hex: 0x0E8A66)).frame(width: 13, height: 13); Capsule().fill(dark ? .white.opacity(0.35) : .black.opacity(0.2)).frame(height: 5) } } }
                 .padding(9).background(dark ? Color(hex: 0x1D2230) : .white, in: .rect(cornerRadius: 12)).padding(6)
         }

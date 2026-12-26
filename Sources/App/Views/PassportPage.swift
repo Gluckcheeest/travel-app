@@ -50,7 +50,7 @@ struct PassportPage: View {
         }
         .padding(.bottom, 20)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background { LinearGradient(colors: glow ? [Color(hex: 0x120A33), Color(hex: 0x2A1466)] : [DS.page, Color(0xEDF3EE, 0x0E1714)], startPoint: .top, endPoint: .bottom).ignoresSafeArea() }
+        .background { LinearGradient(colors: glow ? [Color(hex: 0x120A33), Color(hex: 0x2A1466)] : [DS.page, DS.page], startPoint: .top, endPoint: .bottom).ignoresSafeArea() }
         #if DEBUG
         .task { if UserDefaults.standard.string(forKey: "shot") == "passportglow" { glow = true; try? await Task.sleep(for: .seconds(0.8)); page = count - 1 } }
         #endif
@@ -256,6 +256,7 @@ struct StatsPage: View {
                 if w.home == nil {
                     Button { ui.page = .home } label: { Label(L("Указать дом, чтобы посчитать километры"), systemImage: "house.fill") }.buttonStyle(Pill(wide: true))
                 }
+                VStack(spacing: 0) {
                 if let l = s.longest { fact("calendar", L("Самая долгая поездка"), "\(l.name), \(Fmt.plural(Int(l.value), L("день"), L("дня"), L("дней")))") }
                 if let f = s.furthest { fact("airplane", L("Дальше всего от дома"), "\(f.name), \(Fmt.km(f.value))") }
                 if let h = w.home { Button { ui.page = .home } label: { fact("house.fill", L("Дом"), h.name) }.buttonStyle(Press()) }
@@ -263,6 +264,8 @@ struct StatsPage: View {
                     let n = Heritage.count(k, w.seen)
                     if n > 0 { fact(k.icon, k.title, L("\(n) из \(Heritage.all(k).count)")) }
                 }
+                }
+                .padding(.vertical, 6).card()
                 Text(L("Километры считаются по прямой от дома до места и обратно, поэтому это примерная цифра.")).font(.footnote).foregroundStyle(DS.mut)
             }
             .foregroundStyle(DS.ink).padding(.horizontal, 16).padding(.top, 24).padding(.bottom, 30)
@@ -275,7 +278,7 @@ struct StatsPage: View {
             VStack(alignment: .leading, spacing: 1) { Text(a).font(.caption).foregroundStyle(DS.mut); Text(b).font(.subheadline.weight(.semibold)) }
             Spacer()
         }
-        .foregroundStyle(DS.ink).padding(10).card(16)
+        .foregroundStyle(DS.ink).padding(.horizontal, 12).padding(.vertical, 7)
     }
 }
 
@@ -292,7 +295,7 @@ struct StatsCard: View {
             if let k = stats.km { Text(L("\(Fmt.km(k)) в дороге")).font(.subheadline.weight(.semibold)) }
         }
         .foregroundStyle(.white).padding(16).frame(maxWidth: .infinity)
-        .background(LinearGradient(colors: [Color(hex: 0x1B2C57), Color(hex: 0x070B1C)], startPoint: .top, endPoint: .bottom))
+        .background(DS.night)
         .accessibilityElement(children: .combine)
     }
     private func cell(_ a: String, _ b: String) -> some View { VStack(spacing: 0) { Text(a).font(.title3.bold()); Text(b).font(.caption).opacity(0.75) }.frame(maxWidth: .infinity) }

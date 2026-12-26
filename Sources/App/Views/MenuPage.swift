@@ -25,8 +25,7 @@ struct MenuPage: View {
                     }
                     HStack { Spacer(); Label(L("Навести на меню"), systemImage: "camera.viewfinder").font(.headline).foregroundStyle(Color(hex: 0x14161B)).padding(.horizontal, 20).frame(height: 46).background(.white, in: .capsule); Spacer() }.padding(.top, 8)
                 }
-                .foregroundStyle(.white).padding(18).background(LinearGradient(colors: [Color(hex: 0x233A34), Color(hex: 0x14231F)], startPoint: .top, endPoint: .bottom), in: .rect(cornerRadius: 22))
-                .overlay { RoundedRectangle(cornerRadius: 22).strokeBorder(Color(hex: 0x9C6B3C), lineWidth: 4) }
+                .foregroundStyle(.white).padding(18).background(DS.night, in: .rect(cornerRadius: 22))
             }
             .buttonStyle(Press()).accessibilityLabel(L("Навести на меню"))
             ScreenshotPicker(title: L("Из фото")) { read($0) }.padding(.top, 10)
@@ -68,7 +67,7 @@ struct MenuPage: View {
                             Text(original ? r : t ?? r).font(.subheadline.weight(.semibold)).textSelection(.enabled)
                             if !original, let t, t != r { Text(r).font(.caption).foregroundStyle(DS.mut) }
                             let tags = Allergens.find(t ?? "")
-                            if !tags.isEmpty { HStack(spacing: 5) { ForEach(tags, id: \.self) { Tag(text: $0, bg: Color.soft(0xF08C1B), fg: Color.tint(0x8F3F00)) } } }
+                            if !tags.isEmpty { HStack(spacing: 5) { ForEach(tags, id: \.self) { Tag(text: $0, bg: DS.accent.opacity(0.13), fg: DS.accent) } } }
                         }
                         .padding(.vertical, 10).frame(maxWidth: .infinity, alignment: .leading)
                         Divider()

@@ -33,10 +33,10 @@ struct PlacesView: View {
             HStack(spacing: 8) {
                 Button { ui.page = .add } label: {
                     Label(L("Найти место"), systemImage: "magnifyingglass").foregroundStyle(DS.mut)
-                        .frame(maxWidth: .infinity, minHeight: 40, alignment: .leading).padding(.horizontal, 13).background(DS.fill, in: .rect(cornerRadius: 16, style: .continuous))
+                        .frame(maxWidth: .infinity, minHeight: 46, alignment: .leading).padding(.horizontal, 14).background(DS.card, in: .rect(cornerRadius: 16, style: .continuous))
                 }
                 .buttonStyle(Press())
-                Button { ui.page = .tool(.importer) } label: { Label(L("Импорт"), systemImage: "square.and.arrow.down").font(.footnote.weight(.semibold)).foregroundStyle(DS.ink).padding(.horizontal, 13).frame(minHeight: 46).background(DS.fill, in: .rect(cornerRadius: 16, style: .continuous)) }.buttonStyle(Press()).accessibilityHint(L("Из ссылок, заметок и скриншотов"))
+                Button { ui.page = .tool(.importer) } label: { Label(L("Импорт"), systemImage: "square.and.arrow.down").font(.footnote.weight(.semibold)).foregroundStyle(DS.ink).padding(.horizontal, 14).frame(minHeight: 46).background(DS.card, in: .rect(cornerRadius: 16, style: .continuous)) }.buttonStyle(Press()).accessibilityHint(L("Из ссылок, заметок и скриншотов"))
             }
             if !trip.places.isEmpty {
                 ScrollView(.horizontal) {
@@ -56,21 +56,30 @@ struct PlacesView: View {
                 }
             }
             if shown.isEmpty, !trip.places.isEmpty { Text(loose ? L("Все места уже разложены по дням.") : L("Таких мест пока нет.")).foregroundStyle(DS.mut) }
-            LazyVGrid(columns: [GridItem(.flexible(), spacing: 10, alignment: .top), GridItem(.flexible(), alignment: .top)], spacing: 16) {
-                ForEach(shown) { p in
-                    let d = trip.dayIndex(of: p.id)
-                    let stop = d.flatMap { i in trip.days[i].stops.first { $0.placeID == p.id }?.id }
-                    Button { ui.page = .place(p.id, day: d, stop: stop) } label: {
-                        VStack(alignment: .leading, spacing: 7) {
-                            PlacePicture(place: p).aspectRatio(1.12, contentMode: .fit).clipShape(.rect(cornerRadius: 22, style: .continuous))
-                                .overlay(alignment: .topLeading) { if let d { Tag(text: L("День \(d + 1)"), bg: DS.day(d), fg: .white).padding(8) } }
-                            Text(p.name).font(.subheadline.weight(.semibold)).foregroundStyle(DS.ink).multilineTextAlignment(.leading)
-                            Tag(text: p.kind.title, icon: p.kind.icon, hue: p.kind.tint)
-                        }
-                    }
-                    .buttonStyle(Press())
+            LazyVStack(alignment: .leading, spacing: 16) {
+                ForEach(Array(stride(from: 0, to: shown.count, by: 5)), id: \.self) { i in
+                    tile(shown[i], wide: true)
+                    let rest = shown[min(i + 1, shown.count)..<min(i + 5, shown.count)]
+                    if !rest.isEmpty { LazyVGrid(columns: [GridItem(.flexible(), spacing: 10, alignment: .top), GridItem(.flexible(), alignment: .top)], spacing: 16) { ForEach(rest) { tile($0) } } }
                 }
             }
         }
+    }
+
+    private func tile(_ p: Place, wide: Bool = false) -> some View {
+        let d = trip.dayIndex(of: p.id)
+        let stop = d.flatMap { i in trip.days[i].stops.first { $0.placeID == p.id }?.id }
+        return Button { ui.page = .place(p.id, day: d, stop: stop) } label: {
+            VStack(alignment: .leading, spacing: 8) {
+                PlacePicture(place: p, size: wide ? 900 : 420).aspectRatio(wide ? 1.9 : 1.12, contentMode: .fit).clipShape(.rect(cornerRadius: 24, style: .continuous))
+                    .overlay(alignment: .topLeading) { if let d { Tag(text: L("День \(d + 1)"), bg: DS.day(d), fg: .white).padding(10) } }
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(p.name).font((wide ? Font.headline : .subheadline).weight(.semibold)).foregroundStyle(DS.ink).lineLimit(2).multilineTextAlignment(.leading)
+                    HStack(spacing: 5) { Image(systemName: p.kind.icon).font(.caption2).foregroundStyle(p.kind.tint); Text(p.kind.title).font(.caption).foregroundStyle(DS.mut) }
+                }
+                .padding(.horizontal, 4)
+            }
+        }
+        .buttonStyle(Press())
     }
 }

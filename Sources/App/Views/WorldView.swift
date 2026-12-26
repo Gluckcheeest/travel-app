@@ -1,8 +1,8 @@
 import SwiftUI
 
 extension Mark {
-    var tint: Color { switch self { case .been: Color.tint(0xA35C00); case .plan: DS.route; case .dream: Color.tint(0xB02A66) } }
-    var soft: Color { switch self { case .been: Color.soft(0xF08C1B); case .plan: DS.fill; case .dream: Color.soft(0xB02A66) } }
+    var tint: Color { switch self { case .been: DS.accent; case .plan: DS.route; case .dream: Color.tint(0xB02A66) } }
+    var soft: Color { switch self { case .been: DS.accent.opacity(0.13); case .plan: DS.fill; case .dream: Color.soft(0xB02A66) } }
     var icon: String { switch self { case .been: "checkmark"; case .plan: "airplane"; case .dream: "heart.fill" } }
 }
 
@@ -31,7 +31,7 @@ struct WorldView: View {
         VStack(alignment: .leading, spacing: 11) {
             if been > 0 {
                 let goal = [5, 10, 25, 50, 75, 100, 150, 193].first { $0 > been } ?? 193
-                HStack(spacing: 10) { Ruler(part: Double(been) / Double(goal), color: Color(hex: 0xF08C1B)); if goal > been { Text(L("ещё \(goal - been) до \(goal)")).font(.caption).foregroundStyle(DS.mut).fixedSize() } }
+                HStack(spacing: 10) { Ruler(part: Double(been) / Double(goal), color: DS.accent); if goal > been { Text(L("ещё \(goal - been) до \(goal)")).font(.caption).foregroundStyle(DS.mut).fixedSize() } }
             }
             if Library.shared.snaps.isEmpty {
                 Button { ui.page = .photos } label: { Row(icon: "photo.stack.fill", title: L("Собрать карту из фото"), sub: L("Страны, города и поездки по геометкам"), hex: 0x9A2C8F) { Image(systemName: "chevron.right").font(.caption2.bold()).foregroundStyle(DS.mut) }.padding(.horizontal, 12).padding(.vertical, 3).card() }.buttonStyle(Press())
@@ -156,7 +156,7 @@ struct CountryPage: View {
         let f = Facts.all[code], place = f?.capitalCoord.map { Place(name: f?.capital ?? "", kind: .sight, coord: $0) }
         return Hero(height: 300) {
             ZStack {
-                LinearGradient(colors: [Color(hex: 0xE08A2E), Color(hex: 0x9A4410)], startPoint: .topLeading, endPoint: .bottomTrailing)
+                DS.night
                 if let place { PlacePicture(place: place, size: 1000) }
             }
         } over: {

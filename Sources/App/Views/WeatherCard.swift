@@ -30,7 +30,7 @@ struct WeatherCard: View {
                     Spacer(minLength: 0)
                     source
                 }
-                if let t = s.tip(trip.items(day), after: after) { Label(t, systemImage: "umbrella.fill").font(.caption.weight(.semibold)).foregroundStyle(Color.tint(0x155FB3)) }
+                if let t = s.tip(trip.items(day), after: after) { Label(t, systemImage: "umbrella.fill").font(.caption.weight(.semibold)).foregroundStyle(DS.ink) }
             }
             .padding(.horizontal, 12).padding(.vertical, 10).card()
         } else {

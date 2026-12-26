@@ -41,6 +41,8 @@ enum DS {
     static let accent = Color(0xEB4E1F, 0xFF6B3D)
     /// Прямые линии на картах без дня.
     static let route = Color(0x1669C0, 0x74B7FF)
+    /// Тёмная карточка с главным ответом экрана: одна и та же в обеих темах.
+    static let night = Color(0x1C1C1F, 0x29292D)
     static let sun = Color(hex: 0xFFCF4D)
     static let bad = Color(0xB3213A, 0xFF8B9C), badBG = Color(0xB3213A, 0xFF8B9C, 0.11, 0.18)
     static let move = Animation.spring(duration: 0.42, bounce: 0.08)

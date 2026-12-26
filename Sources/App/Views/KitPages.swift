@@ -22,7 +22,7 @@ struct KitsPage: View {
                 // Плитки сразу показывают ответ: открывать нужно, только если хочется подробнее.
                 LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible())], spacing: 10) {
                     ForEach(Array(Kit.allCases.enumerated()), id: \.element) { i, k in Button { ui.page = .kit(k) } label: { tile(k) }.buttonStyle(Press()).rise(i) }
-                    Button { ui.page = .tool(.photos) } label: { tile("photo.stack.fill", 0x9A2C8F, L("Из фото"), L("Найти"), L("прошлые поездки по снимкам")) }.buttonStyle(Press()).rise(7)
+                    Button { ui.page = .tool(.photos) } label: { tile("photo.stack.fill", 0x9A2C8F, L("Из фото"), L("Найти"), L("поездки по снимкам")) }.buttonStyle(Press()).rise(7)
                 }
                 Head(L("Паспорт и планы"))
                 list([("wave.3.right", L("Чип паспорта"), L("Имя, фото и срок по NFC, без интернета"), 0x14614A, .chip), ("seal.fill", L("Штампы в паспорте"), L("Камера прочитает страну и дату"), 0x8A4B10, .stamps), ("calendar", L("Места из календаря"), L("События с адресом в план поездки"), 0xB4470B, .agenda), ("text.viewfinder", L("Билеты со скриншотов"), L("Найти и сохранить в документы"), 0x4338B8, .screens)])
@@ -33,7 +33,7 @@ struct KitsPage: View {
     private func tile(_ k: Kit) -> some View { let l = live(k); return tile(k.icon, k.hex, k.title, l.0, l.1) }
     private func tile(_ i: String, _ h: UInt32, _ name: String, _ big: String, _ small: String) -> some View {
         VStack(alignment: .leading, spacing: 10) {
-            HStack { Plate(icon: i, hex: h, size: 32); Text(name).font(.footnote.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.8); Spacer(minLength: 0) }
+            HStack(spacing: 7) { Image(systemName: i).font(.footnote.weight(.semibold)).frame(width: 18); Text(name).font(.footnote.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.8); Spacer(minLength: 0) }
             VStack(alignment: .leading, spacing: 0) {
                 Text(big).font(.face(23, .bold)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.5).contentTransition(.numericText()).frame(height: 28)
                 Text(small).font(.caption).foregroundStyle(DS.mut).lineLimit(1).minimumScaleFactor(0.75).frame(height: 17)
@@ -172,8 +172,8 @@ private struct FlightKit: View {
         if let a, let b {
             let path = [a] + stops + [b], legs = zip(path, path.dropFirst()).map { Planner.distance($0.coord, $1.coord) }, sum = legs.reduce(0, +), direct = Planner.distance(a.coord, b.coord)
             Map(initialPosition: .automatic, interactionModes: [.pan, .zoom]) {
-                ForEach(Array(zip(path, path.dropFirst()).enumerated()), id: \.offset) { _, p in MapPolyline(coordinates: Geo.arc(p.0.coord, p.1.coord).map(\.cl)).stroke(DS.route, style: StrokeStyle(lineWidth: 3, lineCap: .round)) }
-                ForEach(path) { t in Annotation(t.name, coordinate: t.coord.cl) { Circle().fill(.white).frame(width: 12, height: 12).overlay { Circle().strokeBorder(Color(hex: 0x1669C0), lineWidth: 3) } } }
+                ForEach(Array(zip(path, path.dropFirst()).enumerated()), id: \.offset) { _, p in MapPolyline(coordinates: Geo.arc(p.0.coord, p.1.coord).map(\.cl)).stroke(DS.accent, style: StrokeStyle(lineWidth: 3, lineCap: .round)) }
+                ForEach(path) { t in Annotation(t.name, coordinate: t.coord.cl) { Circle().fill(.white).frame(width: 12, height: 12).overlay { Circle().strokeBorder(DS.accent, lineWidth: 3) } } }
             }
             .mapStyle(.standard(elevation: .flat, emphasis: .muted, pointsOfInterest: .excludingAll)).id(path.map(\.id).joined()).frame(height: 230).clipShape(.rect(cornerRadius: 24, style: .continuous))
             HStack(spacing: 8) {
@@ -242,8 +242,8 @@ private struct RadiusKit: View {
             .onAppear { if town == nil { town = store.tripTown ?? store.baseTown } }
         if let town {
             Map(position: $camera, interactionModes: [.pan, .zoom]) {
-                MapPolygon(coordinates: (0..<180).map { Geo.shift(town.coord, km: km, bearing: Double($0) * 2).cl }).foregroundStyle(DS.route.opacity(0.16)).stroke(DS.route, lineWidth: 2)
-                Annotation(town.name, coordinate: town.coord.cl) { Circle().fill(Color(hex: 0x1669C0)).frame(width: 12, height: 12).overlay { Circle().strokeBorder(.white, lineWidth: 2) } }
+                MapPolygon(coordinates: (0..<180).map { Geo.shift(town.coord, km: km, bearing: Double($0) * 2).cl }).foregroundStyle(DS.accent.opacity(0.16)).stroke(DS.accent, lineWidth: 2)
+                Annotation(town.name, coordinate: town.coord.cl) { Circle().fill(DS.accent).frame(width: 12, height: 12).overlay { Circle().strokeBorder(.white, lineWidth: 2) } }
             }
             .mapStyle(.standard(elevation: km > 2500 ? .realistic : .flat, pointsOfInterest: .excludingAll)).frame(height: 300).clipShape(.rect(cornerRadius: 20))
             .onChange(of: "\(town.id)\(km)", initial: true) { withAnimation(.easeInOut(duration: 0.5)) { camera = .camera(MapCamera(centerCoordinate: town.coord.cl, distance: min(40_000_000, km * 5600))) } }
@@ -309,7 +309,7 @@ struct ClocksKit: View {
                         ForEach(0..<24, id: \.self) { h in
                             let start = DayText.calendar(base.tz).startOfDay(for: store.now).addingTimeInterval(Double(h) * 3600 + 1800), m = DayText.minute(start, tz: x.tz)
                             let ok = r.contains { $0.contains(h * 60 + 30) }
-                            RoundedRectangle(cornerRadius: 2.5).fill(ok ? Color(hex: 0x16A35F) : m >= 540 && m < 1320 ? DS.sun.opacity(0.75) : DS.grab.opacity(0.7)).frame(height: 18)
+                            RoundedRectangle(cornerRadius: 2.5).fill(ok ? DS.accent : m >= 540 && m < 1320 ? DS.sun.opacity(0.75) : DS.grab.opacity(0.7)).frame(height: 18)
                         }
                     }
                 }
@@ -414,7 +414,7 @@ private struct CompassKit: View {
                 let s = Geo.sun(store.now, c), m = Geo.moonSpot(store.now, c)
                 if s.height > -1 { mark("sun.max.fill", s.azimuth - h, Color(hex: 0xF0A21C)) }
                 if m.height > 0 { mark("moon.fill", m.azimuth - h, Color(hex: 0x8FA0C8)) }
-                if let home = store.world.home, Planner.distance(home.coord, c) > 5 { mark("house.fill", Geo.bearing(c, home.coord) - h, DS.route) }
+                if let home = store.world.home, Planner.distance(home.coord, c) > 5 { mark("house.fill", Geo.bearing(c, home.coord) - h, DS.accent) }
                 if let to { mark("mappin", Geo.bearing(c, to.coord) - h, DS.bad) }
             }
             VStack(spacing: 0) { Text("\(Int(h.rounded()) % 360)°").font(.face(38, .bold)).monospacedDigit(); Text(Sun.side(Int(h) % 360)).font(.footnote).foregroundStyle(DS.mut) }

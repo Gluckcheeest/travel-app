@@ -109,9 +109,9 @@ struct PackingPage: View {
     private func cell(_ t: Thing, _ on: Bool) -> some View {
         HStack(spacing: 9) {
             ZStack {
-                RoundedRectangle(cornerRadius: 10).fill(on ? Color.soft(0x16A35F) : Color.soft(t.zone.hex))
-                if on { Image(systemName: "checkmark").font(.footnote.bold()).foregroundStyle(Color.tint(0x16834F)).transition(.scale.combined(with: .opacity)) }
-                else { Glyph(name: t.icon, size: 19).foregroundStyle(Color.tint(t.zone.hex)).matchedGeometryEffect(id: t.id, in: fly).transition(.opacity) }
+                RoundedRectangle(cornerRadius: 10).fill(on ? DS.accent : DS.fill)
+                if on { Image(systemName: "checkmark").font(.footnote.bold()).foregroundStyle(.white).transition(.scale.combined(with: .opacity)) }
+                else { Glyph(name: t.icon, size: 19).foregroundStyle(DS.ink).matchedGeometryEffect(id: t.id, in: fly).transition(.opacity) }
             }
             .frame(width: 34, height: 34)
             VStack(alignment: .leading, spacing: 0) {
@@ -193,12 +193,12 @@ struct SuitcaseView: View {
     private func half(_ x: [Thing], _ w: CGFloat, _ h: CGFloat, _ hint: String) -> some View {
         let iw = w - 34, ih = h - 34, s = Self.side(x.count, iw, ih), cols = max(1, Int(iw / s))
         return ZStack(alignment: .topLeading) {
-            RoundedRectangle(cornerRadius: 22).fill(LinearGradient(colors: [Color(0x2C86D8, 0x2A6FB0), Color(0x15559C, 0x173F70)], startPoint: .topLeading, endPoint: .bottomTrailing))
-            RoundedRectangle(cornerRadius: 16).fill(Color(0xEAF2FB, 0x16263C)).padding(7)
-            RoundedRectangle(cornerRadius: 16).strokeBorder(Color(0x15559C, 0x5FA5E8, 0.25, 0.25), style: StrokeStyle(lineWidth: 1, dash: [4, 4])).padding(11)
-            if x.isEmpty { Text(hint).font(.caption.weight(.semibold)).foregroundStyle(Color(0x15559C, 0x8FC4F5, 0.55, 0.6)).frame(width: w, height: h) }
+            RoundedRectangle(cornerRadius: 22).fill(DS.accent)
+            RoundedRectangle(cornerRadius: 16).fill(DS.card).padding(7)
+            RoundedRectangle(cornerRadius: 16).strokeBorder(DS.grab, style: StrokeStyle(lineWidth: 1, dash: [4, 4])).padding(11)
+            if x.isEmpty { Text(hint).font(.caption.weight(.semibold)).foregroundStyle(DS.mut).frame(width: w, height: h) }
             ForEach(Array(x.enumerated()), id: \.element.id) { i, t in
-                Glyph(name: t.icon, size: min(46, s * 0.72)).foregroundStyle(Color.tint(t.zone.hex)).matchedGeometryEffect(id: t.id, in: fly)
+                Glyph(name: t.icon, size: min(46, s * 0.72)).foregroundStyle(DS.ink).matchedGeometryEffect(id: t.id, in: fly)
                     .rotationEffect(.degrees(Double((t.id.unicodeScalars.reduce(0) { $0 + Int($1.value) }) % 25) - 12))
                     .position(x: 17 + (CGFloat(i % cols) + 0.5) * iw / CGFloat(cols), y: 17 + (CGFloat(i / cols) + 0.5) * s).transition(.opacity)
             }
@@ -228,7 +228,7 @@ struct SuitcaseView: View {
         var flag: String?
         var body: some View {
             ZStack {
-                RoundedRectangle(cornerRadius: 22).fill(LinearGradient(colors: [Color(hex: 0x3C97E8), Color(hex: 0x15559C)], startPoint: .topLeading, endPoint: .bottomTrailing))
+                RoundedRectangle(cornerRadius: 22).fill(DS.accent)
                 HStack(spacing: 15) { ForEach(0..<6, id: \.self) { _ in Capsule().fill(.black.opacity(0.12)).frame(width: 5).overlay(alignment: .trailing) { Capsule().fill(.white.opacity(0.18)).frame(width: 1.5) } } }.padding(.vertical, 14)
                 VStack(spacing: 7) {
                     if let flag { Text(flag).font(.system(size: 34)).frame(width: 62, height: 62).background(.white, in: .circle).rotationEffect(.degrees(-8)) }

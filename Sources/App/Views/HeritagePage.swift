@@ -208,7 +208,7 @@ struct RegionsPage: View {
                 LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 0) {
                 ForEach(list) { r in
                     let x = on.contains(r.i)
-                    Button { toggle(r) } label: { HStack { Image(systemName: x ? "checkmark.circle.fill" : "circle").font(.body).foregroundStyle(x ? Color(hex: 0xF08C1B) : DS.mut).contentTransition(.symbolEffect(.replace)); Text(r.title).font(.footnote).lineLimit(2).multilineTextAlignment(.leading); Spacer(minLength: 0) }.frame(minHeight: 38).contentShape(.rect) }.buttonStyle(Press()).accessibilityAddTraits(x ? .isSelected : [])
+                    Button { toggle(r) } label: { HStack { Image(systemName: x ? "checkmark.circle.fill" : "circle").font(.body).foregroundStyle(x ? DS.accent : DS.mut).contentTransition(.symbolEffect(.replace)); Text(r.title).font(.footnote).lineLimit(2).multilineTextAlignment(.leading); Spacer(minLength: 0) }.frame(minHeight: 38).contentShape(.rect) }.buttonStyle(Press()).accessibilityAddTraits(x ? .isSelected : [])
                 }
                 }
                 .padding(.horizontal, 12).card()

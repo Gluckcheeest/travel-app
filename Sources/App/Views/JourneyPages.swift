@@ -86,7 +86,7 @@ struct MilestonesPage: View {
                 ForEach(Milestone.Group.allCases.filter { group == nil || $0 == group }) { g in
                     let list = all.filter { m in m.group == g && (group != nil || !near.contains { $0.id == m.id }) }.sorted { ($0.done ? 1 : 0, $1.part) < ($1.done ? 1 : 0, $0.part) }
                     if group == nil, !list.isEmpty { Head(g.title) }
-                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8, alignment: .top), count: 3), spacing: 8) { ForEach(list) { badge($0) } }
+                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8, alignment: .top), count: 2), spacing: 8) { ForEach(list) { badge($0) } }
                 }
                 Text(L("Вехи видишь только ты. Здесь нет очков и сравнения с другими.")).font(.caption).foregroundStyle(DS.mut)
             }
@@ -111,12 +111,15 @@ struct MilestonesPage: View {
     }
     private func badge(_ m: Milestone) -> some View {
         Button { ui.page = .milestone(m.id) } label: {
-            VStack(spacing: 6) {
-                Ring3(part: m.part, icon: m.icon, hex: m.hex, size: 46)
-                Text(m.title).font(.caption.weight(.semibold)).multilineTextAlignment(.center).lineLimit(2).minimumScaleFactor(0.85)
-                Text(m.done ? L("пройдено") : "\(Fmt.whole(m.now)) / \(Fmt.whole(m.goal))").font(.caption2).foregroundStyle(DS.mut).monospacedDigit()
+            HStack(spacing: 10) {
+                Ring3(part: m.part, icon: m.icon, hex: m.hex, size: 42)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(m.title).font(.footnote.weight(.semibold)).multilineTextAlignment(.leading).lineLimit(2).minimumScaleFactor(0.8)
+                    Text(m.done ? L("пройдено") : L("\(Fmt.whole(m.now)) из \(Fmt.whole(m.goal))")).font(.caption).foregroundStyle(DS.mut)
+                }
+                Spacer(minLength: 0)
             }
-            .padding(.vertical, 12).padding(.horizontal, 5).frame(maxWidth: .infinity).frame(height: 128, alignment: .top).card(20).contentShape(.rect)
+            .padding(10).frame(maxWidth: .infinity, minHeight: 64).card(20).contentShape(.rect)
         }
         .buttonStyle(Press()).accessibilityElement(children: .combine)
     }
@@ -132,11 +135,11 @@ struct Ring3: View {
     @Environment(\.accessibilityReduceMotion) private var calm
     var body: some View {
         ZStack {
-            if part >= 1 { Circle().fill(LinearGradient(colors: [Color(hex: hex).opacity(0.85), Color(hex: hex)], startPoint: .topLeading, endPoint: .bottomTrailing)).overlay { Circle().strokeBorder(.white.opacity(0.35), lineWidth: 1) } } else {
+            if part >= 1 { Circle().fill(DS.accent) } else {
                 Circle().stroke(DS.fill, lineWidth: size / 13)
-                Circle().trim(from: 0, to: shown).stroke(Color.tint(hex), style: StrokeStyle(lineWidth: size / 13, lineCap: .round)).rotationEffect(.degrees(-90))
+                Circle().trim(from: 0, to: shown).stroke(DS.accent, style: StrokeStyle(lineWidth: size / 13, lineCap: .round)).rotationEffect(.degrees(-90))
             }
-            Image(systemName: icon).font(.system(size: size * 0.36, weight: .semibold)).symbolRenderingMode(.hierarchical).foregroundStyle(part >= 1 ? .white : part > 0 ? Color.tint(hex) : DS.mut)
+            Image(systemName: icon).font(.system(size: size * 0.36, weight: .semibold)).symbolRenderingMode(.hierarchical).foregroundStyle(part >= 1 ? .white : part > 0 ? DS.ink : DS.mut)
         }
         .frame(width: size, height: size).padding(size / 26)
         .onAppear { withAnimation(calm ? nil : .spring(duration: 0.8, bounce: 0.1)) { shown = part } }
@@ -166,7 +169,7 @@ struct MilestonePage: View {
                         Wrap(gap: 6, line: 6) {
                             ForEach(m.codes.sorted { Atlas.name($0) < Atlas.name($1) }, id: \.self) { c in
                                 let on = lore.been.contains(c)
-                                Button { ui.page = .country(c) } label: { HStack(spacing: 5) { Text(Atlas.flag(c)); Text(Atlas.name(c)).font(.footnote.weight(.medium)); if on { Image(systemName: "checkmark").font(.system(size: 9, weight: .bold)).foregroundStyle(Color.tint(0xA35C00)) } }.padding(.horizontal, 10).frame(minHeight: 32).background(on ? Color.soft(0xF08C1B) : DS.fill, in: .capsule) }.buttonStyle(Press())
+                                Button { ui.page = .country(c) } label: { HStack(spacing: 5) { Text(Atlas.flag(c)); Text(Atlas.name(c)).font(.footnote.weight(.medium)); if on { Image(systemName: "checkmark").font(.system(size: 9, weight: .bold)).foregroundStyle(DS.accent) } }.padding(.horizontal, 10).frame(minHeight: 32).background(on ? DS.accent.opacity(0.13) : DS.fill, in: .capsule) }.buttonStyle(Press())
                             }
                         }
                         if !miss.isEmpty { Button { plan(m, miss) } label: { Label(L("Собрать поездку"), systemImage: "point.topleft.down.to.point.bottomright.curvepath.fill") }.buttonStyle(Pill(look: .dark, wide: true)) }
@@ -187,9 +190,9 @@ struct MilestonePage: View {
     private func ladder(_ m: Milestone) -> some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(alignment: .firstTextBaseline, spacing: 6) { Text(Fmt.whole(m.now)).font(.face(36, .bold)); if !m.done { Text(L("до следующей ступени \(Fmt.whole(m.goal - m.now))")).font(.footnote).foregroundStyle(DS.mut) } }
-            Bar(part: m.part, color: Color.tint(m.hex))
+            Bar(part: m.part, color: DS.accent)
             Wrap(gap: 6, line: 6) {
-                ForEach(m.passed, id: \.self) { Tag(text: Fmt.whole(Double($0)), icon: "checkmark", bg: Color.soft(m.hex), fg: Color.tint(m.hex)) }
+                ForEach(m.passed, id: \.self) { Tag(text: Fmt.whole(Double($0)), icon: "checkmark", bg: DS.accent.opacity(0.13), fg: DS.accent) }
                 if !m.done { Tag(text: Fmt.whole(m.goal)) }
             }
         }
@@ -215,7 +218,7 @@ struct MiniGlobe: View {
         GeometryReader { g in
             let r = min(g.size.width, g.size.height) * 0.62
             ZStack {
-                RadialGradient(colors: [Color(hex: 0x1B2C57), Color(hex: 0x070B1C)], center: .top, startRadius: 0, endRadius: g.size.width)
+                RadialGradient(colors: [Color(hex: 0x1F2229), Color(hex: 0x0A0A0C)], center: .top, startRadius: 0, endRadius: g.size.width)
                 GlobeCanvas(look: look, marks: marks, center: CGPoint(x: g.size.width / 2, y: g.size.height / 2), radius: r, pin: nil)
             }
             .gesture(DragGesture(minimumDistance: 6).onChanged { v in let s = from ?? look; if from == nil { from = s }; let k = 57 / (r * s.zoom); look = .init(lat: min(80, max(-80, s.lat + v.translation.height * k)), lon: s.lon - v.translation.width * k, zoom: s.zoom) }.onEnded { _ in from = nil })
@@ -250,18 +253,16 @@ struct GoalsPage: View {
                 }
                 if !free.isEmpty {
                     Head(mine.isEmpty ? L("Чего хочется в этом году?") : L("Добавить ещё"))
-                    LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible())], spacing: 10) {
+                    VStack(spacing: 0) {
                         ForEach(Array(free.enumerated()), id: \.element) { i, k in
+                            if i > 0 { Divider().padding(.leading, 48) }
                             Button { withAnimation(DS.move) { store.changeWorld(nil) { $0.goals.append(Goal(year: year, kind: k, target: k.usual)) } } } label: {
-                                VStack(alignment: .leading, spacing: 10) {
-                                    HStack(alignment: .top) { Plate(icon: k.icon, hex: k.hex, size: 40); Spacer(); Image(systemName: "plus.circle.fill").font(.title2).foregroundStyle(DS.solid) }
-                                    VStack(alignment: .leading, spacing: 0) { Text(k.title).font(.headline).lineLimit(1).minimumScaleFactor(0.8); Text(L("например, \(k.usual)")).font(.footnote).foregroundStyle(DS.mut) }
-                                }
-                                .padding(13).frame(maxWidth: .infinity, alignment: .leading).card().contentShape(.rect)
+                                Row(icon: k.icon, title: k.title, sub: L("например, \(k.usual)")) { Image(systemName: "plus").font(.footnote.bold()).foregroundStyle(DS.ink).frame(width: 32, height: 32).background(DS.fill, in: .circle) }.padding(.vertical, 5)
                             }
-                            .buttonStyle(Press()).accessibilityLabel(L("Добавить цель: \(k.title)")).rise(i + 2)
+                            .buttonStyle(Press()).accessibilityLabel(L("Добавить цель: \(k.title)"))
                         }
                     }
+                    .padding(.horizontal, 12).card().rise(2)
                 }
             }
             .foregroundStyle(DS.ink).padding(.horizontal, 16).padding(.top, 24).padding(.bottom, 30)
@@ -288,7 +289,7 @@ struct GoalsPage: View {
                 Spacer()
                 Steps(title: g.kind.title, value: Binding(get: { g.target }, set: { t in store.changeWorld(nil) { w in if let i = w.goals.firstIndex(where: { $0.id == g.id }) { w.goals[i].target = t } } }), range: 1...365)
             }
-            Ruler(part: Double(v) / Double(max(1, g.target)), color: Color.tint(g.kind.hex))
+            Ruler(part: Double(v) / Double(max(1, g.target)), color: DS.accent)
         }
         .padding(13).card()
         .contextMenu { Button(role: .destructive) { withAnimation(DS.move) { store.changeWorld(L("Цель убрана")) { $0.goals.removeAll { $0.id == g.id } } } } label: { Label(L("Убрать цель"), systemImage: "trash") } }
@@ -321,6 +322,8 @@ struct Ruler: View {
 private struct GoalRings: View {
     var goals: [(Goal.Kind, Double)]
     var left: String
+    /// Кольца от главного цвета к спокойным.
+    private static func hue(_ i: Int) -> Color { [DS.accent, DS.ink, DS.sun, Color(hex: 0x2C7BE0), DS.mut][i % 5] }
     @State private var on = false
     @Environment(\.accessibilityReduceMotion) private var calm
     var body: some View {
@@ -328,10 +331,10 @@ private struct GoalRings: View {
         HStack(spacing: 18) {
             ZStack {
                 ForEach(goals.indices, id: \.self) { i in
-                    let c = Color(hex: goals[i].0.hex), size = 150 - CGFloat(i) * 27
+                    let c = Self.hue(i), size = 150 - CGFloat(i) * 27
                     ZStack {
-                        Circle().stroke(c.opacity(0.16), lineWidth: 10)
-                        Circle().trim(from: 0, to: on ? min(1, max(0.015, goals[i].1)) : 0).stroke(AngularGradient(colors: [c.opacity(0.65), c], center: .center, startAngle: .zero, endAngle: .degrees(360)), style: StrokeStyle(lineWidth: 10, lineCap: .round)).rotationEffect(.degrees(-90))
+                        Circle().stroke(DS.fill, lineWidth: 10)
+                        Circle().trim(from: 0, to: on ? min(1, max(0.015, goals[i].1)) : 0).stroke(c, style: StrokeStyle(lineWidth: 10, lineCap: .round)).rotationEffect(.degrees(-90))
                             .animation(calm ? nil : .spring(duration: 1, bounce: 0.12).delay(Double(i) * 0.12), value: on)
                     }
                     .frame(width: size, height: size)
@@ -341,7 +344,7 @@ private struct GoalRings: View {
             VStack(alignment: .leading, spacing: 8) {
                 Text(done == goals.count ? L("Всё выполнено") : L("Готово \(done) из \(goals.count)")).font(.title3.weight(.bold)).tracking(-0.4).contentTransition(.numericText())
                 Text(left).font(.footnote).foregroundStyle(DS.mut)
-                VStack(alignment: .leading, spacing: 4) { ForEach(goals.indices, id: \.self) { i in HStack(spacing: 6) { Circle().fill(Color(hex: goals[i].0.hex)).frame(width: 7, height: 7); Text(goals[i].0.title).font(.caption).lineLimit(1).minimumScaleFactor(0.8) } } }
+                VStack(alignment: .leading, spacing: 4) { ForEach(goals.indices, id: \.self) { i in HStack(spacing: 6) { Circle().fill(Self.hue(i)).frame(width: 7, height: 7); Text(goals[i].0.title).font(.caption).lineLimit(1).minimumScaleFactor(0.8) } } }
             }
             Spacer(minLength: 0)
         }

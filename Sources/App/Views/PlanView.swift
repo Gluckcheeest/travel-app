@@ -144,7 +144,7 @@ private struct LegRow: View {
         .padding(14).sensoryFeedback(.selection, trigger: open)
     }
     static func icon(_ m: Leg.Mode) -> String { m == .walk ? "figure.walk" : m == .transit ? "tram.fill" : "car.fill" }
-    static func tint(_ m: Leg.Mode) -> Color { m == .walk ? .tint(0x16834F) : m == .transit ? .tint(0x1669C0) : .tint(0x6A45C8) }
+    static func tint(_ m: Leg.Mode) -> Color { DS.ink }
     private struct Line: Shape {
         func path(in r: CGRect) -> Path { Path { $0.move(to: CGPoint(x: r.midX, y: r.minY)); $0.addLine(to: CGPoint(x: r.midX, y: r.maxY)) } }
     }
@@ -177,7 +177,7 @@ struct StopRow: View {
                             if let conflict {
                                 Tag(text: conflict.text, icon: "exclamationmark.triangle.fill", bg: DS.badBG, fg: DS.bad)
                             } else {
-                                HStack(spacing: 5) { Tag(text: item.place.kind.title, icon: item.place.kind.icon, hue: item.place.kind.tint).layoutPriority(1); Text(Fmt.span(item.stop.duration)).font(.caption).foregroundStyle(DS.mut).lineLimit(1).minimumScaleFactor(0.8) }
+                                HStack(spacing: 5) { Image(systemName: item.place.kind.icon).font(.caption2).foregroundStyle(item.place.kind.tint); Text("\(item.place.kind.title), \(Fmt.span(item.stop.duration))").font(.caption).foregroundStyle(DS.mut).lineLimit(1).minimumScaleFactor(0.8) }
                             }
                         }
                         Spacer(minLength: 0)
@@ -187,7 +187,7 @@ struct StopRow: View {
                 .buttonStyle(Press())
                 Button { store.toggleLock(item.id, day: day) } label: {
                     Image(systemName: item.stop.locked ? "lock.fill" : "lock.open").font(.footnote.weight(.semibold)).contentTransition(.symbolEffect(.replace))
-                        .foregroundStyle(item.stop.locked ? DS.ink : DS.mut.opacity(0.7)).frame(width: 40, height: 44).contentShape(.rect)
+                        .foregroundStyle(item.stop.locked ? DS.ink : DS.mut.opacity(0.45)).frame(width: 40, height: 44).contentShape(.rect)
                 }
                 .buttonStyle(Press())
                 .sensoryFeedback(.selection, trigger: item.stop.locked)

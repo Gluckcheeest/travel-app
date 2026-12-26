@@ -57,7 +57,7 @@ struct DayBudgetCard: View {
                     }
                     Spacer(minLength: 0)
                 }
-                Bar(part: budget.limit > 0 ? budget.spent / budget.limit : 1, color: over ? DS.bad : Color(hex: 0x16A35F))
+                Bar(part: budget.limit > 0 ? budget.spent / budget.limit : 1, color: over ? DS.bad : DS.accent)
             }
             .padding(14).card().contentShape(.rect)
         }
@@ -105,7 +105,7 @@ struct MoneyView: View {
                             HStack(spacing: 3) { Capsule().fill(DS.grab).frame(height: 2); Image(systemName: "chevron.right").font(.system(size: 9, weight: .heavy)).foregroundStyle(DS.mut) }
                         }
                         Face(name: x.to.name)
-                        Button { withAnimation(DS.move) { store.settle(from: x.from.id, to: x.to.id, amount: x.amount) } } label: { Label(L("Отдано"), systemImage: "checkmark").font(.caption.weight(.semibold)).foregroundStyle(Color.tint(0x16834F)).padding(.horizontal, 11).frame(height: 32).background(Color.soft(0x16A35F), in: .capsule).contentShape(Rectangle().inset(by: -6)) }.buttonStyle(Press())
+                        Button { withAnimation(DS.move) { store.settle(from: x.from.id, to: x.to.id, amount: x.amount) } } label: { Label(L("Отдано"), systemImage: "checkmark").font(.caption.weight(.semibold)).foregroundStyle(DS.ink).padding(.horizontal, 11).frame(height: 32).background(DS.fill, in: .capsule).contentShape(Rectangle().inset(by: -6)) }.buttonStyle(Press())
                     }
                     .padding(.vertical, 10).accessibilityElement(children: .combine).accessibilityLabel("\(x.from.name) → \(x.to.name), \(Money.text(x.amount, trip.currency))")
                 }
@@ -116,8 +116,7 @@ struct MoneyView: View {
     private struct Face: View {
         var name: String
         var body: some View {
-            let h: UInt32 = [0x1669C0, 0xC02860, 0x16834F, 0x6A45C8, 0xB4541E][name.unicodeScalars.reduce(0) { $0 + Int($1.value) } % 5]
-            VStack(spacing: 2) { Text(name.prefix(1).uppercased()).font(.footnote.bold()).foregroundStyle(.white).frame(width: 34, height: 34).background(Color(hex: h).gradient, in: .circle); Text(name).font(.caption2).foregroundStyle(DS.mut).lineLimit(1) }.frame(width: 50)
+            VStack(spacing: 2) { Text(name.prefix(1).uppercased()).font(.footnote.bold()).foregroundStyle(DS.ink).frame(width: 34, height: 34).background(DS.knob, in: .circle); Text(name).font(.caption2).foregroundStyle(DS.mut).lineLimit(1) }.frame(width: 50)
         }
     }
 
@@ -228,7 +227,7 @@ struct MoneyCard: View {
                             VStack(spacing: 4) {
                                 ZStack(alignment: .bottom) {
                                     RoundedRectangle(cornerRadius: 7).fill(DS.fill).frame(height: h)
-                                    RoundedRectangle(cornerRadius: 7).fill(over ? DS.bad : i == now ? Color(hex: 0x16A35F) : DS.ink.opacity(0.75)).frame(height: grown ? max(sums[i] > 0 ? 6 : 0, h * sums[i] / top) : 0)
+                                    RoundedRectangle(cornerRadius: 7).fill(over ? DS.bad : i == now ? DS.accent : DS.ink.opacity(0.8)).frame(height: grown ? max(sums[i] > 0 ? 6 : 0, h * sums[i] / top) : 0)
                                     if i == now, let l = today?.limit { Rectangle().fill(DS.ink.opacity(0.5)).frame(height: 1.5).offset(y: -h * l / top + 1) }
                                 }
                                 Text(trip.undated ? "\(i + 1)" : RuDate.short(trip.date(ofDay: i), trip.timeZone)).font(.caption2.weight(i == now || on ? .bold : .regular)).foregroundStyle(i == now || on ? DS.ink : DS.mut).lineLimit(1).minimumScaleFactor(0.7)

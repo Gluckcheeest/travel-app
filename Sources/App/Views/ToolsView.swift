@@ -120,7 +120,7 @@ struct SOSPage: View {
             if let main {
                 Button { call(main) } label: {
                     HStack { VStack(alignment: .leading, spacing: 0) { Text(main).font(.face(60, .bold)); Text(L("Скорая, полиция, пожарные")).font(.subheadline.weight(.semibold)) }; Spacer(); Image(systemName: "phone.fill").font(.title) }
-                        .foregroundStyle(.white).padding(16).background(LinearGradient(colors: [Color(hex: 0xE0405A), Color(hex: 0xB3172F)], startPoint: .topLeading, endPoint: .bottomTrailing), in: .rect(cornerRadius: 28, style: .continuous))
+                        .foregroundStyle(.white).padding(16).background(Color(hex: 0xCF2A40), in: .rect(cornerRadius: 28, style: .continuous))
                 }
                 .buttonStyle(Press()).accessibilityLabel(L("Позвонить \(main)"))
             } else {
@@ -146,7 +146,7 @@ struct SOSPage: View {
                 .buttonStyle(Press()).disabled(address.isEmpty).opacity(address.isEmpty ? 0.45 : 1)
             }
             .foregroundStyle(Color(hex: 0x14161B)).padding(16).frame(maxWidth: .infinity, alignment: .leading)
-            .background(LinearGradient(colors: [Color(hex: 0xFFDB72), Color(hex: 0xF6B93B)], startPoint: .topLeading, endPoint: .bottomTrailing), in: .rect(cornerRadius: 26, style: .continuous))
+            .background(DS.sun, in: .rect(cornerRadius: 26, style: .continuous))
             .fullScreenCover(isPresented: $big) {
                 ZStack(alignment: .topTrailing) {
                     DS.sun.ignoresSafeArea()
@@ -425,7 +425,7 @@ struct TripTicket: View {
         }
         .background(DS.card).clipShape(Cut())
         .overlay { Line().stroke(DS.grab, style: StrokeStyle(lineWidth: 1.5, dash: [4, 5])).frame(height: 1).padding(.horizontal, 20).offset(y: 150).frame(maxHeight: .infinity, alignment: .top) }
-        .shadow(color: Color(hex: 0x1E2440).opacity(0.13), radius: 16, y: 7).accessibilityElement(children: .combine)
+        .accessibilityElement(children: .combine)
     }
     private func part(_ t: String, _ v: String) -> some View { VStack(alignment: .leading, spacing: 1) { Text(t).font(.caption).foregroundStyle(DS.mut); Text(v).font(.headline).lineLimit(1).minimumScaleFactor(0.7) } }
     private struct Line: Shape { func path(in r: CGRect) -> Path { Path { $0.move(to: r.origin); $0.addLine(to: CGPoint(x: r.maxX, y: r.minY)) } } }

@@ -133,6 +133,7 @@ struct PhotosPage: View {
         HStack(spacing: 8) {
             cell(Fmt.whole(Double(s.count - video)), L("фото")); cell(Fmt.whole(Double(video)), L("видео")); cell(Fmt.whole(Double(tagged)), L("с местом")); cell("\(lib.towns.filter { !$0.passing }.count)", Fmt.word(lib.towns.filter { !$0.passing }.count, L("город"), L("города"), L("городов")))
         }
+        .padding(.vertical, 12).card()
         let new = fresh
         if !new.isEmpty {
             Button { add(new) } label: { Label(L("Добавить на карту: \(Fmt.plural(new.count, L("поездка"), L("поездки"), L("поездок")))"), systemImage: "plus") }.buttonStyle(Pill(look: .dark, wide: true))
@@ -198,7 +199,7 @@ struct PhotosPage: View {
         Button { ui.page = .screens } label: { Row(icon: "text.viewfinder", title: L("Билеты и брони со скриншотов"), sub: L("Найти и сохранить в документы"), hex: 0x4338B8) { Image(systemName: "chevron.right").font(.caption.bold()).foregroundStyle(DS.mut) }.padding(.horizontal, 12).card() }.buttonStyle(Press())
     }
 
-    private func cell(_ a: String, _ b: String) -> some View { VStack(spacing: 1) { Text(a).font(.subheadline.bold()).monospacedDigit(); Text(b).font(.caption2).foregroundStyle(DS.mut) }.frame(maxWidth: .infinity).padding(.vertical, 9).card(14) }
+    private func cell(_ a: String, _ b: String) -> some View { VStack(spacing: 1) { Text(a).font(.subheadline.bold()).monospacedDigit(); Text(b).font(.caption2).foregroundStyle(DS.mut) }.frame(maxWidth: .infinity) }
     private func label(_ a: String, _ b: String) -> some View {
         VStack(alignment: .leading, spacing: 0) { Text(a).font(.footnote.weight(.semibold)).lineLimit(2).multilineTextAlignment(.leading); Text(b).font(.caption2).opacity(0.85).lineLimit(1) }
             .foregroundStyle(.white).padding(9).frame(maxWidth: .infinity, alignment: .leading)

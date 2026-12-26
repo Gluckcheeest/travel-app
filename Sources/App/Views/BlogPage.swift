@@ -32,7 +32,7 @@ struct BlogPage: View {
                 Text(L("Золотой час. Синий час до \(Fmt.time(s.blue)). Утром золотой свет \(Fmt.time(s.rise))–\(Fmt.time(s.goldenEnd)).")).font(.subheadline)
                 Label(L("Солнце сядет на \(Sun.side(s.setAzimuth)), \(s.setAzimuth)°"), systemImage: "location.north.line.fill").font(.footnote.weight(.semibold)).padding(.top, 4)
             }
-            .foregroundStyle(.white).padding(14).frame(maxWidth: .infinity, alignment: .leading).background(LinearGradient(colors: [Color(hex: 0xB8452A), Color(hex: 0x7D2F5E)], startPoint: .topLeading, endPoint: .bottomTrailing), in: .rect(cornerRadius: 20))
+            .foregroundStyle(.white).padding(14).frame(maxWidth: .infinity, alignment: .leading).background(Color(hex: 0xC4481F), in: .rect(cornerRadius: 20))
             let views = trip.places.filter { $0.kind == .view || $0.kind == .nature }.sorted { ($0.kind == .view ? 0 : 1) < ($1.kind == .view ? 0 : 1) }
             if !views.isEmpty {
                 Head(L("Где встретить"))

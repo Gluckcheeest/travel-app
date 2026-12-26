@@ -82,7 +82,7 @@ struct EntryCard: View {
             }
             .foregroundStyle(DS.ink).multilineTextAlignment(.leading).padding(.horizontal, 14).padding(.bottom, 14).padding(.top, entry.photos.isEmpty && place == nil ? 14 : 0)
         }
-        .frame(maxWidth: .infinity, alignment: .leading).background(DS.card).clipShape(.rect(cornerRadius: 26, style: .continuous)).shadow(color: Color(hex: 0x1E2440).opacity(0.09), radius: 12, y: 5).contentShape(.rect)
+        .frame(maxWidth: .infinity, alignment: .leading).background(DS.card).clipShape(.rect(cornerRadius: 26, style: .continuous)).contentShape(.rect)
     }
 
     @ViewBuilder private var pictures: some View {
@@ -160,7 +160,7 @@ struct EntryView: View {
         VStack(alignment: .leading, spacing: 12) {
             TextField(L("Заголовок"), text: Binding(get: { d.title }, set: { draft?.title = $0 }), axis: .vertical).font(.title2.bold()).tracking(-0.6)
             TextField(L("Что запомнилось?"), text: Binding(get: { d.text }, set: { draft?.text = $0 }), axis: .vertical).lineLimit(5...30).font(.body)
-                .padding(13).background(DS.fill, in: .rect(cornerRadius: 16))
+                .padding(14).background(DS.card, in: .rect(cornerRadius: 20, style: .continuous))
             Button {
                 if mic.on { mic.stop() } else { before = d.text; Task { await mic.start() } }
             } label: {

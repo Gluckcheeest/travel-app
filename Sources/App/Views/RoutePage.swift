@@ -204,7 +204,7 @@ struct RoutePage: View {
             Spacer(minLength: 0)
             if !nav.flying { Button { nav.voice.toggle() } label: { Image(systemName: nav.voice ? "speaker.wave.2.fill" : "speaker.slash.fill").font(.footnote).contentTransition(.symbolEffect(.replace)).frame(width: 38, height: 38).background(.white.opacity(0.16), in: .circle) }.accessibilityLabel(nav.voice ? L("Выключить голос") : L("Включить голос")) }
         }
-        .foregroundStyle(.white).padding(14).background(LinearGradient(colors: [Color(hex: 0x1669C0), Color(hex: 0x17708C)], startPoint: .topLeading, endPoint: .bottomTrailing), in: .rect(cornerRadius: 24))
+        .foregroundStyle(.white).padding(14).background(DS.night, in: .rect(cornerRadius: 24))
         .shadow(color: .black.opacity(0.2), radius: 14, y: 6).padding(.top, 4)
     }
 

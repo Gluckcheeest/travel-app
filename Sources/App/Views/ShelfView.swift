@@ -110,7 +110,7 @@ struct ShelfView: View {
         return Button { ui.page = .list(l.id) } label: {
             Group {
                 if let c = l.cover { StoredImage(file: c, size: 600) } else if face.isEmpty {
-                    ZStack { LinearGradient(colors: [Color(hex: 0x8E6FE0), Color(hex: 0x4338B8)], startPoint: .topLeading, endPoint: .bottomTrailing); Image(systemName: "bookmark.fill").font(.largeTitle).foregroundStyle(.white.opacity(0.35)) }
+                    ZStack { DS.knob; Image(systemName: "bookmark.fill").font(.largeTitle).foregroundStyle(DS.mut) }
                 } else {
                     HStack(spacing: 2) {
                         PlacePicture(place: face[0].place)

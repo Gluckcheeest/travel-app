@@ -330,7 +330,7 @@ struct AtlasCard: View {
                     .font(.caption).opacity(0.9)
             }
         }
-        .foregroundStyle(.white).padding(14).background(LinearGradient(colors: [Color(hex: 0x1B2C57), Color(hex: 0x070B1C)], startPoint: .top, endPoint: .bottom))
+        .foregroundStyle(.white).padding(14).background(Color(hex: 0x16171B))
         .accessibilityElement(children: .combine)
     }
 }
