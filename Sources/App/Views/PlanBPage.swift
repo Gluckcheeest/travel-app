@@ -26,7 +26,7 @@ struct PlanBPage: View {
                 }
             }.headRow()
             HStack(spacing: 8) {
-                big(L("Дождь"), sky.flatMap { $0.rain >= 30 ? L("вероятность \($0.rain)%") : nil } ?? L("всё под крышу"), "cloud.rain.fill", rain, [0x3E6FA8, 0x274A78]) { wet(items) }
+                big(L("Дождь"), sky.flatMap { $0.rain >= 30 || $0.wet ? $0.drops.map { L("обещают \($0)") } : nil } ?? L("всё под крышу"), "cloud.rain.fill", rain, [0x3E6FA8, 0x274A78]) { wet(items) }
                 big(L("Рейс отменён"), L("что тебе положено"), "airplane.departure", flight, [0xB4541E, 0x8A2F2A]) { withAnimation(DS.move) { flight.toggle(); rain = false; swaps = []; open = nil } }
             }
             if flight { FlightHelp { store.resize(start: trip.start, count: min(60, trip.days.count + 1)); dismiss() }.transition(.move(edge: .top).combined(with: .opacity)) } else {
@@ -73,7 +73,7 @@ struct PlanBPage: View {
                     }
                     Spacer(minLength: 4)
                     if e.stop.locked { Image(systemName: "lock.fill").font(.caption).foregroundStyle(DS.mut) } else {
-                        Image(systemName: on ? "xmark" : "arrow.triangle.2.circlepath").font(.footnote.weight(.semibold)).contentTransition(.symbolEffect(.replace)).foregroundStyle(on ? DS.onSolid : DS.blue).frame(width: 32, height: 32).background(on ? AnyShapeStyle(DS.solid) : AnyShapeStyle(Color.soft(0x1669C0)), in: .circle)
+                        Image(systemName: on ? "xmark" : "arrow.triangle.2.circlepath").font(.footnote.weight(.semibold)).contentTransition(.symbolEffect(.replace)).foregroundStyle(on ? DS.onSolid : DS.ink).frame(width: 32, height: 32).background(on ? AnyShapeStyle(DS.solid) : AnyShapeStyle(DS.fill), in: .circle)
                     }
                 }
                 .contentShape(.rect)

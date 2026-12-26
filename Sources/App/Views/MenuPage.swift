@@ -36,7 +36,7 @@ struct MenuPage: View {
 
     private func say(_ p: Phrase, _ lang: String) -> some View {
         VStack(alignment: .leading, spacing: 3) {
-            HStack(alignment: .top) { Text(p.text(lang)).font(.subheadline.weight(.semibold)).lineLimit(3).minimumScaleFactor(0.85); Spacer(minLength: 2); Image(systemName: "speaker.wave.2.fill").font(.caption).foregroundStyle(DS.blue).symbolEffect(.bounce, value: spoken == p) }
+            HStack(alignment: .top) { Text(p.text(lang)).font(.subheadline.weight(.semibold)).lineLimit(3).minimumScaleFactor(0.85); Spacer(minLength: 2); Image(systemName: "speaker.wave.2.fill").font(.caption).foregroundStyle(DS.ink).symbolEffect(.bounce, value: spoken == p) }
             Spacer(minLength: 0)
             Text(p.own).font(.caption).foregroundStyle(DS.mut).lineLimit(2)
         }

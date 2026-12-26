@@ -262,7 +262,7 @@ struct StatsPage: View {
     }
     private func fact(_ icon: String, _ a: String, _ b: String) -> some View {
         HStack(spacing: 14) {
-            Image(systemName: icon).foregroundStyle(DS.blue).frame(width: 34, height: 34).background(Color.soft(0x1669C0), in: .rect(cornerRadius: 10))
+            Image(systemName: icon).foregroundStyle(DS.ink).frame(width: 34, height: 34).background(DS.fill, in: .rect(cornerRadius: 10))
             VStack(alignment: .leading, spacing: 1) { Text(a).font(.caption).foregroundStyle(DS.mut); Text(b).font(.subheadline.weight(.semibold)) }
             Spacer()
         }

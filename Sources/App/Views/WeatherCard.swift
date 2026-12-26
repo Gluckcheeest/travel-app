@@ -22,19 +22,13 @@ struct WeatherCard: View {
         if trip.undated { EmptyView() } else if let s = weather.sky(trip, day: day) {
             VStack(alignment: .leading, spacing: 7) {
                 HStack(spacing: 12) {
-                    SkyIcon(sky: s).font(.title3).frame(width: 36, height: 36).background(Color.soft(0x1669C0), in: .rect(cornerRadius: 10))
+                    SkyIcon(sky: s).font(.title3).frame(width: 36, height: 36).background(DS.fill, in: .rect(cornerRadius: 10))
                     VStack(alignment: .leading, spacing: 1) {
-                        HStack(spacing: 6) { Text(s.range).font(.subheadline.bold()).monospacedDigit(); if s.rain >= 10 { Label("\(s.rain)%", systemImage: "drop.fill").labelStyle(.titleAndIcon).font(.caption.weight(.semibold)).foregroundStyle(DS.blue).monospacedDigit().accessibilityLabel(L("Вероятность осадков \(s.rain) процентов")) } }
+                        HStack(spacing: 6) { Text(s.range).font(.subheadline.bold()).monospacedDigit(); if let r = s.drops { Label(r, systemImage: "drop.fill").labelStyle(.titleAndIcon).font(.caption.weight(.semibold)).foregroundStyle(Color.tint(0x1669C0)).monospacedDigit().accessibilityLabel(L("Осадки: \(r)")) } }
                         Text(s.text).font(.caption).foregroundStyle(DS.mut)
                     }
                     Spacer(minLength: 0)
-                Link(destination: weather.legal) {
-                    VStack(alignment: .trailing, spacing: 1) {
-                        if let m = weather.mark { AsyncImage(url: m) { $0.resizable().scaledToFit() } placeholder: { Text("Apple Weather") }.frame(height: 11) } else { Text("Apple Weather") }
-                        Text(L("Источники данных")).underline()
-                    }
-                    .font(.caption2).foregroundStyle(DS.mut).frame(minHeight: 16).contentShape(.rect)
-                }
+                    source
                 }
                 if let t = s.tip(trip.items(day), after: after) { Label(t, systemImage: "umbrella.fill").font(.caption.weight(.semibold)).foregroundStyle(Color.tint(0x155FB3)) }
             }
@@ -51,6 +45,22 @@ struct WeatherCard: View {
                         Button(L("Повторить")) { Task { await weather.load(trip, now: store.now, force: true) } }.font(.caption.bold()).frame(minHeight: 44)
                     }
                 }
+            }
+        }
+    }
+    /// Чей прогноз: так просят оба источника.
+    @ViewBuilder private var source: some View {
+        if weather.met(trip) {
+            Link(destination: URL(string: "https://www.met.no/en/free-meteorological-data")!) {
+                VStack(alignment: .trailing, spacing: 1) { Text("MET Norway"); Text("CC BY 4.0").underline() }.font(.caption2).foregroundStyle(DS.mut).contentShape(Rectangle().inset(by: -8))
+            }
+        } else {
+            Link(destination: weather.legal) {
+                VStack(alignment: .trailing, spacing: 1) {
+                    if let m = weather.mark { AsyncImage(url: m) { $0.resizable().scaledToFit() } placeholder: { Text("Apple Weather") }.frame(height: 11) } else { Text("Apple Weather") }
+                    Text(L("Источники данных")).underline()
+                }
+                .font(.caption2).foregroundStyle(DS.mut).contentShape(Rectangle().inset(by: -8))
             }
         }
     }

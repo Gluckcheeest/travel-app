@@ -66,7 +66,7 @@ struct TownField: View {
     @State private var asking = false
     var body: some View {
         Button { asking = true } label: {
-            HStack { Text(title).foregroundStyle(DS.mut); Spacer(); Text(town.map { "\(Atlas.flag($0.code)) \($0.name)" } ?? L("Выбрать")).foregroundStyle(town == nil ? DS.blue : DS.ink).fontWeight(.medium).lineLimit(1) }.frame(minHeight: 44).contentShape(.rect)
+            HStack { Text(title).foregroundStyle(DS.mut); Spacer(); Text(town.map { "\(Atlas.flag($0.code)) \($0.name)" } ?? L("Выбрать")).foregroundStyle(town == nil ? DS.ink : DS.ink).fontWeight(.medium).lineLimit(1) }.frame(minHeight: 44).contentShape(.rect)
         }
         .buttonStyle(Press())
         .sheet(isPresented: $asking) { TownSearch { town = $0 }.sheetLook() }
@@ -126,7 +126,7 @@ private struct FlightKit: View {
         if let a, let b {
             let path = [a] + stops + [b], legs = zip(path, path.dropFirst()).map { Planner.distance($0.coord, $1.coord) }, sum = legs.reduce(0, +), direct = Planner.distance(a.coord, b.coord)
             Map(initialPosition: .automatic, interactionModes: [.pan, .zoom]) {
-                ForEach(Array(zip(path, path.dropFirst()).enumerated()), id: \.offset) { _, p in MapPolyline(coordinates: Geo.arc(p.0.coord, p.1.coord).map(\.cl)).stroke(DS.blue, style: StrokeStyle(lineWidth: 3, lineCap: .round)) }
+                ForEach(Array(zip(path, path.dropFirst()).enumerated()), id: \.offset) { _, p in MapPolyline(coordinates: Geo.arc(p.0.coord, p.1.coord).map(\.cl)).stroke(DS.route, style: StrokeStyle(lineWidth: 3, lineCap: .round)) }
                 ForEach(path) { t in Annotation(t.name, coordinate: t.coord.cl) { Circle().fill(.white).frame(width: 12, height: 12).overlay { Circle().strokeBorder(Color(hex: 0x1669C0), lineWidth: 3) } } }
             }
             .mapStyle(.standard(elevation: .realistic, pointsOfInterest: .excludingAll)).id(path.map(\.id).joined()).frame(height: 230).clipShape(.rect(cornerRadius: 20))
@@ -155,7 +155,7 @@ private struct RadiusKit: View {
             .onAppear { if town == nil { town = store.tripTown ?? store.baseTown } }
         if let town {
             Map(position: $camera, interactionModes: [.pan, .zoom]) {
-                MapPolygon(coordinates: (0..<180).map { Geo.shift(town.coord, km: km, bearing: Double($0) * 2).cl }).foregroundStyle(DS.blue.opacity(0.16)).stroke(DS.blue, lineWidth: 2)
+                MapPolygon(coordinates: (0..<180).map { Geo.shift(town.coord, km: km, bearing: Double($0) * 2).cl }).foregroundStyle(DS.route.opacity(0.16)).stroke(DS.route, lineWidth: 2)
                 Annotation(town.name, coordinate: town.coord.cl) { Circle().fill(Color(hex: 0x1669C0)).frame(width: 12, height: 12).overlay { Circle().strokeBorder(.white, lineWidth: 2) } }
             }
             .mapStyle(.standard(elevation: km > 2500 ? .realistic : .flat, pointsOfInterest: .excludingAll)).frame(height: 300).clipShape(.rect(cornerRadius: 20))
@@ -327,7 +327,7 @@ private struct CompassKit: View {
                 let s = Geo.sun(store.now, c), m = Geo.moonSpot(store.now, c)
                 if s.height > -1 { mark("sun.max.fill", s.azimuth - h, Color(hex: 0xF0A21C)) }
                 if m.height > 0 { mark("moon.fill", m.azimuth - h, Color(hex: 0x8FA0C8)) }
-                if let home = store.world.home, Planner.distance(home.coord, c) > 5 { mark("house.fill", Geo.bearing(c, home.coord) - h, DS.blue) }
+                if let home = store.world.home, Planner.distance(home.coord, c) > 5 { mark("house.fill", Geo.bearing(c, home.coord) - h, DS.route) }
                 if let to { mark("mappin", Geo.bearing(c, to.coord) - h, DS.bad) }
             }
             VStack(spacing: 0) { Text("\(Int(h.rounded()) % 360)°").font(.system(size: 38, weight: .bold, design: .rounded)).monospacedDigit(); Text(Sun.side(Int(h) % 360)).font(.footnote).foregroundStyle(DS.mut) }
@@ -401,7 +401,7 @@ private struct TipsKit: View {
     var body: some View {
         let h = Tips.habit(code), v = Money.parse(bill) ?? 0, cur = code.flatMap { Facts.all[$0]?.c } ?? store.trip?.currency ?? "EUR"
         Menu { Picker("", selection: $code) { ForEach(Atlas.countries.map(\.i).filter { Facts.all[$0] != nil }.sorted { Atlas.name($0) < Atlas.name($1) }, id: \.self) { Text("\(Atlas.flag($0)) \(Atlas.name($0))").tag(String?.some($0)) } } } label: {
-            HStack { Text(code.map { "\(Atlas.flag($0)) \(Atlas.name($0))" } ?? L("Страна")).font(.subheadline.weight(.semibold)); Spacer(); Text(h.high == 0 ? L("не принято") : h.low == 0 ? L("до \(h.high)%") : "\(h.low)–\(h.high)%").font(.headline).foregroundStyle(DS.blue); Image(systemName: "chevron.up.chevron.down").font(.caption2).foregroundStyle(DS.mut) }.padding(.horizontal, 13).frame(minHeight: 46).card()
+            HStack { Text(code.map { "\(Atlas.flag($0)) \(Atlas.name($0))" } ?? L("Страна")).font(.subheadline.weight(.semibold)); Spacer(); Text(h.high == 0 ? L("не принято") : h.low == 0 ? L("до \(h.high)%") : "\(h.low)–\(h.high)%").font(.headline).foregroundStyle(DS.ink); Image(systemName: "chevron.up.chevron.down").font(.caption2).foregroundStyle(DS.mut) }.padding(.horizontal, 13).frame(minHeight: 46).card()
         }
         .onAppear { if code == nil { code = store.trip?.code ?? store.world.home?.code; tip = Double((Tips.habit(code).low + Tips.habit(code).high) / 2) } }
         .onChange(of: code) { tip = Double((Tips.habit(code).low + Tips.habit(code).high) / 2) }

@@ -4,6 +4,7 @@ import SwiftUI
 /// Вся поездка одним взглядом: жильё, дни с расстоянием и местами.
 struct Overview: View {
     var trip: Trip
+    @Environment(Store.self) private var store
     @Environment(UIState.self) private var ui
 
     var body: some View {
@@ -13,10 +14,21 @@ struct Overview: View {
             Text(L("\(Fmt.plural(trip.days.count, L("день"), L("дня"), L("дней"))), \(Fmt.km(km)) пути")).font(.headline)
             ForEach(trip.hotels.sorted { $0.from < $1.from }) { h in HotelRow(hotel: h, trip: trip, day: nil) }
             if trip.undated { Button { ui.page = .trips } label: { Label(L("Выбрать даты"), systemImage: "calendar") }.buttonStyle(Pill(look: .dark, wide: true)) }
+            // Отель уже стоит в плане: не спрашиваем заново, а предлагаем его.
+            let known = trip.hotels.isEmpty ? trip.places.first { $0.kind == .stay } : nil
+            if let known, !trip.undated {
+                HStack(spacing: 12) {
+                    Plate(icon: "bed.double.fill", hex: 0x5B35B8, size: 40)
+                    VStack(alignment: .leading, spacing: 1) { Text(L("Ночуем здесь: \(known.name)?")).font(.subheadline.weight(.semibold)).lineLimit(2); Text(L("Все ночи поездки, дорога дня начнётся отсюда")).font(.caption).foregroundStyle(DS.mut).lineLimit(2) }
+                    Spacer(minLength: 4)
+                    Button(L("Да")) { withAnimation(DS.move) { store.saveHotel(Hotel(placeID: known.id, from: trip.start, to: trip.dateText(ofDay: trip.days.count - 1)), place: known) } }.buttonStyle(Pill(look: .dark)).disabled(trip.days.count < 2)
+                }
+                .foregroundStyle(DS.ink).padding(12).card(22, glow: 0x5B35B8)
+            }
             Button { ui.page = .hotel(nil) } label: {
                 HStack(spacing: 12) {
-                    Plate(icon: "bed.double.fill", hex: 0x5B35B8, size: trip.hotels.isEmpty ? 40 : 30)
-                    VStack(alignment: .leading, spacing: 1) { Text(trip.hotels.isEmpty ? L("Где ночуем?") : L("Ещё жильё")).font(.subheadline.weight(.semibold)); if trip.hotels.isEmpty { Text(L("Дорога каждого дня начнётся отсюда")).font(.caption).foregroundStyle(DS.mut) } }
+                    Plate(icon: "bed.double.fill", hex: 0x5B35B8, size: trip.hotels.isEmpty && known == nil ? 40 : 30)
+                    VStack(alignment: .leading, spacing: 1) { Text(known != nil ? L("Другое жильё") : trip.hotels.isEmpty ? L("Где ночуем?") : L("Ещё жильё")).font(.subheadline.weight(.semibold)); if trip.hotels.isEmpty, known == nil { Text(L("Дорога каждого дня начнётся отсюда")).font(.caption).foregroundStyle(DS.mut) } }
                     Spacer(); Image(systemName: "plus").font(.subheadline.bold())
                 }
                 .foregroundStyle(DS.ink).padding(.horizontal, 13).padding(.vertical, 10).overlay { RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(DS.grab, style: StrokeStyle(lineWidth: 1.5, dash: [5, 5])) }.contentShape(.rect)
@@ -38,7 +50,7 @@ struct Overview: View {
         return Button { withAnimation(DS.quick) { ui.day = d; ui.whole = false } } label: {
             VStack(alignment: .leading, spacing: 10) {
                 HStack {
-                    Text(L("День \(d + 1)")).font(.caption.bold()).foregroundStyle(.white).padding(.horizontal, 10).padding(.vertical, 5).background(DS.day(d), in: .rect(cornerRadius: 9))
+                    Text(L("День \(d + 1)")).font(.caption.bold()).foregroundStyle(.white).padding(.horizontal, 10).padding(.vertical, 5).background(DS.day(d), in: .capsule)
                     if !trip.undated { Text(RuDate.short(trip.date(ofDay: d), trip.timeZone)).font(.subheadline.weight(.semibold)) }
                     Spacer()
                     Text(items.isEmpty ? L("Пусто") : "\(Fmt.km(Planner.totalKm(items))), \(Fmt.plural(items.count, L("место"), L("места"), L("мест")))").font(.caption).foregroundStyle(DS.mut)
@@ -50,7 +62,7 @@ struct Overview: View {
                                 .overlay { if i == 4, items.count > 5 { RoundedRectangle(cornerRadius: 14, style: .continuous).fill(.black.opacity(0.5)); Text("+\(items.count - 4)").font(.headline).foregroundStyle(.white) } }
                         }
                     }
-                    Text(items.map(\.place.name).joined(separator: ", ")).font(.caption).foregroundStyle(DS.mut).lineLimit(1)
+                    Text(items.map(\.place.name).joined(separator: ", ")).font(.caption).foregroundStyle(DS.mut).lineLimit(2).multilineTextAlignment(.leading)
                 }
             }
             .foregroundStyle(DS.ink).padding(12).card(22).contentShape(.rect)
@@ -106,6 +118,7 @@ struct HotelPage: View {
     @State private var found: [Place] = []
     @State private var busy = false
     @State private var asked = false
+    @State private var near: [Place] = []
 
     var body: some View {
         ScrollView {
@@ -120,6 +133,7 @@ struct HotelPage: View {
         }
         .scrollDismissesKeyboard(.interactively)
         .onAppear(perform: load)
+        .task { if let t = store.trip { await around(t) } }
     }
 
     private func load() {
@@ -132,28 +146,37 @@ struct HotelPage: View {
     }
 
     @ViewBuilder private func search(_ t: Trip) -> some View {
-        HStack(spacing: 10) {
-            Image(systemName: "magnifyingglass").foregroundStyle(DS.mut)
-            TextField(h.kind == .hotel ? L("Название отеля или адрес") : L("Адрес"), text: $text).autocorrectionDisabled().submitLabel(.search)
-        }
-        .padding(.horizontal, 16).frame(minHeight: 46).background(DS.fill, in: .rect(cornerRadius: 16, style: .continuous))
-        .task(id: text) { await find(t) }
+        TextField(h.kind == .hotel ? L("Название отеля или адрес") : L("Адрес"), text: $text).autocorrectionDisabled().submitLabel(.search).field("magnifyingglass")
+            .task(id: text) { await find(t) }
         if busy { ProgressView().frame(maxWidth: .infinity) }
         let own = t.places.filter { $0.kind == .stay }
-        if text.isEmpty, own.isEmpty { Blank(icons: [("magnifyingglass", 0x1669C0), ("bed.double.fill", 0x5B35B8), ("sunrise.fill", 0xE8501F)], hex: 0x5B35B8, title: L("Где твоя база?"), text: L("Найди отель или впиши адрес квартиры. В плане появятся заезд, выезд и дорога от двери.")) }
-        if text.isEmpty, !own.isEmpty { Text(L("Из мест поездки")).font(.subheadline.bold()) }
-        ForEach(text.isEmpty ? own : found) { p in
-            Button { var x = p; x.kind = .stay; withAnimation(DS.move) { place = x } } label: {
-                HStack(spacing: 12) {
-                    PlacePicture(place: p, fetch: false).frame(width: 42, height: 42).clipShape(.rect(cornerRadius: 12))
-                    VStack(alignment: .leading, spacing: 2) { Text(p.name).font(.subheadline.weight(.semibold)); Text(p.address).font(.caption).foregroundStyle(DS.mut).lineLimit(1) }
-                    Spacer()
-                }
-                .foregroundStyle(DS.ink).contentShape(.rect)
+        if text.isEmpty {
+            if own.isEmpty { Blank(icons: [("magnifyingglass", 0x1669C0), ("bed.double.fill", 0x5B35B8), ("sunrise.fill", 0xE8501F)], hex: 0x5B35B8, title: L("Где твоя база?"), text: L("Найди отель или впиши адрес квартиры. В плане появятся заезд, выезд и дорога от двери."), art: 104) } else {
+                Head(L("Из мест поездки")); list(own, t)
             }
-            .buttonStyle(Press())
-        }
+            if !near.isEmpty { Head(L("Отели ближе к местам плана")); list(near, t) }
+        } else { if !found.isEmpty { list(found, t) } }
         if asked, found.isEmpty, !busy, !text.isEmpty { Text(L("Ничего не нашлось. Попробуй точный адрес.")).foregroundStyle(DS.mut) }
+    }
+    private func list(_ l: [Place], _ t: Trip) -> some View {
+        let c = TripBuilder.center(t.places.filter { $0.kind != .stay && $0.kind != .move })
+        return VStack(spacing: 0) {
+            ForEach(Array(l.enumerated()), id: \.element.id) { i, p in
+                if i > 0 { Divider().padding(.leading, 62) }
+                Button { var x = p; x.kind = .stay; withAnimation(DS.move) { place = x } } label: {
+                    PlaceLine(place: p, sub: [t.places.count > 1 ? L("\(Fmt.km(Planner.distance(c, p.coord))) до центра плана") : nil, p.address.isEmpty ? nil : p.address].compactMap { $0 }.joined(separator: ", ")) { Image(systemName: "chevron.right").font(.caption2.bold()).foregroundStyle(DS.mut) }
+                }
+                .buttonStyle(Press())
+            }
+        }
+        .padding(.horizontal, 12).padding(.vertical, 4).card()
+    }
+    /// Ближайшие к середине маршрута отели: чтобы экран сразу предлагал, а не ждал ввода.
+    private func around(_ t: Trip) async {
+        guard near.isEmpty, id == nil else { return }
+        let pool = t.places.filter { $0.kind != .stay && $0.kind != .move }, c = pool.isEmpty ? t.center : TripBuilder.center(pool)
+        let r = ((try? await PlaceSearch.places("отель", near: c)) ?? []).sorted { Planner.distance($0.coord, c) < Planner.distance($1.coord, c) }
+        withAnimation(DS.move) { near = Array(r.prefix(6)) }
     }
 
     private func find(_ t: Trip) async {

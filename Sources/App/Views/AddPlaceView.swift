@@ -64,7 +64,7 @@ struct AddPlaceView: View {
                     Text(local.language).font(.caption).foregroundStyle(DS.mut)
                     Spacer(minLength: 0)
                 }
-                .foregroundStyle(DS.blue).padding(.bottom, 9).transition(.move(edge: .top).combined(with: .opacity)).accessibilityElement(children: .combine)
+                .foregroundStyle(DS.ink).padding(.bottom, 9).transition(.move(edge: .top).combined(with: .opacity)).accessibilityElement(children: .combine)
             }
         }
         .padding(.leading, 15).padding(.trailing, 4).padding(.vertical, 4).background(DS.fill, in: .rect(cornerRadius: 18, style: .continuous)).clipShape(.rect(cornerRadius: 18, style: .continuous))
@@ -181,7 +181,7 @@ struct PlusDot: View {
     var body: some View {
         Button(action: action) {
             Image(systemName: done ? "checkmark" : "plus").font(.system(size: 13, weight: .bold)).contentTransition(.symbolEffect(.replace))
-                .foregroundStyle(done ? Color.tint(0x16834F) : DS.blue).frame(width: 30, height: 30).background(done ? Color.soft(0x16834F) : Color.soft(0x1669C0), in: .circle)
+                .foregroundStyle(done ? Color.tint(0x16834F) : DS.ink).frame(width: 30, height: 30).background(done ? Color.soft(0x16834F) : DS.fill, in: .circle)
                 .frame(width: 40, height: 44).contentShape(.rect)
         }
         .buttonStyle(Press()).disabled(done).accessibilityLabel(done ? L("Уже в поездке") : label)
@@ -349,6 +349,18 @@ enum PlaceSearch {
         guard let p = (try? await CLGeocoder().reverseGeocodeLocation(CLLocation(latitude: c.lat, longitude: c.lon), preferredLocale: Lang.locale))?.first else { return nil }
         return City(name: p.locality ?? p.administrativeArea ?? p.country ?? "", country: p.country ?? "", region: p.administrativeArea ?? "", coord: c, tz: p.timeZone?.identifier ?? TimeZone.current.identifier,
                     currency: p.isoCountryCode.flatMap { Locale(identifier: "und_\($0)").currency?.identifier } ?? "EUR", code: p.isoCountryCode)
+    }
+
+    /// Полный адрес на языке страны: его читает таксист.
+    static func full(_ c: Coord) async -> String {
+        let lang = LocalWord.language(Atlas.country(at: c), c)
+        guard let p = (try? await CLGeocoder().reverseGeocodeLocation(CLLocation(latitude: c.lat, longitude: c.lon), preferredLocale: Locale(identifier: lang)))?.first else { return "" }
+        return [[p.thoroughfare, p.subThoroughfare].compactMap { $0 }.joined(separator: " "), p.locality ?? ""].filter { !$0.isEmpty }.joined(separator: ", ")
+    }
+    /// Улица и район по точке, когда у места нет адреса.
+    static func street(_ c: Coord) async -> String {
+        guard let p = (try? await CLGeocoder().reverseGeocodeLocation(CLLocation(latitude: c.lat, longitude: c.lon), preferredLocale: Lang.locale))?.first else { return "" }
+        return [p.thoroughfare, p.subLocality ?? p.locality].compactMap { $0 }.joined(separator: ", ")
     }
 
     static func kind(_ c: MKPointOfInterestCategory?) -> PlaceKind {

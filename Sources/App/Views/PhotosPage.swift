@@ -88,7 +88,7 @@ struct PhotosPage: View {
         VStack(spacing: 10) {
             Voyage(icons: [("photo.fill", 0x9A2C8F), ("mappin", 0xE8501F), ("flag.fill", 0xC76A00)], hex: 0x9A2C8F)
             Text("\(Int((lib.progress ?? 0) * 100))%").font(.system(size: 40, weight: .bold, design: .rounded)).contentTransition(.numericText()).monospacedDigit()
-            Bar(part: lib.progress ?? 0, color: DS.blue)
+            Bar(part: lib.progress ?? 0, color: DS.ink)
             Text(L("Читаю геометки")).foregroundStyle(DS.mut)
         }
         .padding(12).padding(.bottom, 6).card(28)
@@ -114,7 +114,7 @@ struct PhotosPage: View {
             }
             .padding(.horizontal, 13).frame(minHeight: 46).background(DS.fill, in: .rect(cornerRadius: 16, style: .continuous))
             if let p = lib.seeing {
-                HStack(spacing: 10) { Bar(part: p, color: DS.blue); Text("\(Int(p * 100))%").font(.caption.monospacedDigit()); Button(L("Пауза")) { lib.pause() }.font(.caption.weight(.semibold)) }
+                HStack(spacing: 10) { Bar(part: p, color: DS.ink); Text("\(Int(p * 100))%").font(.caption.monospacedDigit()); Button(L("Пауза")) { lib.pause() }.font(.caption.weight(.semibold)) }
                 Text(L("Телефон учится узнавать, что на снимках. Можно пользоваться дальше.")).font(.caption).foregroundStyle(DS.mut)
             } else if !text.isEmpty, !query.labels.isEmpty, lib.labels.count < lib.snaps.filter({ !$0.screen }).count * 9 / 10 {
                 Button { Task { await lib.see() } } label: { Label(L("Разобрать, что на снимках"), systemImage: "sparkle.magnifyingglass") }.buttonStyle(Pill(look: .dark, wide: true))
@@ -300,7 +300,7 @@ struct PhotoCountryPage: View {
                 HStack {
                     Text("\(Atlas.flag(code)) \(townName(town) ?? Atlas.name(code))").title()
                     Spacer()
-                    Button(picking ? L("Готово") : L("Выбрать")) { withAnimation(DS.quick) { picking.toggle(); chosen = [] } }.font(.footnote.weight(.semibold)).foregroundStyle(DS.blue)
+                    Button(picking ? L("Готово") : L("Выбрать")) { withAnimation(DS.quick) { picking.toggle(); chosen = [] } }.font(.footnote.weight(.semibold)).foregroundStyle(DS.ink)
                 }.headRow()
                 let v = s.filter(\.video).count
                 Text(v > 0 ? L("\(s.count - v) фото, \(v) видео") : L("\(s.count) фото")).font(.footnote).foregroundStyle(DS.mut)
@@ -503,7 +503,7 @@ struct AlbumsPage: View {
         .onDisappear { Task { await lib.scan() } }
     }
     private func line(_ t: String, _ n: Int?, _ on: Bool) -> some View {
-        HStack { Image(systemName: on ? "checkmark.circle.fill" : "circle").foregroundStyle(on ? DS.blue : DS.mut); Text(t); Spacer(); if let n { Text("\(n)").font(.footnote).foregroundStyle(DS.mut) } }.frame(minHeight: 40).contentShape(.rect)
+        HStack { Image(systemName: on ? "checkmark.circle.fill" : "circle").foregroundStyle(on ? DS.ink : DS.mut); Text(t); Spacer(); if let n { Text("\(n)").font(.footnote).foregroundStyle(DS.mut) } }.frame(minHeight: 40).contentShape(.rect)
     }
 }
 
@@ -534,7 +534,7 @@ struct ScreensPage: View {
             LazyVStack(alignment: .leading, spacing: 12) {
                 Text(L("Билеты со скриншотов")).title()
                 Text(L("Телефон прочитает последние скриншоты и предложит сохранить билеты и брони в документы под Face ID. Проверь дату и номер перед сохранением.")).foregroundStyle(DS.mut)
-                if let progress { HStack(spacing: 10) { Bar(part: progress, color: DS.blue); Text("\(Int(progress * 100))%").font(.caption.monospacedDigit()) } }
+                if let progress { HStack(spacing: 10) { Bar(part: progress, color: DS.ink); Text("\(Int(progress * 100))%").font(.caption.monospacedDigit()) } }
                 else { Button(done ? L("Искать ещё раз") : L("Найти билеты")) { go() }.buttonStyle(Pill(look: done ? .soft : .dark, wide: true)) }
                 if done, found.isEmpty { Text(L("Билетов и броней не нашлось.")).foregroundStyle(DS.mut) }
                 ForEach(found, id: \.id) { x in

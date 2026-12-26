@@ -195,7 +195,7 @@ struct DocEditor: View {
                     HStack(spacing: 12) {
                         Button { viewing = f } label: {
                             HStack(spacing: 12) {
-                                Image(systemName: f.pdf ? "doc.richtext.fill" : "photo.fill").foregroundStyle(DS.blue).frame(width: 36, height: 36).background(Color.soft(0x1669C0), in: .rect(cornerRadius: 10))
+                                Image(systemName: f.pdf ? "doc.richtext.fill" : "photo.fill").foregroundStyle(DS.ink).frame(width: 36, height: 36).background(DS.fill, in: .rect(cornerRadius: 10))
                                 Text(f.pdf ? "PDF" : L("Снимок")).font(.subheadline.weight(.semibold)).foregroundStyle(DS.ink)
                                 Spacer()
                             }

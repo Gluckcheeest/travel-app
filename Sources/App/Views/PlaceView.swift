@@ -18,6 +18,8 @@ struct PlaceView: View {
     @State private var about: About.Text?
     @State private var more = false
     @State private var copied = 0
+    @State private var looking = false
+    @State private var deleting = false
 
     var body: some View {
         ScrollView {
@@ -26,7 +28,7 @@ struct PlaceView: View {
         .scrollDismissesKeyboard(.interactively)
         .safeAreaInset(edge: .bottom) {
             if changed {
-                Button(L("Сохранить")) { save() }.buttonStyle(Pill(look: .dark, wide: true)).padding(.horizontal, 16).padding(.vertical, 8)
+                Button(L("Сохранить")) { save() }.buttonStyle(Pill(look: .dark, wide: true)).dock().transition(.move(edge: .bottom).combined(with: .opacity))
             }
         }
         .onAppear {
@@ -39,8 +41,13 @@ struct PlaceView: View {
             if let p = store.trip?.place(placeID), let t = await About.of(p) { withAnimation(DS.move) { about = t } }
         }
         .task {
-            guard let c = store.trip?.place(placeID)?.coord else { return }
-            scene = try? await MKLookAroundSceneRequest(coordinate: c.cl).scene
+            // У парка, вида и «Отеля» без имени съёмка с ближайшей улицы показывает случайную стену.
+            guard let p = store.trip?.place(placeID), p.kind != .view, p.kind != .nature, !Known.vague(p) else { return }
+            scene = try? await MKLookAroundSceneRequest(coordinate: p.coord.cl).scene
+        }
+        .lookAroundViewer(isPresented: $looking, initialScene: scene)
+        .confirmationDialog(L("Удалить место?"), isPresented: $deleting, titleVisibility: .visible) {
+            Button(L("Удалить место"), role: .destructive) { store.removePlace(placeID); dismiss() }
         }
     }
 
@@ -61,19 +68,21 @@ struct PlaceView: View {
     @ViewBuilder private func content(_ p: Place, _ trip: Trip) -> some View {
         VStack(alignment: .leading, spacing: 14) {
             VStack(alignment: .leading, spacing: 6) {
-                PlacePicture(place: p, size: 1200).frame(height: 250)
-                    .overlay(alignment: .bottom) { LinearGradient(colors: [.clear, .black.opacity(0.35)], startPoint: .top, endPoint: .bottom).frame(height: 90) }
-                    .overlay(alignment: .bottomLeading) {
-                        Menu {
-                            ForEach(PlaceKind.allCases) { k in Button { place?.kind = k } label: { Label(k.title, systemImage: k.icon) } }
-                        } label: { Label(p.kind.title, systemImage: p.kind.icon).font(.footnote.weight(.semibold)).labelStyle(.titleAndIcon).foregroundStyle(.white).padding(.horizontal, 12).frame(height: 32).background(Color(hex: p.kind.hex), in: .capsule) }.padding(14)
+                Hero(height: 340) { PlacePicture(place: p, size: 1200) } over: {
+                    VStack(alignment: .leading, spacing: 10) {
+                        TextField(L("Название"), text: bind(\.name), axis: .vertical).font(.title.bold()).tracking(-0.7).foregroundStyle(.white).tint(.white).shadow(color: .black.opacity(0.35), radius: 6)
+                        HStack(spacing: 8) {
+                            Menu {
+                                ForEach(PlaceKind.allCases) { k in Button { place?.kind = k } label: { Label(k.title, systemImage: k.icon) } }
+                            } label: { heroChip(p.kind.title, p.kind.icon) }.accessibilityHint(L("Сменить вид места"))
+                            if scene != nil { Button { looking = true } label: { heroChip(L("Осмотреться"), "binoculars.fill") }.buttonStyle(Press()) }
+                            Spacer(minLength: 0)
+                            PhotosPicker(selection: $own, matching: .images) { Image(systemName: "camera.fill").font(.footnote.weight(.semibold)).foregroundStyle(.white).frame(width: 36, height: 36).background(.ultraThinMaterial, in: .circle).environment(\.colorScheme, .dark).contentShape(Rectangle().inset(by: -5)) }.buttonStyle(Press()).accessibilityLabel(p.photo == nil ? L("Своё фото") : L("Другое фото"))
+                        }
                     }
-                    .overlay(alignment: .bottomTrailing) {
-                        PhotosPicker(selection: $own, matching: .images) { RoundFace(icon: "camera.fill") }.buttonStyle(Press()).glass(.circle).padding(12).accessibilityLabel(p.photo == nil ? L("Своё фото") : L("Другое фото"))
-                    }
-                    .clipShape(.rect(cornerRadius: 26, style: .continuous))
+                }
                 if p.photo != nil { Button(L("Вернуть найденное фото")) { place?.photo = nil }.font(.caption.weight(.semibold)).frame(minHeight: 36) } else if let r = PhotoStore.shared.rec(p), r.file != nil, let u = URL(string: r.page) {
-                    Link(L("Фото: \(r.credit)\(r.license.isEmpty ? "" : ", \(r.license), Wikimedia Commons")"), destination: u).font(.caption2).foregroundStyle(DS.mut).lineLimit(1).padding(.horizontal, 4)
+                    Link(L("Фото: \(r.credit)\(r.license.isEmpty ? "" : ", \(r.license), Wikimedia Commons")"), destination: u).font(.caption2).foregroundStyle(DS.mut).lineLimit(1)
                 }
             }
             .onChange(of: own) {
@@ -83,14 +92,11 @@ struct PlaceView: View {
                     self.own = nil
                 }
             }
-            VStack(alignment: .leading, spacing: 4) {
-                TextField(L("Название"), text: bind(\.name), axis: .vertical).font(.title2.bold()).tracking(-0.5)
-                if !p.address.isEmpty {
-                    Button { UIPasteboard.general.string = p.address; copied += 1 } label: {
-                        HStack(alignment: .firstTextBaseline, spacing: 5) { Image(systemName: "mappin.and.ellipse"); Text(p.address).multilineTextAlignment(.leading); Image(systemName: copied > 0 ? "checkmark" : "doc.on.doc").font(.caption2).contentTransition(.symbolEffect(.replace)) }.font(.footnote).foregroundStyle(DS.mut).frame(minHeight: 26).contentShape(.rect)
-                    }
-                    .buttonStyle(Press()).accessibilityHint(L("Скопировать адрес")).sensoryFeedback(.success, trigger: copied)
+            if !p.address.isEmpty {
+                Button { UIPasteboard.general.string = p.address; copied += 1 } label: {
+                    HStack(alignment: .firstTextBaseline, spacing: 6) { Image(systemName: "mappin.and.ellipse"); Text(p.address).multilineTextAlignment(.leading); Image(systemName: copied > 0 ? "checkmark" : "doc.on.doc").font(.caption2).contentTransition(.symbolEffect(.replace)) }.font(.footnote).foregroundStyle(DS.mut).frame(minHeight: 28).contentShape(Rectangle().inset(by: -6))
                 }
+                .buttonStyle(Press()).accessibilityHint(L("Скопировать адрес")).sensoryFeedback(.success, trigger: copied)
             }
             let kept = store.world.shelf.has(p)
             HStack(spacing: 8) {
@@ -123,25 +129,15 @@ struct PlaceView: View {
                 }
                 .scrollIndicators(.hidden).scrollClipDisabled().padding(.horizontal, -16)
             }
-            if let scene { LookAroundPreview(initialScene: scene, allowsNavigation: true, badgePosition: .topTrailing).frame(height: 170).clipShape(.rect(cornerRadius: 24, style: .continuous)) }
             ClipStrip(place: p)
             hours
             contacts(p)
-            Head(L("Мои заметки"))
-            HStack {
-                Image(systemName: "folder.fill").foregroundStyle(DS.mut)
-                TextField(L("Список, например «Кофейни»"), text: Binding(get: { place?.list ?? "" }, set: { place?.list = $0.isEmpty ? nil : $0 }))
-                let lists = Set(trip.places.compactMap(\.list)).sorted()
-                if !lists.isEmpty { Menu { ForEach(lists, id: \.self) { l in Button(l) { place?.list = l } } } label: { Image(systemName: "chevron.up.chevron.down").frame(width: 44, height: 44) }.accessibilityLabel(L("Выбрать список")) }
+            notes(trip)
+            HStack(spacing: 8) {
+                if let day, let stopID { Button { store.removeStop(stopID, day: day); dismiss() } label: { Label(L("Убрать из плана"), systemImage: "calendar.badge.minus") }.buttonStyle(Pill(wide: true)) }
+                Button { deleting = true } label: { Label(stopID == nil ? L("Удалить место") : L("Удалить"), systemImage: "trash").foregroundStyle(DS.bad) }.buttonStyle(Pill(wide: stopID == nil)).accessibilityLabel(L("Удалить место"))
             }
-            .padding(.leading, 16).frame(minHeight: 46).background(DS.fill, in: .rect(cornerRadius: 16, style: .continuous))
-            TextField(L("Заметка"), text: bind(\.note), axis: .vertical).lineLimit(3...8).field()
-            if let day, let stopID {
-                Button { store.removeStop(stopID, day: day); dismiss() } label: { Label(L("Убрать из плана"), systemImage: "minus.circle") }.buttonStyle(Pill(wide: true))
-            }
-            Button(role: .destructive) { store.removePlace(placeID); dismiss() } label: {
-                Text(L("Удалить место")).font(.subheadline.weight(.semibold)).foregroundStyle(DS.bad).frame(maxWidth: .infinity, minHeight: 44)
-            }
+            .padding(.top, 4)
         }
         .padding(.horizontal, 16).padding(.top, 24).padding(.bottom, 30)
     }
@@ -159,11 +155,33 @@ struct PlaceView: View {
         }
     }
 
+    private func heroChip(_ t: String, _ icon: String) -> some View {
+        Label(t, systemImage: icon).labelStyle(.titleAndIcon).font(.footnote.weight(.semibold)).foregroundStyle(.white).padding(.horizontal, 13).frame(height: 36).background(.ultraThinMaterial, in: .capsule).environment(\.colorScheme, .dark).contentShape(Rectangle().inset(by: -4))
+    }
+
+    /// Заметка и список одной карточкой: список это подпись к месту, а не ещё одно пустое поле.
+    private func notes(_ trip: Trip) -> some View {
+        let lists = Set(trip.places.compactMap(\.list)).union([L("Не забыть"), L("Если успеем"), L("На вечер")]).sorted()
+        return VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 11) {
+                Plate(icon: "note.text", hex: 0xC76A00, size: 34)
+                Text(L("Заметка")).font(.subheadline.weight(.semibold))
+                Spacer()
+                Menu {
+                    ForEach(lists, id: \.self) { l in Button { place?.list = l } label: { Label(l, systemImage: place?.list == l ? "checkmark" : "tag") } }
+                    if place?.list != nil { Button(role: .destructive) { place?.list = nil } label: { Label(L("Без метки"), systemImage: "xmark") } }
+                } label: { Label(place?.list ?? L("Метка"), systemImage: "tag.fill").labelStyle(.titleAndIcon).font(.caption.weight(.semibold)).foregroundStyle(place?.list == nil ? DS.mut : DS.ink).padding(.horizontal, 11).frame(height: 30).track(.capsule).contentShape(Rectangle().inset(by: -7)) }
+            }
+            TextField(L("Код двери, что заказать, где вход"), text: bind(\.note), axis: .vertical).lineLimit(2...8).padding(.bottom, 2)
+        }
+        .padding(13).card()
+    }
+
     private func quick(_ t: String, _ icon: String, main: Bool = false, _ go: @escaping () -> Void) -> some View {
         Button(action: go) { quickLook(t, icon, main: main) }.buttonStyle(Press())
     }
     private func quickLook(_ t: String, _ icon: String, main: Bool) -> some View {
-        VStack(spacing: 5) { Image(systemName: icon).font(.body.weight(.semibold)).contentTransition(.symbolEffect(.replace)); Text(t).font(.caption2.weight(.medium)).lineLimit(1).minimumScaleFactor(0.7) }
+        VStack(spacing: 5) { Image(systemName: icon).font(.body.weight(.semibold)).contentTransition(.symbolEffect(.replace)).frame(height: 22); Text(t).font(.caption2.weight(.medium)).lineLimit(1).minimumScaleFactor(0.7) }
             .padding(.horizontal, 4).frame(maxWidth: .infinity, minHeight: 58).foregroundStyle(main ? DS.onSolid : DS.ink)
             .background { RoundedRectangle(cornerRadius: 20, style: .continuous).fill(main ? DS.solid : DS.card) }.contentShape(.rect)
     }
@@ -183,11 +201,11 @@ struct PlaceView: View {
             }
             .sensoryFeedback(.selection, trigger: stop?.duration)
             Divider()
-            HStack(spacing: 10) {
+            HStack(alignment: .top, spacing: 10) {
                 if let s = stop {
-                    VStack(alignment: .leading, spacing: 4) { Text(L("Начало")).font(.caption).foregroundStyle(DS.mut); MinutePicker(minute: Binding(get: { s.start }, set: { stop?.start = $0 })) }
-                    Image(systemName: "arrow.right").foregroundStyle(DS.mut).padding(.top, 16)
-                    VStack(alignment: .leading, spacing: 4) { Text(L("Уйдём в")).font(.caption).foregroundStyle(DS.mut); Text(Fmt.time(s.end)).font(.body.weight(.semibold)).monospacedDigit().contentTransition(.numericText()).frame(minHeight: 34) }
+                    VStack(alignment: .leading, spacing: 4) { Text(L("Начало")).font(.caption).foregroundStyle(DS.mut); MinutePicker(minute: Binding(get: { s.start }, set: { stop?.start = $0 })).frame(height: 34) }
+                    Image(systemName: "arrow.right").foregroundStyle(DS.mut).padding(.top, 28)
+                    VStack(alignment: .leading, spacing: 4) { Text(L("Уйдём в")).font(.caption).foregroundStyle(DS.mut); Text(Fmt.time(s.end)).font(.body.weight(.semibold)).monospacedDigit().contentTransition(.numericText()).frame(height: 34) }
                     Spacer()
                     VStack(alignment: .trailing, spacing: 4) {
                         Text(L("День")).font(.caption).foregroundStyle(DS.mut)
@@ -210,7 +228,7 @@ struct PlaceView: View {
             })) { Row(icon: "clock.fill", title: L("Часы работы"), sub: place?.opens == nil ? L("Впиши, и план предупредит, если закрыто") : nil, hex: 0xC76A00) }.padding(.vertical, 4)
             if place?.opens != nil {
                 Divider()
-                row(L("Открыто")) {
+                row(L("Открыто с")) {
                     HStack(spacing: 6) {
                         MinutePicker(minute: Binding(get: { place?.opens ?? 600 }, set: { place?.opens = $0 }))
                         Text(L("до")).fixedSize()
@@ -219,7 +237,7 @@ struct PlaceView: View {
                 }
             }
         }
-        .padding(.horizontal, 13).card()
+        .padding(.horizontal, 13).padding(.vertical, 5).card()
     }
 
     private func row(_ t: String, @ViewBuilder _ v: () -> some View) -> some View {

@@ -48,7 +48,7 @@ struct SourceLink: View {
     var url: String
     var body: some View {
         if let u = URL(string: url) {
-            Link(destination: u) { HStack(spacing: 6) { Image(systemName: "checkmark.seal.fill"); Text(title).underline().multilineTextAlignment(.leading); Image(systemName: "arrow.up.right").font(.caption2.bold()) }.font(.caption.weight(.semibold)).foregroundStyle(DS.blue).frame(minHeight: 24).contentShape(Rectangle().inset(by: -6)) }
+            Link(destination: u) { HStack(spacing: 6) { Image(systemName: "checkmark.seal.fill"); Text(title).underline().multilineTextAlignment(.leading); Image(systemName: "arrow.up.right").font(.caption2.bold()) }.font(.caption.weight(.medium)).foregroundStyle(DS.mut).frame(minHeight: 24).contentShape(Rectangle().inset(by: -8)) }
         }
     }
 }
@@ -59,7 +59,7 @@ struct Sources: View {
     @Environment(\.openURL) private var openURL
     var body: some View {
         Menu { ForEach(list, id: \.1) { t, u in Button { if let x = URL(string: u) { openURL(x) } } label: { Label(t, systemImage: "arrow.up.right") } } } label: {
-            Label(L("Источники"), systemImage: "checkmark.seal.fill").font(.caption.weight(.semibold)).foregroundStyle(DS.blue).padding(.horizontal, 11).frame(height: 30).background(Color.soft(0x1669C0), in: .capsule).contentShape(Rectangle().inset(by: -7))
+            Label(L("Источники"), systemImage: "checkmark.seal.fill").font(.caption.weight(.semibold)).foregroundStyle(DS.ink).padding(.horizontal, 12).frame(height: 32).track(.capsule).contentShape(Rectangle().inset(by: -7))
         }
     }
 }
@@ -70,7 +70,7 @@ struct Note: View {
     var bad = false
     var body: some View {
         Label { Text(text).font(.footnote) } icon: { Image(systemName: icon) }
-            .foregroundStyle(bad ? DS.bad : Color.tint(0x155FB3)).padding(14).frame(maxWidth: .infinity, alignment: .leading).background(bad ? DS.badBG : Color.soft(0x1669C0), in: .rect(cornerRadius: 14))
+            .foregroundStyle(bad ? DS.bad : DS.mut).padding(14).frame(maxWidth: .infinity, alignment: .leading).background(bad ? DS.badBG : DS.fill, in: .rect(cornerRadius: 18, style: .continuous))
     }
 }
 
@@ -92,7 +92,7 @@ struct PhraseRow: View {
         HStack(spacing: 10) {
             VStack(alignment: .leading, spacing: 2) { Text(phrase.text(lang)).font(.subheadline.weight(.semibold)); Text(phrase.own).font(.caption).foregroundStyle(DS.mut) }
             Spacer()
-            Button { Speaker.say(phrase.text(lang), lang) } label: { Image(systemName: "speaker.wave.2.fill").font(.footnote).foregroundStyle(DS.blue).frame(width: 32, height: 32).background(Color.soft(0x1669C0), in: .circle).contentShape(Rectangle().inset(by: -6)) }.buttonStyle(Press()).accessibilityLabel(L("Произнести"))
+            Button { Speaker.say(phrase.text(lang), lang) } label: { Image(systemName: "speaker.wave.2.fill").font(.footnote).foregroundStyle(DS.ink).frame(width: 32, height: 32).background(DS.fill, in: .circle).contentShape(Rectangle().inset(by: -6)) }.buttonStyle(Press()).accessibilityLabel(L("Произнести"))
         }
         .padding(.vertical, 4)
     }
@@ -109,6 +109,9 @@ struct SOSPage: View {
     @State private var embassy: [Place] = []
     @State private var searching = false
     @State private var asked = false
+    @State private var big = false
+
+    private func taxi(_ t: String, _ i: String) -> some View { Label(t, systemImage: i).font(.footnote.weight(.semibold)).frame(maxWidth: .infinity, minHeight: 40).background(.black.opacity(0.09), in: .capsule).contentShape(Rectangle().inset(by: -4)) }
 
     var body: some View {
         let info = Emergency.info(trip.code), lang = Phrase.lang(trip.code), main = trip.sos ?? info?.main
@@ -127,22 +130,38 @@ struct SOSPage: View {
             if let info, trip.sos == nil { SourceLink(title: L("\(info.source), проверено \(Emergency.checked)"), url: info.url) }
             HStack {
                 TextField(main == nil ? L("Номер экстренной службы") : L("Свой номер, если нужен другой"), text: $number).keyboardType(.phonePad)
-                Button(L("Сохранить")) { let n = number.filter { "+0123456789".contains($0) }; store.change(L("Номер сохранён")) { $0.sos = n.isEmpty ? nil : n } }.fontWeight(.semibold).frame(minHeight: 44)
+                if number != (trip.sos ?? "") { Button(L("Сохранить")) { let n = number.filter { "+0123456789".contains($0) }; store.change(L("Номер сохранён")) { $0.sos = n.isEmpty ? nil : n } }.fontWeight(.semibold).transition(.opacity) }
             }
-            .padding(.horizontal, 16).background(DS.fill, in: .rect(cornerRadius: 16, style: .continuous))
+            .field("phone.badge.plus").animation(DS.quick, value: number)
             Head(L("Показать таксисту"))
-            VStack(alignment: .leading, spacing: 6) {
-                Text(Phrase.taxi.text(lang)).font(.body)
-                Text(address.isEmpty ? L("Впиши адрес ниже") : address).font(.title2.bold()).textSelection(.enabled)
+            VStack(alignment: .leading, spacing: 12) {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(Phrase.taxi.text(lang)).font(.subheadline.weight(.medium)).opacity(0.75)
+                    Text(address.isEmpty ? L("Впиши адрес ниже") : address).font(.title2.bold()).tracking(-0.4).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
+                }
+                HStack(spacing: 8) {
+                    Button { Speaker.say(Phrase.taxi.text(lang) + " " + address, lang) } label: { taxi(L("Произнести"), "speaker.wave.2.fill") }
+                    Button { big = true } label: { taxi(L("Крупно"), "arrow.up.left.and.arrow.down.right") }
+                }
+                .buttonStyle(Press()).disabled(address.isEmpty).opacity(address.isEmpty ? 0.45 : 1)
             }
-            .foregroundStyle(DS.ink).padding(16).frame(maxWidth: .infinity, alignment: .leading).background(DS.sun, in: .rect(cornerRadius: 26, style: .continuous))
-            HStack { Button { Speaker.say(Phrase.taxi.text(lang) + " " + address, lang) } label: { Label(L("Произнести"), systemImage: "speaker.wave.2.fill") }.buttonStyle(Pill(wide: true)) }
-            TextField(L("Адрес отеля на местном языке"), text: $address, axis: .vertical).field()
+            .foregroundStyle(Color(hex: 0x14161B)).padding(16).frame(maxWidth: .infinity, alignment: .leading)
+            .background(LinearGradient(colors: [Color(hex: 0xFFDB72), Color(hex: 0xF6B93B)], startPoint: .topLeading, endPoint: .bottomTrailing), in: .rect(cornerRadius: 26, style: .continuous))
+            .fullScreenCover(isPresented: $big) {
+                ZStack(alignment: .topTrailing) {
+                    DS.sun.ignoresSafeArea()
+                    VStack(spacing: 16) { Text(Phrase.taxi.text(lang)).font(.title2.weight(.semibold)).opacity(0.7); Text(address).font(.system(size: 52, weight: .bold)).minimumScaleFactor(0.4) }.multilineTextAlignment(.center).padding(24).frame(maxWidth: .infinity, maxHeight: .infinity)
+                    Image(systemName: "xmark").font(.headline).frame(width: 44, height: 44).background(.black.opacity(0.1), in: .circle).padding(16)
+                }
+                .foregroundStyle(Color(hex: 0x14161B)).contentShape(.rect).onTapGesture { big = false }.accessibilityAddTraits(.isButton).accessibilityHint(L("Закрыть"))
+            }
+            TextField(L("Адрес отеля на местном языке"), text: $address, axis: .vertical).field("bed.double.fill")
                 .onChange(of: address) { saveAddress() }
+            Head(L("Сказать на месте"))
             VStack(spacing: 0) { PhraseRow(phrase: .help, lang: lang); Divider(); PhraseRow(phrase: .doctor, lang: lang) }.padding(.horizontal, 13).padding(.vertical, 4).card()
             Head(L("Посольство"))
             Menu { ForEach(Atlas.un.sorted { Atlas.name($0) < Atlas.name($1) }, id: \.self) { c in Button(Atlas.name(c)) { store.changeWorld(nil) { $0.citizenship = c }; embassy = []; asked = false } } } label: {
-                HStack { Text(L("Гражданство")); Spacer(); Text(store.world.citizenship.map(Atlas.name) ?? L("Выбрать")).foregroundStyle(DS.blue) }.foregroundStyle(DS.ink).padding(.horizontal, 16).frame(minHeight: 46).background(DS.fill, in: .rect(cornerRadius: 16, style: .continuous))
+                HStack { Text(L("Гражданство")); Spacer(); Text(store.world.citizenship.map { "\(Atlas.flag($0)) \(Atlas.name($0))" } ?? L("Выбрать")).fontWeight(.semibold); Image(systemName: "chevron.up.chevron.down").font(.caption2).foregroundStyle(DS.mut) }.foregroundStyle(DS.ink).field("person.text.rectangle.fill")
             }
             if let c = store.world.citizenship {
                 Button { find(c) } label: { Label(searching ? L("Ищу") : L("Найти ближайшее"), systemImage: "magnifyingglass") }.buttonStyle(Pill(wide: true)).disabled(searching)
@@ -161,6 +180,12 @@ struct SOSPage: View {
         .onAppear {
             number = trip.sos ?? ""
             address = UserDefaults.standard.string(forKey: "hotel-\(trip.id)") ?? trip.hotels.first.flatMap { trip.place($0.placeID)?.address } ?? trip.places.first { $0.kind == .stay }?.address ?? ""
+        }
+        .task {
+            // Адреса у отеля нет: узнаём его по точке на карте.
+            guard address.isEmpty, let p = trip.hotels.first.flatMap({ trip.place($0.placeID) }) ?? trip.places.first(where: { $0.kind == .stay }) else { return }
+            let a = await PlaceSearch.full(p.coord)
+            if address.isEmpty, !a.isEmpty { withAnimation(DS.quick) { address = a } }
         }
     }
     private func saveAddress() { UserDefaults.standard.set(address, forKey: "hotel-\(trip.id)") }
@@ -200,29 +225,46 @@ struct PetPage: View {
     @Environment(UIState.self) private var ui
     var body: some View {
         let on = trip.pack.plans.contains(.pet)
+        let steps: [(String, String, String, String)] = [
+            ("chip", "sensor.tag.radiowaves.forward.fill", L("Микрочип"), L("Ставят раньше прививки от бешенства или в один день с ней")),
+            ("rabies", "syringe.fill", L("Прививка от бешенства"), L("С 12 недель. После первой должно пройти не меньше 21 дня")),
+            ("paper", "doc.text.fill", L("Документ"), L("Между странами ЕС европейский паспорт питомца, из страны вне ЕС ветеринарный сертификат ЕС")),
+            ("titer", "testtube.2", L("Анализ на антитела к бешенству"), L("Нужен при въезде из большинства стран вне ЕС. Начинай заранее и проверь свою страну на сайте")),
+            ("worm", "pills.fill", L("Обработка от ленточного червя"), L("Для Финляндии, Ирландии, Мальты, Норвегии и Северной Ирландии. Срок до въезда уточни у ветеринара"))]
         VStack(alignment: .leading, spacing: 11) {
-            Text(L("С питомцем")).title()
-            Toggle(L("Беру питомца с собой"), isOn: Binding(get: { on }, set: { v in store.change(v ? L("Вещи питомца добавлены в чемодан") : nil) { if v { $0.pack.plans.insert(.pet) } else { $0.pack.plans.remove(.pet) } } })).font(.subheadline.weight(.semibold)).tint(Color(hex: 0x16A35F)).padding(13).card()
+            Text(L("С питомцем")).title(done.isEmpty ? nil : L("Готово \(done.count) из \(steps.count)"))
+            Toggle(isOn: Binding(get: { on }, set: { v in store.change(v ? L("Вещи питомца добавлены в чемодан") : nil) { if v { $0.pack.plans.insert(.pet) } else { $0.pack.plans.remove(.pet) } } })) { Row(icon: "pawprint.fill", title: L("Беру питомца с собой"), sub: L("Миска, поводок и корм появятся в чемодане"), hex: 0x187A3B) }.padding(.horizontal, 13).padding(.vertical, 5).card()
             Head(L("Собака, кошка или хорёк в ЕС"))
-            VStack(alignment: .leading, spacing: 13) {
-            step(L("Микрочип"), L("Ставят раньше прививки от бешенства или в один день с ней"))
-            step(L("Прививка от бешенства"), L("С 12 недель. После первой должно пройти не меньше 21 дня"))
-            step(L("Документ"), L("Между странами ЕС европейский паспорт питомца, из страны вне ЕС ветеринарный сертификат ЕС"))
-            step(L("Анализ на антитела к бешенству"), L("Нужен при въезде из большинства стран вне ЕС. Начинай заранее и проверь свою страну на сайте"))
-            step(L("Обработка от ленточного червя"), L("Для Финляндии, Ирландии, Мальты, Норвегии и Северной Ирландии. Срок до въезда уточни у ветеринара"))
+            VStack(alignment: .leading, spacing: 0) {
+                ForEach(Array(steps.enumerated()), id: \.element.0) { i, s in
+                    if i > 0 { Divider().padding(.leading, 46) }
+                    let ok = done.contains(s.0)
+                    Button { withAnimation(DS.quick) { if done.remove(s.0) == nil { done.insert(s.0) } }; UserDefaults.standard.set(Array(done), forKey: key) } label: {
+                        HStack(alignment: .top, spacing: 12) {
+                            Plate(icon: s.1, hex: 0x187A3B, size: 34).opacity(ok ? 0.45 : 1)
+                            VStack(alignment: .leading, spacing: 2) { Text(s.2).font(.subheadline.weight(.semibold)).strikethrough(ok, color: DS.mut); Text(s.3).font(.footnote).foregroundStyle(DS.mut) }.multilineTextAlignment(.leading).opacity(ok ? 0.6 : 1)
+                            Spacer(minLength: 4)
+                            Check(on: ok).padding(.top, 5)
+                        }
+                        .foregroundStyle(DS.ink).padding(.vertical, 10).contentShape(.rect)
+                    }
+                    .buttonStyle(Press()).accessibilityAddTraits(ok ? .isSelected : [])
+                }
             }
-            .padding(14).card()
+            .padding(.horizontal, 13).padding(.vertical, 3).card().sensoryFeedback(.selection, trigger: done)
             SourceLink(title: L("Правила ЕС, проверено 25 декабря 2026"), url: "https://europa.eu/youreurope/citizens/travel/carry/pets-and-other-animals/index_en.htm")
             SourceLink(title: L("Въезд с питомцем из страны вне ЕС"), url: "https://food.ec.europa.eu/animals/live-animal-movements/dogs-cats-and-ferrets/bringing-pet-eu-non-eu-country_en")
             Head(L("Спросить на месте"))
             PhraseRow(phrase: .dog, lang: Phrase.lang(trip.code)).padding(.horizontal, 13).padding(.vertical, 4).card()
-            Button { ui.searchText = L("ветеринар"); ui.page = .add } label: { Label(L("Ветеринар рядом"), systemImage: "cross.case.fill") }.buttonStyle(Pill(wide: true))
-            Button { ui.searchText = "парк"; ui.page = .add } label: { Label(L("Парки для прогулки"), systemImage: "tree.fill") }.buttonStyle(Pill(wide: true))
+            HStack(spacing: 8) {
+                Button { ui.searchText = L("ветеринар"); ui.page = .add } label: { Label(L("Ветеринар"), systemImage: "cross.case.fill") }.buttonStyle(Pill(wide: true))
+                Button { ui.searchText = "парк"; ui.page = .add } label: { Label(L("Парки"), systemImage: "tree.fill") }.buttonStyle(Pill(wide: true))
+            }
         }
+        .onAppear { done = Set(UserDefaults.standard.stringArray(forKey: key) ?? []) }
     }
-    private func step(_ a: String, _ b: String) -> some View {
-        HStack(alignment: .top, spacing: 12) { Image(systemName: "checkmark.circle.fill").foregroundStyle(Color.tint(0x187A3B)); VStack(alignment: .leading, spacing: 2) { Text(a).font(.subheadline.weight(.semibold)); Text(b).font(.footnote).foregroundStyle(DS.mut) } }
-    }
+    @State private var done = Set<String>()
+    private var key: String { "pet-\(trip.id)" }
 }
 
 // MARK: голосование
@@ -244,7 +286,9 @@ struct PollsPage: View {
             if trip.people.count > 1 {
                 Text(L("Кто голосует")).font(.footnote).foregroundStyle(DS.mut)
                 ScrollView(.horizontal) { HStack(spacing: 8) { ForEach(trip.people) { p in Chip(title: p.name, on: me == p.id) { who = p.id } } }.padding(.horizontal, 16) }.scrollIndicators(.hidden).scrollClipDisabled().padding(.horizontal, -16)
-            } else { Note(text: L("Добавь попутчиков в настройках бюджета или отправь им поездку: голоса соберутся из их файлов.")) }
+            } else {
+                Button { ui.page = .tool(.share) } label: { HStack(spacing: 11) { Plate(icon: "person.2.fill", hex: 0x0F6170, size: 36); VStack(alignment: .leading, spacing: 1) { Text(L("Позови друзей")).font(.subheadline.weight(.semibold)); Text(L("Отправь поездку, голоса соберутся из их файлов")).font(.caption).foregroundStyle(DS.mut) }; Spacer(minLength: 0); Image(systemName: "chevron.right").font(.caption2.bold()).foregroundStyle(DS.mut) }.foregroundStyle(DS.ink).padding(12).card(22).contentShape(.rect) }.buttonStyle(Press())
+            }
             if trip.polls.isEmpty, !adding {
                 Blank(icons: [("questionmark", 0x1669C0), ("hand.thumbsup.fill", 0x16834F), ("crown.fill", 0xC76A00)], hex: 0x16834F, title: L("Куда идём вечером?"), text: L("Предложи пару мест, соберите голоса, и победитель встанет в план."))
             }
@@ -253,31 +297,72 @@ struct PollsPage: View {
                     HStack { Text(p.question).font(.subheadline.bold()); Spacer(); Button { store.change(L("Опрос удалён")) { $0.polls.removeAll { $0.id == p.id } } } label: { Image(systemName: "trash").foregroundStyle(DS.mut).frame(width: 44, height: 36) }.accessibilityLabel(L("Удалить опрос")) }
                     ForEach(p.options) { o in
                         let mine = o.votes.contains(me)
-                        Button { withAnimation(DS.move) { store.change(nil) { t in if let i = t.polls.firstIndex(where: { $0.id == p.id }) { t.polls[i].vote(me, for: o.id) } } } } label: {
-                            VStack(alignment: .leading, spacing: 6) {
-                                HStack { Text(o.title).font(.subheadline.weight(.semibold)); if p.winner?.id == o.id { Tag(text: L("Лидирует"), icon: "crown.fill", bg: Color.soft(0xF08C1B), fg: Color.tint(0x8F5200)) }; Spacer(); Text(trip.people.filter { o.votes.contains($0.id) }.map(\.name).joined(separator: ", ")).font(.caption).foregroundStyle(DS.mut).lineLimit(1) }
-                                Bar(part: Double(o.votes.count) / Double(max(1, trip.people.count)), color: DS.blue)
-                            }
-                            .foregroundStyle(DS.ink).padding(12).overlay { RoundedRectangle(cornerRadius: 13).stroke(mine ? DS.blue : DS.line, lineWidth: mine ? 2 : 1) }.contentShape(.rect)
-                        }
-                        .buttonStyle(Press()).accessibilityAddTraits(mine ? .isSelected : [])
+                        Button { withAnimation(DS.move) { store.change(nil) { t in if let i = t.polls.firstIndex(where: { $0.id == p.id }) { t.polls[i].vote(me, for: o.id) } } } } label: { option(o, p, mine) }
+                            .buttonStyle(Press()).accessibilityAddTraits(mine ? .isSelected : [])
                     }
                     if let w = p.winner, let id = w.placeID, let place = trip.place(id), trip.dayIndex(of: id) == nil { Button(L("Поставить «\(w.title)» в план")) { store.plan(place, day: ui.day) }.buttonStyle(Pill(wide: true)) }
                 }
                 .padding(14).card()
             }
+            if !adding { starters }
             if adding { form } else { Button { withAnimation(DS.move) { adding = true } } label: { Label(L("Новый опрос"), systemImage: "plus") }.buttonStyle(Pill(look: .dark, wide: true)) }
         }
         .sensoryFeedback(.selection, trigger: trip.polls)
+    }
+
+    /// Вариант: фото места, полоса голосов под текстом и кто за него.
+    private func option(_ o: PollOption, _ p: Poll, _ mine: Bool) -> some View {
+        let part = Double(o.votes.count) / Double(max(1, trip.people.count)), win = p.winner?.id == o.id
+        return HStack(spacing: 12) {
+            if let x = o.placeID.flatMap(trip.place) { PlacePicture(place: x).frame(width: 54, height: 54).clipShape(.rect(cornerRadius: 15, style: .continuous)) } else { Plate(icon: "text.bubble.fill", hex: 0x16834F, size: 54) }
+            VStack(alignment: .leading, spacing: 4) {
+                HStack(spacing: 6) { Text(o.title).font(.subheadline.weight(.semibold)).lineLimit(2).multilineTextAlignment(.leading); if win { Image(systemName: "crown.fill").font(.caption).foregroundStyle(Color.tint(0xC76A00)).accessibilityLabel(L("Лидирует")) } }
+                HStack(spacing: -6) {
+                    ForEach(trip.people.filter { o.votes.contains($0.id) }) { x in Text(x.name.prefix(1)).font(.caption2.bold()).foregroundStyle(DS.onSolid).frame(width: 22, height: 22).background(DS.solid, in: .circle).overlay { Circle().strokeBorder(DS.page, lineWidth: 1.5) } }
+                    if o.votes.isEmpty { Text(L("пока никто")).font(.caption).foregroundStyle(DS.mut) }
+                }
+            }
+            Spacer(minLength: 4)
+            Check(on: mine)
+        }
+        .foregroundStyle(DS.ink).padding(9)
+        .background(alignment: .leading) { GeometryReader { g in RoundedRectangle(cornerRadius: 20, style: .continuous).fill(Color.soft(0x16834F)).frame(width: part > 0 ? max(40, g.size.width * part) : 0) } }
+        .overlay { RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(mine ? DS.ink.opacity(0.7) : DS.line, lineWidth: mine ? 1.5 : 1) }.contentShape(.rect)
+    }
+    /// Готовые вопросы с местами поездки: опрос в одно касание.
+    @ViewBuilder private var starters: some View {
+        let sets: [(String, String, UInt32, [PlaceKind])] = [(L("Где ужинаем?"), "fork.knife", 0xA34A06, [.food]), (L("Что смотрим?"), "camera.fill", 0xB91C47, [.sight, .museum]), (L("Где гуляем?"), "tree.fill", 0x187A3B, [.nature, .view])]
+        let ready = sets.map { s in (s, trip.places.filter { s.3.contains($0.kind) }) }.filter { $0.1.count > 1 }
+        if !ready.isEmpty {
+            Head(L("Спросить сразу"))
+            HStack(spacing: 8) {
+                ForEach(ready, id: \.0.0) { s, l in
+                    Button { withAnimation(DS.move) { store.change(L("Опрос создан")) { $0.polls.insert(Poll(question: s.0, options: l.prefix(4).map { PollOption(title: $0.name, placeID: $0.id) }), at: 0) } } } label: {
+                        VStack(alignment: .leading, spacing: 8) { Plate(icon: s.1, hex: s.2, size: 34); Text(s.0).font(.footnote.weight(.semibold)).lineLimit(2, reservesSpace: true).multilineTextAlignment(.leading) }
+                            .foregroundStyle(DS.ink).padding(11).frame(maxWidth: .infinity, alignment: .leading).card(20).contentShape(.rect)
+                    }
+                    .buttonStyle(Press())
+                }
+            }
+        }
     }
 
     private var form: some View {
         VStack(alignment: .leading, spacing: 10) {
             TextField(L("Вопрос: куда идём вечером?"), text: $question).field()
             Head(L("Варианты"))
-            ForEach(trip.places.filter { $0.kind != .move && $0.kind != .stay }) { p in
-                let on = picked.contains(p.id)
-                Button { if on { picked.remove(p.id) } else { picked.insert(p.id) } } label: { HStack { Image(systemName: on ? "checkmark.circle.fill" : "circle").foregroundStyle(on ? DS.blue : DS.mut); Text(p.name).foregroundStyle(DS.ink); Spacer() }.frame(minHeight: 40).contentShape(.rect) }.buttonStyle(Press())
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8, alignment: .top), count: 3), spacing: 10) {
+                ForEach(trip.places.filter { $0.kind != .move && $0.kind != .stay }) { p in
+                    let on = picked.contains(p.id)
+                    Button { withAnimation(DS.quick) { if on { picked.remove(p.id) } else { picked.insert(p.id) } } } label: {
+                        VStack(alignment: .leading, spacing: 4) {
+                            PlacePicture(place: p).frame(height: 78).clipShape(.rect(cornerRadius: 16, style: .continuous)).overlay { RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(DS.ink, lineWidth: on ? 2.5 : 0) }.overlay(alignment: .topTrailing) { if on { Check(on: true).padding(5) } }
+                            Text(p.name).font(.caption2.weight(.medium)).lineLimit(2, reservesSpace: true).multilineTextAlignment(.leading)
+                        }
+                        .foregroundStyle(DS.ink).contentShape(.rect)
+                    }
+                    .buttonStyle(Press()).accessibilityAddTraits(on ? .isSelected : [])
+                }
             }
             TextField(L("Свои варианты через запятую"), text: $custom).field()
             let own = custom.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
@@ -296,14 +381,25 @@ struct PollsPage: View {
 struct SharePage: View {
     var trip: Trip
     @State private var name = ""
+    @FocusState private var typing: Bool
+    private func pack(_ t: String, _ goes: Bool, _ l: [(String, String)]) -> some View {
+        VStack(alignment: .leading, spacing: 9) {
+            Label(t, systemImage: goes ? "paperplane.fill" : "lock.fill").font(.footnote.weight(.semibold))
+            ForEach(l, id: \.1) { i, n in HStack(spacing: 8) { Image(systemName: i).font(.caption).foregroundStyle(DS.mut).frame(width: 18); Text(n).font(.footnote) } }
+        }
+        .padding(13).frame(maxWidth: .infinity, alignment: .leading).card(22, glow: goes ? 0x0F6170 : nil).accessibilityElement(children: .combine)
+    }
     var body: some View {
         VStack(alignment: .leading, spacing: 11) {
             Text(L("Поездка на всех")).title()
             TripTicket(trip: trip).rise()
-            TextField(L("Как тебя подписать"), text: $name).field("person.fill")
-            if let u = file { ShareLink(item: u) { Label(L("Отправить поездку"), systemImage: "square.and.arrow.up") }.buttonStyle(Pill(look: .dark, wide: true)) } else { Button {} label: { Label(L("Напиши своё имя, и можно отправлять"), systemImage: "square.and.arrow.up") }.buttonStyle(Pill(look: .dark, wide: true)).disabled(true).opacity(0.35) }
-            Note(text: L("В файле план, места, траты и опросы. Дневник, фото, документы и чемодан остаются только у тебя."), icon: "lock.fill")
-            ShareLink(item: Story.places(trip)) { Label(L("Список мест текстом"), systemImage: "list.bullet") }.buttonStyle(Pill(wide: true))
+            TextField(L("Как тебя подписать"), text: $name).focused($typing).submitLabel(.done).field("person.fill")
+            if let u = file { ShareLink(item: u) { Label(L("Отправить поездку"), systemImage: "square.and.arrow.up") }.buttonStyle(Pill(look: .dark, wide: true)) } else { Button { typing = true } label: { Label(L("Подписаться и отправить"), systemImage: "square.and.arrow.up") }.buttonStyle(Pill(look: .dark, wide: true)) }
+            HStack(alignment: .top, spacing: 8) {
+                pack(L("Друзья получат"), true, [("calendar", L("План по дням")), ("mappin", L("Места")), ("creditcard.fill", L("Траты")), ("hand.thumbsup.fill", L("Опросы"))])
+                pack(L("Останется у тебя"), false, [("book.fill", L("Дневник")), ("photo.fill", L("Фото")), ("lock.doc.fill", L("Документы")), ("suitcase.fill", L("Чемодан"))])
+            }
+            ShareLink(item: Story.places(trip)) { Row(icon: "list.bullet", title: L("Список мест текстом"), sub: L("Для тех, у кого нет приложения"), hex: 0x4338B8) { Image(systemName: "square.and.arrow.up").font(.footnote.weight(.semibold)).foregroundStyle(DS.mut) }.padding(.horizontal, 12).padding(.vertical, 5).card() }.buttonStyle(Press())
         }
         .onAppear { let n = trip.people.first { $0.id == trip.myID }?.name ?? ""; name = ["Я", "Me"].contains(n) ? "" : n }
     }
@@ -425,7 +521,7 @@ struct ImportPage: View {
             ForEach(found) { p in
                 let on = chosen.contains(p.id)
                 Button { if on { chosen.remove(p.id) } else { chosen.insert(p.id) } } label: {
-                    HStack(spacing: 12) { PlacePicture(place: p, fetch: false).frame(width: 42, height: 42).clipShape(.rect(cornerRadius: 12)); VStack(alignment: .leading, spacing: 2) { Text(p.name).font(.subheadline.weight(.semibold)).foregroundStyle(DS.ink); Text(p.address).font(.caption).foregroundStyle(DS.mut).lineLimit(1) }; Spacer(); Image(systemName: on ? "checkmark.circle.fill" : "circle").font(.title3).foregroundStyle(on ? DS.blue : DS.mut) }.contentShape(.rect)
+                    HStack(spacing: 12) { PlacePicture(place: p, fetch: false).frame(width: 42, height: 42).clipShape(.rect(cornerRadius: 12)); VStack(alignment: .leading, spacing: 2) { Text(p.name).font(.subheadline.weight(.semibold)).foregroundStyle(DS.ink); Text(p.address).font(.caption).foregroundStyle(DS.mut).lineLimit(1) }; Spacer(); Image(systemName: on ? "checkmark.circle.fill" : "circle").font(.title3).foregroundStyle(on ? DS.ink : DS.mut) }.contentShape(.rect)
                 }
                 .buttonStyle(Press()).accessibilityAddTraits(on ? .isSelected : [])
             }

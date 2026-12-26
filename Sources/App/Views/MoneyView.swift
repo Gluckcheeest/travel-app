@@ -227,7 +227,7 @@ struct MoneyCard: View {
                             VStack(spacing: 4) {
                                 ZStack(alignment: .bottom) {
                                     RoundedRectangle(cornerRadius: 7).fill(DS.fill).frame(height: h)
-                                    RoundedRectangle(cornerRadius: 7).fill(over ? DS.bad : i == now ? Color(hex: 0x16A35F) : DS.blue.opacity(0.75)).frame(height: grown ? max(sums[i] > 0 ? 6 : 0, h * sums[i] / top) : 0)
+                                    RoundedRectangle(cornerRadius: 7).fill(over ? DS.bad : i == now ? Color(hex: 0x16A35F) : DS.ink.opacity(0.75)).frame(height: grown ? max(sums[i] > 0 ? 6 : 0, h * sums[i] / top) : 0)
                                     if i == now, let l = today?.limit { Rectangle().fill(DS.ink.opacity(0.5)).frame(height: 1.5).offset(y: -h * l / top + 1) }
                                 }
                                 Text(trip.undated ? "\(i + 1)" : RuDate.short(trip.date(ofDay: i), trip.timeZone)).font(.caption2.weight(i == now || on ? .bold : .regular)).foregroundStyle(i == now || on ? DS.ink : DS.mut).lineLimit(1).minimumScaleFactor(0.7)
@@ -344,7 +344,7 @@ struct ExpenseView: View {
                         .accessibilityLabel(L("Сумма"))
                     Menu {
                         ForEach(codes(t), id: \.self) { c in Button(Money.sign(c) == c ? c : "\(c)  \(Money.sign(c))") { draft?.currency = c; fillRate() } }
-                    } label: { HStack(spacing: 4) { Text(Money.sign(d.currency)); Image(systemName: "chevron.up.chevron.down").font(.caption.bold()) }.font(.title3.bold()).foregroundStyle(DS.blue).frame(minWidth: 64, minHeight: 44, alignment: .leading) }
+                    } label: { HStack(spacing: 4) { Text(Money.sign(d.currency)); Image(systemName: "chevron.up.chevron.down").font(.caption.bold()) }.font(.title3.bold()).foregroundStyle(DS.ink).frame(minWidth: 64, minHeight: 44, alignment: .leading) }
                         .accessibilityLabel(L("Валюта \(d.currency)"))
                 }
                 if reading { ProgressView(L("Читаю чек")) }
@@ -436,7 +436,7 @@ struct BudgetSettings: View {
                         }
                         HStack {
                             TextField(L("Добавить человека"), text: $name).submitLabel(.done).onSubmit { addPerson(t) }
-                            Button { addPerson(t) } label: { Image(systemName: "plus.circle.fill").font(.title3).foregroundStyle(DS.blue).frame(width: 44, height: 44) }.disabled(name.trimmingCharacters(in: .whitespaces).isEmpty).accessibilityLabel(L("Добавить человека"))
+                            Button { addPerson(t) } label: { Image(systemName: "plus.circle.fill").font(.title3).foregroundStyle(DS.ink).frame(width: 44, height: 44) }.disabled(name.trimmingCharacters(in: .whitespaces).isEmpty).accessibilityLabel(L("Добавить человека"))
                         }
                         .frame(minHeight: 44)
                     }

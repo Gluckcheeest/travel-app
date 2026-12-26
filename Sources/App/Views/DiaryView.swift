@@ -183,7 +183,7 @@ struct EntryView: View {
                 }
                 PhotosPicker(selection: $picked, maxSelectionCount: 30, matching: .images) {
                     VStack(spacing: 6) { if loading { ProgressView() } else { Image(systemName: "photo.badge.plus").font(.title3); Text(L("Фото")).font(.caption.weight(.semibold)) } }
-                        .foregroundStyle(DS.blue).frame(maxWidth: .infinity, maxHeight: .infinity).aspectRatio(1, contentMode: .fit).background(Color.soft(0x1669C0), in: .rect(cornerRadius: 13))
+                        .foregroundStyle(DS.ink).frame(maxWidth: .infinity, maxHeight: .infinity).aspectRatio(1, contentMode: .fit).background(DS.fill, in: .rect(cornerRadius: 13))
                 }
             }
             VStack(spacing: 0) {

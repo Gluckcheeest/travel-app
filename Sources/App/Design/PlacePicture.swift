@@ -20,6 +20,23 @@ extension PlaceKind {
     }
 }
 
+/// Фон места без снимка: цвет вида и значок.
+private struct Plain: View {
+    var place: Place
+    var big: Bool
+    var body: some View {
+        GeometryReader { g in
+            let s = min(g.size.width, g.size.height), c = Color(hex: place.kind.hex)
+            ZStack {
+                LinearGradient(colors: [c.opacity(0.62), c], startPoint: .topLeading, endPoint: .bottomTrailing)
+                Voyage.Road().stroke(.white.opacity(0.16), style: StrokeStyle(lineWidth: max(1.5, s / 34), lineCap: .round, dash: [s / 14, s / 11]))
+                Image(systemName: place.kind.icon).font(.system(size: s * 0.36, weight: .semibold)).foregroundStyle(.white.opacity(0.92))
+            }
+            .frame(width: g.size.width, height: g.size.height)
+        }
+    }
+}
+
 /// Своё фото, настоящее фото места или вид улицы у входа. Рисунок остаётся только без сети.
 struct PlacePicture: View {
     var place: Place
@@ -32,8 +49,10 @@ struct PlacePicture: View {
         let rec = PhotoStore.shared.rec(place)
         // Каждый слой в своей рамке, иначе рисунок другой формы сдвигает фото.
         Color.clear
-            .overlay { Image("art-" + (place.art ?? place.kind.art)).resizable().scaledToFill() }
-            .overlay { if let image { Color.clear.overlay { Image(uiImage: image).resizable().scaledToFill() }.clipped().transition(.opacity) } }
+            // Пока фото нет, цвет вида места со значком. Рисунок под снимком не лежит: он просвечивал бы.
+            .overlay {
+                if let image { Color.clear.overlay { Image(uiImage: image).resizable().scaledToFill() }.clipped().transition(.opacity) } else { Plain(place: place, big: size > 500) }
+            }
             .clipped()
             .accessibilityHidden(true)
             .onAppear { if place.photo == nil { PhotoStore.shared.want(place, light: !fetch) } }

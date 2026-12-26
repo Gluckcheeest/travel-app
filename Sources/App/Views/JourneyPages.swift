@@ -456,7 +456,7 @@ struct CalendarPage: View {
                             Text("\(d)").font(.system(size: 9.5, weight: away ? .bold : .regular)).foregroundStyle(away ? .white : c != nil ? DS.ink : DS.mut.opacity(0.8))
                                 .frame(maxWidth: .infinity, maxHeight: .infinity).aspectRatio(1, contentMode: .fit)
                                 .background(away ? CalendarPage.color(c!) : c != nil ? DS.fill : .clear, in: .rect(cornerRadius: 5))
-                                .overlay { if day == k { RoundedRectangle(cornerRadius: 5).strokeBorder(DS.ink, lineWidth: 1.5) } else if k == today { RoundedRectangle(cornerRadius: 5).strokeBorder(DS.blue, lineWidth: 1) } }
+                                .overlay { if day == k { RoundedRectangle(cornerRadius: 5).strokeBorder(DS.ink, lineWidth: 1.5) } else if k == today { RoundedRectangle(cornerRadius: 5).strokeBorder(DS.ink, lineWidth: 1) } }
                         }
                         .buttonStyle(.plain).accessibilityLabel([DocDate.text(k), c.map(Atlas.name)].compactMap { $0 }.joined(separator: ", "))
                     }

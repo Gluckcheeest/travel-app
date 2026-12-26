@@ -8,23 +8,24 @@ enum About {
     @MainActor static func of(_ p: Place) async -> Text? {
         let key = PhotoStore.key(p)
         if let c = cache[key] { return c }
-        guard p.kind != .stay, !PhotoMatch.words(p.name).isEmpty else { return nil }
+        let names = Known.names(p)
+        guard p.kind != .stay, names.contains(where: { !PhotoMatch.words($0).isEmpty }) else { return nil }
         var langs = Lang.en ? ["en"] : ["ru", "en"]
         let own = LocalWord.language(Atlas.country(at: p.coord), p.coord)
         if !langs.contains(own) { langs.append(own) }
         var failed = false
         for l in langs {
-            do { if let t = try await find(p, l) { cache[key] = t; return t } } catch { failed = true }
+            do { if let t = try await find(p, names, l) { cache[key] = t; return t } } catch { failed = true }
         }
         if !failed { cache[key] = .some(nil) }
         return nil
     }
 
-    private static func find(_ p: Place, _ lang: String) async throws -> Text? {
+    private static func find(_ p: Place, _ names: [String], _ lang: String) async throws -> Text? {
         let j = try await PhotoStore.json("\(lang).wikipedia.org", ["generator": "geosearch", "ggscoord": "\(p.coord.lat)|\(p.coord.lon)", "ggsradius": "900", "ggslimit": "40", "prop": "info", "inprop": "url"])
         let best = PhotoStore.pages(j).compactMap { x -> (Double, Int, String)? in
             guard let t = x["title"] as? String, let id = x["pageid"] as? Int, let u = x["fullurl"] as? String else { return nil }
-            let s = PhotoMatch.score(p.name, t)
+            let s = names.map { PhotoMatch.score($0, t) }.max() ?? 0
             return s >= 0.6 ? (s, id, u) : nil
         }.max { $0.0 < $1.0 }
         guard let best else { return nil }

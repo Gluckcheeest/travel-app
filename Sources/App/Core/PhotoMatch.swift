@@ -33,3 +33,13 @@ enum PhotoMatch {
             .replacingOccurrences(of: #"\s+"#, with: " ", options: .regularExpression).trimmingCharacters(in: .whitespaces)
     }
 }
+
+/// Места поездки-примера, которые в Википедии зовутся иначе: точный снимок и имена статьи.
+enum Known {
+    static let files = ["batllo": "Casa_Batllo_Overview_Barcelona_Spain_cut.jpg", "bunkers": "Evening_light_over_Barcelona.jpg", "beach": "Barceloneta_2007.jpg", "picasso": "Palau Berenguer d'Aguilar.jpg",
+                        "music": "Palau música catalana exterior.jpg", "mnac": "Palau_Nacional.jpg"]
+    private static let names = ["batllo": ["Каса-Батльо", "Casa Batlló"], "bunkers": ["Turó de la Rovira"]]
+    static func names(_ p: Place) -> [String] { [p.name] + (p.art.flatMap { names[$0] } ?? []) }
+    /// «Отель», «Кофе у отеля»: имя ничего не говорит о месте, случайный кадр улицы только запутает.
+    static func vague(_ p: Place) -> Bool { p.art != nil && files[p.art!] == nil && PhotoMatch.words(p.name).isEmpty }
+}

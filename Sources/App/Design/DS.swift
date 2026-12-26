@@ -29,13 +29,14 @@ enum DS {
     static let grab = Color(0x0E1A33, 0xFFFFFF, 0.2, 0.28)
     /// Подложка кнопок и полей: полупрозрачная, чтобы сквозь неё шёл цвет стекла.
     static let fill = Color(0x0E1A33, 0xFFFFFF, 0.055, 0.09)
-    static let page = Color(0xF4F6FA, 0x0D1019)
-    static let card = Color(0xFFFFFF, 0xFFFFFF, 0.92, 0.075)
+    static let page = Color(0xF4F6FA, 0x0B0D13)
+    static let card = Color(0xFFFFFF, 0xFFFFFF, 0.92, 0.085)
     /// Блик по краю стекла.
     static let rim = LinearGradient(colors: [Color(0xFFFFFF, 0xFFFFFF, 0.9, 0.22), Color(0xFFFFFF, 0xFFFFFF, 0.15, 0.04)], startPoint: .topLeading, endPoint: .bottomTrailing)
     static let solid = Color(0x17191F, 0xF3F5F9)
     static let onSolid = Color(0xFFFFFF, 0x14161B)
-    static let blue = Color(0x1669C0, 0x74B7FF)
+    /// Линии на картах: единственное место, где синий остаётся.
+    static let route = Color(0x1669C0, 0x74B7FF)
     static let sun = Color(hex: 0xFFCF4D)
     static let bad = Color(0xB3213A, 0xFF8B9C), badBG = Color(0xB3213A, 0xFF8B9C, 0.11, 0.18)
     static let move = Animation.spring(duration: 0.42, bounce: 0.08)
@@ -264,6 +265,6 @@ struct Head: View {
     var go: (() -> Void)?
     init(_ t: String, link: String? = nil, go: (() -> Void)? = nil) { text = t; self.link = link; self.go = go }
     var body: some View {
-        HStack { Text(text).font(.headline).tracking(-0.2); Spacer(); if let link, let go { Button(link, action: go).font(.footnote.weight(.medium)).foregroundStyle(DS.blue) } }.padding(.top, 8)
+        HStack { Text(text).font(.headline).tracking(-0.2); Spacer(); if let link, let go { Button(action: go) { HStack(spacing: 3) { Text(link); Image(systemName: "chevron.right").font(.caption2.bold()) }.font(.footnote.weight(.semibold)).foregroundStyle(DS.mut).contentShape(Rectangle().inset(by: -10)) }.buttonStyle(Press()) } }.padding(.top, 8)
     }
 }

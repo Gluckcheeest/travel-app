@@ -41,7 +41,12 @@ enum Planner {
     static func leg(_ a: Place, _ b: Place, by: Leg.Mode? = nil) -> Leg {
         let km = distance(a.coord, b.coord) * 1.3
         if km < 0.03 { return Leg(minutes: 0, km: km, mode: .walk) }
-        let mode = by ?? natural(km)
+        var mode = by ?? natural(km)
+        // Автобус, который не быстрее ног, никто не ждёт. А если он вдвое дольше машины, советуем машину.
+        if by == nil, mode == .transit, let bus = real?(a.coord, b.coord, .transit)?.0 {
+            if let walk = real?(a.coord, b.coord, .walk)?.0, walk <= 40, Double(walk) < Double(bus) * 1.35 { mode = .walk }
+            else if let car = real?(a.coord, b.coord, .ride)?.0, car + 20 < bus, Double(car) * 2 < Double(bus) { mode = .ride }
+        }
         if let r = real?(a.coord, b.coord, mode) { return Leg(minutes: r.0, km: r.1, mode: mode, exact: true) }
         let m: Double = switch mode {
         case .walk: max(2, km * 13)

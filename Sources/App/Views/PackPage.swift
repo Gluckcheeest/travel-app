@@ -18,7 +18,7 @@ struct PackingPage: View {
         let abroad = trip.code == nil || trip.code != (store.world.home?.code ?? store.world.citizenship)
         func plan(_ w: [String]) -> Bool { trip.places.contains { p in w.contains { p.name.lowercased().contains($0) } } }
         return PackContext(days: trip.days.count, low: sky.map(\.1.low).min(), high: sky.map(\.1.high).max(),
-                           rain: sky.first { $0.1.rain >= 40 }.map { RuDate.short(trip.date(ofDay: $0.0), trip.timeZone) }, abroad: abroad,
+                           rain: sky.first { $0.1.rain >= 40 || $0.1.wet }.map { RuDate.short(trip.date(ofDay: $0.0), trip.timeZone) }, abroad: abroad,
                            plug: mine != nil && there != nil ? (Facts.fits(mine!, there!) ? nil : there!) : abroad ? there ?? "" : nil,
                            temple: plan(["храм", "собор", "базилик", "мечеть", "монастыр", "саграда", "church", "cathedral", "basilica", "mosque", "temple", "monastery", "sagrada"]),
                            beach: (sky.map(\.1.high).max() ?? 20) >= 22 && plan(["пляж", "beach", "playa", "platja", "plage"]))
@@ -65,7 +65,10 @@ struct PackingPage: View {
 
     private var about: String {
         let c = context, d = Fmt.plural(c.days, L("день"), L("дня"), L("дней"))
-        guard let l = c.low, let h = c.high else { return L("\(d), прогноз появится ближе к поездке") }
+        guard let l = c.low, let h = c.high else { 
+            let today = DayText.text(store.now, tz: trip.timeZone), ready = !trip.undated && trip.days.indices.contains { SkyRange.of(trip.dateText(ofDay: $0), today: today) == .ready }
+            return ready ? (weather.failed ? L("\(d), прогноз не загрузился") : L("\(d), загружаю прогноз")) : L("\(d), прогноз появится ближе к поездке")
+ }
         return "\(d), \(Sky.deg(l))…\(Sky.deg(h))" + (c.rain.map { L(", дождь \($0)") } ?? "")
     }
 
@@ -135,7 +138,7 @@ struct PackingPage: View {
         VStack(alignment: .leading, spacing: 8) {
             HStack {
                 TextField(L("Добавить своё"), text: $text).focused($typing).submitLabel(.done).onSubmit { add(text); text = "" }
-                if !text.isEmpty { Button { add(text); text = "" } label: { Image(systemName: "arrow.up.circle.fill").font(.title3).foregroundStyle(DS.blue).frame(width: 40, height: 38) }.accessibilityLabel(L("Добавить вещь")) }
+                if !text.isEmpty { Button { add(text); text = "" } label: { Image(systemName: "arrow.up.circle.fill").font(.title3).foregroundStyle(DS.ink).frame(width: 40, height: 38) }.accessibilityLabel(L("Добавить вещь")) }
             }
             .padding(.leading, 13).frame(minHeight: 46).background(DS.fill, in: .rect(cornerRadius: 16, style: .continuous))
             ScrollView(.horizontal) { HStack(spacing: 7) { ForEach(Packing.ideas.filter { !trip.pack.extra.contains($0) }, id: \.self) { x in Chip(title: x, icon: nil, on: false) { add(x) } } }.padding(.horizontal, 16) }.scrollIndicators(.hidden).scrollClipDisabled().padding(.horizontal, -16)

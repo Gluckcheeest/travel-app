@@ -123,7 +123,7 @@ struct NearbyView: View {
             }
             .buttonStyle(Press())
             if !own {
-                Button { store.keep([p]) } label: { Image(systemName: saved ? "bookmark.fill" : "bookmark").contentTransition(.symbolEffect(.replace)).foregroundStyle(saved ? DS.blue : DS.ink).frame(width: 40, height: 44) }.disabled(saved).accessibilityLabel(L("В коллекцию"))
+                Button { store.keep([p]) } label: { Image(systemName: saved ? "bookmark.fill" : "bookmark").contentTransition(.symbolEffect(.replace)).foregroundStyle(saved ? DS.ink : DS.ink).frame(width: 40, height: 44) }.disabled(saved).accessibilityLabel(L("В коллекцию"))
             }
             GoPair(place: p, walk: km < 2)
         }
@@ -155,20 +155,25 @@ struct GuidesPage: View {
             VStack(alignment: .leading, spacing: 11) {
                 Text(L("Готовые маршруты")).title()
                 TextField(L("Город"), text: $text).autocorrectionDisabled().field("magnifyingglass")
-                LazyVGrid(columns: [GridItem(.flexible(), spacing: 10, alignment: .top), GridItem(.flexible(), alignment: .top)], spacing: 16) {
+                LazyVGrid(columns: [GridItem(.flexible(), spacing: 10, alignment: .top), GridItem(.flexible(), alignment: .top)], spacing: 10) {
                     ForEach(CityGuide.all.filter { text.isEmpty || $0.city.localizedCaseInsensitiveContains(text) || $0.en.localizedCaseInsensitiveContains(text) || $0.country.localizedCaseInsensitiveContains(text) }) { g in
                         Button { ui.page = .guide(g.id) } label: {
                             VStack(alignment: .leading, spacing: 6) {
-                                PlacePicture(place: g.place(g.days[0][0])).aspectRatio(1.05, contentMode: .fit).clipShape(.rect(cornerRadius: 16))
-                                    .overlay(alignment: .bottomLeading) { Tag(text: Fmt.plural(g.days.count, L("день"), L("дня"), L("дней")), bg: DS.page.opacity(0.92), fg: DS.ink).padding(8) }
-                                Text(g.title).font(.subheadline.weight(.semibold)).foregroundStyle(DS.ink)
-                                Text("\(Atlas.flag(g.code)) \(g.land)").font(.caption).foregroundStyle(DS.mut)
+                                PlacePicture(place: g.place(g.days[0][0]), size: 700).aspectRatio(0.92, contentMode: .fit)
+                                    .overlay { LinearGradient(colors: [.clear, .black.opacity(0.72)], startPoint: .center, endPoint: .bottom) }
+                                    .overlay(alignment: .topTrailing) { Text(Fmt.plural(g.days.count, L("день"), L("дня"), L("дней"))).font(.caption2.weight(.semibold)).foregroundStyle(.white).padding(.horizontal, 10).frame(height: 26).background(.ultraThinMaterial, in: .capsule).environment(\.colorScheme, .dark).padding(10) }
+                                    .overlay(alignment: .bottomLeading) { VStack(alignment: .leading, spacing: 0) { Text(g.title).font(.headline); Text("\(Atlas.flag(g.code)) \(g.land), \(Fmt.plural(g.days.reduce(0) { $0 + $1.count }, L("место"), L("места"), L("мест")))").font(.caption).opacity(0.9).lineLimit(1).minimumScaleFactor(0.8) }.foregroundStyle(.white).padding(12) }
+                                    .clipShape(.rect(cornerRadius: 24, style: .continuous))
                             }
                         }
                         .buttonStyle(Press())
                     }
                 }
-                Text(L("Первый проход по главным местам города. Его можно менять как любой план.")).font(.caption).foregroundStyle(DS.mut)
+                Button { ui.searchText = text; ui.page = .newTrip } label: {
+                    HStack(spacing: 12) { Plate(icon: "sparkle.magnifyingglass", hex: 0xE8501F, size: 40); VStack(alignment: .leading, spacing: 1) { Text(text.isEmpty ? L("Нет твоего города?") : L("Поездка в «\(text)»")).font(.subheadline.weight(.semibold)); Text(L("Создай поездку, а я покажу, что рядом известного")).font(.caption).foregroundStyle(DS.mut) }; Spacer(minLength: 0); Image(systemName: "chevron.right").font(.caption2.bold()).foregroundStyle(DS.mut) }
+                        .foregroundStyle(DS.ink).padding(12).card(22).contentShape(.rect)
+                }
+                .buttonStyle(Press())
             }
             .padding(.horizontal, 16).padding(.top, 24).padding(.bottom, 30)
         }
@@ -188,30 +193,27 @@ struct GuideCityPage: View {
             let t = g.trip(start: DayText.text(start, tz: .current))
             ScrollView {
                 VStack(alignment: .leading, spacing: 11) {
-                    PlacePicture(place: t.places[0], size: 1200).frame(height: 210).clipShape(.rect(cornerRadius: 18))
-                    Text(g.title).font(.title.bold()).tracking(-0.8)
-                    Text("\(g.land), \(Fmt.plural(g.days.count, L("день"), L("дня"), L("дней"))), \(Fmt.plural(t.places.count, L("место"), L("места"), L("мест")))").foregroundStyle(DS.mut)
-                    DatePicker(L("Первый день"), selection: $start, displayedComponents: .date).padding(.horizontal, 16).frame(minHeight: 44).card()
-                    Button(L("Создать поездку")) { store.add(t); ui.segment = .plan; ui.tab = .plan; ui.detent = .mid; ui.page = nil; ui.whole = true }.buttonStyle(Pill(look: .dark, wide: true))
+                    Hero(height: 320) { PlacePicture(place: t.places[0], size: 1200) } over: {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(g.title).font(.system(size: 34, weight: .bold)).tracking(-1)
+                            Text("\(Atlas.flag(g.code)) \(g.land), \(Fmt.plural(g.days.count, L("день"), L("дня"), L("дней"))), \(Fmt.plural(t.places.count, L("место"), L("места"), L("мест")))").font(.subheadline)
+                        }
+                    }
+                    DatePicker(selection: $start, displayedComponents: .date) { Row(icon: "calendar", title: L("Первый день"), hex: 0xE8501F) }.padding(.horizontal, 12).padding(.vertical, 4).card()
                     HStack(spacing: 8) {
                         if let x = store.trip, Planner.distance(x.center, g.coord) < 40 { Button { store.savePlaces(t.places); dismiss() } label: { Text(L("В «\(x.title)»")) }.buttonStyle(Pill(wide: true)) }
                         Button { store.keep(t.places); dismiss() } label: { Label(L("В коллекцию"), systemImage: "bookmark") }.buttonStyle(Pill(wide: true))
                     }
+                    RouteMini(days: t.days.indices.map { t.items($0).map(\.place) }, height: 190)
                     ForEach(t.days.indices, id: \.self) { d in
                         let items = t.items(d)
-                        HStack { Text(L("День \(d + 1)")).font(.caption.bold()).foregroundStyle(.white).padding(.horizontal, 10).padding(.vertical, 5).background(DS.day(d), in: .rect(cornerRadius: 9)); Text(Fmt.km(Planner.totalKm(items))).font(.caption).foregroundStyle(DS.mut) }.padding(.top, 8)
-                        ForEach(items) { e in
-                            HStack(spacing: 12) {
-                                Text(Fmt.time(e.stop.start)).font(.caption.bold()).monospacedDigit().foregroundStyle(DS.mut).frame(width: 44, alignment: .leading)
-                                PlacePicture(place: e.place).frame(width: 42, height: 42).clipShape(.rect(cornerRadius: 10))
-                                VStack(alignment: .leading, spacing: 2) { Text(e.place.name).font(.subheadline.weight(.semibold)); Text("\(e.place.kind.title), \(Fmt.span(e.stop.duration))").font(.caption).foregroundStyle(DS.mut) }
-                            }
-                        }
+                        DayCard(day: d, note: L("\(Fmt.km(Planner.totalKm(items))) пути"), rows: items.map { ($0.place, Fmt.time($0.stop.start), "\($0.place.kind.title), \(Fmt.span($0.stop.duration))") }) { _ in EmptyView() }
                     }
                     Note(text: L("Время примерное. Часы работы и билеты проверь на сайте места перед выходом."))
                 }
                 .foregroundStyle(DS.ink).padding(.horizontal, 16).padding(.top, 24).padding(.bottom, 30)
             }
+            .safeAreaInset(edge: .bottom) { Button(L("Создать поездку")) { store.add(t); ui.segment = .plan; ui.tab = .plan; ui.detent = .mid; ui.page = nil; ui.whole = true }.buttonStyle(Pill(look: .dark, wide: true)).dock() }
         }
     }
 }

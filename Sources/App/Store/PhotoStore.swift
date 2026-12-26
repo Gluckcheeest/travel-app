@@ -16,7 +16,7 @@ final class PhotoStore {
         /// Версия поиска, которая ничего не нашла: новая ищет заново.
         var tried: Int?
     }
-    private static let version = 3
+    private static let version = 4
     static let shared = PhotoStore()
     private(set) var recs: [String: Rec] = [:]
     @ObservationIgnored private var asked = Set<String>()
@@ -96,6 +96,7 @@ final class PhotoStore {
     // MARK: поиск
 
     static func find(_ p: Place, hint: String? = nil, id: String? = nil, light: Bool = false) async throws -> Rec? {
+        if let k = p.art, let f = Known.files[k], let r = try await commons(f, light) { return r }
         if let hint, let r = try await commons(hint, light) { return r }
         if let id, let f = try await WikiPlaces.photo(id), let r = try await commons(f, light) { return r }
         if !PhotoMatch.words(p.name).isEmpty, p.kind != .stay {

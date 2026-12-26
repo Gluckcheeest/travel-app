@@ -1,19 +1,16 @@
 import SwiftUI
 
-struct PlanView: View {
+/// Обзор и дни: стоят в шапке панели и не уезжают со списком.
+struct DayBar: View {
     var trip: Trip
-    @Environment(Store.self) private var store
     @Environment(UIState.self) private var ui
     @Environment(WeatherStore.self) private var weather
-
     var body: some View {
-        let items = trip.items(ui.day)
-        VStack(alignment: .leading, spacing: 11) {
-            HStack(spacing: 8) {
-                Button { withAnimation(DS.quick) { ui.whole = true } } label: {
-                    Image(systemName: "map.fill").font(.subheadline.weight(.semibold)).foregroundStyle(ui.whole ? DS.onSolid : DS.ink).frame(width: 42, height: 34).background(ui.whole ? DS.solid : DS.fill, in: .capsule)
-                }
-                .buttonStyle(Press()).accessibilityLabel(L("Обзор")).accessibilityAddTraits(ui.whole ? .isSelected : [])
+        HStack(spacing: 8) {
+            Button { withAnimation(DS.quick) { ui.whole = true } } label: {
+                Image(systemName: "map.fill").font(.footnote.weight(.semibold)).foregroundStyle(ui.whole ? DS.onSolid : DS.ink).frame(width: 44, height: 36).chipBack(ui.whole).contentShape(Rectangle().inset(by: -5))
+            }
+            .buttonStyle(Press()).accessibilityLabel(L("Обзор")).accessibilityAddTraits(ui.whole ? .isSelected : [])
             ScrollViewReader { r in
                 ScrollView(.horizontal) {
                     HStack(spacing: 8) {
@@ -24,13 +21,26 @@ struct PlanView: View {
                             .id(i)
                         }
                     }
-                    .padding(.leading, 6).padding(.trailing, 16)
+                    .padding(.horizontal, 6).padding(.trailing, 14).padding(.vertical, 2)
                 }
                 .scrollIndicators(.hidden).padding(.trailing, -16)
-                .mask { HStack(spacing: 0) { LinearGradient(colors: [.clear, .black], startPoint: .leading, endPoint: .trailing).frame(width: 12); Rectangle() }.padding(.vertical, -12).padding(.trailing, -16) }
+                .mask { HStack(spacing: 0) { LinearGradient(colors: [.clear, .black], startPoint: .leading, endPoint: .trailing).frame(width: 10); Rectangle(); LinearGradient(colors: [.black, .clear], startPoint: .leading, endPoint: .trailing).frame(width: 26) }.padding(.trailing, -16) }
                 .onAppear { r.scrollTo(ui.day, anchor: .center) }
+                .onChange(of: ui.day) { withAnimation(DS.quick) { r.scrollTo(ui.day, anchor: .center) } }
             }
-            }
+        }
+        .minimumScaleFactor(1)
+    }
+}
+
+struct PlanView: View {
+    var trip: Trip
+    @Environment(Store.self) private var store
+    @Environment(UIState.self) private var ui
+
+    var body: some View {
+        let items = trip.items(ui.day)
+        VStack(alignment: .leading, spacing: 11) {
             if ui.whole { Overview(trip: trip) } else {
                 WeatherCard(trip: trip, day: ui.day)
                 if let h = trip.hotel(ui.day) { HotelRow(hotel: h, trip: trip, day: ui.day) }
@@ -193,6 +203,6 @@ struct StopRow: View {
                 Button(role: .destructive) { withAnimation(DS.move) { store.removeStop(item.id, day: day) } } label: { Label(L("Убрать из плана"), systemImage: "minus.circle") }
             }
         }
-        .opacity(past ? 0.55 : 1)
+        .compositingGroup().opacity(past ? 0.72 : 1)
     }
 }

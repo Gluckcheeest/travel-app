@@ -46,6 +46,9 @@ struct RootView: View {
                             }
                         }
                         .transition(.move(edge: .bottom))
+                        // Под кнопками список тает: сквозь стекло не видно текста и фото.
+                        LinearGradient(stops: [.init(color: DS.page.opacity(0), location: 0), .init(color: DS.page.opacity(0.85), location: 0.5), .init(color: DS.page.opacity(0.97), location: 1)], startPoint: .top, endPoint: .bottom)
+                            .frame(height: 104).ignoresSafeArea(edges: .bottom).allowsHitTesting(false)
                         NavBar()
                     } else {
                         BottomSheet(detent: $ui.detent, heights: heights) {
@@ -235,13 +238,15 @@ struct SheetHeader: View {
                 }.headRow()
                 Text(trip.isSample ? (isLive ? L("Поездка-пример. Подвинь солнце по шкале") : L("Поездка-пример")) : trip.country.isEmpty ? trip.title : "\(trip.title), \(trip.country)")
                     .font(.footnote).foregroundStyle(DS.mut)
-            case .plan: SegmentBar()
+            case .plan:
+                SegmentBar()
+                if ui.segment == .plan { DayBar(trip: trip).padding(.top, 8) }
             case .places:
                 switch ui.shown {
                 case .trip: Text(trip.places.isEmpty ? L("Места") : Fmt.plural(trip.places.count, L("место"), L("места"), L("мест"))).title()
                 case .shelf:
                     let n = store.world.shelf.spots.count
-                    Text(n == 0 ? L("Коллекция") : L("\(Fmt.plural(n, L("место"), L("места"), L("мест"))) в коллекции")).title().contentTransition(.numericText())
+                    Text(n == 0 ? L("Пока ни одного места") : L("\(Fmt.plural(n, L("место"), L("места"), L("мест"))) в коллекции")).title().contentTransition(.numericText())
                 case .near: Text(L("Что рядом")).title()
                 }
             case .feed: EmptyView()

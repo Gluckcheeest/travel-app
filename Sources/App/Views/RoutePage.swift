@@ -77,7 +77,7 @@ struct GoPair: View {
     var walk = false
     var body: some View {
         HStack(spacing: 6) {
-            Button { Directions.open(place, walk: walk) } label: { Image(systemName: "location.north.fill").font(.footnote).foregroundStyle(DS.blue).frame(width: 34, height: 34).background(Color.soft(0x1669C0), in: .circle).contentShape(Rectangle().inset(by: -3)) }.buttonStyle(Press()).accessibilityLabel(L("Маршрут"))
+            Button { Directions.open(place, walk: walk) } label: { Image(systemName: "location.north.fill").font(.footnote).foregroundStyle(DS.ink).frame(width: 34, height: 34).background(DS.fill, in: .circle).contentShape(Rectangle().inset(by: -3)) }.buttonStyle(Press()).accessibilityLabel(L("Маршрут"))
             OtherMaps(place: place, walk: walk, size: 34)
         }
     }
@@ -251,12 +251,12 @@ struct RoutePage: View {
             Text(Fmt.span(w.minutes)).font(.title2.bold()).contentTransition(.numericText())
             Text("\(Fmt.km(w.track.length / 1000)), \(L("на месте в \(arrival(w.minutes))"))").font(.footnote).foregroundStyle(DS.mut)
             Spacer(minLength: 0)
-            if (nav.ways[nav.mode] ?? []).count > 1 { Button { withAnimation(DS.move) { nav.chosen = (nav.chosen + 1) % (nav.ways[nav.mode] ?? []).count }; fit() } label: { Label(L("Другой путь"), systemImage: "arrow.triangle.branch").font(.caption.weight(.semibold)).foregroundStyle(DS.blue) } }
+            if (nav.ways[nav.mode] ?? []).count > 1 { Button { withAnimation(DS.move) { nav.chosen = (nav.chosen + 1) % (nav.ways[nav.mode] ?? []).count }; fit() } label: { Label(L("Другой путь"), systemImage: "arrow.triangle.branch").font(.caption.weight(.semibold)).foregroundStyle(DS.ink) } }
         }
         if list { steps(w) }
         HStack(spacing: 8) {
             Button { follow = true; list = false; nav.go() } label: { Label(nav.live ? L("Поехали") : L("Показать путь"), systemImage: nav.live ? "location.north.fill" : "play.fill") }.buttonStyle(Pill(look: .dark, wide: true))
-            Button { withAnimation(DS.move) { list.toggle() } } label: { Image(systemName: "list.bullet").font(.footnote.bold()).frame(width: 40, height: 40).background(list ? Color.soft(0x1669C0) : DS.fill, in: .circle) }.buttonStyle(Press()).accessibilityLabel(L("Повороты"))
+            Button { withAnimation(DS.move) { list.toggle() } } label: { Image(systemName: "list.bullet").font(.footnote.bold()).frame(width: 40, height: 40).background(list ? DS.fill : DS.fill, in: .circle) }.buttonStyle(Press()).accessibilityLabel(L("Повороты"))
             OtherMaps(place: nav.place, walk: nav.mode == .walk)
         }
     }
@@ -266,7 +266,7 @@ struct RoutePage: View {
             VStack(alignment: .leading, spacing: 0) {
                 ForEach(w.steps) { s in
                     HStack(spacing: 12) {
-                        Image(systemName: s.turn.icon).font(.footnote.bold()).foregroundStyle(DS.blue).frame(width: 30, height: 30).background(Color.soft(0x1669C0), in: .rect(cornerRadius: 9))
+                        Image(systemName: s.turn.icon).font(.footnote.bold()).foregroundStyle(DS.ink).frame(width: 30, height: 30).background(DS.fill, in: .rect(cornerRadius: 9))
                         Text(s.text).font(.footnote).frame(maxWidth: .infinity, alignment: .leading)
                         if s.length > 0 { Text(Fmt.km(s.length / 1000)).font(.caption).foregroundStyle(DS.mut).monospacedDigit() }
                     }

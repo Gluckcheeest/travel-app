@@ -5,6 +5,8 @@ struct MapLayer: View {
     var bottom: CGFloat
     @Environment(Store.self) private var store
     @Environment(UIState.self) private var ui
+    /// Высота видимого куска карты в градусах: от неё зависит, какие номера не налезут друг на друга.
+    @State private var span = 0.12
 
     var body: some View {
         @Bindable var ui = ui
@@ -19,11 +21,14 @@ struct MapLayer: View {
                     MapPolyline(coordinates: l.points).stroke(l.color, style: StrokeStyle(lineWidth: l.exact ? 4.5 : 3.5, lineCap: .round, lineJoin: .round, dash: l.exact ? [] : [2, 8]))
                 }
                 if whole {
-                    ForEach(dots(trip)) { d in
+                    let all = dots(trip), shown = clear(all)
+                    ForEach(all) { d in
                         Annotation(d.place.name, coordinate: d.place.coord.cl) {
                             Button { ui.page = .place(d.place.id, day: d.day, stop: d.id) } label: {
-                                Text("\(d.number)").font(.system(size: 12, weight: .bold)).foregroundStyle(DS.day(d.day)).frame(width: 24, height: 24)
-                                    .background(.white, in: .circle).overlay { Circle().strokeBorder(DS.day(d.day), lineWidth: 3) }.frame(width: 36, height: 36).contentShape(.circle)
+                                if shown.contains(d.id) {
+                                    Text("\(d.number)").font(.system(size: 12, weight: .bold)).foregroundStyle(.white).frame(width: 25, height: 25)
+                                        .background(DS.day(d.day), in: .circle).overlay { Circle().strokeBorder(.white, lineWidth: 2) }.shadow(color: .black.opacity(0.25), radius: 3, y: 1).frame(width: 36, height: 36).contentShape(.circle)
+                                } else { Circle().fill(DS.day(d.day)).frame(width: 10, height: 10).overlay { Circle().strokeBorder(.white, lineWidth: 1.5) }.frame(width: 24, height: 24).contentShape(.circle) }
                             }
                             .buttonStyle(Press()).accessibilityLabel(L("День \(d.day + 1), \(d.number). \(d.place.name)"))
                         }
@@ -54,8 +59,9 @@ struct MapLayer: View {
                 }
             }
         }
-        .mapStyle(.standard(elevation: trip == nil ? .realistic : .flat, emphasis: .automatic, pointsOfInterest: .excludingAll))
+        .mapStyle(.standard(elevation: trip == nil ? .realistic : .flat, emphasis: ui.night ? .muted : .automatic, pointsOfInterest: .excludingAll))
         .mapControlVisibility(.hidden)
+        .onMapCameraChange(frequency: .onEnd) { span = $0.region.span.latitudeDelta }
         .safeAreaPadding(EdgeInsets(top: 116, leading: 14, bottom: bottom + 26, trailing: 14))
         .environment(\.colorScheme, ui.night ? .dark : .light)
         .ignoresSafeArea()
@@ -83,6 +89,13 @@ struct MapLayer: View {
             }
         }
         return r
+    }
+    /// Номера, которым хватает места. Остальные точками, при приближении раскроются.
+    private func clear(_ all: [Dot]) -> Set<UUID> {
+        var kept: [Dot] = []
+        let gap = span * 111 * 0.034
+        for d in all where !kept.contains(where: { Planner.distance($0.place.coord, d.place.coord) < gap }) { kept.append(d) }
+        return Set(kept.map(\.id))
     }
     private func dots(_ t: Trip) -> [Dot] {
         t.days.indices.flatMap { d in t.items(d).enumerated().map { Dot(id: $1.id, place: $1.place, day: d, number: $0 + 1) } }

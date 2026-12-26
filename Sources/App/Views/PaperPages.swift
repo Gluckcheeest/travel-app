@@ -98,7 +98,7 @@ struct StampsPage: View {
                     HStack(alignment: .top, spacing: 12) {
                         Image(uiImage: x.image).resizable().scaledToFill().frame(width: 84, height: 104).clipShape(.rect(cornerRadius: 12))
                         VStack(alignment: .leading, spacing: 6) {
-                            Menu { Picker("", selection: $x.code) { ForEach(Atlas.countries.map(\.i).sorted { Atlas.name($0) < Atlas.name($1) }, id: \.self) { Text("\(Atlas.flag($0)) \(Atlas.name($0))").tag(String?.some($0)) } } } label: { HStack(spacing: 4) { Text(x.code.map { "\(Atlas.flag($0)) \(Atlas.name($0))" } ?? L("Выбери страну")).font(.subheadline.weight(.semibold)); Image(systemName: "chevron.up.chevron.down").font(.caption2) }.foregroundStyle(x.code == nil ? DS.blue : DS.ink) }
+                            Menu { Picker("", selection: $x.code) { ForEach(Atlas.countries.map(\.i).sorted { Atlas.name($0) < Atlas.name($1) }, id: \.self) { Text("\(Atlas.flag($0)) \(Atlas.name($0))").tag(String?.some($0)) } } } label: { HStack(spacing: 4) { Text(x.code.map { "\(Atlas.flag($0)) \(Atlas.name($0))" } ?? L("Выбери страну")).font(.subheadline.weight(.semibold)); Image(systemName: "chevron.up.chevron.down").font(.caption2) }.foregroundStyle(x.code == nil ? DS.ink : DS.ink) }
                             DatePicker(L("Дата"), selection: Binding(get: { DayText.date(x.date ?? store.today, tz: .gmt) }, set: { x.date = DayText.text($0, tz: .gmt) }), displayedComponents: .date).environment(\.timeZone, .gmt).labelsHidden()
                             if x.date == nil { Text(L("Дата не прочиталась, проверь")).font(.caption).foregroundStyle(DS.bad) }
                             HStack(spacing: 8) {

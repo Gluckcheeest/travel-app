@@ -19,7 +19,7 @@ enum GuideBrain {
         if has("дожд", "rain", "weather", "umbrella", "cold", "warm", "погод", "зонт", "холодно", "тепло") {
             if t.undated { return Answer(text: L("Сначала выбери даты, тогда появится и прогноз.")) }
             guard let s = sky else { return Answer(text: L("Прогноза на этот день пока нет. Он появляется за 10 дней до даты.")) }
-            return Answer(text: L("\(s.text), \(s.range), осадки \(s.rain)%.") + (s.tip(items, after: minute).map { " \($0)." } ?? ""), button: s.rain >= 50 ? L("Перестроить день") : nil, action: s.rain >= 50 ? .planB : .none)
+            return Answer(text: L("\(s.text), \(s.range), осадки: \(s.drops ?? L("нет")).") + (s.tip(items, after: minute).map { " \($0)." } ?? ""), button: s.wet ? L("Перестроить день") : nil, action: s.rain >= 50 ? .planB : .none)
         }
         if has("закат", "sunset", "sunrise", "golden", "свет", "рассвет", "снять") {
             if t.undated { return Answer(text: L("Сначала выбери даты: закат зависит от дня.")) }

@@ -43,7 +43,7 @@ final class Roads {
                 let a = items[i - 1].place.coord, b = items[i].place.coord, km = Planner.distance(a, b) * 1.3
                 guard km >= 0.03 else { continue }
                 let m = items[i].stop.by ?? Planner.natural(km)
-                for x in m == .transit ? [.ride, .transit] : [m] {
+                for x in m == .transit ? (items[i].stop.by == nil && km < 4 ? [.ride, .transit, .walk] : [.ride, .transit]) : [m] {
                     let k = Self.key(a, b, x)
                     if book[k] == nil, !failed.contains(k), !need.contains(where: { $0.3 == k }) { need.append((a, b, x, k)) }
                 }

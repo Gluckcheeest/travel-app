@@ -150,7 +150,7 @@ struct VisitPage: View {
                 TextField(L("Заметка"), text: $v.note, axis: .vertical).lineLimit(3...8).field()
                 ScrollView(.horizontal) {
                     HStack(spacing: 10) {
-                        PhotosPicker(selection: $picks, maxSelectionCount: 12, matching: .images) { VStack(spacing: 6) { Image(systemName: "photo.badge.plus").font(.title3); Text(L("Фото")).font(.caption.weight(.semibold)) }.foregroundStyle(DS.blue).frame(width: 72, height: 72).background(DS.fill, in: .rect(cornerRadius: 16, style: .continuous)) }.buttonStyle(Press())
+                        PhotosPicker(selection: $picks, maxSelectionCount: 12, matching: .images) { VStack(spacing: 6) { Image(systemName: "photo.badge.plus").font(.title3); Text(L("Фото")).font(.caption.weight(.semibold)) }.foregroundStyle(DS.ink).frame(width: 72, height: 72).background(DS.fill, in: .rect(cornerRadius: 16, style: .continuous)) }.buttonStyle(Press())
                         ForEach(v.photos, id: \.self) { f in
                             Color.clear.overlay { if let i = images[f] { Image(uiImage: i).resizable().scaledToFill() } else { DS.fill } }.frame(width: 72, height: 72).clipShape(.rect(cornerRadius: 14))
                                 .overlay(alignment: .topTrailing) { Button { v.photos.removeAll { $0 == f } } label: { Image(systemName: "xmark").font(.caption.bold()).foregroundStyle(.white).frame(width: 26, height: 26).background(.black.opacity(0.6), in: .circle).padding(5) }.accessibilityLabel(L("Убрать фото")) }
@@ -164,7 +164,7 @@ struct VisitPage: View {
                     DisclosureGroup {
                         ForEach(r) { x in
                             let on = v.regions.contains(x.i)
-                            Button { if on { v.regions.remove(x.i) } else { v.regions.insert(x.i) } } label: { HStack { Image(systemName: on ? "checkmark.circle.fill" : "circle").foregroundStyle(on ? DS.blue : DS.mut); Text(x.title); Spacer() }.frame(minHeight: 40).contentShape(.rect) }.buttonStyle(Press())
+                            Button { if on { v.regions.remove(x.i) } else { v.regions.insert(x.i) } } label: { HStack { Image(systemName: on ? "checkmark.circle.fill" : "circle").foregroundStyle(on ? DS.ink : DS.mut); Text(x.title); Spacer() }.frame(minHeight: 40).contentShape(.rect) }.buttonStyle(Press())
                         }
                     } label: { Text(v.regions.isEmpty ? L("Где был внутри страны") : L("Регионы: \(v.regions.count)")).font(.subheadline.weight(.semibold)).frame(minHeight: 44) }
                 }

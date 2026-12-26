@@ -249,14 +249,14 @@ struct TitleLook: ViewModifier {
                     if let l = line ?? (head ? nil : lesson?.line) { Text(l).font(.footnote).foregroundStyle(DS.mut).lineLimit(2).fixedSize(horizontal: false, vertical: true) }
                 }
             }
-            .frame(minHeight: 44).padding(.trailing, head ? 0 : lesson.room).padding(.bottom, 4)
+            .frame(minHeight: 44).padding(.trailing, head ? 0 : lesson.room).padding(.bottom, head ? 0 : 4)
         } else { content.font(.title3.bold()).tracking(-0.3).foregroundStyle(DS.ink) }
     }
 }
 struct HeadRow: ViewModifier {
     @Environment(\.lesson) private var lesson
     @Environment(\.inSheet) private var sheet
-    func body(content: Content) -> some View { content.environment(\.inHead, true).padding(.trailing, sheet ? lesson.room : 0) }
+    func body(content: Content) -> some View { content.environment(\.inHead, true).frame(minHeight: sheet ? 44 : nil).padding(.trailing, sheet ? lesson.room : 0).padding(.bottom, sheet ? 4 : 0) }
 }
 
 /// Свет раздела в шапке листа, как в приложении для трат: цвет у верхнего края тает к середине.
@@ -274,11 +274,95 @@ struct SheetGlow: View {
     }
 }
 
+/// Прокрученное тает под «×» и полоской листа, а не лезет на них.
+private struct EdgeFade: View {
+    var on: Bool
+    var body: some View {
+        VStack(spacing: 0) {
+            LinearGradient(stops: [.init(color: .black.opacity(on ? 0 : 1), location: 0), .init(color: .black.opacity(on ? 0 : 1), location: 0.26), .init(color: .black, location: 1)], startPoint: .top, endPoint: .bottom).frame(height: 88)
+            Color.black
+        }
+        .ignoresSafeArea()
+    }
+}
+private struct ScrollWatch: ViewModifier {
+    @Binding var moved: Bool
+    func body(content: Content) -> some View {
+        if #available(iOS 18, *) {
+            content.onScrollGeometryChange(for: Bool.self) { $0.contentOffset.y + $0.contentInsets.top > 12 } action: { _, now in withAnimation(.easeOut(duration: 0.18)) { moved = now } }
+        } else { content }
+    }
+}
+
+/// Фото во всю ширину листа до самого верха: «×» лежит на снимке, а не режет ему угол. Тянется, когда лист оттягивают вниз.
+struct Hero<P: View, O: View>: View {
+    var height: CGFloat = 330
+    @ViewBuilder var picture: P
+    @ViewBuilder var over: O
+    var body: some View {
+        let h = height
+        picture.frame(height: h).frame(maxWidth: .infinity)
+            .overlay { LinearGradient(stops: [.init(color: .black.opacity(0.28), location: 0), .init(color: .clear, location: 0.28), .init(color: .clear, location: 0.45), .init(color: .black.opacity(0.72), location: 1)], startPoint: .top, endPoint: .bottom) }
+            .clipShape(UnevenRoundedRectangle(bottomLeadingRadius: 30, bottomTrailingRadius: 30, style: .continuous))
+            .visualEffect { c, g in
+                let y = g.frame(in: .scrollView).minY
+                return c.scaleEffect(y > 0 ? 1 + y / h : 1, anchor: .bottom)
+            }
+            .overlay(alignment: .bottom) { over.foregroundStyle(.white).padding(16).frame(maxWidth: .infinity, alignment: .leading) }
+            .padding(.horizontal, -16).padding(.top, -24)
+    }
+}
+
+/// Кнопка, прижатая к низу листа: список под ней тает.
+extension View {
+    func dock() -> some View {
+        padding(.horizontal, 16).padding(.top, 22).padding(.bottom, 8)
+            .background { LinearGradient(stops: [.init(color: DS.page.opacity(0), location: 0), .init(color: DS.page.opacity(0.94), location: 0.4)], startPoint: .top, endPoint: .bottom).ignoresSafeArea().allowsHitTesting(false) }
+    }
+}
+
+/// Кружок выбора в списках: один на всё приложение.
+struct Check: View {
+    var on: Bool
+    var body: some View {
+        ZStack {
+            Circle().strokeBorder(DS.grab, lineWidth: 1.6).opacity(on ? 0 : 1)
+            Circle().fill(DS.solid).scaleEffect(on ? 1 : 0.4).opacity(on ? 1 : 0)
+            Image(systemName: "checkmark").font(.system(size: 11, weight: .heavy)).foregroundStyle(DS.onSolid).opacity(on ? 1 : 0)
+        }
+        .frame(width: 24, height: 24).animation(.spring(duration: 0.28, bounce: 0.35), value: on).accessibilityHidden(true)
+    }
+}
+
+/// Строка места: фото, имя, подпись и что-то справа. Живёт в карточке, отступы одинаковые везде.
+struct PlaceLine<T: View>: View {
+    var place: Place
+    var sub: String?
+    var fetch = true
+    var size: CGFloat = 50
+    @ViewBuilder var tail: T
+    var body: some View {
+        HStack(spacing: 12) {
+            PlacePicture(place: place, fetch: fetch).frame(width: size, height: size).clipShape(.rect(cornerRadius: size * 0.27, style: .continuous))
+            VStack(alignment: .leading, spacing: 2) {
+                Text(place.name).font(.subheadline.weight(.semibold)).lineLimit(2).multilineTextAlignment(.leading)
+                if let sub, !sub.isEmpty { Text(sub).font(.caption).foregroundStyle(DS.mut).lineLimit(1) }
+            }
+            Spacer(minLength: 4)
+            tail
+        }
+        .foregroundStyle(DS.ink).padding(.vertical, 8).contentShape(.rect)
+    }
+}
+extension PlaceLine where T == EmptyView { init(place: Place, sub: String? = nil, fetch: Bool = true, size: CGFloat = 50) { self.init(place: place, sub: sub, fetch: fetch, size: size) { EmptyView() } } }
+
 struct SheetLook: ViewModifier {
     var lesson: Lesson?
     var close: Bool
+    @State private var moved = false
     func body(content: Content) -> some View {
         content
+            .modifier(ScrollWatch(moved: $moved)).mask { EdgeFade(on: moved) }
             .environment(\.lesson, lesson).environment(\.inSheet, true)
             .font(.subheadline).controlSize(.small).toggleStyle(Switch()).tint(DS.ink).scrollIndicators(.hidden)
             .overlay(alignment: .topTrailing) { if close { SheetTools(lesson: lesson).padding(.top, 27).padding(.trailing, 14) } }
@@ -306,7 +390,7 @@ private struct SheetTools: View {
         .overlay(alignment: .topTrailing) {
             if tip {
                 Button { withAnimation(DS.quick) { tip = false }; teaching = true } label: {
-                    HStack(spacing: 6) { Image(systemName: "hand.tap.fill"); Text(L("Покажу, как это работает")) }.font(.footnote.weight(.semibold)).foregroundStyle(DS.onSolid).padding(.horizontal, 14).frame(height: 38).background(DS.solid, in: .capsule).fixedSize()
+                    HStack(spacing: 6) { Image(systemName: "hand.tap.fill"); Text(L("Как это работает?")) }.font(.footnote.weight(.semibold)).foregroundStyle(DS.onSolid).padding(.horizontal, 14).frame(height: 38).background(DS.solid, in: .capsule).fixedSize()
                 }
                 .buttonStyle(Press()).offset(y: 46).transition(.scale(scale: 0.6, anchor: .topTrailing).combined(with: .opacity))
             }
@@ -320,7 +404,7 @@ private struct SheetTools: View {
             try? await Task.sleep(for: .seconds(0.9))
             guard !Task.isCancelled else { return }
             withAnimation(.spring(duration: 0.4, bounce: 0.35)) { tip = true }; bounce += 1
-            try? await Task.sleep(for: .seconds(5))
+            try? await Task.sleep(for: .seconds(3))
             withAnimation(DS.quick) { tip = false }
         }
     }
@@ -330,6 +414,7 @@ private struct SheetTools: View {
 struct LessonSheet: View {
     var lesson: Lesson
     @Environment(\.dismiss) private var dismiss
+    @State private var high: CGFloat = 480
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
@@ -345,21 +430,19 @@ struct LessonSheet: View {
                 }
                 Button(L("Понятно")) { dismiss() }.buttonStyle(Pill(look: .dark, wide: true))
             }
-            .foregroundStyle(DS.ink).padding(.horizontal, 18).padding(.top, 28).padding(.bottom, 20)
+            .foregroundStyle(DS.ink).padding(.horizontal, 18).padding(.top, 28).padding(.bottom, 12)
+            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { high = $0 }
         }
         .scrollBounceBehavior(.basedOnSize).scrollIndicators(.hidden)
-        .presentationDetents([.height(470), .large]).presentationDragIndicator(.visible)
+        .presentationDetents([.height(high)]).presentationDragIndicator(.visible)
         .modifier(GlassSheet(hex: lesson.hex)).preferredColorScheme(Prefs.shared.dark ? .dark : .light)
     }
 }
 
-/// Невысокий лист из системного стекла: под ним видно экран.
+/// Невысокий лист поверх экрана: непрозрачный, чтобы текст читался на любом фоне.
 struct GlassSheet: ViewModifier {
     var hex: UInt32 = 0x1669C0
-    @Environment(\.accessibilityReduceTransparency) private var solid
     func body(content: Content) -> some View {
-        if #available(iOS 26, *), !solid { content.background(alignment: .top) { SheetGlow(hex: hex).opacity(0.45).ignoresSafeArea() } } else {
-            content.presentationCornerRadius(36).presentationBackground { Rectangle().fill(.regularMaterial).overlay { DS.page.opacity(0.6) }.overlay { SheetGlow(hex: hex) } }
-        }
+        content.presentationCornerRadius(36).presentationBackground { DS.page.overlay { SheetGlow(hex: hex) }.ignoresSafeArea() }
     }
 }

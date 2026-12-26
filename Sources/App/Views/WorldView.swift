@@ -1,8 +1,8 @@
 import SwiftUI
 
 extension Mark {
-    var tint: Color { switch self { case .been: Color.tint(0xA35C00); case .plan: DS.blue; case .dream: Color.tint(0xB02A66) } }
-    var soft: Color { switch self { case .been: Color.soft(0xF08C1B); case .plan: Color.soft(0x1669C0); case .dream: Color.soft(0xB02A66) } }
+    var tint: Color { switch self { case .been: Color.tint(0xA35C00); case .plan: DS.route; case .dream: Color.tint(0xB02A66) } }
+    var soft: Color { switch self { case .been: Color.soft(0xF08C1B); case .plan: DS.fill; case .dream: Color.soft(0xB02A66) } }
     var icon: String { switch self { case .been: "checkmark"; case .plan: "airplane"; case .dream: "heart.fill" } }
 }
 

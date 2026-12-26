@@ -27,7 +27,7 @@ struct TravelApp: App {
                 .environment(vault)
                 .environment(weather)
                 .environment(\.locale, Lang.locale)
-                .tint(DS.blue)
+                .tint(DS.ink)
                 .onAppear {
                     #if DEBUG
                     if let s = UserDefaults.standard.string(forKey: "shot") { Shots.prepare(s, store, ui, vault, weather) }

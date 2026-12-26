@@ -12,7 +12,7 @@ final class Street {
     func image(_ p: Place, big: Bool) async -> UIImage? {
         let k = String(format: "%.4f,%.4f", p.coord.lat, p.coord.lon) + (big ? "b" : "")
         if let i = cache.object(forKey: k as NSString) { return i }
-        guard !none.contains(k) else { return nil }
+        guard !none.contains(k), !Known.vague(p) else { return nil }
         // Сначала шанс настоящему фото, потом не больше трёх снимков сразу.
         try? await Task.sleep(for: .milliseconds(500))
         while running >= 3 { try? await Task.sleep(for: .milliseconds(150)); if Task.isCancelled { return nil } }
@@ -30,9 +30,11 @@ final class Street {
             let o = MKMapSnapshotter.Options()
             o.size = size
             o.preferredConfiguration = MKImageryMapConfiguration()
-            let m = p.kind == .nature || p.kind == .view ? 420.0 : 160.0
+            let m = p.kind == .nature || p.kind == .view ? 420.0 : 200.0
             o.region = MKCoordinateRegion(center: p.coord.cl, latitudinalMeters: m, longitudinalMeters: m)
             i = try? await MKMapSnapshotter(options: o).start().image
+            // Облака и тёмные пятна вместо крыши: лучше значок, чем такой снимок.
+            if let x = i, let v = Library.score(x), v < 0.55 { i = nil }
         }
         if let i { cache.setObject(i, forKey: k as NSString) } else { none.insert(k) }
         return i

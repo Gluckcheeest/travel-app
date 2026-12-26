@@ -36,7 +36,7 @@ struct NowView: View {
                         PlacePicture(place: e.place).frame(width: 48, height: 48).clipShape(.rect(cornerRadius: 14, style: .continuous))
                         VStack(alignment: .leading, spacing: 1) { Text(e.place.name).font(.subheadline.weight(.semibold)).foregroundStyle(DS.ink).multilineTextAlignment(.leading); Text("\(e.place.kind.title), \(Fmt.span(e.stop.duration))").font(.caption).foregroundStyle(DS.mut) }
                         Spacer()
-                        if e.stop.locked { Image(systemName: "lock.fill").font(.caption).foregroundStyle(DS.blue).accessibilityLabel(L("закреплено")) }
+                        if e.stop.locked { Image(systemName: "lock.fill").font(.caption).foregroundStyle(DS.ink).accessibilityLabel(L("закреплено")) }
                         Text(Fmt.time(e.stop.start)).font(.subheadline.weight(.semibold)).monospacedDigit().foregroundStyle(DS.mut)
                     }
                     .padding(.vertical, 8).contentShape(.rect)
@@ -169,7 +169,7 @@ struct SunRibbon: View {
                 Spacer()
                 if ui.preview != nil {
                     Button(L("Вернуть \(Fmt.time(real))")) { withAnimation(DS.move) { ui.preview = nil } }
-                        .font(.caption.bold()).foregroundStyle(DS.blue).frame(minHeight: 20)
+                        .font(.caption.bold()).foregroundStyle(DS.ink).frame(minHeight: 20)
                 }
                 Spacer()
                 Text(L("закат \(Fmt.time(sun.set))"))

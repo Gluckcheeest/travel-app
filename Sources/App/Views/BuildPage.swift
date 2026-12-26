@@ -1,8 +1,60 @@
+import MapKit
 import PhotosUI
 import SwiftUI
 
 /// Из чего собрать поездку: список, ролик или часть коллекции.
 struct Draft: Equatable { var title: String; var places: [Place] }
+
+/// Весь маршрут одним взглядом: точки и линии цветами дней. Не двигается, по нему только смотрят.
+struct RouteMini: View {
+    var days: [[Place]]
+    var height: CGFloat = 170
+    var body: some View {
+        let all = days.flatMap { $0 }
+        if all.count > 1 {
+            Map(initialPosition: .rect(Self.rect(all)), interactionModes: []) {
+                ForEach(Array(days.enumerated()), id: \.offset) { d, l in
+                    if l.count > 1 { MapPolyline(coordinates: l.map(\.coord.cl)).stroke(DS.day(d), style: StrokeStyle(lineWidth: 3, lineCap: .round, lineJoin: .round)) }
+                }
+                ForEach(Array(days.enumerated()).flatMap { d, l in l.map { (d, $0) } }, id: \.1.id) { d, p in
+                    Annotation(p.name, coordinate: p.coord.cl) { Circle().fill(DS.day(d)).frame(width: 13, height: 13).overlay { Circle().strokeBorder(.white, lineWidth: 2.5) } }.annotationTitles(.hidden)
+                }
+            }
+            .mapStyle(.standard(elevation: .flat, emphasis: .muted, pointsOfInterest: .excludingAll)).mapControlVisibility(.hidden)
+            .id(all.map(\.name)).frame(height: height).clipShape(.rect(cornerRadius: 24, style: .continuous)).allowsHitTesting(false).accessibilityHidden(true)
+        }
+    }
+    static func rect(_ p: [Place]) -> MKMapRect {
+        var r = MKMapRect.null
+        for x in p { let m = MKMapPoint(x.coord.cl); r = r.union(MKMapRect(x: m.x, y: m.y, width: 1, height: 1)) }
+        let pad = max(r.width, r.height) * 0.14 + 3000
+        return r.insetBy(dx: -pad, dy: -pad)
+    }
+}
+
+/// День маршрута карточкой: места по времени.
+struct DayCard<T: View>: View {
+    var day: Int
+    var note: String
+    var rows: [(place: Place, time: String?, sub: String)]
+    @ViewBuilder var tail: (Place) -> T
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack {
+                Text(L("День \(day + 1)")).font(.caption.bold()).foregroundStyle(.white).padding(.horizontal, 11).padding(.vertical, 5).background(DS.day(day), in: .capsule)
+                Spacer(); Text(note).font(.caption).foregroundStyle(DS.mut)
+            }
+            .padding(.bottom, 2)
+            ForEach(rows, id: \.place.name) { r in
+                HStack(spacing: 10) {
+                    if let t = r.time { Text(t).font(.caption.bold()).monospacedDigit().foregroundStyle(DS.mut).frame(width: 40, alignment: .leading) }
+                    PlaceLine(place: r.place, sub: r.sub, size: 46) { tail(r.place) }
+                }
+            }
+        }
+        .padding(13).card(24)
+    }
+}
 
 struct BuildPage: View {
     @Environment(Store.self) private var store
@@ -29,26 +81,33 @@ struct BuildPage: View {
                     ScrollView(.horizontal) { HStack(spacing: 8) { ForEach(list, id: \.key) { c, n in Chip(title: "\(Atlas.flag(c)) \(Atlas.name(c)) \(n)", on: code == c) { withAnimation(DS.quick) { code = code == c ? nil : c; fit(all) } } } }.padding(.horizontal, 16) }.scrollIndicators(.hidden).scrollClipDisabled().padding(.horizontal, -16)
                 }
                 VStack(spacing: 0) {
-                    Stepper(value: $days, in: TripBuilder.least(use.count)...max(TripBuilder.least(use.count), min(60, max(1, use.count)))) { Text(Fmt.plural(days, L("день"), L("дня"), L("дней"))).font(.subheadline.bold()).contentTransition(.numericText()) }.frame(minHeight: 44)
+                    HStack { VStack(alignment: .leading, spacing: 1) { Text(L("Сколько дней")).font(.subheadline.weight(.semibold)); Text(L("примерно \(max(1, Int((Double(use.count) / Double(max(1, days))).rounded()))) в день, всего \(Fmt.plural(use.count, L("место"), L("места"), L("мест")))")).font(.caption).foregroundStyle(DS.mut).contentTransition(.numericText()) }; Spacer(); Steps(title: L("Сколько дней"), value: $days, range: TripBuilder.least(use.count)...max(TripBuilder.least(use.count), min(60, max(1, use.count)))) }.frame(minHeight: 56)
                     Divider()
                     Toggle(L("Знаю даты"), isOn: $dated.animation(DS.quick)).tint(Color(hex: 0x16A35F)).frame(minHeight: 44)
                     if dated { Divider(); DatePicker(L("Первый день"), selection: $start, displayedComponents: .date).frame(minHeight: 44) }
                 }
                 .padding(.horizontal, 16).card()
                 if far(use) { Note(text: L("Места далеко друг от друга. Выбери одну страну или убери лишние."), icon: "exclamationmark.triangle.fill", bad: true) }
-                Button { create(plan) } label: { if busy { ProgressView().tint(.white) } else { Text(L("Создать поездку")) } }.buttonStyle(Pill(look: .dark, wide: true)).disabled(use.isEmpty || busy).opacity(use.isEmpty ? 0.4 : 1)
+                RouteMini(days: plan)
                 if let t = store.trip, let f = use.first, Planner.distance(t.center, f.coord) < 150 { Button(L("Разложить по дням в «\(t.title)»")) { spread(plan, t) }.buttonStyle(Pill(wide: true)).disabled(use.isEmpty) }
                 ForEach(plan.indices, id: \.self) { d in
                     let day = TripBuilder.day(plan[d])
-                    HStack { Text(L("День \(d + 1)")).font(.caption.bold()).foregroundStyle(.white).padding(.horizontal, 10).padding(.vertical, 5).background(DS.day(d), in: .rect(cornerRadius: 9)); Text(Fmt.plural(plan[d].count, L("место"), L("места"), L("мест"))).font(.caption).foregroundStyle(DS.mut) }.padding(.top, 6)
-                    ForEach(Array(plan[d].enumerated()), id: \.element.id) { i, p in row(p, Fmt.time(day.stops[i].start)) }
+                    DayCard(day: d, note: Fmt.plural(plan[d].count, L("место"), L("места"), L("мест")), rows: plan[d].enumerated().map { ($1, Fmt.time(day.stops[$0].start), $1.kind.title) }) { p in
+                        Button { off.insert(p.id) } label: { Image(systemName: "minus").font(.caption.bold()).foregroundStyle(DS.mut).frame(width: 30, height: 30).track(.circle).contentShape(Rectangle().inset(by: -7)) }.buttonStyle(Press()).accessibilityLabel(L("Не брать «\(p.name)»"))
+                    }
                 }
                 let out = pool.filter { off.contains($0.id) }
-                if !out.isEmpty { Text(L("Не берём")).font(.subheadline.bold()).padding(.top, 6); ForEach(out) { row($0, nil) } }
+                if !out.isEmpty {
+                    Head(L("Не берём"))
+                    VStack(spacing: 0) { ForEach(out) { p in PlaceLine(place: p, sub: p.kind.title, size: 46) { Button { off.remove(p.id) } label: { Image(systemName: "plus").font(.caption.bold()).frame(width: 30, height: 30).track(.circle).contentShape(Rectangle().inset(by: -7)) }.buttonStyle(Press()).accessibilityLabel(L("Вернуть «\(p.name)»")) } } }.padding(.horizontal, 13).padding(.vertical, 4).card()
+                }
             }
             .foregroundStyle(DS.ink).padding(.horizontal, 16).padding(.top, 24).padding(.bottom, 30).animation(DS.move, value: plan)
         }
         .scrollDismissesKeyboard(.interactively)
+        .safeAreaInset(edge: .bottom) {
+            if !use.isEmpty { Button { create(plan) } label: { if busy { ProgressView().tint(DS.onSolid) } else { Text(L("Создать поездку")) } }.buttonStyle(Pill(look: .dark, wide: true)).disabled(busy).dock() }
+        }
         .onAppear {
             guard title.isEmpty else { return }
             title = ui.draft?.title ?? ""
@@ -62,20 +121,6 @@ struct BuildPage: View {
 
     private func fit(_ all: [Place]) { days = TripBuilder.usual(all.filter { (code == nil || codes[$0.id] == code) && !off.contains($0.id) }.count) }
     private func far(_ p: [Place]) -> Bool { let c = TripBuilder.center(p); return p.contains { Planner.distance($0.coord, c) > 300 } }
-
-    private func row(_ p: Place, _ time: String?) -> some View {
-        Button { if off.remove(p.id) == nil { off.insert(p.id) } } label: {
-            HStack(spacing: 12) {
-                if let time { Text(time).font(.caption.bold()).monospacedDigit().foregroundStyle(DS.mut).frame(width: 44, alignment: .leading) }
-                PlacePicture(place: p).frame(width: 40, height: 40).clipShape(.rect(cornerRadius: 10))
-                Text(p.name).font(.subheadline.weight(.semibold)).multilineTextAlignment(.leading)
-                Spacer(minLength: 0)
-                Image(systemName: time == nil ? "plus.circle" : "checkmark.circle.fill").font(.body).foregroundStyle(time == nil ? DS.mut : DS.blue)
-            }
-            .contentShape(.rect)
-        }
-        .buttonStyle(Press()).accessibilityAddTraits(time == nil ? [] : .isSelected)
-    }
 
     /// Свои номера: то же место может лежать в коллекции и в других поездках.
     private func fresh(_ plan: [[Place]]) -> [[Place]] { plan.map { $0.map { var p = $0; p.id = UUID(); p.list = nil; return p } } }
@@ -179,7 +224,7 @@ struct TimelinePage: View {
                     ForEach(list) { x in
                         Button { open(x) } label: {
                             HStack(spacing: 14) {
-                                VStack(spacing: 0) { Circle().fill(DS.blue).frame(width: 10, height: 10); Rectangle().fill(DS.line).frame(width: 2) }.frame(width: 10)
+                                VStack(spacing: 0) { Circle().fill(DS.ink).frame(width: 10, height: 10); Rectangle().fill(DS.line).frame(width: 2) }.frame(width: 10)
                                 Text(x.code.map(Atlas.flag) ?? "🏳️").font(.title3)
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text(x.name).font(.subheadline.weight(.semibold)).multilineTextAlignment(.leading)

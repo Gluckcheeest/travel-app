@@ -56,7 +56,7 @@ struct BlogPage: View {
             .buttonStyle(Press()).accessibilityAddTraits(s.done ? .isSelected : [])
             .contextMenu { Button(role: .destructive) { store.change(L("Кадр убран")) { $0.shots.removeAll { $0.id == s.id } } } label: { Label(L("Убрать"), systemImage: "trash") } }
         }
-        HStack { TextField(L("Свой кадр"), text: $text).submitLabel(.done).onSubmit(add); Button(action: add) { Image(systemName: "plus.circle.fill").font(.title3).foregroundStyle(DS.blue).frame(width: 44, height: 44) }.accessibilityLabel(L("Добавить кадр")) }.padding(.leading, 16).frame(minHeight: 46).background(DS.fill, in: .rect(cornerRadius: 16, style: .continuous))
+        HStack { TextField(L("Свой кадр"), text: $text).submitLabel(.done).onSubmit(add); Button(action: add) { Image(systemName: "plus.circle.fill").font(.title3).foregroundStyle(DS.ink).frame(width: 44, height: 44) }.accessibilityLabel(L("Добавить кадр")) }.padding(.leading, 16).frame(minHeight: 46).background(DS.fill, in: .rect(cornerRadius: 16, style: .continuous))
         Button { ui.page = .entry(nil) } label: { Label(L("Голосовая заметка в дневник"), systemImage: "mic.fill") }.buttonStyle(Pill(wide: true))
     }
 

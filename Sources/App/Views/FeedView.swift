@@ -376,7 +376,7 @@ struct ClipPlaces: View {
                                 PlacePicture(place: p).frame(width: 44, height: 44).clipShape(.rect(cornerRadius: 12))
                                 VStack(alignment: .leading, spacing: 3) { Text(p.name).font(.subheadline.weight(.semibold)); Text(p.address.isEmpty ? p.kind.title : p.address).font(.caption).foregroundStyle(DS.mut).lineLimit(1) }
                                 Spacer(minLength: 0)
-                                Image(systemName: on ? "checkmark.circle.fill" : "circle").font(.title3).foregroundStyle(on ? DS.blue : DS.mut)
+                                Image(systemName: on ? "checkmark.circle.fill" : "circle").font(.title3).foregroundStyle(on ? DS.ink : DS.mut)
                             }
                             .multilineTextAlignment(.leading).contentShape(.rect)
                         }
@@ -384,7 +384,7 @@ struct ClipPlaces: View {
                     }
                     .contextMenu { Button(role: .destructive) { store.changeClip(clipID) { $0.places.removeAll { $0.id == p.id } } } label: { Label(L("Убрать"), systemImage: "trash") } }
                 }
-                HStack { TextField(L("Добавить место из видео"), text: $text).submitLabel(.search).onSubmit(find); Button(action: find) { Image(systemName: "arrow.right.circle.fill").font(.title3).foregroundStyle(DS.blue).frame(width: 44, height: 44) }.accessibilityLabel(L("Найти место")) }.padding(.leading, 16).frame(minHeight: 46).background(DS.fill, in: .rect(cornerRadius: 16, style: .continuous))
+                HStack { TextField(L("Добавить место из видео"), text: $text).submitLabel(.search).onSubmit(find); Button(action: find) { Image(systemName: "arrow.right.circle.fill").font(.title3).foregroundStyle(DS.ink).frame(width: 44, height: 44) }.accessibilityLabel(L("Найти место")) }.padding(.leading, 16).frame(minHeight: 46).background(DS.fill, in: .rect(cornerRadius: 16, style: .continuous))
                 if (clip?.places ?? []).isEmpty, !busy {
                     HStack(spacing: 12) {
                         Text(L("Скопируй подпись ролика, места найдутся сами.")).font(.caption).foregroundStyle(DS.mut).frame(maxWidth: .infinity, alignment: .leading)

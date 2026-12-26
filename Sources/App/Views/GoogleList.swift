@@ -10,6 +10,7 @@ struct GoogleListPage: View {
     @State private var reader = GoogleReader()
     @State private var off = Set<UUID>()
     @State private var toTrip = false
+    @State private var finding: String?
 
     var body: some View {
         ScrollView {
@@ -30,38 +31,41 @@ struct GoogleListPage: View {
                 if !reader.places.isEmpty {
                     let near = store.trip.map { t in reader.places.contains { Planner.distance($0.coord, t.center) < 150 } } ?? false
                     if near, let t = store.trip { HStack(spacing: 6) { Chip(title: L("В коллекцию"), icon: "books.vertical.fill", on: !toTrip) { toTrip = false }; Chip(title: L("В «\(t.title)»"), icon: "suitcase.rolling.fill", on: toTrip) { toTrip = true } } }
-                    VStack(spacing: 0) {
+                    if reader.stage == .ready, !reader.missing.isEmpty { lost }
+                    LazyVStack(spacing: 0) {
                         ForEach(Array(reader.places.enumerated()), id: \.element.id) { i, p in
-                            if i > 0 { Divider() }
+                            if i > 0 { Divider().padding(.leading, 62) }
                             let on = !off.contains(p.id)
-                            Button { if on { off.insert(p.id) } else { off.remove(p.id) } } label: {
-                                HStack(spacing: 11) {
-                                    PlacePicture(place: p, fetch: false).frame(width: 46, height: 46).clipShape(.rect(cornerRadius: 12))
-                                    VStack(alignment: .leading, spacing: 1) { Text(p.name).font(.subheadline.weight(.medium)).lineLimit(1); if !p.address.isEmpty { Text(p.address).font(.caption).foregroundStyle(DS.mut).lineLimit(1) } }
-                                    Spacer(minLength: 4)
-                                    Image(systemName: on ? "checkmark.circle.fill" : "circle").foregroundStyle(on ? DS.blue : DS.mut)
-                                }
-                                .frame(minHeight: 46).contentShape(.rect)
-                            }
-                            .buttonStyle(Press()).accessibilityAddTraits(on ? .isSelected : [])
+                            Button { if on { off.insert(p.id) } else { off.remove(p.id) } } label: { PlaceLine(place: p, sub: p.address.isEmpty ? p.kind.title : p.address, fetch: false) { Check(on: on) } }
+                                .buttonStyle(Press()).accessibilityAddTraits(on ? .isSelected : [])
                         }
                     }
-                    .padding(.horizontal, 12).card()
+                    .padding(.horizontal, 12).padding(.vertical, 4).card(24)
                 }
-                if !reader.missing.isEmpty { Text(L("Не нашлось на карте: \(reader.missing.joined(separator: ", "))")).font(.caption).foregroundStyle(DS.mut) }
             }
             .foregroundStyle(DS.ink).padding(.horizontal, 16).padding(.top, 24).padding(.bottom, 90)
         }
         .safeAreaInset(edge: .bottom) {
             let use = reader.places.filter { !off.contains($0.id) }
-            if reader.stage == .ready, !use.isEmpty { Button(L("Сохранить: \(Fmt.plural(use.count, L("место"), L("места"), L("мест")))")) { save(use) }.buttonStyle(Pill(look: .dark, wide: true)).padding(.horizontal, 16).padding(.vertical, 8) }
+            if reader.stage == .ready, !use.isEmpty { Button(L("Сохранить: \(Fmt.plural(use.count, L("место"), L("места"), L("мест")))")) { save(use) }.buttonStyle(Pill(look: .dark, wide: true)).dock() }
         }
         // Страница работает за экраном: Google отдаёт список только открытому окну.
-        .background { GoogleWeb(reader: reader).frame(width: 390, height: 640).opacity(0.02).allowsHitTesting(false).accessibilityHidden(true) }
+        .background { ZStack { GoogleWeb(reader: reader).frame(width: 390, height: 640).allowsHitTesting(false).accessibilityHidden(true); DS.page.overlay { SheetGlow(hex: 0x16834F) }.ignoresSafeArea() } }
         .onAppear { reader.start(url) }
         .onDisappear { reader.stop() }
     }
-    private func status(_ t: String, _ p: Double) -> some View { VStack(alignment: .leading, spacing: 6) { Text(t).font(.footnote).foregroundStyle(DS.mut).contentTransition(.numericText()); Bar(part: p, color: DS.blue) } }
+    /// Чего не нашлось: видно сразу, и тут же можно найти самому.
+    private var lost: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(L("Не нашлось на карте: \(reader.missing.count)")).font(.subheadline.weight(.semibold))
+            ForEach(reader.missing, id: \.self) { n in
+                HStack { Text(n).foregroundStyle(DS.mut).lineLimit(1); Spacer(); Button(L("Найти")) { finding = n }.font(.footnote.weight(.semibold)).padding(.horizontal, 13).frame(height: 32).track(.capsule).buttonStyle(Press()) }
+            }
+        }
+        .padding(13).card(22)
+        .sheet(isPresented: Binding(get: { finding != nil }, set: { if !$0 { finding = nil } })) { FindPage(start: finding ?? "").sheetLook(Page.find.lesson) }
+    }
+    private func status(_ t: String, _ p: Double) -> some View { VStack(alignment: .leading, spacing: 6) { Text(t).font(.footnote).foregroundStyle(DS.mut).contentTransition(.numericText()); Bar(part: p, color: DS.ink) } }
     private func save(_ use: [Place]) {
         if toTrip { store.savePlaces(use); dismiss(); return }
         let id = store.newList(String((reader.title.isEmpty ? L("Список Google") : reader.title).prefix(40)))
@@ -173,7 +177,7 @@ final class GoogleReader: NSObject, WKNavigationDelegate {
         // Чего нет в Apple Картах, уточняем на карте Google: точка стоит в адресе страницы.
         for x in later {
             if Task.isCancelled { return }
-            if let c = await locate(x.name + " " + (word.first ?? "")) { withAnimation(DS.quick) { places.append(Place(name: x.name, kind: Self.kind(x.kind), coord: c)) } } else { missing.append(x.name) }
+            if let c = await locate(x.name + " " + (word.first ?? "")) { let a = await PlaceSearch.street(c); withAnimation(DS.quick) { places.append(Place(name: x.name, kind: Self.kind(x.kind), coord: c, address: a)) } } else { missing.append(x.name) }
             done += 1
         }
         withAnimation(DS.move) { stage = places.isEmpty ? .empty : .ready }
