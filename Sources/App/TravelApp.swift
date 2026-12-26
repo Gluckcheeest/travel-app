@@ -39,6 +39,7 @@ struct TravelApp: App {
 
 #if DEBUG
 /// Готовит экран для автоматического снимка в GitHub Actions.
+@MainActor
 enum Shots {
     static func prepare(_ s: String, _ store: Store, _ ui: UIState, _ vault: Vault, _ weather: WeatherStore) {
         guard s != "first" else { return }

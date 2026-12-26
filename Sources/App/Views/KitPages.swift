@@ -282,15 +282,21 @@ struct MoonDisc: View {
     var moon: Geo.Moon
     var body: some View {
         Canvas { c, z in
-            let r = min(z.width, z.height) / 2 - 1, m = CGPoint(x: z.width / 2, y: z.height / 2)
-            c.fill(Path(ellipseIn: CGRect(x: m.x - r, y: m.y - r, width: r * 2, height: r * 2)), with: .color(Color(hex: 0x2A3352)))
+            let r: CGFloat = min(z.width, z.height) / 2 - 1
+            let x: CGFloat = z.width / 2, y: CGFloat = z.height / 2
+            c.fill(Path(ellipseIn: CGRect(x: x - r, y: y - r, width: r * 2, height: r * 2)), with: .color(Color(hex: 0x2A3352)))
             // Граница света: полуэллипс, который меняет сторону в полнолуние.
-            let k = cos(moon.phase * 2 * .pi), right = moon.phase < 0.5
-            let p = Path { p in
-                for i in 0...40 { let a = -Double.pi / 2 + Double(i) / 40 * .pi; let q = CGPoint(x: m.x + (right ? 1 : -1) * r * cos(a), y: m.y + r * sin(a)); if i == 0 { p.move(to: q) } else { p.addLine(to: q) } }
-                for i in 0...40 { let a = Double.pi / 2 - Double(i) / 40 * .pi; p.addLine(to: CGPoint(x: m.x + (right ? 1 : -1) * r * cos(a) * k, y: m.y + r * sin(a))) }
-                p.closeSubpath()
+            let k = CGFloat(cos(moon.phase * 2 * Double.pi)), side: CGFloat = moon.phase < 0.5 ? r : -r
+            var edge: [CGPoint] = []
+            for i in 0...40 {
+                let a: CGFloat = CGFloat(i) / 40 * CGFloat.pi - CGFloat.pi / 2
+                edge.append(CGPoint(x: x + side * cos(a), y: y + r * sin(a)))
             }
+            for i in 0...40 {
+                let a: CGFloat = CGFloat.pi / 2 - CGFloat(i) / 40 * CGFloat.pi
+                edge.append(CGPoint(x: x + side * cos(a) * k, y: y + r * sin(a)))
+            }
+            let p = Path { p in p.addLines(edge); p.closeSubpath() }
             c.fill(p, with: .color(Color(hex: 0xF6EFD9)))
         }
         .accessibilityHidden(true)
@@ -314,8 +320,8 @@ private struct CompassKit: View {
         let c = me.coord ?? store.trip?.center ?? store.world.home?.coord, h = heading.degrees ?? 0
         ZStack {
             Circle().fill(DS.card).overlay { Circle().strokeBorder(DS.rim, lineWidth: 1) }.overlay { Circle().strokeBorder(DS.line, lineWidth: 0.7) }
-            ForEach(0..<72, id: \.self) { i in Capsule().fill(i % 18 == 0 ? DS.ink : DS.grab).frame(width: i % 6 == 0 ? 2 : 1, height: i % 6 == 0 ? 12 : 7).offset(y: -128).rotationEffect(.degrees(Double(i) * 5 - h)) }
-            ForEach(Array([L("С"), L("В"), L("Ю"), L("З")].enumerated()), id: \.offset) { i, s in Text(s).font(.headline).foregroundStyle(i == 0 ? DS.bad : DS.ink).rotationEffect(.degrees(h - Double(i) * 90)).offset(y: -102).rotationEffect(.degrees(Double(i) * 90 - h)) }
+            ForEach(0..<72, id: \.self) { i in tick(i, h) }
+            ForEach(0..<4, id: \.self) { i in letter(i, h) }
             if let c {
                 let s = Geo.sun(store.now, c), m = Geo.moonSpot(store.now, c)
                 if s.height > -1 { mark("sun.max.fill", s.azimuth - h, Color(hex: 0xF0A21C)) }
@@ -336,6 +342,14 @@ private struct CompassKit: View {
         }
         .padding(.horizontal, 13).card()
         Text(L("Значки на круге: солнце, луна, дом и выбранный город.")).font(.caption).foregroundStyle(DS.mut)
+    }
+    private func tick(_ i: Int, _ h: Double) -> some View {
+        let big = i % 6 == 0, turn: Double = Double(i) * 5 - h
+        return Capsule().fill(i % 18 == 0 ? DS.ink : DS.grab).frame(width: big ? 2 : 1, height: big ? 12 : 7).offset(y: -128).rotationEffect(.degrees(turn))
+    }
+    private func letter(_ i: Int, _ h: Double) -> some View {
+        let s: String = [L("С"), L("В"), L("Ю"), L("З")][i], turn: Double = Double(i) * 90 - h
+        return Text(s).font(.headline).foregroundStyle(i == 0 ? DS.bad : DS.ink).rotationEffect(.degrees(-turn)).offset(y: -102).rotationEffect(.degrees(turn))
     }
     private func mark(_ i: String, _ a: Double, _ c: Color) -> some View { Image(systemName: i).font(.footnote.bold()).foregroundStyle(c).rotationEffect(.degrees(-a)).offset(y: -76).rotationEffect(.degrees(a)) }
 }
