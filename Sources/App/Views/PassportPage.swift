@@ -139,7 +139,7 @@ struct PassportData: View {
             VStack(alignment: .leading, spacing: 14) {
                 HStack { Text(L("ПАСПОРТ")).font(.system(size: 13, weight: .heavy, design: .serif)).tracking(3); Spacer(); Image(systemName: "globe.europe.africa.fill") }
                 HStack(alignment: .top, spacing: 16) {
-                    Group { if let photo { Image(uiImage: photo).resizable().scaledToFill() } else { Image(systemName: "person.fill").font(.system(size: 50)).foregroundStyle(ink.opacity(0.4)).frame(maxWidth: .infinity, maxHeight: .infinity).background(ink.opacity(0.08)) } }
+                    Group { if let photo { Image(uiImage: photo).resizable().scaledToFill().allowsHitTesting(false) } else { Image(systemName: "person.fill").font(.system(size: 50)).foregroundStyle(ink.opacity(0.4)).frame(maxWidth: .infinity, maxHeight: .infinity).background(ink.opacity(0.08)) } }
                         .frame(width: 112, height: 142).clipShape(.rect(cornerRadius: 12)).overlay { RoundedRectangle(cornerRadius: 12).stroke(ink.opacity(0.25)) }
                     VStack(alignment: .leading, spacing: 11) {
                         field(L("Имя"), world.name.isEmpty ? L("Путешественник") : world.name)

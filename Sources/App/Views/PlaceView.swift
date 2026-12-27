@@ -274,7 +274,7 @@ struct ClipStrip: View {
                         Button { ui.clip = c.id; ui.page = nil; ui.tab = .feed } label: {
                             ZStack(alignment: .bottomLeading) {
                                 Color(hex: 0x1B2230)
-                                if let u = c.thumb.flatMap(URL.init) { Color.clear.overlay { AsyncImage(url: u) { $0.resizable().scaledToFill() } placeholder: { Color.clear } }.clipped() }
+                                if let u = c.thumb.flatMap(URL.init) { Color.clear.overlay { AsyncImage(url: u) { $0.resizable().scaledToFill().allowsHitTesting(false) } placeholder: { Color.clear } }.clipped() }
                                 LinearGradient(colors: [.clear, .black.opacity(0.7)], startPoint: .center, endPoint: .bottom)
                                 Image(systemName: "play.fill").font(.title3).foregroundStyle(.white).frame(maxWidth: .infinity, maxHeight: .infinity)
                                 Text(c.title.isEmpty ? c.source.title : c.title).font(.caption.weight(.semibold)).foregroundStyle(.white).lineLimit(2).multilineTextAlignment(.leading).padding(8)

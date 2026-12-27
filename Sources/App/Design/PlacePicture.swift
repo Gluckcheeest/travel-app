@@ -52,9 +52,10 @@ struct PlacePicture: View {
         Color.clear
             // Пока фото нет, цвет вида места со значком. Рисунок под снимком не лежит: он просвечивал бы.
             .overlay {
-                if let image { Color.clear.overlay { Image(uiImage: image).resizable().scaledToFill() }.clipped().transition(.opacity) } else { Plain(place: place, big: size > 500) }
+                if let image { Color.clear.overlay { Image(uiImage: image).resizable().scaledToFill().allowsHitTesting(false) }.clipped().transition(.opacity) } else { Plain(place: place, big: size > 500).allowsHitTesting(false) }
             }
-            .clipped()
+            // Обрезка меняет только вид. Без этих границ невидимые края фото забирали бы нажатия у кнопок рядом.
+            .clipped().contentShape(.rect)
             .accessibilityHidden(true)
             .onAppear { if place.photo == nil { PhotoStore.shared.want(place, light: !fetch) } }
             .task(id: "\(PhotoStore.key(place))|\(place.photo ?? "")|\(rec?.file ?? "")") {

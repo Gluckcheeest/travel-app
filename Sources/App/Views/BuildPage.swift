@@ -153,7 +153,7 @@ struct StoredImage: View {
     var size = 420
     @State private var image: UIImage?
     var body: some View {
-        Color.clear.overlay { if let image { Image(uiImage: image).resizable().scaledToFill() } else { DS.fill } }.clipped()
+        Color.clear.overlay { if let image { Image(uiImage: image).resizable().scaledToFill().allowsHitTesting(false) } else { DS.fill } }.clipped().contentShape(.rect)
             .task(id: file) { image = await Media.image(file, size: size) }.accessibilityHidden(true)
     }
 }

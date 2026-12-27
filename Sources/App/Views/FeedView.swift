@@ -169,10 +169,10 @@ struct ClipPage: View {
         GeometryReader { g in
             let w = g.size.width, tall = min(w * 16 / 9, g.size.height - foot - 58)
             ZStack(alignment: .top) {
-                if let t = clip.thumb.flatMap(URL.init) { AsyncImage(url: t) { $0.resizable().scaledToFill() } placeholder: { Color.black }.frame(width: w, height: g.size.height).clipped().blur(radius: 40).opacity(0.45) }
+                if let t = clip.thumb.flatMap(URL.init) { AsyncImage(url: t) { $0.resizable().scaledToFill().allowsHitTesting(false) } placeholder: { Color.black }.frame(width: w, height: g.size.height).clipped().blur(radius: 40).opacity(0.45) }
                 ZStack {
                     Color.black
-                    if let t = clip.thumb.flatMap(URL.init) { AsyncImage(url: t) { $0.resizable().aspectRatio(contentMode: clip.tall ? .fill : .fit) } placeholder: { Color.clear } }
+                    if let t = clip.thumb.flatMap(URL.init) { AsyncImage(url: t) { $0.resizable().aspectRatio(contentMode: clip.tall ? .fill : .fit).allowsHitTesting(false) } placeholder: { Color.clear } }
                     if active { if let e = clip.embed { WebPlayer(url: e) } else { OwnPlayer(file: clip.ref) } }
                 }
                 .frame(width: w, height: clip.tall ? tall : w * 9 / 16).clipped()
@@ -305,7 +305,7 @@ struct VideoBrowser: View {
                 ForEach(search.clips) { c in
                     Button { playing = c } label: {
                         Color.black.aspectRatio(0.62, contentMode: .fit)
-                            .overlay { AsyncImage(url: c.thumb.flatMap(URL.init)) { $0.resizable().scaledToFill() } placeholder: { DS.fill } }
+                            .overlay { AsyncImage(url: c.thumb.flatMap(URL.init)) { $0.resizable().scaledToFill().allowsHitTesting(false) } placeholder: { DS.fill } }
                             .overlay(alignment: .bottomLeading) { VStack(alignment: .leading, spacing: 1) { Text(c.title).font(.caption.weight(.semibold)).lineLimit(2).multilineTextAlignment(.leading); Text(c.author).font(.caption2).opacity(0.8).lineLimit(1) }.foregroundStyle(.white).padding(10).frame(maxWidth: .infinity, alignment: .leading).background(LinearGradient(colors: [.clear, .black.opacity(0.75)], startPoint: .top, endPoint: .bottom)) }
                             .clipShape(.rect(cornerRadius: 16))
                     }

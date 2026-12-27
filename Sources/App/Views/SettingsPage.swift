@@ -76,7 +76,7 @@ struct SettingsPage: View {
                 HStack(spacing: 13) {
                     ZStack {
                         Circle().fill(DS.night)
-                        if let photo { Image(uiImage: photo).resizable().scaledToFill() } else if let c = w.name.first { Text(String(c)).font(.title.bold()).foregroundStyle(.white) } else { Image(systemName: "figure.walk").font(.title2.weight(.semibold)).foregroundStyle(.white) }
+                        if let photo { Image(uiImage: photo).resizable().scaledToFill().allowsHitTesting(false) } else if let c = w.name.first { Text(String(c)).font(.title.bold()).foregroundStyle(.white) } else { Image(systemName: "figure.walk").font(.title2.weight(.semibold)).foregroundStyle(.white) }
                     }
                     .frame(width: 60, height: 60).clipShape(.circle).overlay { Circle().strokeBorder(.white.opacity(0.7), lineWidth: 2) }
                     VStack(alignment: .leading, spacing: 1) {
