@@ -67,6 +67,48 @@ final class FlowTests: XCTestCase {
         XCTAssertTrue(app.buttons["Поездка"].waitForExistence(timeout: 5))
     }
 
+    /// Импорт списком: места находятся, маршрут раскладывается по дням и становится поездкой.
+    func testImport() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["-AppleLanguages", "(ru)", "-shot", "importer"]
+        app.launch()
+        let box = app.textViews.firstMatch.exists ? app.textViews.firstMatch : app.textFields.firstMatch
+        XCTAssertTrue(box.waitForExistence(timeout: 20)); box.tap()
+        box.typeText("Casa Batllo, Barcelona\nPark Guell, Barcelona\nMuseu Picasso, Barcelona\nTibidabo, Barcelona")
+        app.buttons["Найти места"].tap()
+        XCTAssertTrue(app.buttons["Маршрут"].waitForExistence(timeout: 60), "места не нашлись")
+        snap(app, "importReal")
+        app.buttons["Маршрут"].tap()
+        let make = app.buttons.containing(NSPredicate(format: "label BEGINSWITH %@", "Создать поездку")).firstMatch
+        XCTAssertTrue(make.waitForExistence(timeout: 5)); snap(app, "importRoute"); make.tap()
+        XCTAssertTrue(app.buttons["Добавить день"].waitForExistence(timeout: 25), "поездка не создалась")
+        snap(app, "importTrip")
+        XCTAssertTrue(app.staticTexts["Откуда идеи"].exists || app.buttons["Обзор"].exists)
+    }
+
+    /// Новая поездка по шагам: только город и «Пропустить», план приложение собирает само.
+    func testNewTrip() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["-AppleLanguages", "(ru)", "-shot", "newempty"]
+        app.launch()
+        let city = app.buttons.containing(NSPredicate(format: "label CONTAINS %@", "Рим")).firstMatch
+        XCTAssertTrue(city.waitForExistence(timeout: 20)); city.tap()
+        XCTAssertTrue(app.staticTexts["Когда?"].waitForExistence(timeout: 8)); app.buttons["Дальше"].tap()
+        XCTAssertTrue(app.staticTexts["Что любишь?"].waitForExistence(timeout: 8)); app.buttons["Еда"].firstMatch.tap(); app.buttons["Дальше"].tap()
+        XCTAssertTrue(app.staticTexts["Где ночуем?"].waitForExistence(timeout: 8)); app.buttons["Пропустить"].tap()
+        XCTAssertTrue(app.staticTexts["Что берём с собой?"].waitForExistence(timeout: 8)); app.buttons["Дальше"].tap()
+        XCTAssertTrue(app.staticTexts["Есть пожелания?"].waitForExistence(timeout: 8))
+        app.buttons.containing(NSPredicate(format: "label CONTAINS %@", "Спокойный темп")).firstMatch.tap(); snap(app, "tripWish")
+        app.buttons["Собрать план за меня"].tap()
+        XCTAssertTrue(app.buttons["Добавить день"].waitForExistence(timeout: 60), "план не собрался")
+        snap(app, "tripReady")
+    }
+    private func snap(_ app: XCUIApplication, _ n: String) {
+        if let d = ProcessInfo.processInfo.environment["SHOTS_DIR"] { try? app.screenshot().pngRepresentation.write(to: URL(fileURLWithPath: d + "/\(n).png")) }
+    }
+
     /// Обрезанная часть высокого фото не должна закрывать кнопки над ним и соседние карточки.
     func testTallPhoto() {
         continueAfterFailure = true

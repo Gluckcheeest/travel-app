@@ -167,7 +167,20 @@ struct ScanMap: View {
         func soft(_ v: Double) -> Double { v < 0 ? -(-v).squareRoot() : v.squareRoot() }
         let q = l.map { (soft(($0.coord.lon - c.lon) * cos(c.lat * .pi / 180)), -soft($0.coord.lat - c.lat)) }
         let x0 = q.map(\.0).min()!, x1 = q.map(\.0).max()!, y0 = q.map(\.1).min()!, y1 = q.map(\.1).max()!
-        return q.map { CGPoint(x: 38 + (x1 - x0 < 0.0001 ? 0.5 : ($0.0 - x0) / (x1 - x0)) * (z.width - 76), y: 36 + (y1 - y0 < 0.0001 ? 0.5 : ($0.1 - y0) / (y1 - y0)) * (z.height - 72)) }
+        var r = q.map { CGPoint(x: 38 + (x1 - x0 < 0.0001 ? 0.5 : ($0.0 - x0) / (x1 - x0)) * (z.width - 76), y: 36 + (y1 - y0 < 0.0001 ? 0.5 : ($0.1 - y0) / (y1 - y0)) * (z.height - 72)) }
+        // Соседи расходятся, пока фото не перестанут закрывать друг друга.
+        let gap = min(50, (z.width * z.height / CGFloat(r.count)).squareRoot() * 0.7)
+        for _ in 0..<60 {
+            for i in r.indices { for j in r.indices where j > i {
+                var dx = r[j].x - r[i].x, dy = r[j].y - r[i].y
+                if abs(dx) + abs(dy) < 0.5 { dx = CGFloat(j - i); dy = CGFloat(i % 3) - 1 }
+                let d = max(0.1, (dx * dx + dy * dy).squareRoot()), push = (gap - d) / 2
+                guard push > 0 else { continue }
+                r[i].x -= dx / d * push; r[i].y -= dy / d * push; r[j].x += dx / d * push; r[j].y += dy / d * push
+            } }
+            for i in r.indices { r[i].x = min(z.width - 32, max(32, r[i].x)); r[i].y = min(z.height - 32, max(32, r[i].y)) }
+        }
+        return r
     }
 }
 
@@ -177,7 +190,7 @@ private struct ImportScan: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
-                Text(imp.origin.title.isEmpty ? L("Ищу места") : imp.origin.title).title().lineLimit(2)
+                Text(imp.origin.title.isEmpty ? L("Ищу места") : imp.origin.title).title(imp.origin.kind.title).lineLimit(2)
                 ScanMap(places: imp.places, live: true).frame(height: 300)
                 VStack(alignment: .leading, spacing: 12) {
                     HStack(alignment: .firstTextBaseline) {
@@ -385,7 +398,12 @@ struct ImportResult: View {
             .foregroundStyle(DS.ink).padding(.horizontal, 16).padding(.top, 24).padding(.bottom, 24)
         }
         .safeAreaInset(edge: .bottom) { dock(use, plan) }
-        .onAppear { days = TripBuilder.usual(use.count); if let t = store.trip, !use.isEmpty { toTrip = use.filter { Planner.distance($0.coord, t.center) < 150 }.count * 2 > use.count } }
+        .onAppear {
+            #if DEBUG
+            if UserDefaults.standard.string(forKey: "shot") == "foundroute" { route = true }
+            #endif
+            days = TripBuilder.usual(use.count); if let t = store.trip, !use.isEmpty { toTrip = use.filter { Planner.distance($0.coord, t.center) < 150 }.count * 2 > use.count }
+        }
         .onChange(of: use.count) { days = min(max(days, TripBuilder.least(use.count)), max(1, use.count)) }
         .sensoryFeedback(.selection, trigger: imp.off)
     }
@@ -461,22 +479,21 @@ struct ImportResult: View {
 
     @ViewBuilder private func dock(_ use: [Place], _ plan: [[Place]]) -> some View {
         if !use.isEmpty {
-            VStack(spacing: 10) {
+            HStack(spacing: 8) {
+                Button { if route { trip(plan) } else { keep(use) } } label: {
+                    if saving { ProgressView().tint(DS.onSolid) } else if route { Text(L("Создать поездку на \(Fmt.plural(plan.count, L("день"), L("дня"), L("дней")))")).contentTransition(.numericText()) } else {
+                        VStack(spacing: 0) { Text(L("Сохранить: \(Fmt.plural(use.count, L("место"), L("места"), L("мест")))")).contentTransition(.numericText()); Text(target).font(.caption.weight(.medium)).opacity(0.7).contentTransition(.opacity) }
+                    }
+                }
+                .buttonStyle(Pill(look: .dark, wide: true)).disabled(saving)
                 if !route {
                     Menu {
                         if let t = store.trip { Button { toTrip = true } label: { Label(L("В поездку «\(t.title)»"), systemImage: "suitcase.rolling.fill") } }
                         Button { toTrip = false; list = nil } label: { Label(L("В новый список"), systemImage: "plus") }
                         ForEach(store.world.shelf.sorted(.recent)) { l in Button { toTrip = false; list = l.id } label: { Label(l.title, systemImage: "bookmark") } }
-                    } label: {
-                        HStack(spacing: 8) { Image(systemName: toTrip ? "suitcase.rolling.fill" : "bookmark.fill").foregroundStyle(DS.mut); Text(target).lineLimit(1); Image(systemName: "chevron.up.chevron.down").font(.caption2.bold()).foregroundStyle(DS.mut) }
-                            .font(.footnote.weight(.semibold)).foregroundStyle(DS.ink).padding(.horizontal, 14).frame(height: 36).background(DS.knob, in: .capsule).contentShape(Rectangle().inset(by: -5))
-                    }
-                    .accessibilityLabel(L("Куда сохранить: \(target)"))
+                    } label: { Image(systemName: toTrip ? "suitcase.rolling.fill" : "bookmark.fill").font(.body.weight(.semibold)).foregroundStyle(DS.ink).frame(width: 52, height: 48).background(DS.knob, in: .capsule).contentShape(.capsule) }
+                        .accessibilityLabel(L("Куда сохранить: \(target)"))
                 }
-                Button { if route { trip(plan) } else { keep(use) } } label: {
-                    if saving { ProgressView().tint(DS.onSolid) } else { Text(route ? L("Создать поездку на \(Fmt.plural(plan.count, L("день"), L("дня"), L("дней")))") : L("Сохранить: \(Fmt.plural(use.count, L("место"), L("места"), L("мест")))")).contentTransition(.numericText()) }
-                }
-                .buttonStyle(Pill(look: .dark, wide: true)).disabled(saving)
             }
             .dock()
         }

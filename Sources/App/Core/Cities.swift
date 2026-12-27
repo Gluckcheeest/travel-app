@@ -100,6 +100,17 @@ final class Cities {
         return any.map { (town($0.0), true) }
     }
 
+    /// Город целиком: районы и пригороды внутри его границ считаются им же. Для списков и фильтров.
+    func major(_ c: Coord) -> Town? {
+        var best: Int?
+        for i in close(c) {
+            let r = rows[Int(i)]
+            guard abs(Double(r.lat) - c.lat) < 0.3, Planner.distance(Coord(lat: Double(r.lat), lon: Double(r.lon)), c) <= Self.reach(Int(r.pop)) else { continue }
+            if best == nil || r.pop > rows[best!].pop { best = Int(i) }
+        }
+        return best.map(town) ?? at(c)?.town
+    }
+
     /// Поиск по началу названия на обоих языках, большие первыми: файл уже отсортирован по населению.
     func find(_ q: String, limit: Int = 8) -> [Town] {
         let q = q.trimmingCharacters(in: .whitespaces).lowercased().replacingOccurrences(of: "ё", with: "е")

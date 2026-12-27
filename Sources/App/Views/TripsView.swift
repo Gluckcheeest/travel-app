@@ -199,7 +199,7 @@ struct RangeCalendar: View {
         let n = c.range(of: .day, in: .month, for: first)?.count ?? 30, lead = (c.component(.weekday, from: first) - c.firstWeekday + 7) % 7
         VStack(spacing: 8) {
             HStack {
-                Text(first.formatted(.dateTime.month(.wide).year().locale(Lang.locale)).capitalized).font(.headline).contentTransition(.numericText())
+                Text(LocalWord.upper(first.formatted(.dateTime.month(.wide).year().locale(Lang.locale)))).font(.headline).contentTransition(.numericText())
                 Spacer()
                 Round(icon: "chevron.left", label: L("Раньше"), size: 32) { withAnimation(DS.quick) { shift -= 1 } }
                 Round(icon: "chevron.right", label: L("Позже"), size: 32) { withAnimation(DS.quick) { shift += 1 } }

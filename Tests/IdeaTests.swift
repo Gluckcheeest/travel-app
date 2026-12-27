@@ -37,6 +37,7 @@ final class IdeaTests: XCTestCase {
         let l = [at("Colosseo", 41.8902, 12.4922), at("Guell", 41.4145, 2.1527), at("Batllo", 41.3917, 2.1649)]
         let c = Cluster.make(l)
         XCTAssertEqual(c.map(\.code), ["ES", "IT"]); XCTAssertEqual(c[0].places.map(\.name), ["Guell", "Batllo"])
+        XCTAssertEqual(Cluster.make([at("Montmartre", 48.8867, 2.3431), at("Eiffel", 48.8584, 2.2945), at("Louvre", 48.8606, 2.3376)]).map(\.places.count), [3], "районы Парижа это Париж")
         XCTAssertEqual(Cluster.line(c), "3 места, 2 города, 2 страны")
 
         var s = Shelf(), o = Origin(kind: .tiktok, title: "Гид")

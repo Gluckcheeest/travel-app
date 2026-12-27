@@ -67,7 +67,7 @@ struct ShelfView: View {
 
     private func summary(_ s: Shelf) -> String {
         let lands = Set(s.spots.compactMap(\.code)).count, towns = Set(s.spots.compactMap { TownBook.shared.town($0.place.coord)?.id }).count
-        return [Fmt.plural(s.spots.count, L("место"), L("места"), L("мест")), Fmt.plural(towns, L("город"), L("города"), L("городов")), Fmt.plural(lands, L("страна"), L("страны"), L("стран"))].joined(separator: ", ")
+        return [Fmt.plural(towns, L("город"), L("города"), L("городов")), Fmt.plural(lands, L("страна"), L("страны"), L("стран"))].joined(separator: ", ")
     }
     private var fromTrips: [Place] { store.trips.filter { !$0.isSample || store.trips.count == 1 }.flatMap(\.places).filter { $0.kind != .stay && $0.kind != .move && !store.world.shelf.has($0) } }
 
@@ -493,6 +493,7 @@ struct SpotPage: View {
     @State private var new = ""
     @State private var about: About.Text?
     @State private var deleting = false
+    @State private var copied = 0
 
     private func act(_ t: String, _ i: String, main: Bool = false, _ go: @escaping () -> Void) -> some View { Button(action: go) { face(t, i, main) }.buttonStyle(Press()) }
     private func face(_ t: String, _ i: String, _ main: Bool) -> some View {
@@ -519,7 +520,7 @@ struct SpotPage: View {
                         }
                     }
                     let line = [p.address, s.code.map(Atlas.name) ?? ""].filter { !$0.isEmpty }.joined(separator: ", ")
-                    if !line.isEmpty { Label(line, systemImage: "mappin.and.ellipse").font(.footnote).foregroundStyle(DS.mut).textSelection(.enabled) }
+                    if !line.isEmpty { Button { UIPasteboard.general.string = line; copied += 1 } label: { HStack(alignment: .firstTextBaseline, spacing: 6) { Image(systemName: "mappin.and.ellipse"); Text(line).multilineTextAlignment(.leading); Image(systemName: copied > 0 ? "checkmark" : "doc.on.doc").contentTransition(.symbolEffect(.replace)) }.font(.footnote).foregroundStyle(DS.mut).frame(minHeight: 36).contentShape(.rect) }.buttonStyle(Press()).sensoryFeedback(.success, trigger: copied).accessibilityHint(L("Скопировать адрес")) }
                     HStack(spacing: 8) {
                         // В поездку зовём, только если место рядом с ней.
                         let near = store.trip.map { Planner.distance($0.center, p.coord) < 150 } ?? false

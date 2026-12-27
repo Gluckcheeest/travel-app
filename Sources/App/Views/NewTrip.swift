@@ -179,9 +179,9 @@ struct NewTripPage: View {
             ScrollViewReader { r in
                 ScrollView {
                     VStack(alignment: .leading, spacing: 14) {
-                        Text(L("Новая поездка")).title()
+                        Text(L("Новая поездка")).title().id("top")
                         track
-                        ForEach(Step.allCases.filter { $0.rawValue < step.rawValue || ($0 != step && $0.rawValue <= seen.rawValue) }, id: \.self) { s in if s.rawValue < step.rawValue { past(s) } }
+                        if step != .place { Wrap(gap: 6, line: 6) { ForEach(Step.allCases.filter { $0.rawValue < step.rawValue }, id: \.self) { past($0) } } }
                         VStack(alignment: .leading, spacing: 12) {
                             VStack(alignment: .leading, spacing: 2) { Text(step.title).font(.title2.bold()).tracking(-0.5); Text(step.sub).font(.subheadline).foregroundStyle(DS.mut) }.padding(.top, 4)
                             content
@@ -192,7 +192,7 @@ struct NewTripPage: View {
                 }
                 .scrollDismissesKeyboard(.interactively)
                 .safeAreaInset(edge: .bottom) { if step != .place { dock.dock() } }
-                .onChange(of: step) { withAnimation(DS.move) { r.scrollTo(step, anchor: .bottom) } }
+                .onChange(of: step) { r.scrollTo("top", anchor: .top) }
             }
             .sensoryFeedback(.impact(weight: .light), trigger: step)
             .onAppear(perform: open)
@@ -239,13 +239,8 @@ struct NewTripPage: View {
     }
     private func past(_ s: Step) -> some View {
         Button { go(s) } label: {
-            HStack(spacing: 11) {
-                Image(systemName: s.icon).font(.footnote.weight(.semibold)).foregroundStyle(DS.mut).frame(width: 22)
-                Text(answer(s)).font(.subheadline.weight(.semibold)).lineLimit(1)
-                Spacer(minLength: 6)
-                Image(systemName: "pencil").font(.caption.weight(.semibold)).foregroundStyle(DS.mut)
-            }
-            .foregroundStyle(DS.ink).padding(.horizontal, 13).frame(minHeight: 44).card(16).contentShape(.rect)
+            HStack(spacing: 6) { Image(systemName: s.icon).font(.caption.weight(.semibold)).foregroundStyle(DS.mut); Text(answer(s)).font(.footnote.weight(.semibold)).lineLimit(1) }
+                .foregroundStyle(DS.ink).padding(.horizontal, 12).frame(height: 36).background(DS.card, in: .capsule).contentShape(Rectangle().inset(by: -4))
         }
         .buttonStyle(Press()).accessibilityHint(L("Изменить")).transition(.opacity.combined(with: .move(edge: .bottom)))
     }
@@ -255,7 +250,7 @@ struct NewTripPage: View {
         case .when: Fmt.plural(days, L("день"), L("дня"), L("дней")) + (loose || from == nil ? "" : L(", с \(RuDate.long(from!, .current))"))
         case .taste: tastes.isEmpty ? L("Всё главное") : tastes.map(\.title).joined(separator: ", ")
         case .stay: stays.isEmpty ? L("Жильё добавлю позже") : stays.map(\.place.name).joined(separator: ", ")
-        case .spots: chosen.isEmpty && !guided ? L("Без своих мест") : [guided ? L("Готовый маршрут") : "", chosen.isEmpty ? "" : L("своих мест: \(chosen.count)")].filter { !$0.isEmpty }.joined(separator: ", ")
+        case .spots: chosen.isEmpty && !guided ? L("Без своих мест") : [guided ? L("Готовый маршрут") : "", chosen.isEmpty ? "" : L("Своих мест: \(chosen.count)")].filter { !$0.isEmpty }.joined(separator: ", ")
         case .wish: ""
         }
     }

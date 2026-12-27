@@ -49,7 +49,7 @@ struct Cluster: Identifiable, Hashable {
     static func make(_ places: [Place], cities: Cities = .shared, country: (Coord) -> String? = { Atlas.country(at: $0) }) -> [Cluster] {
         var r: [Cluster] = []
         for p in places {
-            let t = cities.at(p.coord)?.town, code = t?.code ?? country(p.coord), key = t?.id ?? code ?? "?"
+            let t = cities.major(p.coord), code = t?.code ?? country(p.coord), key = t?.id ?? code ?? "?"
             if let i = r.firstIndex(where: { $0.id == key }) { r[i].places.append(p) } else { r.append(Cluster(id: key, name: t?.name ?? code.map(Atlas.name) ?? L("Другие места"), code: code, places: [p])) }
         }
         return r.enumerated().sorted { ($1.element.places.count, $0.offset) < ($0.element.places.count, $1.offset) }.map(\.element)
@@ -237,7 +237,7 @@ final class TownBook {
     func town(_ c: Coord) -> Town? {
         lock.lock(); defer { lock.unlock() }
         if let t = memory[c] { return t }
-        let t = Cities.shared.at(c)?.town
+        let t = Cities.shared.major(c)
         memory[c] = .some(t)
         return t
     }
@@ -332,7 +332,7 @@ enum Interest: String, CaseIterable, Identifiable {
     var title: String {
         switch self {
         case .popular: L("Главное"); case .museum: L("Музеи"); case .nature: L("Природа"); case .food: L("Еда"); case .history: L("История")
-        case .coffee: L("Кофейни"); case .shop: L("Рынки и магазины"); case .view: L("Виды"); case .beach: L("Пляжи"); case .art: L("Искусство")
+        case .coffee: L("Кофейни"); case .shop: L("Рынки"); case .view: L("Виды"); case .beach: L("Пляжи"); case .art: L("Искусство")
         }
     }
     var icon: String {
