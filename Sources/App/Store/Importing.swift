@@ -156,6 +156,7 @@ final class Importing {
         let r = await Task.detached(priority: .userInitiated) { Article.read(html) }.value
         let town = await Task.detached(priority: .userInitiated) { Article.town(r.title) }.value
         withAnimation(DS.move) { origin = Origin(kind: .article, title: String(r.title.prefix(120)), link: u.absoluteString, thumb: r.image, date: origin.date) }
+        if r.maps.count > 2 { await lines(r.maps, town?.coord); return }
         if r.names.isEmpty { why = L("На странице не видно списка мест. Скопируй нужный кусок текста и вставь сюда."); return }
         await names(r.names, town?.coord)
         // В статье много разделов, не похожих на места: их не показываем как потерянные.

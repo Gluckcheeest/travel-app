@@ -66,7 +66,7 @@ struct Cluster: Identifiable, Hashable {
 
 /// Статья или блог: заголовок, картинка и названия мест из подзаголовков.
 enum Article {
-    struct Read: Equatable { var title = ""; var image: String?; var names: [String] = [] }
+    struct Read: Equatable { var title = ""; var image: String?; var names: [String] = []; var maps: [Importer.Found] = [] }
 
     static func read(_ html: String) -> Read {
         var r = Read()
@@ -88,6 +88,14 @@ enum Article {
             r.names = levels.max { $0.count < $1.count } ?? []
             if r.names.count < 3 { let b = bold.compactMap(name); if b.count > r.names.count { r.names = b } }
         }
+        // Ссылки на карту из текста: в них уже есть точка.
+        let near = TextDate.find(#"(?is)<a\b[^>]*href\s*=\s*["'](https?://[^"']*(?:google\.[a-z.]+/maps|maps\.google|maps\.apple)[^"']*)["'][^>]*>(.*?)</a>"#, page).compactMap { m -> Importer.Found? in
+            guard case .place(let n, let c)? = URL(string: m[1].replacingOccurrences(of: "&amp;", with: "&")).flatMap(Importer.link) else { return nil }
+            let own = n.isEmpty ? plain(m[2]) : (n.removingPercentEncoding ?? n)
+            return own.filter(\.isLetter).count > 2 ? .place(own, c) : nil
+        }
+        var one = Set<String>()
+        r.maps = Array(near.filter { one.insert("\($0)").inserted }.prefix(60))
         var seen = Set<String>()
         r.names = Array(r.names.filter { seen.insert($0.lowercased()).inserted }.prefix(60))
         return r
@@ -97,13 +105,19 @@ enum Article {
     static func name(_ s: String) -> String? {
         var t = s.replacingOccurrences(of: #"^\s*(?:№|#)?\d{1,3}\s*[.):–-]\s*"#, with: "", options: .regularExpression)
         t = Importer.clean(t)
+        guard junk(t) == false else { return nil }
+        // «Visit the Belém Tower», «Прогуляться по Алфаме»: действие убираем, место оставляем.
+        t = t.replacingOccurrences(of: #"(?i)^(?:visit|explore|see|discover|go to|head to|head up to|stop by|stop at|stroll (?:through|around|along|down)|wander (?:through|around|along)|walk (?:through|across|along|around|down)|climb(?: up)?(?: to)?|admire|enjoy|experience|check out|relax (?:at|in|on)|shop at|eat at|dine at|marvel at|tour|get lost in|step inside|посетить|посетите|прогуляться по|прогуляйтесь по|погулять по|подняться на|поднимитесь на|увидеть|сходить в|сходите в|заглянуть в|загляните в|побывать в|побывайте в)\s+(?:the\s+)?"#, with: "", options: .regularExpression)
+        if let x = t.range(of: " at ", options: .backwards), t.distance(from: x.upperBound, to: t.endIndex) > 3 { t = String(t[x.upperBound...]).replacingOccurrences(of: #"^(?:the|a)\s+"#, with: "", options: [.regularExpression, .caseInsensitive]) }
         for cut in [" – ", " — ", " - ", ": "] { if let x = t.range(of: cut), t.distance(from: t.startIndex, to: x.lowerBound) > 2 { t = String(t[..<x.lowerBound]) } }
         t = t.trimmingCharacters(in: CharacterSet(charactersIn: " .,:;!«»\"“”"))
         guard t.filter(\.isLetter).count > 2, t.count < 60, !t.hasSuffix("?"), t.split(separator: " ").count < 8, t.first?.isLowercase != true else { return nil }
+        return junk(t) ? nil : t
+    }
+    private static func junk(_ t: String) -> Bool {
         let low = t.lowercased()
-        let junk = ["comment", "related", "share", "faq", "conclusion", "newsletter", "subscribe", "about", "read more", "read next", "contents", "how to", "where to", "when to", "best time", "map of", "tips", "summary", "more ", "you may", "follow", "sign up", "leave a", "getting", "final", "why ", "what ", "things to", "places to", "day ",
-                    "коммент", "похожие", "поделит", "содержан", "оглавл", "вывод", "заключ", "подпис", "читайте", "как ", "где ", "когда ", "что ", "почему", "советы", "итог", "карта ", "ещё ", "еще ", "лучшее время", "полезн", "отзыв", "день ", "рекоменд"]
-        return junk.contains { low.hasPrefix($0) } ? nil : t
+        return ["comment", "related", "share", "faq", "conclusion", "newsletter", "subscribe", "about", "read more", "read next", "contents", "how to", "where to", "when to", "best time", "map of", "tips", "summary", "more ", "you may", "follow", "sign up", "leave a", "getting", "final", "why ", "what ", "things to", "places to", "day ",
+                    "коммент", "похожие", "поделит", "содержан", "оглавл", "вывод", "заключ", "подпис", "читайте", "как ", "где ", "когда ", "что ", "почему", "советы", "итог", "карта ", "ещё ", "еще ", "лучшее время", "полезн", "отзыв", "день ", "рекоменд"].contains { low.hasPrefix($0) }
     }
 
     static func plain(_ s: String) -> String {

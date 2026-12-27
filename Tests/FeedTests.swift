@@ -44,6 +44,18 @@ final class FeedTests: XCTestCase {
         XCTAssertNil(f.places[0].photo)
         XCTAssertEqual(Merger.merge(a, with: f).places[0].photo, "mine.jpg")
     }
+    /// Живая проверка статей: что приложение достаёт из настоящих страниц.
+    func testArticlesLive() async throws {
+        var log = ""
+        for u in ["https://happytowander.com/fun-things-to-do-in-lisbon/", "https://howtrip.ru/chto-posmotret-v-stambule-za-3-dnya-samostoyatelno/", "https://www.roughguides.com/article/things-to-do-in-lisbon"] {
+            var q = URLRequest(url: URL(string: u)!, timeoutInterval: 25)
+            q.setValue("Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1", forHTTPHeaderField: "User-Agent")
+            guard let (d, r) = try? await URLSession.shared.data(for: q) else { log += "\(u)\nнет ответа\n\n"; continue }
+            let a = Article.read(String(decoding: d, as: UTF8.self))
+            log += "\(u) \((r as? HTTPURLResponse)?.statusCode ?? 0)\n\(a.title) | \(Article.town(a.title)?.en ?? "-") | картинка: \(a.image != nil) | карт: \(a.maps.count)\n\(a.names.joined(separator: " / "))\n\n"
+        }
+        if let d = ProcessInfo.processInfo.environment["SHOTS_DIR"] { try? log.write(toFile: d + "/articles.txt", atomically: true, encoding: .utf8) }
+    }
     /// Живая проверка подписи TikTok: из неё достаются места.
     func testTikTokCaption() async throws {
         let page = "https://www.tiktok.com/@scout2015/video/6718335390845095173"
