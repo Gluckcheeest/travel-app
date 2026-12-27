@@ -349,3 +349,22 @@ enum Interest: String, CaseIterable, Identifiable {
         switch self { case .popular: [.sight, .view]; case .museum, .art: [.museum]; case .nature, .beach: [.nature]; case .food: [.food]; case .history: [.sight, .museum]; case .coffee: [.cafe]; case .shop: [.shop]; case .view: [.view] }
     }
 }
+
+/// Насколько найденное похоже на то, что искали. Меньше половины не берём.
+enum Fit {
+    private static let street: Set<String> = ["avinguda", "avenida", "avenue", "ave", "carrer", "calle", "street", "st", "rue", "via", "viale", "strasse", "straße", "strada", "bulevardul", "passeig", "road", "estacio", "estacion", "station", "gare", "metro", "parking", "bus", "улица", "ул", "проспект", "станция", "метро", "парковка", "остановка"]
+    private static let small: Set<String> = ["de", "la", "le", "el", "les", "los", "of", "the", "and", "del", "di", "da", "du", "и", "в", "на"]
+
+    static func rank(_ q: String, _ name: String, kind: PlaceKind = .other) -> Double {
+        let a = Set(LocalWord.fold(q)).subtracting(small), b = Set(LocalWord.fold(name)).subtracting(small)
+        guard !a.isEmpty, !b.isEmpty else { return 0 }
+        let same = Double(a.intersection(b).count) / Double(a.count)
+        guard same > 0 else { return 0 }
+        return same - 0.06 * Double(min(4, b.subtracting(a).count)) - (b.subtracting(a).isDisjoint(with: street) ? 0 : 0.3) + (kind == .other ? 0 : 0.1)
+    }
+    /// Искали по-русски, а на карте название местное: по буквам не сравнить.
+    static func foreign(_ q: String, _ name: String) -> Bool {
+        func cyr(_ s: String) -> Bool { s.unicodeScalars.contains { (0x400...0x4FF).contains($0.value) } }
+        return cyr(q) != cyr(name)
+    }
+}

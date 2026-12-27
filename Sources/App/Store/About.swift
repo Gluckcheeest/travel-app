@@ -23,8 +23,11 @@ enum About {
 
     private static func find(_ p: Place, _ names: [String], _ lang: String) async throws -> Text? {
         let j = try await PhotoStore.json("\(lang).wikipedia.org", ["generator": "geosearch", "ggscoord": "\(p.coord.lat)|\(p.coord.lon)", "ggsradius": "900", "ggslimit": "40", "prop": "info", "inprop": "url"])
+        let town = Cities.shared.major(p.coord)
         let best = PhotoStore.pages(j).compactMap { x -> (Double, Int, String)? in
             guard let t = x["title"] as? String, let id = x["pageid"] as? Int, let u = x["fullurl"] as? String else { return nil }
+            // «Музей Пикассо, Барселона» похоже и на статью о самом городе: её не берём.
+            if let town, [town.en, town.ru].contains(t), !names.contains(t) { return nil }
             let s = names.map { PhotoMatch.score($0, t) }.max() ?? 0
             return s >= 0.6 ? (s, id, u) : nil
         }.max { $0.0 < $1.0 }

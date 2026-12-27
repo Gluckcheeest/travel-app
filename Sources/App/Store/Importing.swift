@@ -103,12 +103,25 @@ final class Importing {
     }
     @MainActor func found(_ n: String) { withAnimation(DS.quick) { missing.removeAll { $0 == n } } }
 
-    /// Ищем рядом с понятным центром, иначе по всему миру. Чужое совпадение не берём.
+    /// Ищем рядом с понятным центром, иначе по всему миру. Из похожих берём самое похожее, чужое совпадение не берём.
     @MainActor private func find(_ n: String, _ c: Coord?) async -> Place? {
-        let hint = c ?? (places.isEmpty ? nil : TripBuilder.center(places))
-        if let hint, let p = ((try? await PlaceSearch.places(n, near: hint)) ?? []).first(where: { GoogleReader.alike($0.name, n) || PhotoMatch.score(n, $0.name) >= 0.5 }) { return p }
-        let wide = (try? await PlaceSearch.anywhere(n)) ?? []
-        return wide.first { PhotoMatch.score(n, $0.name) >= 0.5 && (hint == nil || c == nil || Planner.distance($0.coord, hint!) < 600) }
+        let cut = n.components(separatedBy: ","), head = cut[0].trimmingCharacters(in: .whitespaces)
+        // «Casa Batlló, Барселона»: город после запятой важнее города поездки.
+        let town = cut.count > 1 ? Article.town(LocalWord.upper(cut.dropFirst().joined(separator: " ").trimmingCharacters(in: .whitespaces))) : nil
+        let hint = town?.coord ?? c ?? (places.isEmpty ? nil : TripBuilder.center(places))
+        var best: (Place, Double)?
+        func look(_ l: [Place], trust: Bool = false) {
+            for (i, p) in l.prefix(15).enumerated() {
+                let s = Fit.foreign(head, p.name) ? (trust && i == 0 ? 0.6 : 0) : Fit.rank(head, p.name, kind: p.kind)
+                if s >= 0.5, s > best?.1 ?? 0 { best = (p, s) }
+            }
+        }
+        if let hint {
+            look((try? await PlaceSearch.places(head, near: hint)) ?? [])
+            if best?.1 ?? 0 < 1 { look((try? await PlaceSearch.smart(head, near: hint) { _ in }) ?? [], trust: true) }
+        }
+        if best == nil { look(((try? await PlaceSearch.anywhere(n)) ?? []).filter { p in town == nil && c == nil || hint.map { Planner.distance($0, p.coord) < 600 } ?? true }, trust: hint == nil) }
+        return best?.0
     }
     @MainActor private func names(_ l: [String], _ c: Coord?) async {
         search(l.count)

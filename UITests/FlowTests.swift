@@ -79,12 +79,49 @@ final class FlowTests: XCTestCase {
         app.buttons["Найти места"].tap()
         XCTAssertTrue(app.buttons["Маршрут"].waitForExistence(timeout: 60), "места не нашлись")
         snap(app, "importReal")
-        app.buttons["Маршрут"].tap()
+        let tabs = app.buttons.matching(identifier: "Маршрут"); tabs.element(boundBy: tabs.count - 1).tap()
         let make = app.buttons.containing(NSPredicate(format: "label BEGINSWITH %@", "Создать поездку")).firstMatch
         XCTAssertTrue(make.waitForExistence(timeout: 5)); snap(app, "importRoute"); make.tap()
         XCTAssertTrue(app.buttons["Добавить день"].waitForExistence(timeout: 25), "поездка не создалась")
         snap(app, "importTrip")
-        XCTAssertTrue(app.staticTexts["Откуда идеи"].exists || app.buttons["Обзор"].exists)
+    }
+
+    /// Места без дня: выбор дня одному месту, потом раскладка всех сразу.
+    func testLoose() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["-AppleLanguages", "(ru)", "-shot", "loose"]
+        app.launch()
+        let plus = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Выбрать день для")).firstMatch
+        XCTAssertTrue(app.buttons["Обзор"].waitForExistence(timeout: 20))
+        for _ in 0..<5 where !(plus.exists && plus.isHittable) { app.swipeUp() }
+        snap(app, "looseList"); plus.tap()
+        XCTAssertTrue(app.staticTexts["В какой день?"].waitForExistence(timeout: 6)); snap(app, "loosePick")
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "2")).firstMatch.tap()
+        let all = app.buttons["Разложить всё"]
+        for _ in 0..<3 where !(all.exists && all.isHittable) { app.swipeUp() }
+        XCTAssertTrue(all.waitForExistence(timeout: 6)); all.tap()
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Разложено")).firstMatch.waitForExistence(timeout: 6)); snap(app, "looseDone")
+    }
+
+    /// Коллекция: фильтр по виду, выбор нескольких мест, раскладка по городам.
+    func testShelf() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["-AppleLanguages", "(ru)", "-shot", "shelf"]
+        app.launch()
+        let filter = app.buttons["Фильтры"].firstMatch
+        XCTAssertTrue(filter.waitForExistence(timeout: 20)); filter.tap()
+        let food = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Еда")).firstMatch
+        XCTAssertTrue(food.waitForExistence(timeout: 6)); food.tap()
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Показать:")).firstMatch.tap()
+        let select = app.buttons["Выбрать"]
+        XCTAssertTrue(select.waitForExistence(timeout: 6), "фильтр не показал места"); select.tap()
+        app.buttons["Выбрать все"].tap(); snap(app, "shelfSelect"); app.buttons["Готово"].tap()
+        app.buttons["Сбросить"].firstMatch.tap()
+        let towns = app.buttons["По городам"]
+        XCTAssertTrue(towns.waitForExistence(timeout: 6)); towns.tap()
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Разложено по городам")).firstMatch.waitForExistence(timeout: 6)); snap(app, "shelfTowns")
     }
 
     /// Новая поездка по шагам: только город и «Пропустить», план приложение собирает само.

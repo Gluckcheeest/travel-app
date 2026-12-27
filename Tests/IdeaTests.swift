@@ -53,6 +53,14 @@ final class IdeaTests: XCTestCase {
         s.remove(origin: o.id); XCTAssertEqual(s.spots.count, 3); XCTAssertNil(s.spots[0].origin)
     }
 
+    func testFit() {
+        XCTAssertGreaterThan(Fit.rank("Tibidabo", "Tibidabo Amusement Park", kind: .sight), Fit.rank("Tibidabo", "Avinguda del Tibidabo"))
+        XCTAssertGreaterThanOrEqual(Fit.rank("Casa Batllo", "Casa Batlló", kind: .sight), 1)
+        XCTAssertGreaterThanOrEqual(Fit.rank("Park Guell", "Parc Güell", kind: .nature), 0.5)
+        XCTAssertLessThan(Fit.rank("Bar Marsella", "Casa Batlló"), 0.5)
+        XCTAssertTrue(Fit.foreign("Парк Гуэль", "Park Güell")); XCTAssertFalse(Fit.foreign("Tibidabo", "Park"))
+    }
+
     func testWishes() {
         let l = (0..<12).map { i in Place(name: "p\(i)", kind: i % 3 == 0 ? .museum : .cafe, coord: Coord(lat: 41.38 + Double(i) * 0.004, lon: 2.1 + Double(i) * 0.004)) }
         let a = TripBuilder.arrange(l, days: 4)
