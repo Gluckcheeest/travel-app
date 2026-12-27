@@ -19,7 +19,7 @@ enum Page: Identifiable, Equatable {
     case hotel(UUID?), spot(UUID), list(UUID?), sorter, find, guides, guide(String), passport, stats, heritage(String?), visit(UUID?, String), regions(String), settings, home, backup, build, arrange, timeline, atlas
     case photos, photoCountry(String, String?), outing(String), memories, albums, strange, screens
     case milestones, milestone(String), goals, temper, calendar, lit, compare(String?), glist(URL)
-    case kits, kit(Kit), chip, stamps, agenda, welcome
+    case kits, kit(Kit), chip, stamps, agenda, welcome, widgets
     var id: String { "\(self)" }
 }
 

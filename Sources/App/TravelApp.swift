@@ -153,6 +153,7 @@ enum Shots {
         case "compare": seed(store); ui.page = .compare(MapCard(name: "Макс", been: ["ES", "IT", "FR", "HU", "PT"], dream: ["JP", "IS"]).link)
         case "qr": seed(store); ui.page = .compare(nil)
         case "kits": ui.page = .kits
+        case "widgets", "widgets2": ui.page = .widgets
         case "countries": seed(store); ui.page = .countries
         case "hotelnew": ui.tab = .plan; ui.page = .hotel(nil)
         case "findspot": ui.page = .find

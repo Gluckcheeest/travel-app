@@ -26,6 +26,10 @@ jobs:
           xcrun simctl install "$UDID" build/Build/Products/Debug-iphonesimulator/Travel.app
           xcrun simctl privacy "$UDID" grant location com.stanislav.travelapp || true
           xcrun simctl status_bar "$UDID" override --time 9:41 --batteryState charged --batteryLevel 100 --wifiBars 3 || true
+          case " $NAMES " in *" watch "*)
+            W=$(xcrun simctl list devices available | grep "Apple Watch" | tail -1 | grep -oE '[0-9A-F]{8}-[0-9A-F-]{27}' || true)
+            xcodebuild build -project Travel.xcodeproj -target TravelWatch -sdk watchsimulator CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO SYMROOT="$PWD/build/watch" > watch.log 2>&1 || grep error: watch.log | sort -u
+            if [ -n "$W" ]; then xcrun simctl boot "$W" || true; xcrun simctl bootstatus "$W" -b; xcrun simctl install "$W" "$(find build/watch -name TravelWatch.app | head -1)"; xcrun simctl launch "$W" com.stanislav.travelapp.watchkitapp -demo 1; sleep 10; xcrun simctl io "$W" screenshot out/watch.png; fi;; esac
           for x in $(printf %s "$NAMES" | tr -cd 'a-z0-9A-Z_ '); do
             s=${x#dark_}; T=""; [ "$s" != "$x" ] && T="-theme dark"
             xcrun simctl terminate "$UDID" com.stanislav.travelapp 2>/dev/null || true

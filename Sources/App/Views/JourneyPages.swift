@@ -17,6 +17,7 @@ struct WorldPages: View {
         case .compare(let l): ComparePage(link: l)
         case .glist(let u): GoogleListPage(url: u)
         case .kits: KitsPage()
+        case .widgets: WidgetsPage()
         case .kit(let k): KitPage(kit: k)
         case .chip: ChipPage()
         case .stamps: StampsPage()

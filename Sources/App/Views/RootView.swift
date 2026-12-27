@@ -92,6 +92,17 @@ struct RootView: View {
             }
         }
         .onOpenURL { u in
+            // Нажатие на виджет или полосу на экране блокировки.
+            if u.scheme == "daleko", u.host() == "open" {
+                guard store.trip != nil else { ui.page = nil; return }
+                switch u.lastPathComponent {
+                case "expense": ui.page = .expense(nil, scan: false)
+                case "receipt": ui.page = .expense(nil, scan: true)
+                case "plan": ui.page = nil; ui.tab = .plan; ui.segment = .plan; if case .during(let d)? = store.trip?.phase(at: store.now) { ui.day = d }
+                default: ui.page = nil; ui.tab = .now
+                }
+                return
+            }
             if u.scheme == "daleko" { ui.page = .compare(u.absoluteString); return }
             let ok = u.startAccessingSecurityScopedResource()
             defer { if ok { u.stopAccessingSecurityScopedResource() } }

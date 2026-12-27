@@ -144,7 +144,15 @@ final class GlanceTests: XCTestCase {
         guard case .stay(let c, _) = g.state(at: at(1030)) else { return XCTFail() }
         XCTAssertEqual(c.name, "Бункеры Кармель")
         XCTAssertEqual(g.sos, "112"); XCTAssertEqual(g.time(s.start), "17:00")
+        // Виджет: что крупно, что подписью и сколько дня пройдено.
+        let wait = Cue(g, at: at(975)), go = Cue(g, at: at(1000)), day = g.today(at(975))
+        XCTAssertEqual(wait.big, "16:34"); XCTAssertEqual(wait.name, "Бункеры Кармель"); XCTAssertEqual(wait.until, at(994)); XCTAssertFalse(wait.hurry)
+        XCTAssertEqual(go.big, "17:00"); XCTAssertTrue(go.hurry)
+        XCTAssertEqual(day.count, t.days[1].stops.count)
+        XCTAssertEqual(g.passed(day, at(1000)) - g.passed(day, at(975)), 0.5)
+        XCTAssertEqual([1, 3, 11, 22].map(Cue.days), ["1 день", "3 дня", "11 дней", "22 дня"])
         let early = Outside.glance(t, now: DayText.date("2027-01-01", tz: t.timeZone))
         guard case .before = early.state(at: DayText.date("2027-01-01", tz: t.timeZone)) else { return XCTFail() }
+        XCTAssertEqual(Cue(early, at: DayText.date("2027-01-01", tz: t.timeZone)).big, "13 дней")
     }
 }

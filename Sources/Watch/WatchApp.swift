@@ -38,35 +38,30 @@ struct WatchHome: View {
     var body: some View {
         TimelineView(.everyMinute) { t in
             if let g = model.glance {
+                let cue = Cue(g, at: t.date), day = g.today(t.date)
                 ScrollView {
-                    VStack(alignment: .leading, spacing: 8) {
-                        card(g, t.date)
-                        ForEach(g.stops.filter { $0.end > t.date }.prefix(8)) { s in
-                            HStack { Text(g.time(s.start)).font(.footnote.bold()).monospacedDigit(); Text(s.name).font(.footnote).lineLimit(2); Spacer() }.padding(8).background(.white.opacity(0.1), in: .rect(cornerRadius: 12))
+                    VStack(alignment: .leading, spacing: 6) {
+                        VStack(alignment: .leading, spacing: 8) {
+                            CueView(cue: cue, now: t.date, size: 36)
+                            if day.count > 1 { DayThread(count: day.count, passed: g.passed(day, t.date)) }
                         }
-                        if let m = g.money { Label(m, systemImage: "creditcard.fill").font(.footnote) }
-                        if let n = g.sos, let u = URL(string: "tel:\(n)") { Link(destination: u) { Label("SOS \(n)", systemImage: "phone.fill").font(.headline).frame(maxWidth: .infinity, minHeight: 44).background(.red, in: .capsule) }.buttonStyle(.plain) }
+                        .padding(12).background(Tone.card, in: .rect(cornerRadius: 20, style: .continuous))
+                        ForEach(day.filter { $0.end > t.date && $0.name != cue.name }.prefix(8)) { s in
+                            HStack(spacing: 8) {
+                                Image(systemName: s.icon).font(.system(size: 13, weight: .semibold)).foregroundStyle(Tone.accent).frame(width: 20)
+                                VStack(alignment: .leading, spacing: 0) { Text(s.name).font(.footnote.weight(.semibold)).lineLimit(2); Text(g.time(s.start)).font(.caption).monospacedDigit().foregroundStyle(Tone.mut) }
+                                Spacer(minLength: 0)
+                            }
+                            .padding(.horizontal, 12).padding(.vertical, 8).background(Tone.card, in: .rect(cornerRadius: 16, style: .continuous))
+                        }
+                        if let m = g.money { Text(m).font(.footnote).foregroundStyle(Tone.mut).padding(.horizontal, 6).padding(.vertical, 2) }
+                        if let n = g.sos, let u = URL(string: "tel:\(n)") { Link(destination: u) { Label("SOS \(n)", systemImage: "phone.fill").font(.headline).foregroundStyle(.white).frame(maxWidth: .infinity, minHeight: 44).background(Color(red: 0.81, green: 0.165, blue: 0.25), in: .capsule) }.buttonStyle(.plain) }
                     }
                 }
                 .navigationTitle(g.trip)
             } else {
-                VStack(spacing: 8) { Image(systemName: "iphone.gen3").font(.title); Text(L("Открой Daleko на iPhone, и план появится здесь")).font(.footnote).multilineTextAlignment(.center) }
+                VStack(spacing: 8) { Image(systemName: "iphone.gen3").font(.title2).foregroundStyle(Tone.accent); Text(L("Открой Daleko на iPhone, и план появится здесь")).font(.footnote).multilineTextAlignment(.center) }.padding(.horizontal, 6)
             }
         }
-    }
-    @ViewBuilder private func card(_ g: Glance, _ now: Date) -> some View {
-        let (top, name, until): (String, String, Date?) = switch g.state(at: now) {
-        case .before(let d): (L("До поездки"), g.trip, d)
-        case .go(let s): (L("Пора выходить"), s.name, s.start)
-        case .wait(let s): (L("Выходи через"), s.name, s.leave)
-        case .stay(let c, let n): n.map { (L("Выходи через"), $0.name, $0.leave) } ?? (L("Ты здесь до \(g.time(c.end))"), c.name, nil)
-        case .done: (g.trip, L("На сегодня всё"), nil)
-        }
-        VStack(alignment: .leading, spacing: 2) {
-            Text(top).font(.footnote)
-            if let until { Text(until, style: .relative).font(.title2.bold()).monospacedDigit().minimumScaleFactor(0.6).lineLimit(1) }
-            Text(name).font(.headline).lineLimit(2)
-        }
-        .padding(12).frame(maxWidth: .infinity, alignment: .leading).background(LinearGradient(colors: [Color(red: 0.09, green: 0.41, blue: 0.75), Color(red: 0.09, green: 0.44, blue: 0.55)], startPoint: .topLeading, endPoint: .bottomTrailing), in: .rect(cornerRadius: 18))
     }
 }

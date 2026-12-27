@@ -18,6 +18,7 @@ struct SettingsPage: View {
                 HStack(spacing: 10) { ForEach(Theme.allCases) { look($0) } }.rise(1)
                 Head(L("Иконка на экране"))
                 icons.rise(2)
+                VStack(spacing: 0) { link("rectangle.3.group.fill", 0x1669C0, L("Виджеты и часы"), L("День поездки без открытия приложения"), nil, .widgets) }.padding(.horizontal, 13).padding(.vertical, 2).card().rise(3)
                 Head(L("Единицы и язык"))
                 VStack(spacing: 0) {
                     pick("character.bubble.fill", 0x4F6BD8, L("Язык"), [("ru", "Русский"), ("en", "English")], $prefs.lang); line
