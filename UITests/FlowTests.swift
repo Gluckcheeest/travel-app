@@ -235,7 +235,9 @@ final class FlowTests: XCTestCase {
 
         app.buttons["Поездка"].tap()
         app.buttons["Бюджет"].tap()
-        app.buttons["Трата"].firstMatch.tap()
+        let spend = app.buttons["Трата"].firstMatch
+        XCTAssertTrue(spend.waitForExistence(timeout: 6)); snap(app, "spendBefore"); print("ТРАТА", spend.frame, app.buttons.matching(identifier: "Трата").count, spend.isHittable)
+        spend.tap(); usleep(700_000); snap(app, "spendAfter")
         let sum = app.textFields["Сумма"]
         XCTAssertTrue(sum.waitForExistence(timeout: 10), "форма траты не открылась. Видно: \(app.staticTexts.allElementsBoundByIndex.prefix(14).map(\.label).joined(separator: " / "))")
         sum.tap(); sum.typeText("12,50")
