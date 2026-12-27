@@ -47,6 +47,24 @@ extension Store {
         return n
     }
 
+    /// Тот же день без зигзагов: открытые места идут от ближнего к ближнему, закреплённые остаются на своих местах.
+    func straighten(_ d: Int) {
+        guard let t = trip, t.days.indices.contains(d) else { return }
+        let items = t.items(d)
+        guard items.count > 2, !items.contains(where: \.stop.locked) else { change(L("В этом дне есть закреплённое время, порядок не меняю")) { _ in }; return }
+        let p = items.map(\.place)
+        func path(_ s: Int) -> [Int] { var r = [s], rest = p.indices.filter { $0 != s }; while let i = rest.indices.min(by: { Planner.distance(p[r.last!].coord, p[rest[$0]].coord) < Planner.distance(p[r.last!].coord, p[rest[$1]].coord) }) { r.append(rest.remove(at: i)) }; return r }
+        func km(_ l: [Int]) -> Double { zip(l, l.dropFirst()).reduce(0) { $0 + Planner.leg(p[$1.0], p[$1.1]).km } }
+        let best = p.indices.map(path).min { km($0) < km($1) } ?? Array(p.indices), saved = Planner.totalKm(items) - km(best)
+        var r = best.map { items[$0] }
+        r[0].stop.start = items[0].stop.start
+        for i in r.indices.dropFirst() { r[i].stop.by = nil; r[i].stop.start = 0 }
+        setStops(Planner.settle(r, from: 0), day: d, message: L("Короче на \(Fmt.km(max(0, saved)))"))
+    }
+
+    /// Новая поездка по образцу старой. Даты спросим сразу.
+    func again(_ t: Trip) { add(t.again(title: trips.contains { $0.title == t.title } ? t.title + L(", снова") : nil)); toast = Toast(text: L("Маршрут скопирован, траты и дневник остались в прежней поездке"), undo: false) }
+
     func addDay() { guard let t = trip, t.days.count < 60 else { return }; change(L("День \(t.days.count + 1) добавлен")) { $0.days.append(TripDay()) } }
 }
 

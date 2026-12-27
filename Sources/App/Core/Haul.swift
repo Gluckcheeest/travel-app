@@ -3,7 +3,7 @@ import Foundation
 /// Откуда пришли места: ролик, статья, список Google, фото, заметка или файл.
 struct Origin: Codable, Identifiable, Hashable {
     enum Kind: String, Codable, CaseIterable, Identifiable {
-        case youtube, tiktok, instagram, article, google, photo, note, file
+        case youtube, tiktok, instagram, article, google, photo, note, file, friend
         var id: String { rawValue }
         var title: String {
             switch self {
@@ -15,6 +15,7 @@ struct Origin: Codable, Identifiable, Hashable {
             case .photo: L("Скриншоты")
             case .note: L("Заметки")
             case .file: L("Файлы")
+            case .friend: L("От друзей")
             }
         }
         var icon: String {
@@ -25,6 +26,7 @@ struct Origin: Codable, Identifiable, Hashable {
             case .photo: "photo.on.rectangle"
             case .note: "note.text"
             case .file: "map.fill"
+            case .friend: "person.2.fill"
             }
         }
         init(_ s: Clip.Source) { self = switch s { case .youtube: .youtube; case .tiktok: .tiktok; case .instagram: .instagram; case .own: .photo } }
@@ -231,16 +233,16 @@ struct SpotFilter: Equatable {
     static let hand = "hand"
     var count: Int { (sources.isEmpty ? 0 : 1) + (codes.isEmpty && towns.isEmpty ? 0 : 1) + (kinds.isEmpty ? 0 : 1) }
 
-    func fits(_ s: Spot, source: String, town: String?) -> Bool {
-        (sources.isEmpty || sources.contains(source)) && (kinds.isEmpty || kinds.contains(s.place.kind))
+    func fits(_ s: Spot, source: Set<String>, town: String?) -> Bool {
+        (sources.isEmpty || !sources.isDisjoint(with: source)) && (kinds.isEmpty || kinds.contains(s.place.kind))
             && (codes.isEmpty && towns.isEmpty || s.code.map(codes.contains) == true || town.map(towns.contains) == true)
     }
 }
 
 enum SpotSort: String, CaseIterable, Identifiable {
-    case recent, name, town
+    case recent, met, name, town
     var id: String { rawValue }
-    var title: String { switch self { case .recent: L("Недавние"); case .name: L("По алфавиту"); case .town: L("По городам") } }
+    var title: String { switch self { case .recent: L("Недавние"); case .met: L("Чаще встречаются"); case .name: L("По алфавиту"); case .town: L("По городам") } }
 }
 
 /// Город места без повторного поиска: у коллекции их тысячи.

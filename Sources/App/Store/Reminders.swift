@@ -15,13 +15,25 @@ enum Reminders {
         UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: "pack", content: n, trigger: UNCalendarNotificationTrigger(dateMatching: Calendar.current.dateComponents([.year, .month, .day, .hour, .minute], from: at), repeats: false)))
     }
 
+    /// Билеты во всех поездках: в десять утра того дня, когда пора покупать.
+    private static func tickets(_ all: [Trip], now: Date) {
+        let l = all.filter { !$0.isSample }.flatMap { t in t.places.compactMap { p in t.buyBy(p).map { (t, p, DayText.date($0, tz: .current, minute: 600)) } } }.filter { $0.2 > now }.sorted { $0.2 < $1.2 }
+        for (t, p, at) in l.prefix(15) {
+            let n = UNMutableNotificationContent()
+            n.title = L("Пора купить билет: \(p.name)")
+            n.body = L("\(t.title), визит через \(Fmt.plural(p.prep?.lead ?? 0, L("день"), L("дня"), L("дней")))")
+            n.sound = .default
+            UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: "ticket-\(p.id)", content: n, trigger: UNCalendarNotificationTrigger(dateMatching: Calendar.current.dateComponents([.year, .month, .day, .hour, .minute], from: at), repeats: false)))
+        }
+    }
+
     static func ask() async -> Bool {
         (try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound])) ?? false
     }
 
     /// За 10 минут до выхода к каждому месту. iOS хранит до 64 напоминаний, берём ближайшие.
-    static func schedule(_ trip: Trip?, now: Date) {
-        defer { if let trip { pack(trip, now: now) } }
+    static func schedule(_ trip: Trip?, all: [Trip], now: Date) {
+        defer { if let trip { pack(trip, now: now) }; tickets(all, now: now) }
         let c = UNUserNotificationCenter.current()
         c.removeAllPendingNotificationRequests()
         guard let trip, trip.reminders, !trip.undated else { return }
@@ -35,7 +47,7 @@ enum Reminders {
                 if at > now { list.append((at, e, leg)) }
             }
         }
-        for (at, e, leg) in list.sorted(by: { $0.0 < $1.0 }).prefix(60) {
+        for (at, e, leg) in list.sorted(by: { $0.0 < $1.0 }).prefix(45) {
             let n = UNMutableNotificationContent()
             n.title = L("Выходи через 10 минут")
             n.body = "\(e.place.name), \(Fmt.time(e.stop.start))" + (leg.map { L(". \($0.text), примерно") } ?? "")

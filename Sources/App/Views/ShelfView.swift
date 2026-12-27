@@ -175,7 +175,8 @@ struct ShelfView: View {
     // MARK: места
 
     private func sorted(_ s: Shelf) -> [Spot] {
-        let r = s.spots.filter { x in filter.fits(x, source: s.source(x), town: TownBook.shared.town(x.place.coord)?.id) && (text.isEmpty || x.place.name.localizedCaseInsensitiveContains(text) || x.place.address.localizedCaseInsensitiveContains(text) || TownBook.shared.town(x.place.coord)?.name.localizedCaseInsensitiveContains(text) == true) }
+        let r = s.spots.filter { x in filter.fits(x, source: s.sources(x), town: TownBook.shared.town(x.place.coord)?.id) && (text.isEmpty || x.place.name.localizedCaseInsensitiveContains(text) || x.place.address.localizedCaseInsensitiveContains(text) || TownBook.shared.town(x.place.coord)?.name.localizedCaseInsensitiveContains(text) == true) }
+        if order == SpotSort.met.rawValue { return r.enumerated().sorted { ($0.element.origins.count, $0.offset) > ($1.element.origins.count, $1.offset) }.map(\.element) }
         return order == SpotSort.name.rawValue ? r.sorted { $0.place.name.localizedCaseInsensitiveCompare($1.place.name) == .orderedAscending } : r.reversed()
     }
     @ViewBuilder private func places(_ s: Shelf) -> some View {
@@ -275,10 +276,10 @@ struct FilterSheet: View {
     static func source(_ x: String) -> String { Origin.Kind(rawValue: x)?.title ?? L("Добавлено руками") }
 
     var body: some View {
-        let rows = shelf.spots.map { s in (s, shelf.source(s), TownBook.shared.town(s.place.coord)) }
+        let rows = shelf.spots.map { s in (s, shelf.sources(s), TownBook.shared.town(s.place.coord)) }
         let left = rows.filter { filter.fits($0.0, source: $0.1, town: $0.2?.id) }.count
         let lands = Dictionary(grouping: rows.filter { $0.0.code != nil }) { $0.0.code! }.sorted { ($1.value.count, $0.key) < ($0.value.count, $1.key) }
-        let kinds = Dictionary(grouping: rows) { $0.0.place.kind }.mapValues(\.count), from = Dictionary(grouping: rows) { $0.1 }.mapValues(\.count)
+        let kinds = Dictionary(grouping: rows) { $0.0.place.kind }.mapValues(\.count), from = Dictionary(grouping: rows.flatMap { Array($0.1) }) { $0 }.mapValues(\.count)
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
                 Text(L("Фильтры")).title()
@@ -352,7 +353,10 @@ struct SpotRow: View {
             HStack(spacing: 12) {
                 PlacePicture(place: spot.place).frame(width: 50, height: 50).clipShape(.rect(cornerRadius: 13.5, style: .continuous))
                 VStack(alignment: .leading, spacing: 3) {
-                    Text(spot.place.name).font(.subheadline.weight(.semibold)).foregroundStyle(DS.ink).multilineTextAlignment(.leading)
+                    HStack(spacing: 6) {
+                        Text(spot.place.name).font(.subheadline.weight(.semibold)).foregroundStyle(DS.ink).multilineTextAlignment(.leading)
+                        if spot.origins.count > 1 { Text("×\(spot.origins.count)").font(.caption2.bold()).monospacedDigit().foregroundStyle(.white).padding(.horizontal, 6).frame(height: 18).background(DS.accent, in: .capsule).accessibilityLabel(L("Встретилось раз: \(spot.origins.count)")) }
+                    }
                     Text(hint ?? [spot.place.address.isEmpty ? spot.place.kind.title : spot.place.address, spot.code.map(Atlas.name) ?? ""].filter { !$0.isEmpty }.joined(separator: ", ")).font(.caption).foregroundStyle(DS.mut).lineLimit(1)
                 }
                 Spacer(minLength: 0)
@@ -392,7 +396,8 @@ struct ListPage: View {
                                 if l.folder != nil { Button(L("Убрать из папки")) { set(l.id) { $0.folder = nil } } }
                             } label: { Label(L("Папка"), systemImage: "folder") }
                             Button { store.changeWorld(L("Копия создана")) { _ = $0.shelf.duplicate(l.id, date: store.today) } } label: { Label(L("Дублировать"), systemImage: "plus.square.on.square") }
-                            ShareLink(item: listing(spots)) { Label(L("Поделиться"), systemImage: "square.and.arrow.up") }
+                            Button { ui.page = .send(.list(l.id)) } label: { Label(L("Отдать другу с Daleko"), systemImage: "qrcode") }
+                            ShareLink(item: listing(spots)) { Label(L("Отправить текстом"), systemImage: "square.and.arrow.up") }
                             Button(role: .destructive) { deleting = true } label: { Label(L("Удалить список"), systemImage: "trash") }
                         } label: { RoundFace(icon: "ellipsis").track(.circle) }.accessibilityLabel(L("Действия со списком"))
                     }
@@ -534,6 +539,8 @@ struct SpotPage: View {
                         VStack(alignment: .leading, spacing: 6) { Text(about.text).font(.subheadline).lineSpacing(2); if let u = URL(string: about.page) { Link(L("Википедия, CC BY-SA"), destination: u).font(.caption).foregroundStyle(DS.mut) } }.padding(14).frame(maxWidth: .infinity, alignment: .leading).card().transition(.opacity)
                     }
                     spotMap(p)
+                    PrepCard(place: p, prep: Binding(get: { p.prep ?? Prep() }, set: { v in change { $0.place.prep = v.empty ? nil : v } }))
+                    MetIn(place: p)
                     ClipStrip(place: p)
                     Head(L("В каких списках"))
                     Wrap(gap: 8, line: 8) {
@@ -579,7 +586,7 @@ struct SorterPage: View {
 
     var body: some View {
         let s = store.world.shelf, all = s.unsorted.filter { !later.contains($0.id) }
-        let shown = all.filter { filter.fits($0, source: s.source($0), town: TownBook.shared.town($0.place.coord)?.id) }
+        let shown = all.filter { filter.fits($0, source: s.sources($0), town: TownBook.shared.town($0.place.coord)?.id) }
         let total = max(start ?? s.unsorted.count, 1), done = max(0, total - s.unsorted.count)
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 14, pinnedViews: []) {

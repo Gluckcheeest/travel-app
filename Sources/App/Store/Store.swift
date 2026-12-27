@@ -60,7 +60,7 @@ final class Store {
         } catch {
             toast = Toast(text: L("Не удалось сохранить. Проверь свободное место на телефоне"), undo: false)
         }
-        Reminders.schedule(trip, now: now)
+        Reminders.schedule(trip, all: trips, now: now)
         Outside.shared.push(trip, now: now)
     }
 

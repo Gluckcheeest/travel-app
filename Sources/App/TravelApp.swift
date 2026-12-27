@@ -181,6 +181,12 @@ enum Shots {
         case "source": shelf(store, t); ui.tab = .places; ui.shown = .shelf; ui.page = .source(store.world.shelf.origins[0].id)
         case "loose", "pick": store.resize(start: t.start, count: 2); ui.tab = .plan; ui.whole = true; ui.detent = .full
             store.change(nil) { x in x.days[0].stops = Array(x.days[0].stops.prefix(2)); x.days[1].stops = Array(x.days[1].stops.prefix(3)); x.links = [Origin(kind: .tiktok, title: L("Барселона за три дня"), link: "https://www.tiktok.com"), Origin(kind: .article, title: L("Где завтракают местные"), link: "https://example.com")] }
+        case "ready", "why": store.change(nil) { x in x.start = "2027-02-10"; x.wishes = [.calm, .late]; if let i = x.places.firstIndex(where: { $0.kind == .museum }) { x.places[i].prep = Prep(moment: .opening, ticket: .ahead, lead: 21, bring: [L("Наушники")]) } }; ui.tab = .plan; ui.page = s == "why" ? .why : .ready
+        case "readycard": store.change(nil) { $0.start = "2027-02-10" }
+        case "prep": let e = t.items(1)[2]; store.change(nil) { x in if let i = x.places.firstIndex(where: { $0.id == e.place.id }) { x.places[i].prep = Prep(moment: .opening, ticket: .ahead, lead: 10, bring: [L("Наушники")]) } }; ui.tab = .plan; ui.page = .place(e.place.id, day: 1, stop: e.id)
+        case "send": shelf(store, t); ui.page = .send(.list(store.world.shelf.lists[1].id))
+        case "parcel": ui.page = .parcel(Parcel(trip: t).link ?? "")
+        case "mapall": shelf(store, t); store.keep(CityGuide.all.flatMap { g in g.days.flatMap { $0 }.map(g.place) }); ui.tab = .places; ui.shown = .shelf; ui.detent = .low
         case "when": ui.tab = .plan; ui.page = .when
         case "step1", "step2", "step3", "step4", "step5": shelf(store, t); store.keep(CityGuide.all[0].days.flatMap { $0 }.map(CityGuide.all[0].place)); UserDefaults.standard.set(String(s.dropFirst(4)), forKey: "stepDemo"); ui.page = .newTrip
         case "new": ui.searchText = "Лиссабон"; ui.page = .newTrip

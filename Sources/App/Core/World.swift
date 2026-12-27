@@ -137,7 +137,7 @@ struct World: Codable, Hashable {
         shelf.lists += o.shelf.lists.filter { x in !shelf.lists.contains { $0.id == x.id } }
         shelf.origins += o.shelf.origins.filter { x in !shelf.origins.contains { $0.id == x.id } }
         for x in o.shelf.spots {
-            if let i = shelf.spots.firstIndex(where: { $0.id == x.id || Shelf.same($0.place, x.place) }) { shelf.spots[i].lists.formUnion(x.lists) } else { shelf.spots.append(x) }
+            if let i = shelf.spots.firstIndex(where: { $0.id == x.id || Shelf.same($0.place, x.place) }) { shelf.spots[i].lists.formUnion(x.lists); let more = x.origins.filter { !shelf.spots[i].origins.contains($0) }; if !more.isEmpty { let all = shelf.spots[i].origins + more; shelf.spots[i].origin = all[0]; shelf.spots[i].also = all.count > 1 ? Array(all.dropFirst()) : nil } } else { shelf.spots.append(x) }
         }
     }
 

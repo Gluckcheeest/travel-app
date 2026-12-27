@@ -7,6 +7,10 @@ struct MapLayer: View {
     @Environment(UIState.self) private var ui
     /// Сколько километров в одной точке экрана: от этого зависит, какие номера не налезут друг на друга.
     @State private var scale = 0.02
+    @State private var seen: MKCoordinateRegion?
+    /// Булавки «Мест»: близкие собраны в одну со счётчиком. Считаем после движения карты, а не на каждый кадр.
+    @State private var hive: [Swarm] = []
+    private struct Swarm: Identifiable { var id: UUID; var places: [Place]; var coord: Coord; var name: String? }
 
     var body: some View {
         @Bindable var ui = ui
@@ -45,14 +49,10 @@ struct MapLayer: View {
                     }
                     .annotationTitles(ui.focus == nil ? .hidden : .automatic)
                 } else {
-                    ForEach(loose(trip)) { p in
-                        Annotation(p.name, coordinate: p.coord.cl) {
-                            Pin(place: p, number: nil, color: DS.ink, big: ui.focus == p.id) {
-                                switch ui.shown {
-                                case .trip: ui.page = .place(p.id, day: nil, stop: nil)
-                                case .shelf: ui.page = .spot(p.id)
-                                case .near: ui.focus = p.id; ui.show(p.coord)
-                                }
+                    ForEach(hive) { s in
+                        Annotation(s.places[0].name, coordinate: s.coord.cl) {
+                            if s.places.count > 1 { SwarmPin(place: s.places[0], count: s.places.count, name: s.name) { if spread(s.places) < 0.03 { open(s.places[0]) } else { ui.zoom(s.places) } } } else {
+                                Pin(place: s.places[0], number: nil, color: DS.ink, big: ui.focus == s.places[0].id) { open(s.places[0]) }
                             }
                         }
                     }
@@ -62,7 +62,8 @@ struct MapLayer: View {
         }
         .mapStyle(.standard(elevation: trip == nil ? .realistic : .flat, emphasis: .muted, pointsOfInterest: .excludingAll))
         .mapControlVisibility(.hidden)
-        .onMapCameraChange(frequency: .onEnd) { measure(proxy, $0.region) }
+        .onMapCameraChange(frequency: .onEnd) { seen = $0.region; measure(proxy, $0.region); group() }
+        .onChange(of: pool) { group() }
         // Отступ не зависит от положения панели: если его анимировать, карта на миг сжимается и под ней видна чернота.
         .safeAreaPadding(EdgeInsets(top: 116, leading: 14, bottom: bottom, trailing: 14))
         .environment(\.colorScheme, ui.night ? .dark : .light)
@@ -103,9 +104,33 @@ struct MapLayer: View {
     private func dots(_ t: Trip) -> [Dot] {
         t.days.indices.flatMap { d in t.items(d).enumerated().map { Dot(id: $1.id, place: $1.place, day: d, number: $0 + 1) } }
     }
-    /// Больше сотни булавок карта рисует рывками, поэтому показываем последние.
+    /// Всё, что показывает вкладка «Места».
     private func loose(_ t: Trip) -> [Place] {
-        switch ui.shown { case .trip: t.places; case .shelf: store.world.shelf.spots.suffix(100).map(\.place); case .near: ui.near }
+        switch ui.shown { case .trip: t.places; case .shelf: store.world.shelf.spots.map(\.place); case .near: ui.near }
+    }
+    private var pool: String { ui.tab == .places ? "\(ui.shown.rawValue)-\(store.trip.map { "\($0.id)" } ?? "")-\(store.trip.map { loose($0).count } ?? 0)-\(ui.near.first?.name ?? "")" : "" }
+    private func open(_ p: Place) {
+        switch ui.shown {
+        case .trip: ui.page = .place(p.id, day: nil, stop: nil)
+        case .shelf: ui.page = .spot(p.id)
+        case .near: ui.focus = p.id; ui.show(p.coord)
+        }
+    }
+    private func spread(_ p: [Place]) -> Double { p.dropFirst().map { Planner.distance($0.coord, p[0].coord) }.max() ?? 0 }
+    private func group() {
+        guard ui.tab == .places, let t = store.trip else { return }
+        var l = loose(t)
+        if let r = seen, r.span.longitudeDelta < 90 {
+            let a = r.span.latitudeDelta * 0.8, o = r.span.longitudeDelta * 0.8
+            l = l.filter { p in let x = abs(p.coord.lon - r.center.longitude); return abs(p.coord.lat - r.center.latitude) < a && min(x, 360 - x) < o }
+        }
+        // На мелком масштабе подписываем город, если вся кучка в нём.
+        let far = scale > 0.08
+        let g = Hive.groups(l.map(\.coord), gap: scale * 46).sorted { $0.items.count > $1.items.count }.prefix(140).map { x -> Swarm in
+            let p = x.items.map { l[$0] }, towns = far && p.count > 1 ? Set(p.prefix(60).map { TownBook.shared.town($0.coord)?.name }) : []
+            return Swarm(id: p[0].id, places: p, coord: x.coord, name: towns.count == 1 ? towns.first! : nil)
+        }
+        withAnimation(.snappy(duration: 0.3)) { hive = Array(g) }
     }
 
     private var isDark: Bool {
@@ -121,6 +146,26 @@ struct MapLayer: View {
         if ui.tab == .places, ui.shown != .trip { ui.fit(loose(t)); return }
         let day = (ui.whole && ui.tab == .plan ? t.days.indices.flatMap { t.items($0) } : t.items(ui.day)).map(\.place)
         ui.fit(ui.tab == .places || day.isEmpty ? t.places : day)
+    }
+}
+
+/// Несколько мест рядом: фото последнего, стопка под ним и сколько всего.
+private struct SwarmPin: View {
+    var place: Place
+    var count: Int
+    var name: String?
+    var tap: () -> Void
+    var body: some View {
+        Button(action: tap) {
+            VStack(spacing: 3) {
+                PlacePicture(place: place).frame(width: 46, height: 46).clipShape(.rect(cornerRadius: 15, style: .continuous)).overlay { RoundedRectangle(cornerRadius: 15, style: .continuous).strokeBorder(.white, lineWidth: 3) }
+                    .background { RoundedRectangle(cornerRadius: 15, style: .continuous).fill(.white).rotationEffect(.degrees(9)).shadow(color: .black.opacity(0.2), radius: 5, y: 3) }
+                    .overlay(alignment: .topTrailing) { Text(count > 999 ? "999+" : "\(count)").font(.face(11, .bold)).monospacedDigit().foregroundStyle(.white).padding(.horizontal, 6).frame(minWidth: 21, minHeight: 21).background(DS.accent, in: .capsule).overlay { Capsule().strokeBorder(.white, lineWidth: 1.5) }.offset(x: 9, y: -7) }
+                if let name { Text(name).font(.face(11, .semibold)).foregroundStyle(Color(hex: 0x161618)).lineLimit(1).fixedSize().padding(.horizontal, 7).frame(height: 19).background(.white.opacity(0.92), in: .capsule) }
+            }
+            .contentShape(.rect)
+        }
+        .buttonStyle(Press()).accessibilityLabel(L("\(name ?? place.name): \(Fmt.plural(count, L("место"), L("места"), L("мест")))")).accessibilityHint(L("Приблизить"))
     }
 }
 

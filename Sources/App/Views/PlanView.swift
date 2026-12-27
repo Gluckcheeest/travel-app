@@ -176,6 +176,8 @@ struct StopRow: View {
                             Text(item.place.name).font(.subheadline.weight(.semibold)).foregroundStyle(DS.ink).multilineTextAlignment(.leading).lineLimit(2)
                             if let conflict {
                                 Tag(text: conflict.text, icon: "exclamationmark.triangle.fill", bg: DS.badBG, fg: DS.bad)
+                            } else if let by = store.trip?.buyBy(item.place) {
+                                Tag(text: by <= store.today ? L("Пора купить билет") : L("Билет до \(Ready.day(by))"), icon: "ticket.fill", bg: DS.fill, fg: DS.ink, hue: DS.accent)
                             } else {
                                 HStack(spacing: 5) { Image(systemName: item.place.kind.icon).font(.caption2).foregroundStyle(item.place.kind.tint); Text("\(item.place.kind.title), \(Fmt.span(item.stop.duration))").font(.caption).foregroundStyle(DS.mut).lineLimit(1).minimumScaleFactor(0.8) }
                             }

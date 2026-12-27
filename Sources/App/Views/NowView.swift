@@ -68,6 +68,7 @@ struct NowView: View {
             .foregroundStyle(.white).padding(16).padding(.top, 60).frame(maxWidth: .infinity, alignment: .leading)
             .background { Backdrop(trip: trip, colors: [Color(hex: 0x14508F), Color(hex: 0x1D7F9E)]) }
             .clipShape(.rect(cornerRadius: 28, style: .continuous))
+            ReadyCard(trip: trip)
             WeatherCard(trip: trip, day: 0)
             if trip.undated { Button { ui.page = .trips } label: { Label(L("Выбрать даты"), systemImage: "calendar") }.buttonStyle(Pill(look: .dark, wide: true)) }
             ToolsGrid()

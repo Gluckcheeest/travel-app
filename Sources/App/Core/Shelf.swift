@@ -9,6 +9,9 @@ struct Spot: Codable, Identifiable, Hashable {
     var lists: Set<UUID> = []
     /// Ролик, статья или список, откуда место пришло. nil: добавлено руками.
     var origin: UUID?
+    /// Где ещё встретилось это же место.
+    var also: [UUID]?
+    var origins: [UUID] { [origin].compactMap { $0 } + (also ?? []) }
     var id: UUID { place.id }
 }
 
@@ -31,10 +34,16 @@ struct Shelf: Codable, Hashable {
     var origins: [Origin] = []
 
     func origin(_ s: Spot) -> Origin? { s.origin.flatMap { o in origins.first { $0.id == o } } }
-    func source(_ s: Spot) -> String { origin(s)?.kind.rawValue ?? SpotFilter.hand }
-    func spots(from id: UUID) -> [Spot] { spots.filter { $0.origin == id } }
+    func origins(_ s: Spot) -> [Origin] { s.origins.compactMap { o in origins.first { $0.id == o } } }
+    func sources(_ s: Spot) -> Set<String> { let k = Set(origins(s).map(\.kind.rawValue)); return k.isEmpty ? [SpotFilter.hand] : k }
+    func spots(from id: UUID) -> [Spot] { spots.filter { $0.origins.contains(id) } }
 
-    static func same(_ a: Place, _ b: Place) -> Bool { a.name == b.name && Planner.distance(a.coord, b.coord) < 0.05 }
+    /// «Casa Batllo» из ролика и «Casa Batlló» из статьи это одно место.
+    static func same(_ a: Place, _ b: Place) -> Bool {
+        let d = abs(a.coord.lat - b.coord.lat) > 0.002 ? 1 : Planner.distance(a.coord, b.coord)
+        if a.name == b.name { return d < 0.05 }
+        return d < 0.12 && Set(LocalWord.fold(a.name)) == Set(LocalWord.fold(b.name)) && !LocalWord.fold(a.name).isEmpty
+    }
     func has(_ p: Place) -> Bool { spots.contains { Shelf.same($0.place, p) } }
     func spots(in list: UUID) -> [Spot] { spots.filter { $0.lists.contains(list) } }
     var unsorted: [Spot] { spots.filter(\.lists.isEmpty) }
@@ -46,7 +55,11 @@ struct Shelf: Codable, Hashable {
         var n = 0
         if let origin, !origins.contains(where: { $0.id == origin.id }) { origins.insert(origin, at: 0) }
         for p in places {
-            if let i = spots.firstIndex(where: { Shelf.same($0.place, p) }) { if let list { spots[i].lists.insert(list) }; continue }
+            if let i = spots.firstIndex(where: { Shelf.same($0.place, p) }) {
+                if let list { spots[i].lists.insert(list) }
+                if let o = origin?.id, !spots[i].origins.contains(o) { if spots[i].origin == nil { spots[i].origin = o } else { spots[i].also = (spots[i].also ?? []) + [o] } }
+                continue
+            }
             var x = p
             x.id = UUID()
             x.list = nil
@@ -78,7 +91,7 @@ struct Shelf: Codable, Hashable {
     /// Источник убираем, места остаются.
     mutating func remove(origin id: UUID) {
         origins.removeAll { $0.id == id }
-        for i in spots.indices where spots[i].origin == id { spots[i].origin = nil }
+        for i in spots.indices where spots[i].origins.contains(id) { let r = spots[i].origins.filter { $0 != id }; spots[i].origin = r.first; spots[i].also = r.count > 1 ? Array(r.dropFirst()) : nil }
     }
     /// Неразобранное одним нажатием: на каждый город свой список. Возвращает, сколько списков.
     mutating func sortByTown(date: String, town: (Coord) -> Town?) -> Int {

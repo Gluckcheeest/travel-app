@@ -51,6 +51,8 @@ struct Place: Codable, Identifiable, Hashable {
     var list: String?
     /// Своё фото: имя файла в папке Media.
     var photo: String?
+    /// Когда идти, билет и что взять.
+    var prep: Prep?
 }
 
 struct Stop: Codable, Identifiable, Hashable {
@@ -126,6 +128,8 @@ struct Trip: Codable, Identifiable, Hashable {
     /// Пожелания к раскладке и своя заметка.
     var wishes: Set<Wish> = []
     var note = ""
+    /// Пункты готовности, закрытые руками.
+    var checked: Set<String> = []
 
     var timeZone: TimeZone { TimeZone(identifier: timeZoneID) ?? .current }
     func place(_ id: UUID) -> Place? { places.first { $0.id == id } }
@@ -174,6 +178,7 @@ extension Trip {
         links = try c.decodeIfPresent([Origin].self, forKey: .links) ?? []
         wishes = try c.decodeIfPresent(Set<Wish>.self, forKey: .wishes) ?? []
         note = try c.decodeIfPresent(String.self, forKey: .note) ?? ""
+        checked = try c.decodeIfPresent(Set<String>.self, forKey: .checked) ?? []
     }
 
     /// Номер дня поездки для даты ГГГГ-ММ-ДД, если она внутри поездки.

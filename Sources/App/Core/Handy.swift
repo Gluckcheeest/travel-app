@@ -153,6 +153,7 @@ enum Merger {
         x.reminders = false
         x.cover = nil
         x.note = ""
+        x.checked = []
         return x
     }
 

@@ -106,10 +106,12 @@ struct RootView: View {
                 }
                 return
             }
+            if u.scheme == "daleko", u.host() == "list" { ui.page = .parcel(u.absoluteString); return }
             if u.scheme == "daleko" { ui.page = .compare(u.absoluteString); return }
             let ok = u.startAccessingSecurityScopedResource()
             defer { if ok { u.stopAccessingSecurityScopedResource() } }
             if u.pathExtension == Backup.ext { if let c = BackupPage.local(u) { store.incomingBackup = c; ui.page = nil; Task { @MainActor in try? await Task.sleep(for: .milliseconds(500)); ui.page = .backup } } else { store.toast = Toast(text: L("Файл не открылся."), undo: false) }; return }
+            if let d = try? Data(contentsOf: u), d.count < 100_000, case let s = String(decoding: d, as: UTF8.self), Parcel(text: s) != nil { ui.page = .parcel(s); return }
             if let d = try? Data(contentsOf: u), let t = try? JSONDecoder().decode(Trip.self, from: d) { store.incoming = t; ui.page = .incoming } else if u.isFileURL { store.toast = Toast(text: L("Файл поездки не открылся"), undo: false) }
         }
         .onChange(of: phase, initial: true) { if phase == .active { prefs.look() } }
@@ -293,29 +295,6 @@ struct SegmentBar: View {
     var body: some View {
         @Bindable var ui = ui
         Segments(Segment.allCases.map { ($0, Lang.word($0.rawValue)) }, $ui.segment)
-    }
-}
-
-enum RuDate {
-    private static func f(_ d: Date, _ tz: TimeZone, _ format: String) -> String {
-        let x = DateFormatter()
-        x.locale = Lang.locale; x.timeZone = tz; x.dateFormat = format
-        return x.string(from: d)
-    }
-    static func weekday(_ d: Date, _ tz: TimeZone) -> String { let s = f(d, tz, "EEEE"); return s.prefix(1).uppercased() + s.dropFirst() }
-    /// У поездки без дат вместо числа номер дня.
-    private static func number(_ d: Date, _ tz: TimeZone) -> String? {
-        let s = DayText.text(d, tz: tz)
-        return s.hasPrefix("2099") ? L("День \(DayText.days(from: Trip.someday, to: s) + 1)") : nil
-    }
-    static func short(_ d: Date, _ tz: TimeZone) -> String { if let n = number(d, tz) { return n }; let s = f(d, tz, "EE d"); return s.prefix(1).uppercased() + s.dropFirst() }
-    static func long(_ d: Date, _ tz: TimeZone) -> String { number(d, tz) ?? f(d, tz, "d MMMM") }
-    static func range(_ t: Trip) -> String {
-        if t.undated { return L("\(Fmt.plural(t.days.count, L("день"), L("дня"), L("дней"))), без дат") }
-        let a = t.date(ofDay: 0), b = t.date(ofDay: t.days.count - 1)
-        if t.days.count == 1 { return long(a, t.timeZone) }
-        let same = f(a, t.timeZone, "MMyyyy") == f(b, t.timeZone, "MMyyyy")
-        return (same ? f(a, t.timeZone, "d") : long(a, t.timeZone)) + (same ? "–" : " – ") + long(b, t.timeZone)
     }
 }
 

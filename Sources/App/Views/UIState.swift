@@ -18,7 +18,7 @@ enum Page: Identifiable, Equatable {
     case add, trips, newTrip, docs, budget, place(UUID, day: Int?, stop: UUID?), expense(UUID?, scan: Bool), entry(UUID?), tool(Tool), country(String), countries, incoming
     case hotel(UUID?), spot(UUID), list(UUID?), sorter, find, guides, guide(String), passport, stats, heritage(String?), visit(UUID?, String), regions(String), settings, home, backup, build, arrange, timeline, atlas
     case photos, photoCountry(String, String?), outing(String), memories, albums, strange, screens
-    case milestones, milestone(String), goals, temper, calendar, lit, compare(String?), source(UUID), when
+    case milestones, milestone(String), goals, temper, calendar, lit, compare(String?), source(UUID), when, ready, why, send(Sending), parcel(String)
     case kits, kit(Kit), chip, stamps, agenda, welcome, widgets
     var id: String { "\(self)" }
 }
@@ -139,6 +139,16 @@ final class UIState {
         let least = 9000.0
         r = r.insetBy(dx: -max(r.width * 0.22, (least - r.width) / 2), dy: -max(r.height * 0.22, (least - r.height) / 2))
         withAnimation(.easeInOut(duration: 0.7)) { camera = .rect(r) }
+    }
+
+    /// Приблизить к кучке мест так, чтобы она распалась.
+    func zoom(_ p: [Place]) {
+        guard let a = p.first else { return }
+        var r = MKMapRect.null
+        for x in p { let m = MKMapPoint(x.coord.cl); r = r.union(MKMapRect(x: m.x, y: m.y, width: 0.1, height: 0.1)) }
+        let least = 500 * MKMapPointsPerMeterAtLatitude(a.coord.lat)
+        r = r.insetBy(dx: -max(r.width * 0.25, (least - r.width) / 2), dy: -max(r.height * 0.25, (least - r.height) / 2))
+        withAnimation(.easeInOut(duration: 0.6)) { camera = .rect(r) }
     }
 
     func show(_ c: Coord, meters: Double = 1400) {

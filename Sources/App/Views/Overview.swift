@@ -21,6 +21,7 @@ struct Overview: View {
                 Button { ui.page = .when } label: { Label(L("Даты"), systemImage: "calendar") }.buttonStyle(Pill())
                 Button { ui.page = .tool(.share) } label: { Label(L("Позвать"), systemImage: "person.badge.plus") }.buttonStyle(Pill())
             }
+            if case .before = trip.phase(at: store.now) { ReadyCard(trip: trip) }
             if !trip.note.isEmpty { Note(text: trip.note, icon: "note.text") }
             ForEach(trip.hotels.sorted { $0.from < $1.from }) { h in HotelRow(hotel: h, trip: trip, day: nil) }
             if trip.undated { Button { ui.page = .when } label: { Label(L("Выбрать даты"), systemImage: "calendar") }.buttonStyle(Pill(look: .dark, wide: true)) }
@@ -45,6 +46,7 @@ struct Overview: View {
             }
             .buttonStyle(Press()) }
             ForEach(trip.days.indices, id: \.self) { d in day(d) }
+            if trip.days.contains(where: { $0.stops.count > 1 }) { Button { ui.page = .why } label: { Label(L("Почему план такой"), systemImage: "questionmark.bubble") }.buttonStyle(Pill(wide: true)) }
             Button { withAnimation(DS.move) { store.addDay() } } label: { Label(L("Добавить день"), systemImage: "plus") }.buttonStyle(Pill(wide: true)).disabled(trip.days.count >= 60)
             if !loose.isEmpty { unplanned(loose) }
             if !trip.links.isEmpty { links }

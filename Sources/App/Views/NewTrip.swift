@@ -160,6 +160,7 @@ struct NewTripPage: View {
     @State private var wishes = Set<Wish>()
     @State private var note = ""
     @State private var building: [Place]?
+    @State private var log: [String] = []
     @State private var locating = false
 
     private var days: Int {
@@ -382,7 +383,14 @@ struct NewTripPage: View {
         VStack(spacing: 18) {
             Spacer()
             ScanMap(places: b, live: true).frame(height: 340)
-            VStack(spacing: 4) { Text(L("Собираю поездку")).font(.title2.bold()).tracking(-0.5); Text(L("Подбираю места и раскладываю по дням")).font(.subheadline).foregroundStyle(DS.mut) }
+            VStack(alignment: .leading, spacing: 12) {
+                Text(L("Собираю поездку")).font(.title2.bold()).tracking(-0.5)
+                ForEach(Array(log.enumerated()), id: \.offset) { i, s in
+                    let live = i == log.count - 1
+                    HStack(spacing: 10) { ZStack { if live { ProgressView().controlSize(.small) } else { Image(systemName: "checkmark.circle.fill").transition(.scale) } }.frame(width: 20, height: 20); Text(s).font(.subheadline.weight(live ? .semibold : .regular)).foregroundStyle(live ? DS.ink : DS.mut) }.transition(.move(edge: .bottom).combined(with: .opacity))
+                }
+            }
+            .padding(16).frame(maxWidth: .infinity, alignment: .leading).card(26)
             Spacer(); Spacer()
         }
         .foregroundStyle(DS.ink).padding(.horizontal, 16)
@@ -395,11 +403,15 @@ struct NewTripPage: View {
         withAnimation(DS.move) { building = Array(own.prefix(20)) }
         Task { @MainActor in
             var all = own
+            func say(_ s: String) { withAnimation(DS.move) { log.append(s) } }
+            log = []; if !own.isEmpty { say(L("Беру твои места: \(own.count)")) }
             let live = n - (w.contains(.free) && n > 2 ? 1 : 0), want = live * (w.contains(.calm) ? 3 : 4)
-            if auto, all.count < want { all += await Suggest.fill(city.coord, tastes: tastes, need: want - all.count, have: all) { p in withAnimation(.spring(duration: 0.45, bounce: 0.25)) { if building?.contains(where: { $0.name == p.name }) == false { building?.append(p) } } } }
+            if auto, all.count < want { say(tastes.isEmpty ? L("Ищу главное в городе") : L("Ищу по интересам: \(tastes.map { $0.title.lowercased() }.joined(separator: ", "))")); all += await Suggest.fill(city.coord, tastes: tastes, need: want - all.count, have: all) { p in withAnimation(.spring(duration: 0.45, bounce: 0.25)) { if building?.contains(where: { $0.name == p.name }) == false { building?.append(p) } } } }
+            say(auto ? L("Раскладываю \(Fmt.plural(all.count, L("место"), L("места"), L("мест"))) по дням, близкие вместе") : L("Готовлю дни"))
             let plan = auto ? TripBuilder.arrange(all, days: n, wishes: w) : (days: Array(repeating: [], count: n), left: all)
             await store.make(title: name.isEmpty ? city.name : name, days: plan.days, left: plan.left, start: loose ? nil : from.map { DayText.text($0, tz: .current) }, city: city, wishes: w, note: note.trimmingCharacters(in: .whitespacesAndNewlines), hotels: stays.map { ($0.place, $0.from, $0.from + $0.nights) })
             ui.landed()
+            if auto { ui.page = .why }
         }
     }
 }

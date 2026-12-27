@@ -380,6 +380,7 @@ struct PollsPage: View {
 
 struct SharePage: View {
     var trip: Trip
+    @Environment(UIState.self) private var ui
     @State private var name = ""
     @FocusState private var typing: Bool
     private func pack(_ t: String, _ goes: Bool, _ l: [(String, String)]) -> some View {
@@ -399,6 +400,7 @@ struct SharePage: View {
                 pack(L("Друзья получат"), true, [("calendar", L("План по дням")), ("mappin", L("Места")), ("creditcard.fill", L("Траты")), ("hand.thumbsup.fill", L("Опросы"))])
                 pack(L("Останется у тебя"), false, [("book.fill", L("Дневник")), ("photo.fill", L("Фото")), ("lock.doc.fill", L("Документы")), ("suitcase.fill", L("Чемодан"))])
             }
+            Button { ui.page = .send(.trip(trip.id)) } label: { Row(icon: "qrcode", title: L("Показать кодом"), sub: L("Только маршрут, друг снимет его камерой"), hex: 0x16834F) { Image(systemName: "chevron.right").font(.caption.bold()).foregroundStyle(DS.mut) }.padding(.horizontal, 12).padding(.vertical, 5).card() }.buttonStyle(Press())
             ShareLink(item: Story.places(trip)) { Row(icon: "list.bullet", title: L("Список мест текстом"), sub: L("Для тех, у кого нет приложения"), hex: 0x4338B8) { Image(systemName: "square.and.arrow.up").font(.footnote.weight(.semibold)).foregroundStyle(DS.mut) }.padding(.horizontal, 12).padding(.vertical, 5).card() }.buttonStyle(Press())
         }
         .onAppear { let n = trip.people.first { $0.id == trip.myID }?.name ?? ""; name = ["Я", "Me"].contains(n) ? "" : n }
@@ -463,6 +465,8 @@ struct IncomingPage: View {
                             store.accept(x, merge: false, me: id!); done()
                         }
                         .buttonStyle(Pill(look: .dark, wide: true)).disabled(me == nil && name.trimmingCharacters(in: .whitespaces).isEmpty)
+                        Button(L("Взять маршрут за основу")) { store.again(t); store.incoming = nil; ui.segment = .plan; ui.tab = .plan; ui.page = .when }.buttonStyle(Pill(wide: true))
+                        Text(L("Получится твоя отдельная поездка: места и дни те же, даты и всё остальное своё.")).font(.caption).foregroundStyle(DS.mut)
                     }
                 }
                 .padding(.horizontal, 16).padding(.top, 24)

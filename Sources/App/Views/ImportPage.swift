@@ -29,6 +29,7 @@ private struct ImportStart: View {
     @State private var teach = false
     @State private var browsing = false
     @State private var filing = false
+    @State private var scanning = false
     @FocusState private var typing: Bool
     private let imp = Importing.shared
 
@@ -45,6 +46,7 @@ private struct ImportStart: View {
                     way("photo.stack.fill", L("Мои фото"), L("Поездки по геометкам снимков")) { ui.page = .tool(.photos) }.rise(5)
                     way("magnifyingglass", L("Найти самому"), L("По названию, в любой стране")) { ui.page = .find }.rise(6)
                 }
+                if ScanCode.works { Button { scanning = true } label: { Row(icon: "qrcode.viewfinder", title: L("Код друга"), sub: L("Снять камерой его список или маршрут")) { Image(systemName: "chevron.right").font(.caption.bold()).foregroundStyle(DS.mut) }.padding(.horizontal, 13).padding(.vertical, 5).card() }.buttonStyle(Press()).fullScreenCover(isPresented: $scanning) { ScanCode() } }
                 if teach { PhoneDemo().padding(16).card(28).transition(.scale(scale: 0.95, anchor: .top).combined(with: .opacity)) }
                 recent
                 Label(L("Ещё быстрее: в любом приложении нажми «Поделиться» и выбери Daleko."), systemImage: "square.and.arrow.up").font(.footnote).foregroundStyle(DS.mut)
@@ -525,12 +527,14 @@ private struct FoundRow: View {
     var on: Bool
     var about: Bool
     @State private var text: String?
+    @Environment(Store.self) private var store
     var body: some View {
+        let known = store.world.shelf.has(place)
         HStack(spacing: 12) {
             PlacePicture(place: place).frame(width: 62, height: 62).clipShape(.rect(cornerRadius: 17, style: .continuous))
             VStack(alignment: .leading, spacing: 2) {
                 Text(place.name).font(.subheadline.weight(.semibold)).lineLimit(2)
-                HStack(spacing: 4) { Image(systemName: place.kind.icon).foregroundStyle(place.kind.tint); Text(place.address.isEmpty ? place.kind.title : place.address).lineLimit(1) }.font(.caption).foregroundStyle(DS.mut)
+                HStack(spacing: 4) { Image(systemName: known ? "bookmark.fill" : place.kind.icon).foregroundStyle(known ? DS.accent : place.kind.tint); Text(known ? L("Уже в коллекции") : place.address.isEmpty ? place.kind.title : place.address).lineLimit(1) }.font(.caption).foregroundStyle(DS.mut)
                 if let text { Text(text).font(.caption).foregroundStyle(DS.mut).lineLimit(2).transition(.opacity) }
             }
             .multilineTextAlignment(.leading)

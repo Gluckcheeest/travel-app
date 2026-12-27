@@ -48,11 +48,85 @@ final class IdeaTests: XCTestCase {
         XCTAssertEqual(s.add([l[0]], date: "2026-12-27", origin: o) { _ in nil }, 0)
         XCTAssertEqual(s.origins.count, 1); XCTAssertEqual(s.spots(from: o.id).count, 3)
         var f = SpotFilter(); f.sources = ["tiktok"]; f.codes = ["ES"]
-        XCTAssertEqual(s.spots.filter { f.fits($0, source: s.source($0), town: nil) }.count, 2); XCTAssertEqual(f.count, 2)
+        XCTAssertEqual(s.spots.filter { f.fits($0, source: s.sources($0), town: nil) }.count, 2); XCTAssertEqual(f.count, 2)
         XCTAssertEqual(s.sortByTown(date: "2026-12-27") { Cities.shared.at($0)?.town }, 2); XCTAssertTrue(s.unsorted.isEmpty)
         // Старый файл без источников открывается.
         let old = try! JSONDecoder().decode(Shelf.self, from: Data(#"{"spots":[],"lists":[]}"#.utf8)); XCTAssertTrue(old.origins.isEmpty)
         s.remove(origin: o.id); XCTAssertEqual(s.spots.count, 3); XCTAssertNil(s.spots[0].origin)
+    }
+
+    func testMetTwice() {
+        func at(_ n: String, _ a: Double) -> Place { Place(name: n, kind: .sight, coord: Coord(lat: a, lon: 2.1649)) }
+        var s = Shelf()
+        let a = Origin(kind: .tiktok), b = Origin(kind: .article), c = Origin(kind: .google)
+        s.add([at("Casa Batlló", 41.3917)], date: "2026-12-27", origin: a) { _ in "ES" }
+        XCTAssertEqual(s.add([at("Casa Batllo", 41.3921)], date: "2026-12-27", origin: b) { _ in "ES" }, 0)
+        s.add([at("Casa Batlló", 41.3917)], date: "2026-12-27", origin: b) { _ in "ES" }; s.add([at("Casa Batlló", 41.3917)], date: "2026-12-27", origin: c) { _ in "ES" }
+        XCTAssertEqual(s.spots.count, 1); XCTAssertEqual(s.spots[0].origins, [a.id, b.id, c.id], "каждый источник один раз")
+        XCTAssertEqual(s.spots(from: b.id).count, 1); XCTAssertEqual(s.sources(s.spots[0]), ["tiktok", "article", "google"])
+        s.remove(origin: a.id); XCTAssertEqual(s.spots[0].origins, [b.id, c.id])
+        XCTAssertFalse(Shelf.same(at("Casa Milà", 41.3917), at("Casa Batlló", 41.3917)))
+    }
+
+    func testReadyAndTickets() {
+        var t = Sample.trip(start: "2027-01-14")
+        t.hotels = []; t.budget = nil; t.pack.done = []; t.visa = nil
+        var i = Ready.items(t, home: "RO", today: "2026-12-27")
+        XCTAssertNil(i.first { $0.kind == .tickets }); XCTAssertNotNil(i.first { $0.kind == .entry })
+        XCTAssertNil(Ready.items(t, home: t.code, today: "2026-12-27").first { $0.kind == .entry }, "домой виза не нужна")
+        XCTAssertEqual(i.first { $0.kind == .stay }?.part, 0)
+        let id = t.days[1].stops[1].placeID, k = t.places.firstIndex { $0.id == id }!
+        t.places[k].prep = Prep(ticket: .ahead, lead: 20)
+        XCTAssertEqual(t.buyBy(t.places[k]), "2026-12-26")
+        i = Ready.items(t, home: "RO", today: "2026-12-27")
+        XCTAssertEqual(Ready.next(i, trip: t, today: "2026-12-27")?.kind, .tickets, "горящий билет первым")
+        t.places[k].prep?.bought = true; XCTAssertNil(t.buyBy(t.places[k]))
+        let a = Ready.total(i); t.checked = ["docs", "money", "pack"]
+        XCTAssertGreaterThan(Ready.total(Ready.items(t, home: "RO", today: "2026-12-27")), a)
+        XCTAssertEqual(try? JSONDecoder().decode(Trip.self, from: JSONEncoder().encode(t)).places[k].prep, t.places[k].prep)
+    }
+
+    func testAgain() {
+        var t = Sample.trip(start: "2027-01-14")
+        let p = t.places.first { $0.kind == .stay }!
+        t.hotels = [Hotel(placeID: p.id, from: "2027-01-14", to: "2027-01-17", note: "код 2580")]
+        let c = t.again()
+        XCTAssertNotEqual(c.id, t.id); XCTAssertTrue(c.undated); XCTAssertTrue(c.expenses.isEmpty && c.entries.isEmpty && c.checked.isEmpty)
+        XCTAssertEqual(c.days.indices.map { c.items($0).map(\.place.name) }, t.days.indices.map { t.items($0).map(\.place.name) })
+        XCTAssertTrue(Set(c.places.map(\.id)).isDisjoint(with: t.places.map(\.id)))
+        XCTAssertEqual(c.hotels.first?.nights, 3); XCTAssertEqual(c.hotels.first?.note, "", "код двери не копируем"); XCTAssertNotNil(c.place(c.hotels[0].placeID))
+        XCTAssertEqual(c.hotels.first?.from, c.dateText(ofDay: 0)); XCTAssertEqual(c.people.count, 1)
+    }
+
+    func testParcel() {
+        let t = Sample.trip(start: "2027-01-14"), p = Parcel(trip: t), keep: (Data) -> Data? = { $0 }
+        let q = Parcel(link: p.link(keep)!, keep)
+        XCTAssertEqual(q?.count, p.count); XCTAssertEqual(q?.days.map { $0.map(\.name) }, p.days.map { $0.map(\.name) }); XCTAssertEqual(q?.route, true); XCTAssertEqual(q?.extra, p.extra)
+        XCTAssertLessThan(abs(q!.days[0][0].coord.lat - p.days[0][0].coord.lat), 0.00001)
+        let l = Parcel(title: "Кофе\tи\nещё", places: [Place(name: "Bar «A»\n2", kind: .cafe, coord: Coord(lat: -33.5, lon: 151.25), note: "секрет")])
+        XCTAssertFalse(l.text.contains("секрет")); XCTAssertEqual(Parcel(text: l.text)?.days[0][0].name, "Bar «A» 2"); XCTAssertEqual(Parcel(text: l.text)?.title, "Кофе и ещё")
+        XCTAssertNil(Parcel(text: "D1\tl\tx\n-\n3\t99999999\t0\tz")); XCTAssertNil(Parcel(text: "мусор")); XCTAssertNil(Parcel(link: "daleko://map?n=x", keep)); XCTAssertNil(Parcel(link: "daleko://list?d=%%%", keep))
+    }
+
+    func testHive() {
+        let c = [Coord(lat: 41.38, lon: 2.17), Coord(lat: 41.381, lon: 2.171), Coord(lat: 41.9, lon: 12.49), Coord(lat: 41.3805, lon: 2.1705)]
+        XCTAssertEqual(Hive.groups(c, gap: 5).map(\.items.count).sorted(), [1, 3]); XCTAssertEqual(Hive.groups(c, gap: 0.01).count, 4)
+        XCTAssertEqual(Hive.groups(c, gap: 5).first { $0.items.count == 3 }?.id, 3, "лицо группы самое новое")
+        let many = (0..<3000).map { Coord(lat: Double($0 % 60) + 0.1 * Double($0 % 7), lon: Double($0 % 97) * 1.3) }, a = Date(), g = Hive.groups(many, gap: 300)
+        XCTAssertEqual(g.flatMap(\.items).count, 3000); XCTAssertLessThan(Date().timeIntervalSince(a), 1.5)
+    }
+
+    func testWhy() {
+        let l = (0..<8).map { Place(name: "p\($0)", kind: $0 % 2 == 0 ? .museum : .cafe, coord: Coord(lat: 41.38 + Double($0) * 0.002, lon: 2.1)) }
+        let w: Set<Wish> = [.calm, .late], a = TripBuilder.arrange(l, days: 2, wishes: w)
+        var t = Trip(title: "x", center: l[0].coord, timeZoneID: "Europe/Madrid", start: "2027-01-10", days: a.days.map { TripBuilder.day($0, wishes: w) })
+        t.places = l; t.wishes = w
+        XCTAssertEqual(a.left.count, 2); XCTAssertEqual(Why.left(a.left[0], t).icon, "leaf.fill")
+        XCTAssertTrue(Why.day(t, 0).contains { $0.icon == "scope" }); XCTAssertTrue(Why.day(t, 0).contains { $0.icon == "moon.zzz.fill" }); XCTAssertFalse(Why.day(t, 0).contains(where: \.bad))
+        XCTAssertEqual(Why.left(Place(name: "z", kind: .sight, coord: Coord(lat: 43, lon: 2)), t).icon, "arrow.left.and.right")
+        let zig = [l[0], l[7], l[1], l[6]].map { p in var x = p; x.coord.lat = 41.38 + (p.coord.lat - 41.38) * 6; return x }
+        t.places = zig; t.wishes = []; t.days = [TripBuilder.day(zig)]
+        XCTAssertTrue(Why.day(t, 0).contains { $0.icon == "arrow.triangle.swap" }, "зигзаг замечен")
     }
 
     func testFit() {

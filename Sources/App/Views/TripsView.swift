@@ -94,6 +94,8 @@ struct TripsView: View {
         Menu {
             Button { store.select(t.id); editing = true } label: { Label(L("Даты, название и обложка"), systemImage: "slider.horizontal.3") }
             Button { store.select(t.id); ui.page = .tool(.share) } label: { Label(L("Поделиться"), systemImage: "square.and.arrow.up") }
+            Button { ui.page = .send(.trip(t.id)) } label: { Label(L("Показать кодом"), systemImage: "qrcode") }
+            Button { store.again(t); ui.page = .when } label: { Label(L("Повторить поездку"), systemImage: "arrow.triangle.2.circlepath") }
             Button(role: .destructive) { asking = t } label: { Label(L("Удалить поездку"), systemImage: "trash") }
         } label: { RoundFace(icon: "ellipsis", size: 34) }
             .glass(.circle).accessibilityLabel(L("Изменить «\(t.title)»"))

@@ -139,8 +139,56 @@ final class FlowTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Есть пожелания?"].waitForExistence(timeout: 8))
         app.buttons.containing(NSPredicate(format: "label CONTAINS %@", "Спокойный темп")).firstMatch.tap(); snap(app, "tripWish")
         app.buttons["Собрать план за меня"].tap()
-        XCTAssertTrue(app.buttons["Добавить день"].waitForExistence(timeout: 60), "план не собрался")
+        XCTAssertTrue(app.staticTexts["Почему план такой"].waitForExistence(timeout: 90), "план не собрался"); snap(app, "tripWhy")
+        for _ in 0..<6 where !(app.buttons["К плану"].exists && app.buttons["К плану"].isHittable) { app.swipeUp() }
+        app.buttons["К плану"].tap()
+        XCTAssertTrue(app.buttons["Обзор"].waitForExistence(timeout: 8))
         snap(app, "tripReady")
+    }
+
+    /// Готовность: пункт закрывается рукой, билет появляется после отметки у места, код друга открывается и становится поездкой.
+    func testReady() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["-AppleLanguages", "(ru)", "-shot", "ready"]
+        app.launch()
+        let docs = app.buttons["Закрыть пункт «Документы»"]
+        XCTAssertTrue(docs.waitForExistence(timeout: 20))
+        for _ in 0..<4 where !docs.isHittable { app.swipeUp() }
+        docs.tap(); snap(app, "readyDone")
+        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label == %@ AND selected == true", "Закрыть пункт «Документы»")).firstMatch.waitForExistence(timeout: 5), "пункт не закрылся")
+        app.terminate()
+        app.launchArguments = ["-AppleLanguages", "(ru)", "-shot", "parcel"]
+        app.launch()
+        let take = app.buttons["Сделать своей поездкой"]
+        XCTAssertTrue(take.waitForExistence(timeout: 20), "код друга не открылся"); snap(app, "parcelPage"); take.tap()
+        XCTAssertTrue(app.buttons["Обзор"].waitForExistence(timeout: 30)); snap(app, "parcelTrip")
+        app.terminate()
+        app.launchArguments = ["-AppleLanguages", "(ru)", "-shot", "prep"]
+        app.launch()
+        XCTAssertTrue(app.buttons["На карте"].waitForExistence(timeout: 20))
+        for _ in 0..<5 where !(app.staticTexts["Подготовка"].exists && app.staticTexts["Подготовка"].isHittable) { app.swipeUp() }
+        XCTAssertTrue(app.staticTexts["Подготовка"].exists)
+        app.swipeUp(); snap(app, "prepCard")
+    }
+
+    /// Повтор поездки и вся коллекция на карте.
+    func testAgainAndMap() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["-AppleLanguages", "(ru)", "-shot", "trips"]
+        app.launch()
+        let more = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Изменить «")).firstMatch
+        XCTAssertTrue(more.waitForExistence(timeout: 20)); more.tap()
+        let again = app.buttons["Повторить поездку"]
+        XCTAssertTrue(again.waitForExistence(timeout: 6)); again.tap()
+        XCTAssertTrue(app.staticTexts["Изменить"].waitForExistence(timeout: 8), "не спросили новые даты"); snap(app, "again")
+        app.terminate()
+        app.launchArguments = ["-AppleLanguages", "(ru)", "-shot", "mapall"]
+        app.launch()
+        let any = app.buttons.matching(NSPredicate(format: "label MATCHES %@", ".*: [0-9]+ мест.*")).firstMatch
+        XCTAssertTrue(any.waitForExistence(timeout: 25), "места на карте не собрались"); snap(app, "mapPiles")
+        any.tap(); sleep(3); snap(app, "mapCloser")
     }
     private func snap(_ app: XCUIApplication, _ n: String) {
         if let d = ProcessInfo.processInfo.environment["SHOTS_DIR"] { try? app.screenshot().pngRepresentation.write(to: URL(fileURLWithPath: d + "/\(n).png")) }

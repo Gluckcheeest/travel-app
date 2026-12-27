@@ -61,6 +61,9 @@ struct PlaceView: View {
     private func save() {
         guard var p = place else { return }
         if p.name.trimmingCharacters(in: .whitespaces).isEmpty { p.name = store.trip?.place(placeID)?.name ?? L("Место") }
+        // Новые вещи из подготовки сразу ложатся в список чемодана.
+        let old = Set(store.trip?.place(placeID)?.prep?.bring ?? []), new = (p.prep?.bring ?? []).filter { !old.contains($0) && store.trip?.pack.extra.contains($0) == false }
+        if !new.isEmpty { store.change(nil) { $0.pack.extra += new } }
         store.update(place: p, stop: stop, from: stop == nil ? nil : day, to: stop == nil ? nil : toDay)
         dismiss()
     }
@@ -129,6 +132,8 @@ struct PlaceView: View {
                 }
                 .scrollIndicators(.hidden).scrollClipDisabled().padding(.horizontal, -16)
             }
+            PrepCard(place: p, prep: Binding(get: { place?.prep ?? Prep() }, set: { place?.prep = $0.empty ? nil : $0 }), sunset: stop == nil || trip.undated ? nil : Sun(trip.center, day: trip.date(ofDay: toDay), tz: trip.timeZone)?.set, by: buyBy(trip))
+            MetIn(place: p)
             ClipStrip(place: p)
             hours
             contacts(p)
@@ -141,6 +146,8 @@ struct PlaceView: View {
         }
         .padding(.horizontal, 16).padding(.top, 24).padding(.bottom, 30)
     }
+
+    private func buyBy(_ t: Trip) -> String? { guard let place else { return nil }; var x = t; if let i = x.places.firstIndex(where: { $0.id == place.id }) { x.places[i] = place }; return x.buyBy(place) }
 
     /// Телефон и сайт строками, если Apple Карты их знают.
     @ViewBuilder private func contacts(_ p: Place) -> some View {
