@@ -22,7 +22,7 @@ enum LocalWord {
 
     struct Topic: Equatable {
         var id: String
-        /// Номер понятия в Викиданных: оттуда берём перевод на любой язык.
+        /// Номер понятия в Викиданных: оттуда берём перевод на любой язык. Пусто: понятие ищем по первому слову.
         var q: String
         var words: [String]
         var kind: PlaceKind
@@ -45,8 +45,53 @@ enum LocalWord {
         Topic(id: "pharmacy", q: "Q13107184", words: ["аптека", "аптеки", "pharmacy"], kind: .other),
         Topic(id: "hotel", q: "Q27686", words: ["отель", "отели", "гостиница", "hotel", "hotels"], kind: .stay),
         Topic(id: "mall", q: "Q11315", words: ["торговый центр", "тц", "mall", "shopping mall"], kind: .shop),
-        Topic(id: "playground", q: "Q11875349", words: ["детская площадка", "игровая площадка", "playground"], kind: .nature)]
-    static func topic(_ q: String) -> Topic? { let t = q.lowercased().trimmingCharacters(in: .whitespaces); return topics.first { $0.words.contains(t) } }
+        Topic(id: "playground", q: "Q11875349", words: ["детская площадка", "игровая площадка", "playground"], kind: .nature),
+        Topic(id: "vet", q: "", words: ["ветеринар", "ветеринарная клиника", "ветклиника", "ветеринарка", "ветврач", "vet", "veterinary", "veterinarian", "animal hospital"], kind: .other),
+        Topic(id: "pets", q: "", words: ["зоомагазин", "корм для собак", "корм для кошек", "pet shop", "pet store"], kind: .shop),
+        Topic(id: "hospital", q: "", words: ["больница", "госпиталь", "скорая", "клиника", "поликлиника", "врач", "доктор", "hospital", "clinic", "doctor"], kind: .other),
+        Topic(id: "dentist", q: "", words: ["стоматолог", "зубной", "стоматология", "dentist"], kind: .other),
+        Topic(id: "atm", q: "", words: ["банкомат", "банкоматы", "atm", "cash machine"], kind: .other),
+        Topic(id: "bank", q: "", words: ["банк", "банки", "bank"], kind: .other),
+        Topic(id: "exchange", q: "", words: ["обмен валют", "обменник", "currency exchange"], kind: .other),
+        Topic(id: "gas", q: "", words: ["заправка", "азс", "бензин", "gas station", "petrol station"], kind: .other),
+        Topic(id: "charge", q: "", words: ["зарядка", "зарядка для машины", "ev charger", "charging station"], kind: .other),
+        Topic(id: "parking", q: "", words: ["парковка", "стоянка", "parking", "car park"], kind: .other),
+        Topic(id: "police", q: "", words: ["полиция", "полицейский участок", "police", "police station"], kind: .other),
+        Topic(id: "post", q: "", words: ["почта", "post office"], kind: .other),
+        Topic(id: "laundry", q: "", words: ["прачечная", "стирка", "химчистка", "laundry", "laundromat"], kind: .other),
+        Topic(id: "gym", q: "", words: ["спортзал", "фитнес", "тренажерный зал", "тренажёрный зал", "gym", "fitness"], kind: .other),
+        Topic(id: "pool", q: "", words: ["бассейн", "swimming pool"], kind: .other),
+        Topic(id: "hair", q: "", words: ["парикмахерская", "барбершоп", "салон красоты", "hairdresser", "barber", "barbershop"], kind: .other),
+        Topic(id: "spa", q: "", words: ["спа", "массаж", "баня", "spa", "massage"], kind: .other),
+        Topic(id: "cinema", q: "", words: ["кино", "кинотеатр", "cinema", "movie theater"], kind: .other),
+        Topic(id: "theatre", q: "", words: ["театр", "театры", "theatre", "theater"], kind: .sight),
+        Topic(id: "zoo", q: "", words: ["зоопарк", "zoo"], kind: .sight),
+        Topic(id: "aquarium", q: "", words: ["аквариум", "океанариум", "aquarium"], kind: .sight),
+        Topic(id: "station", q: "", words: ["вокзал", "жд вокзал", "train station", "railway station"], kind: .move),
+        Topic(id: "metro", q: "", words: ["метро", "станция метро", "metro", "subway"], kind: .move),
+        Topic(id: "airport", q: "", words: ["аэропорт", "аэропорты", "airport"], kind: .move),
+        Topic(id: "rent", q: "", words: ["аренда машин", "прокат авто", "аренда авто", "car rental", "rent a car"], kind: .other),
+        Topic(id: "baggage", q: "", words: ["камера хранения", "хранение багажа", "luggage storage", "left luggage"], kind: .other),
+        Topic(id: "clothes", q: "", words: ["одежда", "магазин одежды", "clothes", "clothing store"], kind: .shop),
+        Topic(id: "electronics", q: "", words: ["электроника", "магазин электроники", "electronics store"], kind: .shop),
+        Topic(id: "coworking", q: "", words: ["коворкинг", "coworking"], kind: .other)]
+    static func topic(_ q: String) -> Topic? {
+        let t = q.lowercased().replacingOccurrences(of: "ё", with: "е").split(separator: " ").joined(separator: " ")
+        func same(_ w: String) -> Bool { w.replacingOccurrences(of: "ё", with: "е") == t }
+        if let x = topics.first(where: { $0.words.contains(where: same) }) { return x }
+        // Недописанное или в другой форме: «ветеринары», «аптек», «стоматолога».
+        guard t.count >= 5, !t.contains(" ") else { return nil }
+        return topics.first { $0.words.contains { w in !w.contains(" ") && w.count >= 5 && (w.hasPrefix(t) || t.hasPrefix(w) && t.count - w.count <= 2 && !t.unicodeScalars.allSatisfy(\.isASCII)) } }
+    }
+    /// На каких словах искать, если первое ничего не дало: местное, испанское для Каталонии, английское, как написал человек.
+    static func tries(_ q: String, local: String?, topic: Topic?, lang: String) -> [String] {
+        var r = [local].compactMap { $0 }
+        if lang == "ca", topic?.id == "vet" { r.append("veterinario") }
+        if let e = topic?.words.first(where: { $0.unicodeScalars.allSatisfy(\.isASCII) }) { r.append(e) }
+        r.append(q)
+        var seen = Set<String>()
+        return r.filter { seen.insert($0.lowercased()).inserted }
+    }
 
     /// Одно найденное понятие Викиданных.
     struct Hit: Equatable { var id: String; var label: String; var local: String?; var coord: Coord?; var photo: String? }

@@ -82,7 +82,7 @@ struct NearbyView: View {
                 HStack(alignment: .top, spacing: 10) {
                     ForEach(Array(known), id: \.1.id) { k, l, d in
                         let p = l.place(k)
-                        Button { ui.near = [p]; ui.detent = .mid } label: {
+                        Button { ui.look = p } label: {
                             VStack(alignment: .leading, spacing: 6) {
                                 PlacePicture(place: p).frame(width: 150, height: 108).clipShape(.rect(cornerRadius: 13)).overlay(alignment: .topLeading) { Tag(text: k.title, icon: k.icon, bg: DS.page.opacity(0.92), fg: Color.tint(k.hex)).padding(7) }
                                 Text(l.title).font(.caption.bold()).foregroundStyle(DS.ink).lineLimit(2).multilineTextAlignment(.leading)
@@ -110,7 +110,7 @@ struct NearbyView: View {
     private func row(_ p: Place, _ c: Coord, own: Bool) -> some View {
         let km = Planner.distance(p.coord, c), saved = own || store.world.shelf.has(p)
         return HStack(spacing: 12) {
-            Button { ui.focus = p.id; ui.near = [p]; ui.show(p.coord) } label: {
+            Button { if own, trip.places.contains(where: { $0.id == p.id }) { ui.page = .place(p.id, day: nil, stop: nil) } else { ui.look = p } } label: {
                 HStack(spacing: 12) {
                     PlacePicture(place: p, fetch: own).frame(width: 42, height: 42).clipShape(.rect(cornerRadius: 12))
                     VStack(alignment: .leading, spacing: 2) {
@@ -175,7 +175,7 @@ struct GuidesPage: View {
                 }
                 .buttonStyle(Press())
             }
-            .padding(.horizontal, 16).padding(.top, 24).padding(.bottom, 30)
+            .padding(.horizontal, 16).page()
         }
         .scrollDismissesKeyboard(.interactively)
     }
@@ -211,7 +211,7 @@ struct GuideCityPage: View {
                     }
                     Note(text: L("Время примерное. Часы работы и билеты проверь на сайте места перед выходом."))
                 }
-                .foregroundStyle(DS.ink).padding(.horizontal, 16).padding(.top, 24).padding(.bottom, 30)
+                .foregroundStyle(DS.ink).padding(.horizontal, 16).page()
             }
             .safeAreaInset(edge: .bottom) { Button(L("Создать поездку")) { store.add(t); ui.segment = .plan; ui.tab = .plan; ui.detent = .mid; ui.page = nil; ui.whole = true }.buttonStyle(Pill(look: .dark, wide: true)).dock() }
         }

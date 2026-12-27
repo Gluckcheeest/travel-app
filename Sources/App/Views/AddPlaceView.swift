@@ -13,6 +13,10 @@ struct AddPlaceView: View {
     @State private var loose = false
     @State private var here = false
     @FocusState private var typing: Bool
+    @State private var peek: Place?
+    @State private var mapped = false
+    @State private var camera: MapCameraPosition = .automatic
+    @State private var mine = false
     private enum Search { case idle, loading, done, failed }
 
     private let ideas: [(String, String, PlaceKind)] = [
@@ -24,19 +28,25 @@ struct AddPlaceView: View {
         VStack(alignment: .leading, spacing: 10) {
             Text(L("Найти место")).title().padding(.top, 24)
             field
-            if let t = store.trip { HStack(spacing: 8) { Text(L("Добавлять в")).font(.footnote).foregroundStyle(DS.mut); target(t); Spacer(minLength: 0) } }
+            if let t = store.trip { HStack(spacing: 8) { Text(L("Добавлять в")).font(.footnote).foregroundStyle(DS.mut); target(t); Spacer(minLength: 0); if !found.isEmpty { view } } }
+            if mapped, !found.isEmpty { map } else {
             ScrollView {
                 switch state {
                 case .idle: suggestions
                 case .loading where found.isEmpty: skeleton
                 case .failed: message(L("Поиск не ответил"), L("Проверь интернет и попробуй ещё раз."))
-                case .done where found.isEmpty: message(L("Ничего не нашлось"), L("Попробуй другое слово или адрес."))
+                case .done where found.isEmpty: VStack(spacing: 10) {
+                    message(L("Рядом такого нет"), L("Искал на местном, английском и русском. Попробуй другое слово, адрес или поищи шире."))
+                    if let u = URL(string: "https://www.google.com/maps/search/?api=1&query=" + (local?.text ?? text).appending(" ").appending(store.trip?.title ?? "").addingPercentEncoding(withAllowedCharacters: .alphanumerics)!) { Link(destination: u) { Label(L("Искать в Google Картах"), systemImage: "arrow.up.right") }.buttonStyle(Pill(look: .dark)) }
+                }
                 default: results
                 }
             }
             .scrollIndicators(.hidden).scrollDismissesKeyboard(.immediately)
+            }
         }
         .padding(.horizontal, 16)
+        .sheet(item: $peek) { LookPage(place: $0, day: loose ? nil : ui.day).sheetLook() }
         .onAppear {
             if ui.searchText.isEmpty { } else { text = ui.searchText; ui.searchText = "" }
             Whereabouts.shared.refresh()
@@ -44,6 +54,28 @@ struct AddPlaceView: View {
         .task(id: "\(text)|\(here)") { await search() }
         .overlay(alignment: .bottom) { if let t = store.toast { ToastView(toast: t).padding(.bottom, -70) } }
         .animation(DS.move, value: store.toast)
+    }
+
+    /// Списком или на карте.
+    private var view: some View {
+        Button { typing = false; withAnimation(DS.quick) { mapped.toggle() }; if mapped { camera = .rect(RouteMini.rect(Array(found.prefix(20)))) } } label: {
+            Label(mapped ? L("Списком") : L("На карте"), systemImage: mapped ? "list.bullet" : "map.fill").font(.footnote.weight(.semibold)).foregroundStyle(DS.ink).padding(.horizontal, 12).frame(height: 34).track(.capsule).contentShape(Rectangle().inset(by: -6))
+        }
+        .buttonStyle(Press())
+    }
+    private var map: some View {
+        Map(position: $camera) {
+            ForEach(found) { p in
+                Annotation(p.name, coordinate: p.coord.cl) {
+                    Button { peek = p } label: { PlacePicture(place: p, fetch: false).frame(width: 40, height: 40).clipShape(.circle).overlay { Circle().strokeBorder(.white, lineWidth: 2.5) }.shadow(color: .black.opacity(0.25), radius: 4, y: 2).contentShape(.circle) }.buttonStyle(Press()).accessibilityLabel(p.name)
+                }
+            }
+            MeMark()
+        }
+        .mapStyle(.standard(elevation: .flat, emphasis: .muted, pointsOfInterest: .excludingAll)).mapControlVisibility(.hidden)
+        .overlay(alignment: .topTrailing) { LocateButton(on: mine) { c in mine.toggle(); withAnimation(.easeInOut(duration: 0.6)) { camera = mine ? .region(MKCoordinateRegion(center: c.cl, latitudinalMeters: 1500, longitudinalMeters: 1500)) : .rect(RouteMini.rect(Array(found.prefix(20)))) } }.environment(\.onMap, true).padding(12) }
+        .clipShape(.rect(cornerRadius: 28, style: .continuous)).padding(.horizontal, -6).padding(.bottom, 8)
+        .onChange(of: found) { camera = .rect(RouteMini.rect(Array(found.prefix(20)))) }
     }
 
     /// Поле показывает, что ищем на языке места.
@@ -111,7 +143,7 @@ struct AddPlaceView: View {
                 LazyVGrid(columns: [GridItem(.flexible(), spacing: 10, alignment: .top), GridItem(.flexible(), alignment: .top)], spacing: 12) {
                     ForEach(list.prefix(10), id: \.name) { p in
                         VStack(alignment: .leading, spacing: 5) {
-                            PlacePicture(place: p).frame(height: 118).clipShape(.rect(cornerRadius: 20, style: .continuous))
+                            Button { typing = false; peek = p } label: { PlacePicture(place: p).frame(height: 118).clipShape(.rect(cornerRadius: 20, style: .continuous)).contentShape(.rect) }.buttonStyle(Press()).accessibilityLabel(p.name)
                                 .overlay(alignment: .topTrailing) {
                                     Button { withAnimation(DS.move) { _ = store.plan(p, day: loose ? nil : ui.day) } } label: { RoundFace(icon: "plus", size: 34) }.buttonStyle(Press()).glass(.circle).padding(8).accessibilityLabel(L("Добавить «\(p.name)»"))
                                 }
@@ -134,13 +166,15 @@ struct AddPlaceView: View {
         return LazyVStack(spacing: 0) {
             ForEach(found) { p in
                 let saved = store.trip?.places.contains { $0.name == p.name && Planner.distance($0.coord, p.coord) < 0.05 } ?? false
-                HStack(spacing: 12) {
-                    PlacePicture(place: p, fetch: false).frame(width: 52, height: 52).clipShape(.rect(cornerRadius: 13))
+                HStack(spacing: 4) {
+                  Button { typing = false; peek = p } label: { HStack(spacing: 12) {
+                    PlacePicture(place: p, fetch: false).frame(width: 58, height: 58).clipShape(.rect(cornerRadius: 16, style: .continuous))
                     VStack(alignment: .leading, spacing: 2) {
                         Text(p.name).font(.subheadline.weight(.semibold)).lineLimit(2)
-                        Text(([from.map { Fmt.km(Planner.distance($0, p.coord)) }] + [p.address.isEmpty ? nil : p.address]).compactMap { $0 }.joined(separator: ", ")).font(.caption).foregroundStyle(DS.mut).lineLimit(1)
+                        Text(([from.map { Fmt.km(Planner.distance($0, p.coord)) }] + [p.address.isEmpty ? p.kind.title : p.address]).compactMap { $0 }.joined(separator: ", ")).font(.caption).foregroundStyle(DS.mut).lineLimit(1)
                     }
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
+                  }.foregroundStyle(DS.ink).contentShape(.rect) }.buttonStyle(Press()).accessibilityHint(L("Открыть описание"))
                     PlusDot(done: saved, label: loose ? L("Сохранить без дня") : L("Добавить в день \(ui.day + 1)")) { store.plan(p, day: loose ? nil : ui.day) }
                 }
                 .padding(.vertical, 7)
@@ -244,7 +278,16 @@ enum PlaceSearch {
             let word = await WikiPlaces.word(topic, lang)
             tell(word.flatMap(local))
             async let known: [(Place, String)] = topic.famous && word != nil ? ((try? await WikiPlaces.famous(word!, lang, topic, near: c)) ?? []) : []
-            let apple = try await natural(word ?? q, near: c, only: only(topic.id))
+            async let around: [Place] = nearby(topic.id, c)
+            // Одно слово часто не даёт ничего: пробуем местное, английское и как написал человек, пока не наберётся список.
+            var apple: [Place] = [], failure: Error?
+            for w in LocalWord.tries(q, local: word, topic: topic, lang: lang) {
+                do { add(try await natural(w, near: c, only: topic.q.isEmpty ? nil : only(topic.id)), to: &apple) } catch { failure = error }
+                if Task.isCancelled { return [] }
+                if apple.count >= 8 { break }
+            }
+            add(await around, to: &apple)
+            if topic.q.isEmpty { apple = apple.map { var p = $0; if p.kind == .other || p.kind == .sight { p.kind = topic.kind }; return p }.sorted { Planner.distance($0.coord, c) < Planner.distance($1.coord, c) } }
             var r: [Place] = []
             for (p, photo) in await known.prefix(14) {
                 // У Apple то же место бывает с телефоном и адресом: берём его, а фото оставляем.
@@ -256,15 +299,19 @@ enum PlaceSearch {
                 r.append(x)
             }
             let junk = ["parking", "aparcament", "aparcamiento", "parquing"]
-            r += apple.filter { a in !r.contains { $0.name == a.name || (Planner.distance($0.coord, a.coord) < 0.3 && PhotoMatch.score($0.name, a.name) >= 0.6) } && !junk.contains { a.name.lowercased().contains($0) } }
-            if r.isEmpty { r = try await places(q, near: c) }
+            r += apple.filter { a in !r.contains { $0.name == a.name || (Planner.distance($0.coord, a.coord) < 0.3 && PhotoMatch.score($0.name, a.name) >= 0.6) } && (topic.id == "parking" || !junk.contains { a.name.lowercased().contains($0) }) }
+            if r.isEmpty, let failure { throw failure }
             return Array(r.prefix(40))
         }
         let hit = q.count > 2 ? try? await WikiPlaces.resolve(q, lang, near: c) : nil
         let word = hit?.local
         tell(word.flatMap(local))
-        var r = (try? await natural(word ?? q, near: c, only: nil)) ?? []
-        if r.isEmpty { r = try await places(q, near: c) }
+        var r: [Place] = [], failure: Error?
+        for w in LocalWord.tries(q, local: word, topic: nil, lang: lang) {
+            do { add(try await natural(w, near: c, only: nil), to: &r) } catch { failure = error }
+            if !r.isEmpty { break }
+        }
+        if r.isEmpty, hit?.coord == nil, let failure { throw failure }
         if let hit, let at = hit.coord, let name = hit.local {
             let twin = r.firstIndex { Planner.distance($0.coord, at) < 0.6 && PhotoMatch.score($0.name, name) >= 0.6 }
             let p = twin.map { r.remove(at: $0) } ?? Place(name: name, kind: .sight, coord: at)
@@ -272,6 +319,17 @@ enum PlaceSearch {
             r.insert(p, at: 0)
         }
         return Array(r.prefix(40))
+    }
+
+    private static func add(_ new: [Place], to r: inout [Place]) {
+        for p in new where !r.contains(where: { $0.name == p.name && Planner.distance($0.coord, p.coord) < 0.1 }) { r.append(p) }
+    }
+    /// По виду места, без слов: язык карты тут не важен.
+    private static func nearby(_ topic: String, _ c: Coord) async -> [Place] {
+        guard let o = only(topic), !["bar", "market", "mall"].contains(topic) else { return [] }
+        let r = MKLocalPointsOfInterestRequest(center: c.cl, radius: 6000)
+        r.pointOfInterestFilter = MKPointOfInterestFilter(including: o)
+        return convert((try? await run(MKLocalSearch(request: r))) ?? [])
     }
 
     private static func natural(_ q: String, near c: Coord, only: [MKPointOfInterestCategory]?) async throws -> [Place] {
@@ -284,18 +342,38 @@ enum PlaceSearch {
     }
     private static func only(_ topic: String) -> [MKPointOfInterestCategory]? {
         switch topic {
-        case "park", "garden": [.park, .nationalPark]
-        case "museum": [.museum]
-        case "beach": [.beach]
-        case "cafe": [.cafe, .bakery]
-        case "bakery": [.bakery, .cafe]
-        case "food": [.restaurant]
-        case "bar": [.nightlife, .brewery, .winery, .restaurant]
-        case "super": [.foodMarket]
-        case "pharmacy": [.pharmacy]
-        case "hotel": [.hotel]
-        case "market", "mall": [.foodMarket, .store]
-        default: nil
+        case "park", "garden": return [.park, .nationalPark]
+        case "museum": return [.museum]
+        case "beach": return [.beach]
+        case "cafe": return [.cafe, .bakery]
+        case "bakery": return [.bakery, .cafe]
+        case "food": return [.restaurant]
+        case "bar": return [.nightlife, .brewery, .winery, .restaurant]
+        case "super": return [.foodMarket]
+        case "pharmacy": return [.pharmacy]
+        case "hotel": return [.hotel]
+        case "market", "mall": return [.foodMarket, .store]
+        case "hospital": return [.hospital]
+        case "atm": return [.atm]
+        case "bank": return [.bank]
+        case "gas": return [.gasStation]
+        case "charge": return [.evCharger]
+        case "parking": return [.parking]
+        case "police": return [.police]
+        case "post": return [.postOffice]
+        case "laundry": return [.laundry]
+        case "gym": return [.fitnessCenter]
+        case "cinema": return [.movieTheater]
+        case "theatre": return [.theater]
+        case "zoo": return [.zoo]
+        case "aquarium": return [.aquarium]
+        case "metro", "station": return [.publicTransport]
+        case "airport": return [.airport]
+        case "rent": return [.carRental]
+        case "vet": if #available(iOS 18, *) { return [.animalService] } else { return nil }
+        case "hair": if #available(iOS 18, *) { return [.beauty] } else { return nil }
+        case "spa": if #available(iOS 18, *) { return [.spa] } else { return nil }
+        default: return nil
         }
     }
 

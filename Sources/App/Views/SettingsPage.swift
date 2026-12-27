@@ -61,7 +61,7 @@ struct SettingsPage: View {
                     .padding(.horizontal, 13).padding(.vertical, 5).card()
                 Text("Daleko \(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "")").font(.caption).foregroundStyle(DS.mut).frame(maxWidth: .infinity)
             }
-            .foregroundStyle(DS.ink).padding(.horizontal, 16).padding(.top, 24).padding(.bottom, 30)
+            .foregroundStyle(DS.ink).padding(.horizontal, 16).page()
         }
         .onAppear { cache = PhotoStore.shared.bytes + Roads.bytes }
         .task(id: store.world.photo) { photo = if let f = store.world.photo { await Media.image(f, size: 240) } else { nil } }

@@ -11,7 +11,8 @@ enum WikiPlaces {
     static func word(_ t: LocalWord.Topic, _ lang: String) async -> String? {
         let k = t.id + "|" + lang
         if let w = words[k] { return w }
-        guard let h = try? await entities([t.q], [lang, "en"]).first, let w = h.local else { return nil }
+        let h = t.q.isEmpty ? (try? await hits(t.words[0], lang)).flatMap { l in l.first { $0.coord == nil && $0.local != nil && $0.label.lowercased() == t.words[0] } } : try? await entities([t.q], [lang, "en"]).first
+        guard let w = h?.local else { return nil }
         words[k] = w
         return w
     }
@@ -57,7 +58,7 @@ enum WikiPlaces {
         return PhotoStore.pages(j).sorted { ($0["index"] as? Int ?? 99) < ($1["index"] as? Int ?? 99) }.compactMap { x in
             guard let title = x["title"] as? String, LocalWord.fits(title, word), let photo = x["pageimage"] as? String, !PhotoMatch.weak(photo),
                   let at = (x["coordinates"] as? [[String: Any]])?.first, let la = at["lat"] as? Double, let lo = at["lon"] as? Double else { return nil }
-            return (Place(name: LocalWord.bare(title), kind: t.kind, coord: Coord(lat: la, lon: lo), address: x["description"] as? String ?? ""), photo)
+            return (Place(name: LocalWord.bare(title), kind: t.kind, coord: Coord(lat: la, lon: lo), address: ""), photo)
         }
     }
 }

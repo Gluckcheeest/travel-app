@@ -13,6 +13,7 @@ struct HeritagePage: View {
     @State private var camera: MapCameraPosition = .automatic
     @State private var region: MKCoordinateRegion?
     @State private var open: Landmark?
+    @State private var mine = false
 
     var body: some View {
         let all = Heritage.all(kind), seen = store.world.seen
@@ -23,7 +24,7 @@ struct HeritagePage: View {
                 HStack(alignment: .firstTextBaseline) { Text(kind.title).title(); Spacer(); Text(L("\(n) из \(all.count)")).font(.subheadline.bold()).monospacedDigit().contentTransition(.numericText()) }.headRow()
                 Bar(part: Double(n) / Double(max(1, all.count)), color: DS.accent)
                 row { ForEach(Heritage.Kind.allCases) { k in Chip(title: k.title, icon: k.icon, on: kind == k) { withAnimation(DS.quick) { kind = k; focus() } } } }
-                map(list, seen).frame(height: 250).clipShape(.rect(cornerRadius: 18))
+                map(list, seen).frame(height: 270).clipShape(.rect(cornerRadius: 24, style: .continuous)).overlay(alignment: .topTrailing) { LocateButton(on: mine) { c in mine.toggle(); if mine { withAnimation { camera = .region(MKCoordinateRegion(center: c.cl, latitudinalMeters: 90_000, longitudinalMeters: 90_000)) } } else { focus() } }.environment(\.onMap, true).padding(10) }
                 row {
                     Menu { Picker(L("Страна"), selection: $code) { Text(L("Все страны")).tag(String?.none); ForEach(Set(all.map(\.c)).sorted { Atlas.name($0) < Atlas.name($1) }, id: \.self) { Text(Atlas.name($0)).tag(String?.some($0)) } } } label: {
                         Label(code.map(Atlas.name) ?? L("Страна"), systemImage: "globe.europe.africa.fill").font(.footnote.weight(.semibold)).padding(.horizontal, 15).frame(minHeight: 34).foregroundStyle(code == nil ? DS.ink.opacity(0.85) : DS.onSolid).chipBack(code != nil)
@@ -36,7 +37,7 @@ struct HeritagePage: View {
                 ForEach(list) { x in line(x, seen.contains(x.q)) }
                 Text(L("Данные Wikidata, декабрь 2026. Часть названий пока только на английском.")).font(.caption).foregroundStyle(DS.mut).padding(.top, 8)
             }
-            .foregroundStyle(DS.ink).padding(.horizontal, 16).padding(.top, 24).padding(.bottom, 30)
+            .foregroundStyle(DS.ink).padding(.horizontal, 16).page()
         }
         .scrollDismissesKeyboard(.interactively)
         .sensoryFeedback(.success, trigger: seen.count)
@@ -52,6 +53,7 @@ struct HeritagePage: View {
         let r = region
         let shown = list.lazy.filter { x in guard let r else { return true }; return abs(x.a - r.center.latitude) < r.span.latitudeDelta / 2 && abs(x.o - r.center.longitude) < r.span.longitudeDelta / 2 }.prefix(90)
         return Map(position: $camera) {
+            MeMark()
             ForEach(Array(shown)) { x in
                 Annotation(x.title, coordinate: x.coord.cl) {
                     let on = seen.contains(x.q)
@@ -117,10 +119,11 @@ struct LandmarkPage: View {
                     Button { store.keep([p]) } label: { Label(store.world.shelf.has(p) ? L("В коллекции") : L("Хочу сюда"), systemImage: store.world.shelf.has(p) ? "bookmark.fill" : "bookmark") }.buttonStyle(Pill(wide: true)).disabled(store.world.shelf.has(p))
                     if let t = store.trip, Planner.distance(t.center, p.coord) < 150 { Button { store.savePlaces([p]); dismiss() } label: { Text(L("В «\(t.title)»")) }.buttonStyle(Pill(wide: true)) }
                 }
+                PlaceMap(place: p)
                 if kind == .unesco, let w = item.w { SourceLink(title: L("Страница ЮНЕСКО"), url: "https://whc.unesco.org/en/list/\(w)") }
                 if item.q.hasPrefix("Q") { SourceLink(title: L("Статья в Википедии"), url: "https://www.wikidata.org/wiki/Special:GoToLinkedPage/\(Lang.en ? "enwiki" : "ruwiki,enwiki")/\(item.q)") }
             }
-            .foregroundStyle(DS.ink).padding(.horizontal, 16).padding(.top, 24).padding(.bottom, 30)
+            .foregroundStyle(DS.ink).padding(.horizontal, 16).page()
         }
     }
 }
@@ -171,7 +174,7 @@ struct VisitPage: View {
                 Button(L("Сохранить")) { save() }.buttonStyle(Pill(look: .dark, wide: true)).disabled(v.from.isEmpty)
                 if id != nil { Button(role: .destructive) { store.changeWorld(L("Визит удалён")) { $0.visits.removeAll { $0.id == v.id } }; dismiss() } label: { Text(L("Удалить визит")).font(.subheadline.weight(.semibold)).foregroundStyle(DS.bad).frame(maxWidth: .infinity, minHeight: 44) } }
             }
-            .foregroundStyle(DS.ink).padding(.horizontal, 16).padding(.top, 24).padding(.bottom, 30)
+            .foregroundStyle(DS.ink).padding(.horizontal, 16).page()
         }
         .scrollDismissesKeyboard(.interactively)
         .onAppear {
@@ -214,7 +217,7 @@ struct RegionsPage: View {
                 .padding(.horizontal, 12).card()
                 Text(L("Контуры Natural Earth, упрощены. После недавних реформ границы могут отличаться.")).font(.caption).foregroundStyle(DS.mut)
             }
-            .foregroundStyle(DS.ink).padding(.horizontal, 16).padding(.top, 24).padding(.bottom, 30)
+            .foregroundStyle(DS.ink).padding(.horizontal, 16).page()
         }
         .sensoryFeedback(.selection, trigger: n)
     }

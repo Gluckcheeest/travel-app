@@ -72,7 +72,8 @@ final class Navigator: NSObject, CLLocationManagerDelegate {
     var next: Step? { way?.steps.first { $0.at > done + 4 } }
     var toNext: Double { max(0, (next?.at ?? 0) - done) }
 
-    func relocate(_ c: Coord) { origin = c; originName = nil; ways = [:]; times = [:] }
+    /// Новое начало пути. Без имени: от самого человека.
+    func relocate(_ c: Coord, _ name: String? = nil) { origin = c; originName = name; ways = [:]; times = [:]; chosen = 0 }
 
     // MARK: дороги
 

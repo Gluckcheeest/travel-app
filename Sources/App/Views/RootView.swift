@@ -29,7 +29,7 @@ struct RootView: View {
                 Group {
                     if let trip = store.trip, ui.tab == .feed {
                         FeedView(trip: trip).transition(.opacity)
-                        NavBar()
+                        NavBar(low: g.safeAreaInsets.bottom > 0)
                     } else if let trip = store.trip {
                         BottomSheet(detent: $ui.detent, heights: heights) {
                             SheetHeader(trip: trip)
@@ -52,8 +52,8 @@ struct RootView: View {
                         .transition(.move(edge: .bottom))
                         // Под кнопками список тает: сквозь стекло не видно текста и фото.
                         LinearGradient(stops: [.init(color: DS.page.opacity(0), location: 0), .init(color: DS.page.opacity(0.85), location: 0.5), .init(color: DS.page.opacity(0.97), location: 1)], startPoint: .top, endPoint: .bottom)
-                            .frame(height: 104).background(alignment: .bottom) { DS.page.opacity(0.97).frame(height: 80).offset(y: 80) }.allowsHitTesting(false).accessibilityHidden(true)
-                        NavBar()
+                            .frame(height: 92).background(alignment: .bottom) { DS.page.opacity(0.97).frame(height: 80).offset(y: 80) }.allowsHitTesting(false).accessibilityHidden(true)
+                        NavBar(low: g.safeAreaInsets.bottom > 0)
                     } else {
                         BottomSheet(detent: $ui.detent, heights: heights) {
                             if ui.tab == .world { WorldHeader() } else { HStack(spacing: 12) {
@@ -87,6 +87,7 @@ struct RootView: View {
         .ignoresSafeArea(.keyboard)
         .preferredColorScheme(ui.night ? .dark : .light)
         .sheet(isPresented: Binding(get: { ui.page != nil }, set: { if !$0 { ui.page = nil } })) { SheetPages() }
+        .background { Color.clear.sheet(item: $ui.look) { LookPage(place: $0, day: ui.day).sheetLook() } }
         .task {
             while !Task.isCancelled {
                 store.tick()
@@ -121,6 +122,8 @@ struct RootView: View {
             Directions.store = store; Whereabouts.shared.refresh(); Roads.shared.connect(); resetDay(); prefs.look()
             if store.trips.isEmpty, store.world == World(), !UserDefaults.standard.bool(forKey: "welcomed"), UserDefaults.standard.string(forKey: "shot") == nil { ui.page = .welcome }
         }
+        // Большую базу городов читаем заранее, вдали от главного потока.
+        .task { try? await Task.sleep(for: .seconds(1)); _ = await Task.detached(priority: .utility) { Cities.shared.top(1) }.value }
         .task { if !Library.shared.demo { await Library.shared.open(home: store.world.home?.coord) } }
         .onChange(of: store.trip?.id) { resetDay() }
 
@@ -151,6 +154,7 @@ struct RootView: View {
 
 /// Все экраны поверх карты в одном листе: смена экрана не закрывает лист, поэтому нажатия не теряются.
 private struct SheetPages: View {
+    @State private var fit = PageFit()
     @Environment(UIState.self) private var ui
     @Environment(\.accessibilityReduceMotion) private var calm
     var body: some View {
@@ -173,8 +177,10 @@ private struct SheetPages: View {
                 default: MorePages(page: p)
                 }
             }
+            .environment(\.pageFit, fit).environment(\.pageName, p.name)
             .id(p.id).transition(.opacity)
             .sheetLook(p.lesson, close: p.closes, back: ui.trail.isEmpty ? nil : { ui.back() })
+            .presentationDetents(fit.detents(p.name))
             .animation(calm ? nil : .easeOut(duration: 0.2), value: p.id)
         }
     }
@@ -215,7 +221,7 @@ struct BottomSheet<Header: View, Pinned: View, Content: View>: View {
             .accessibilityAction(named: L("Развернуть панель")) { detent = .full }
             .accessibilityAction(named: L("Свернуть панель")) { detent = .low }
             pinned
-            ScrollView { content.font(.subheadline).controlSize(.small).foregroundStyle(DS.ink).padding(.horizontal, 16).padding(.bottom, 110) }
+            ScrollView { content.font(.subheadline).controlSize(.small).foregroundStyle(DS.ink).padding(.horizontal, 16).padding(.bottom, 98) }
                 .scrollIndicators(.hidden)
                 .scrollDismissesKeyboard(.interactively)
         }
@@ -299,12 +305,13 @@ struct SegmentBar: View {
 }
 
 struct TopBar: View {
+    @State private var mine = false
     @Environment(Store.self) private var store
     @Environment(UIState.self) private var ui
 
     var body: some View {
         if let t = store.trip {
-            HStack {
+            HStack(alignment: .top) {
                 Button { ui.page = .trips } label: {
                     HStack(spacing: 8) {
                         Group {
@@ -324,6 +331,8 @@ struct TopBar: View {
                 .buttonStyle(.plain).glass(.capsule)
                 .accessibilityHint(L("Все поездки и даты"))
                 Spacer()
+                VStack(alignment: .trailing, spacing: 8) {
+                HStack(spacing: 8) {
                 Button { ui.page = .docs } label: {
                     Image(systemName: "lock.doc.fill").font(.subheadline.weight(.semibold)).foregroundStyle(ui.night ? .white : DS.ink)
                         .frame(width: 40, height: 40).contentShape(.circle)
@@ -342,6 +351,17 @@ struct TopBar: View {
                 }
                 .buttonStyle(.plain).glass(.circle)
                 .accessibilityLabel(ui.tab == .world ? L("Показать весь мир") : L("Показать все места на карте"))
+                }
+                if ui.tab != .world {
+                    LocateButton(on: mine) { c in
+                        mine.toggle()
+                        if ui.detent == .full { withAnimation(DS.move) { ui.detent = .mid } }
+                        if mine { ui.focus = nil; ui.show(c) } else { ui.fit(t.items(ui.day).isEmpty ? t.places : t.items(ui.day).map(\.place)) }
+                    }
+                    .foregroundStyle(ui.night ? .white : DS.ink)
+                }
+                }
+                .onChange(of: "\(ui.day)\(ui.tab)\(ui.whole)") { mine = false }
             }
             .padding(.horizontal, 14).padding(.top, 6).environment(\.onMap, true)
         }
@@ -349,6 +369,8 @@ struct TopBar: View {
 }
 
 struct NavBar: View {
+    /// Есть полоска «домой»: панель опускается ближе к краю.
+    var low = true
     @Environment(UIState.self) private var ui
     @Namespace private var ns
 
@@ -381,7 +403,7 @@ struct NavBar: View {
         }
         .environment(\.colorScheme, ui.tab == .feed || Prefs.shared.dark ? .dark : .light)
         .dynamicTypeSize(...DynamicTypeSize.xLarge)
-        .padding(.horizontal, 14).padding(.bottom, 4).environment(\.onMap, true)
+        .padding(.horizontal, 14).padding(.bottom, low ? -9 : 6).environment(\.onMap, true)
     }
 }
 
@@ -406,7 +428,7 @@ struct PlusPanel: View {
                 }
                 .buttonStyle(Press()).rise(6)
             }
-            .padding(12).background { PanelGlass() }.padding(.horizontal, 12).padding(.bottom, 70)
+            .padding(12).background { PanelGlass() }.padding(.horizontal, 12).padding(.bottom, 58)
             .transition(.scale(scale: 0.3, anchor: .bottomTrailing).combined(with: .opacity))
         }
         .accessibilityAddTraits(.isModal)
@@ -443,7 +465,7 @@ struct ToastView: View {
         }
         .padding(.horizontal, 16).padding(.vertical, 6).frame(minHeight: 48)
         .background(Color(hex: 0x26262A), in: .rect(cornerRadius: 22, style: .continuous))
-        .padding(.horizontal, 16).padding(.bottom, 68)
+        .padding(.horizontal, 16).padding(.bottom, 56)
         .transition(.move(edge: .bottom).combined(with: .opacity))
         .id(toast.id)
         .task(id: toast.id) {

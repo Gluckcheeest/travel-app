@@ -34,7 +34,7 @@ struct ChipPage: View {
                     if let m = reader.message { Text(m).foregroundStyle(DS.bad) }
                 }
             }
-            .foregroundStyle(DS.ink).padding(.horizontal, 16).padding(.top, 24).padding(.bottom, 30)
+            .foregroundStyle(DS.ink).padding(.horizontal, 16).page()
         }
         .scrollDismissesKeyboard(.interactively)
         .fullScreenCover(isPresented: $scanning) { Scanner { p in Task { @MainActor in await take(p) } }.ignoresSafeArea() }
@@ -88,7 +88,11 @@ struct StampsPage: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
                 Text(L("Штампы в паспорте")).title()
-                if found.isEmpty, !busy { Voyage(icons: [("camera.fill", 0x1669C0), ("text.viewfinder", 0x6A45C8), ("seal.fill", 0x16834F)], hex: 0x6A45C8).rise() }
+                if found.isEmpty, !busy {
+                    let mine = store.world.marks.filter { $0.value == .been }.keys.sorted().prefix(3)
+                    HStack(spacing: -22) { ForEach(Array((mine.count == 3 ? Array(mine) : ["IT", "JP", "TR"]).enumerated()), id: \.offset) { i, c in Stamp(code: c, date: ["2023-06-12", "2024-10-03", "2025-04-21"][i]).rotationEffect(.degrees([-9, 4, 11][i])).offset(y: [6, -8, 8][i]).rise(i * 2) } }
+                        .frame(maxWidth: .infinity).frame(height: 148).background(Color(0xF3EFE4, 0x221F18), in: .rect(cornerRadius: 24, style: .continuous)).accessibilityHidden(true)
+                }
                 HStack(spacing: 8) {
                     if Scanner.available { Button { scanning = true } label: { Label(L("Снять"), systemImage: "camera.viewfinder") }.buttonStyle(Pill(look: .dark, wide: true)) }
                     ScreenshotPicker(title: L("Из фото")) { read($0) }
@@ -116,7 +120,7 @@ struct StampsPage: View {
                     ScrollView(.horizontal) { HStack(spacing: 14) { ForEach(list) { Stamp(code: $0.code, date: $0.from) } }.padding(12) }.scrollIndicators(.hidden).background(Color(0xF3EFE4, 0x221F18), in: .rect(cornerRadius: 18))
                 }
             }
-            .foregroundStyle(DS.ink).padding(.horizontal, 16).padding(.top, 24).padding(.bottom, 30)
+            .foregroundStyle(DS.ink).padding(.horizontal, 16).page()
         }
         .fullScreenCover(isPresented: $scanning) { Scanner { read($0) }.ignoresSafeArea() }
     }
@@ -169,14 +173,28 @@ struct AgendaPage: View {
                         .padding(11).card(20)
                     }
                 } else {
-                    Blank(icons: [("fork.knife", 0xA34A06), ("music.note", 0x6A45C8), ("calendar", 0xE8501F)], hex: 0xE8501F, title: L("Что уже запланировано?"), text: L("Покажу события с адресом. Выбранное станет местом в поездке, а если дата подходит, встанет в план дня.")) {
-                        Button { load() } label: { Label(L("Показать события"), systemImage: "calendar") }.buttonStyle(Pill(look: .dark, wide: true))
+                    VStack(alignment: .leading, spacing: 0) {
+                        sample(L("В календаре"), "calendar", L("Ужин у моря"), L("20:00, Passeig de Joan de Borbó 35"))
+                        Image(systemName: "arrow.down").font(.footnote.bold()).foregroundStyle(DS.accent).frame(width: 40, height: 26).padding(.leading, 13)
+                        sample(L("В плане дня"), "fork.knife", L("Ужин у моря"), L("20:00, на карте и с маршрутом"))
                     }
+                    .padding(.vertical, 6).card(24).accessibilityElement(children: .combine)
+                    Button { load() } label: { Label(L("Показать события"), systemImage: "calendar") }.buttonStyle(Pill(look: .dark, wide: true))
                 }
             }
-            .foregroundStyle(DS.ink).padding(.horizontal, 16).padding(.top, 24).padding(.bottom, 30)
+            .foregroundStyle(DS.ink).padding(.horizontal, 16).page()
         }
         .onAppear { if EKEventStore.authorizationStatus(for: .event) == .fullAccess { load() } }
+    }
+    /// Пример: событие и то, чем оно станет.
+    private func sample(_ tag: String, _ icon: String, _ a: String, _ b: String) -> some View {
+        HStack(spacing: 12) {
+            Image(systemName: icon).font(.body.weight(.semibold)).frame(width: 40, height: 40).background(DS.fill, in: .rect(cornerRadius: 12, style: .continuous))
+            VStack(alignment: .leading, spacing: 1) { Text(a).font(.subheadline.weight(.semibold)); Text(b).font(.caption).foregroundStyle(DS.mut).lineLimit(1) }
+            Spacer(minLength: 4)
+            Text(tag).font(.caption2.weight(.semibold)).foregroundStyle(DS.mut)
+        }
+        .padding(.horizontal, 13).padding(.vertical, 6)
     }
     private func load() {
         Task { @MainActor in

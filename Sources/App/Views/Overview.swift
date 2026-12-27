@@ -154,7 +154,7 @@ struct DayPick: View {
                 }
                 .padding(.horizontal, 12).padding(.vertical, 4).card(24)
             }
-            .foregroundStyle(DS.ink).padding(.horizontal, 16).padding(.top, 24).padding(.bottom, 30)
+            .foregroundStyle(DS.ink).padding(.horizontal, 16).page()
         }
         .presentationDetents([.medium, .large]).sheetLook(Lesson(id: "daypick", icon: "calendar", hex: 0x1669C0))
     }
@@ -217,7 +217,7 @@ struct HotelPage: View {
                     ScrollView(.horizontal) { HStack(spacing: 8) { ForEach(Hotel.Kind.allCases) { k in Chip(title: k.title, icon: k.icon, on: h.kind == k) { h.kind = k } } }.padding(.horizontal, 16) }.scrollIndicators(.hidden).scrollClipDisabled().padding(.horizontal, -16)
                     if let p = place { chosen(p, t) } else { search(t) }
                 }
-                .padding(.horizontal, 16).padding(.top, 24).padding(.bottom, 30)
+                .padding(.horizontal, 16).page()
             }
         }
         .scrollDismissesKeyboard(.interactively)

@@ -35,7 +35,7 @@ struct BackupPage: View {
                 if let done { Note(text: done, icon: "checkmark.circle.fill") }
                 if let head, let source { restore(head, source) } else { make }
             }
-            .foregroundStyle(DS.ink).padding(.horizontal, 16).padding(.top, 24).padding(.bottom, 30).disabled(busy != nil)
+            .foregroundStyle(DS.ink).padding(.horizontal, 16).page().disabled(busy != nil)
         }
         .scrollDismissesKeyboard(.interactively)
         .interactiveDismissDisabled(busy != nil)

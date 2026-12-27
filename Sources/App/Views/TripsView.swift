@@ -45,7 +45,7 @@ struct TripsView: View {
                 ideas.rise(3)
                 if !past.isEmpty { Head(L("Прошлые")); ForEach(Array(past.enumerated()), id: \.element.id) { i, t in card(t).rise(i + 4) } }
             }
-            .foregroundStyle(DS.ink).padding(.horizontal, 16).padding(.top, 24).padding(.bottom, 30)
+            .foregroundStyle(DS.ink).padding(.horizontal, 16).page()
         }
         .sheet(isPresented: $editing) { TripEdit().presentationDetents([.height(500), .large]).sheetLook(Lesson(id: "tripedit", icon: "slider.horizontal.3", hex: 0x1669C0, line: store.trip?.title)) }
         .confirmationDialog(L("Удалить «\(asking?.title ?? "")»?"), isPresented: Binding(get: { asking != nil }, set: { if !$0 { asking = nil } }), titleVisibility: .visible, presenting: asking) { t in
@@ -147,7 +147,7 @@ struct TripEdit: View {
                     CoverRow(file: t.cover) { f in store.change(nil) { $0.cover = f } }
                     Button(L("Сохранить")) { apply(t); dismiss() }.buttonStyle(Pill(look: .dark, wide: true)).disabled(!loose && from == nil)
                 }
-                .foregroundStyle(DS.ink).padding(.horizontal, 16).padding(.top, 24).padding(.bottom, 30)
+                .foregroundStyle(DS.ink).padding(.horizontal, 16).page()
             }
         }
         .scrollDismissesKeyboard(.interactively)

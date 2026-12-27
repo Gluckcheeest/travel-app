@@ -73,6 +73,7 @@ enum Shots {
         case "places": ui.tab = .places; ui.detent = .full
         case "place": let e = t.items(1)[1]; ui.tab = .plan; ui.page = .place(e.place.id, day: 1, stop: e.id)
         case "add": ui.tab = .plan; ui.searchText = "Кофе"; ui.page = .add
+        case "vet": ui.tab = .plan; ui.searchText = "ветеринар"; ui.page = .add
         case "find": ui.tab = .plan; ui.searchText = "Casa Vicens"; ui.page = .add
         case "money": ui.tab = .plan; ui.segment = .money; ui.detent = .full
         case "diary": ui.tab = .plan; ui.segment = .diary; ui.detent = .full

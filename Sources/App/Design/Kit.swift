@@ -201,7 +201,7 @@ private struct Rise: ViewModifier {
     @Environment(\.accessibilityReduceMotion) private var calm
     func body(content: Content) -> some View {
         content.opacity(shown ? 1 : 0).offset(y: shown ? 0 : 16).scaleEffect(shown ? 1 : 0.98, anchor: .top)
-            .onAppear { guard !shown else { return }; if calm { shown = true } else { withAnimation(.spring(duration: 0.5, bounce: 0.1).delay(Double(min(i, 8)) * 0.045)) { shown = true } } }
+            .onAppear { guard !shown else { return }; if calm { shown = true } else { withAnimation(.spring(duration: 0.38, bounce: 0.08).delay(Double(min(i, 6)) * 0.03)) { shown = true } } }
     }
 }
 extension View { func rise(_ i: Int = 0) -> some View { modifier(Rise(i: i)) } }
@@ -308,6 +308,7 @@ extension View {
     func dock() -> some View {
         padding(.horizontal, 16).padding(.top, 22).padding(.bottom, 8)
             .background { LinearGradient(stops: [.init(color: DS.page.opacity(0), location: 0), .init(color: DS.page, location: 0.3)], startPoint: .top, endPoint: .bottom).ignoresSafeArea(.container, edges: .bottom).allowsHitTesting(false) }
+            .docked()
     }
 }
 
@@ -370,23 +371,14 @@ private struct SheetTools: View {
     var lesson: Lesson?
     @Environment(\.dismiss) private var dismiss
     @State private var teaching = false
-    @State private var tip = false
     @State private var bounce = 0
     var body: some View {
         HStack(spacing: 6) {
             if let lesson, !lesson.steps.isEmpty {
-                Button { tip = false; teaching = true } label: { RoundFace(icon: "questionmark").symbolEffect(.bounce, value: bounce) }.buttonStyle(Press()).glass(.circle).accessibilityLabel(L("Как это работает"))
+                Button { teaching = true } label: { RoundFace(icon: "questionmark").symbolEffect(.bounce, value: bounce) }.buttonStyle(Press()).glass(.circle).accessibilityLabel(L("Как это работает"))
                     .sheet(isPresented: $teaching) { LessonSheet(lesson: lesson) }
             }
             Round(icon: "xmark", label: L("Закрыть")) { dismiss() }
-        }
-        .overlay(alignment: .topTrailing) {
-            if tip {
-                Button { withAnimation(DS.quick) { tip = false }; teaching = true } label: {
-                    HStack(spacing: 6) { Image(systemName: "hand.tap.fill"); Text(L("Как это работает?")) }.font(.footnote.weight(.semibold)).foregroundStyle(DS.onSolid).padding(.horizontal, 14).frame(height: 38).background(DS.solid, in: .capsule).fixedSize()
-                }
-                .buttonStyle(Press()).offset(y: 46).transition(.scale(scale: 0.6, anchor: .topTrailing).combined(with: .opacity))
-            }
         }
         .onAppear { if UserDefaults.standard.string(forKey: "shot") == "lesson" { teaching = true } }
         .task {
@@ -396,9 +388,7 @@ private struct SheetTools: View {
             seen.append(lesson.id); UserDefaults.standard.set(seen, forKey: "lessons")
             try? await Task.sleep(for: .seconds(0.9))
             guard !Task.isCancelled else { return }
-            withAnimation(.spring(duration: 0.4, bounce: 0.35)) { tip = true }; bounce += 1
-            try? await Task.sleep(for: .seconds(3))
-            withAnimation(DS.quick) { tip = false }
+            bounce += 1
         }
     }
 }
@@ -411,14 +401,14 @@ struct LessonSheet: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
-                Voyage(icons: lesson.steps.map { ($0.icon, lesson.hex) }, hex: lesson.hex, height: 140)
+                Text(L("Как это работает")).font(.title2.weight(.semibold)).tracking(-0.4)
                 VStack(alignment: .leading, spacing: 14) {
                     ForEach(Array(lesson.steps.enumerated()), id: \.offset) { i, s in
                         HStack(alignment: .top, spacing: 12) {
-                            Text("\(i + 1)").font(.subheadline.bold()).foregroundStyle(DS.onSolid).frame(width: 28, height: 28).background(DS.solid, in: .circle)
+                            Image(systemName: s.icon).font(.body.weight(.semibold)).foregroundStyle(DS.ink).frame(width: 44, height: 44).background(DS.card, in: .rect(cornerRadius: 14, style: .continuous))
                             VStack(alignment: .leading, spacing: 2) { Text(s.title).font(.headline); Text(s.text).font(.subheadline).foregroundStyle(DS.mut).fixedSize(horizontal: false, vertical: true) }
                         }
-                        .rise(i + 3)
+                        .rise(i)
                     }
                 }
                 Button(L("Понятно")) { dismiss() }.buttonStyle(Pill(look: .dark, wide: true))

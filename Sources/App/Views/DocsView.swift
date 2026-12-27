@@ -62,23 +62,21 @@ struct DocsView: View {
 
     private var locked: some View {
         VStack(spacing: 14) {
-            Voyage(icons: [("person.text.rectangle.fill", 0xB02A4E), ("faceid", 0x17191F), ("airplane", 0x1669C0)], hex: 0xB02A4E, height: 170).padding(.top, 84)
-            Text(L("Документы под Face ID")).font(.title2.bold()).tracking(-0.5)
-            Text(L("Паспорт, страховка, билеты и брони. Хранятся зашифрованными только на этом телефоне и открываются без интернета.")).foregroundStyle(DS.mut).multilineTextAlignment(.center)
+            LockArt()
             if let m = vault.message { Text(m).font(.footnote).foregroundStyle(DS.bad).multilineTextAlignment(.center) }
-            Button(L("Открыть")) { Task { await vault.unlock() } }.buttonStyle(Pill(look: .dark, wide: true)).padding(.top, 8)
+            Button { Task { await vault.unlock() } } label: { Label(L("Открыть"), systemImage: "faceid") }.buttonStyle(Pill(look: .dark, wide: true))
         }
-        .padding(.horizontal, 28)
+        .padding(.horizontal, 16).page()
     }
 
     private var unreadable: some View {
         VStack(spacing: 14) {
-            Image(systemName: "lock.trianglebadge.exclamationmark.fill").font(.system(size: 40)).foregroundStyle(DS.bad).padding(.top, 90)
+            Image(systemName: "lock.trianglebadge.exclamationmark.fill").font(.system(size: 40)).foregroundStyle(DS.bad).padding(.top, 50)
             Text(L("Документы не открываются")).font(.title2.bold()).tracking(-0.5)
             Text(L("Они зашифрованы ключом, которого на этом телефоне нет. Можно начать заново, старые файлы тогда удалятся.")).foregroundStyle(DS.mut).multilineTextAlignment(.center)
             Button(L("Начать заново")) { vault.reset() }.buttonStyle(Pill(wide: true))
         }
-        .padding(.horizontal, 28)
+        .padding(.horizontal, 28).page()
     }
 
     private var list: some View {
@@ -87,22 +85,50 @@ struct DocsView: View {
         let docs = vault.docs.filter { d in d.tripID == nil || d.tripID == trip?.id || !known.contains(d.tripID!) }
             .sorted { ($0.kind.personal ? "0" : $0.date ?? "9") < ($1.kind.personal ? "0" : $1.date ?? "9") }
         return VStack(alignment: .leading, spacing: 12) {
-            Text(L("Документы")).title()
-            Label(L("Доступны без интернета"), systemImage: "wifi.slash").font(.footnote).foregroundStyle(DS.mut)
+            Text(L("Документы")).title(L("Открываются без интернета"))
             ForEach(docs) { d in Button { attach = []; editing = d } label: { DocCard(doc: d, trip: trip, today: DayText.text(store.now, tz: trip?.timeZone ?? .current)) }.buttonStyle(Press()) }
-            if docs.isEmpty { Blank(icons: [("person.text.rectangle.fill", 0xB02A4E), ("cross.case.fill", 0x16834F), ("ticket.fill", 0x1669C0)], hex: 0xB02A4E, title: L("Всё под рукой на границе"), text: L("Добавь паспорт, страховку, билеты и брони. Приложение подскажет, если срок выходит раньше, чем закончится поездка.")) }
+            if docs.isEmpty {
+                // Пусто: сразу выбор, что добавить, без второго объяснения.
+                LazyVGrid(columns: [GridItem(.flexible(), spacing: 8), GridItem(.flexible())], spacing: 8) {
+                    ForEach(DocKind.allCases) { k in
+                        Button { attach = []; editing = Doc(kind: k, tripID: k.personal ? nil : trip?.id) } label: {
+                            HStack(spacing: 10) {
+                                Image(systemName: k.icon).font(.body.weight(.semibold)).foregroundStyle(.white).frame(width: 40, height: 40).background(LinearGradient(colors: k.colors, startPoint: .top, endPoint: .bottom), in: .rect(cornerRadius: 13, style: .continuous))
+                                Text(k.title).font(.subheadline.weight(.semibold)).lineLimit(2).minimumScaleFactor(0.8).multilineTextAlignment(.leading)
+                                Spacer(minLength: 0)
+                                Image(systemName: "plus").font(.caption.bold()).foregroundStyle(DS.mut)
+                            }
+                            .foregroundStyle(DS.ink).padding(10).card(20).contentShape(.rect)
+                        }
+                        .buttonStyle(Press())
+                    }
+                }
+                Button { ui.page = .screens } label: { Row(icon: "text.viewfinder", title: L("Билеты со скриншотов"), sub: L("Найду сам и заполню номер и дату")) { Image(systemName: "chevron.right").font(.caption2.bold()).foregroundStyle(DS.mut) }.padding(.horizontal, 12).padding(.vertical, 4).card() }.buttonStyle(Press())
+            } else {
             Menu {
                 ForEach(DocKind.allCases) { k in Button { attach = []; editing = Doc(kind: k, tripID: k.personal ? nil : trip?.id) } label: { Label(k.title, systemImage: k.icon) } }
             } label: { Label(L("Добавить документ"), systemImage: "plus") }
                 .menuStyle(.button).buttonStyle(Pill(look: .dark, wide: true)).padding(.top, 6)
+            }
             Text(L("На новый телефон документы не переносятся: ключ к ним есть только на этом.")).font(.caption).foregroundStyle(DS.mut)
         }
-        .padding(.horizontal, 16).padding(.top, 24).padding(.bottom, 30)
+        .padding(.horizontal, 16).page()
     }
 }
 
 /// Закрывает экран в переключателе приложений.
-private struct Curtain: View { var body: some View { ZStack { DS.page; Image(systemName: "lock.fill").font(.title).foregroundStyle(DS.mut) }.ignoresSafeArea() } }
+private struct Curtain: View { var body: some View { ZStack(alignment: .top) { DS.page; LockArt().padding(.horizontal, 16).padding(.top, 24) }.ignoresSafeArea() } }
+/// Один и тот же рисунок до и во время Face ID: экран не прыгает и не пустеет.
+private struct LockArt: View {
+    var body: some View {
+        VStack(spacing: 8) {
+            Image(systemName: "lock.doc.fill").font(.system(size: 30, weight: .semibold)).foregroundStyle(DS.ink).frame(width: 76, height: 76).background(DS.card, in: .rect(cornerRadius: 26, style: .continuous)).padding(.top, 20)
+            Text(L("Документы под Face ID")).font(.title2.bold()).tracking(-0.5)
+            Text(L("Хранятся зашифрованными только на этом телефоне.")).font(.subheadline).foregroundStyle(DS.mut).multilineTextAlignment(.center)
+        }
+        .foregroundStyle(DS.ink).frame(maxWidth: .infinity)
+    }
+}
 
 private struct DocCard: View {
     var doc: Doc

@@ -242,7 +242,7 @@ struct CountryPage: View {
                     Button { ui.page = .tool(.entry) } label: { Label(L("Правила въезда"), systemImage: "person.text.rectangle.fill") }.buttonStyle(Pill(wide: true))
                 }
             }
-            .foregroundStyle(DS.ink).padding(.horizontal, 16).padding(.top, 24).padding(.bottom, 30)
+            .foregroundStyle(DS.ink).padding(.horizontal, 16).page()
         }
     }
 }

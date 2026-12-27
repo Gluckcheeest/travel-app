@@ -23,7 +23,7 @@ struct WidgetsPage: View {
                     Head(L("Весь день"))
                     frame(.large, g).rise(3).id("large")
                 }
-                .foregroundStyle(DS.ink).padding(.horizontal, 16).padding(.top, 24).padding(.bottom, 30)
+                .foregroundStyle(DS.ink).padding(.horizontal, 16).page()
             }
             .onAppear {
                 #if DEBUG

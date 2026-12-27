@@ -62,13 +62,19 @@ struct OtherMaps: View {
     var size: CGFloat = 40
     var body: some View {
         Menu {
-            Section(L("Открыть в другом приложении")) { ForEach(MapsApp.allCases) { a in Button(a.title) { Directions.out(place, walk, a) } } }
+            MapsList(place: place, walk: walk)
         } label: {
             Image(systemName: "arrow.up.forward.app").font(.footnote.weight(.semibold)).foregroundStyle(look == .clear ? .white : DS.ink)
                 .frame(width: size, height: size).background(look == .clear ? AnyShapeStyle(.white.opacity(0.2)) : AnyShapeStyle(DS.fill), in: .circle).contentShape(Rectangle().inset(by: -4))
         }
-        .accessibilityLabel(L("Открыть в другом приложении"))
+        .menuOrder(.fixed).accessibilityLabel(L("Открыть в другом приложении"))
     }
+}
+/// Google, Apple, Waze: один порядок везде, даже когда меню открывается вверх.
+struct MapsList: View {
+    var place: Place
+    var walk = false
+    var body: some View { Section(L("Открыть в другом приложении")) { ForEach(MapsApp.allCases) { a in Button(a.title) { Directions.out(place, walk, a) } } } }
 }
 
 /// Маршрут здесь и рядом выбор другого приложения.
@@ -93,6 +99,9 @@ struct RoutePage: View {
     @State private var list = false
     @State private var scene: MKLookAroundScene?
     @State private var looking = false
+    /// Начало выбрали руками: телефон его больше не меняет.
+    @State private var picked = false
+    @State private var mine = false
     /// Высота нижней панели: подпись «Карты» держится прямо над ней.
     @State private var low: CGFloat = 300
 
@@ -113,7 +122,7 @@ struct RoutePage: View {
         .animation(calm ? nil : DS.move, value: nav.stage).animation(calm ? nil : DS.quick, value: follow)
         .onChange(of: Whereabouts.shared.coord) {
             // Телефон нашёл себя уже после открытия: строим от него.
-            if let c = Whereabouts.shared.coord, !nav.live, nav.stage != .going, Planner.distance(c, nav.place.coord) < 100 { nav.relocate(c); Task { await nav.load(); fit() } }
+            if let c = Whereabouts.shared.coord, !nav.live, !picked, nav.stage != .going, Planner.distance(c, nav.place.coord) < 100 { nav.relocate(c); Task { await nav.load(); fit() } }
         }
         .task { if Whereabouts.shared.coord == nil { Whereabouts.shared.ask() }; await nav.load(); fit(); if Directions.demo { nav.preview() }; scene = try? await MKLookAroundSceneRequest(coordinate: nav.place.coord.cl).scene }
         .onChange(of: nav.mode) { nav.chosen = 0; fit() }
@@ -145,6 +154,7 @@ struct RoutePage: View {
             } else if nav.mode == .transit {
                 MapPolyline(coordinates: [nav.origin.cl, nav.place.coord.cl]).stroke(color, style: StrokeStyle(lineWidth: 4, lineCap: .round, dash: [2, 9]))
             }
+            if nav.stage != .going, !nav.live { MeMark() }
             if nav.stage != .going { Annotation(nav.originName ?? L("Ты здесь"), coordinate: nav.origin.cl) { Circle().fill(color).frame(width: 16, height: 16).overlay { Circle().strokeBorder(.white, lineWidth: 3) }.shadow(radius: 3) } }
             Annotation(nav.place.name, coordinate: nav.place.coord.cl, anchor: .bottom) {
                 VStack(spacing: -4) {
@@ -162,7 +172,7 @@ struct RoutePage: View {
         }
         .mapStyle(.standard(elevation: .flat, emphasis: .muted, pointsOfInterest: .excludingAll))
         .mapControls {}
-        .safeAreaPadding(EdgeInsets(top: nav.stage == .going ? 120 : 128, leading: 26, bottom: max(120, low + 6), trailing: 26))
+        .safeAreaPadding(EdgeInsets(top: nav.stage == .going ? 120 : 176, leading: 44, bottom: max(120, low + 6), trailing: 44))
         .onMapCameraChange(frequency: .continuous) { heading = $0.camera.heading }
         .ignoresSafeArea()
     }
@@ -183,10 +193,17 @@ struct RoutePage: View {
     // MARK: верх
 
     private var bar: some View {
-        HStack {
+        HStack(alignment: .top) {
             circle("xmark", L("Закрыть")) { dismiss() }
             Spacer()
+            VStack(alignment: .trailing, spacing: 8) {
             if scene != nil { Button { looking = true } label: { Label(L("Осмотреться"), systemImage: "binoculars.fill").font(.footnote.weight(.semibold)).padding(.horizontal, 14).frame(height: 40).glass(.capsule) }.buttonStyle(Press()) }
+                LocateButton(on: mine) { c in
+                    mine.toggle()
+                    guard mine else { fit(); return }
+                    withAnimation(.easeInOut(duration: 0.8)) { camera = .region(MKCoordinateRegion(center: c.cl, latitudinalMeters: 1200, longitudinalMeters: 1200)) }
+                }
+            }
         }
         .padding(.top, 4).environment(\.onMap, true)
     }
@@ -232,7 +249,7 @@ struct RoutePage: View {
         VStack(alignment: .leading, spacing: 12) {
             VStack(alignment: .leading, spacing: 1) {
                 Text(nav.place.name).font(.title3.bold()).tracking(-0.3).lineLimit(1)
-                Text(nav.originName.map { L("Отсюда: \($0)") } ?? L("От тебя")).font(.caption).foregroundStyle(DS.mut).lineLimit(1)
+                origin
             }
             HStack(spacing: 6) {
                 ForEach(Travel.all) { x in
@@ -250,6 +267,24 @@ struct RoutePage: View {
             }
         }
     }
+
+    /// Откуда идём: от себя, от отеля или от любого места поездки.
+    private var origin: some View {
+        Menu {
+            if let c = Whereabouts.shared.coord { Button { start(c, nil) } label: { Label(L("От меня"), systemImage: "location.fill") } } else { Button { picked = false; Whereabouts.shared.ask() } label: { Label(L("От меня"), systemImage: "location") } }
+            if let t = Directions.store?.trip, Planner.distance(t.center, nav.place.coord) < 150 {
+                Section(L("От места поездки")) {
+                    ForEach(t.places.filter { $0.id != nav.place.id }.sorted { ($0.kind == .stay ? 0 : 1, Planner.distance($0.coord, nav.place.coord)) < ($1.kind == .stay ? 0 : 1, Planner.distance($1.coord, nav.place.coord)) }.prefix(14)) { p in Button { start(p.coord, p.name) } label: { Label(p.name, systemImage: p.kind.icon) } }
+                    Button { start(t.center, t.title) } label: { Label(L("Центр: \(t.title)"), systemImage: "building.2") }
+                }
+            }
+        } label: {
+            HStack(spacing: 5) { Image(systemName: nav.live ? "location.fill" : "circle.circle"); Text(nav.originName.map { L("Отсюда: \($0)") } ?? L("От тебя")).lineLimit(1); Image(systemName: "chevron.up.chevron.down").font(.system(size: 9, weight: .bold)) }
+                .font(.footnote.weight(.semibold)).foregroundStyle(DS.ink).padding(.horizontal, 12).frame(height: 32).track(.capsule).contentShape(Rectangle().inset(by: -6))
+        }
+        .menuOrder(.fixed).padding(.top, 5).accessibilityHint(L("Сменить начало пути"))
+    }
+    private func start(_ c: Coord, _ name: String?) { picked = true; mine = false; nav.relocate(c, name); Task { await nav.load(); fit() } }
 
     @ViewBuilder private func ready(_ w: Navigator.Way) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
@@ -284,8 +319,8 @@ struct RoutePage: View {
 
     private var transit: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text(nav.times[.transit].map { L("Около \(Fmt.span($0)). Линии и остановки Apple показывает только в своих Картах.") } ?? L("Транспорт сейчас не найден.")).font(.footnote).foregroundStyle(DS.mut)
-            HStack(spacing: 8) { Button { Directions.out(nav.place, false, .apple) } label: { Label(L("Линии в Apple Картах"), systemImage: "tram.fill") }.buttonStyle(Pill(look: .dark, wide: true)); OtherMaps(place: nav.place) }
+            Text(nav.times[.transit].map { L("Около \(Fmt.span($0)). Линии и остановки покажут Google Карты.") } ?? L("Транспорт сейчас не найден.")).font(.footnote).foregroundStyle(DS.mut)
+            HStack(spacing: 8) { Button { Directions.out(nav.place, false, .google) } label: { Label(L("Линии в Google Картах"), systemImage: "tram.fill") }.buttonStyle(Pill(look: .dark, wide: true)); OtherMaps(place: nav.place) }
         }
     }
 

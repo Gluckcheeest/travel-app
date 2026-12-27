@@ -18,11 +18,12 @@ struct FeedView: View {
     @State private var picked: PhotosPickerItem?
     @State private var busy = false
     @State private var gallery = false
+    @State private var filtering = false
     @State private var fresh = VideoSearch.on
     @State private var search = VideoSearch()
 
     var body: some View {
-        let mine = store.clips.filter { c in (country == nil || c.code == country || c.places.contains { Atlas.country(at: $0.coord) == country }) && (source == nil || c.source == source) && (kind == nil || c.places.contains { $0.kind == kind }) }
+        let mine = store.clips.filter(fits)
         let list = fresh ? search.clips : mine
         ZStack(alignment: .top) {
             Color.black.ignoresSafeArea()
@@ -101,12 +102,31 @@ struct FeedView: View {
     private var filter: some View {
         let codes = Set(store.clips.flatMap { c in [c.code].compactMap { $0 } + c.places.compactMap { Atlas.country(at: $0.coord) } }).sorted { Atlas.name($0) < Atlas.name($1) }
         let kinds = PlaceKind.allCases.filter { k in store.clips.contains { $0.places.contains { $0.kind == k } } }, on = country != nil || source != nil || kind != nil
-        return Menu {
-            if on { Button { country = nil; source = nil; kind = nil } label: { Label(L("Показать все"), systemImage: "xmark") } }
-            Picker(L("Страна"), selection: $country) { Text(L("Все страны")).tag(String?.none); ForEach(codes, id: \.self) { Text("\(Atlas.flag($0)) \(Atlas.name($0))").tag(String?.some($0)) } }.pickerStyle(.menu)
-            Picker(L("Откуда"), selection: $source) { Text(L("Все")).tag(Clip.Source?.none); ForEach([Clip.Source.own, .youtube, .tiktok, .instagram], id: \.self) { Text($0.title).tag(Clip.Source?.some($0)) } }.pickerStyle(.menu)
-            if !kinds.isEmpty { Picker(L("Что"), selection: $kind) { Text(L("Всё подряд")).tag(PlaceKind?.none); ForEach(kinds) { Label($0.title, systemImage: $0.icon).tag(PlaceKind?.some($0)) } }.pickerStyle(.menu) }
-        } label: { Image(systemName: "line.3.horizontal.decrease").font(.subheadline.weight(.semibold)).foregroundStyle(on ? Color(hex: 0x14161B) : .white).frame(width: 36, height: 36).background(on ? .white : .black.opacity(0.35), in: .circle) }.accessibilityLabel(L("Фильтр"))
+        return Button { filtering = true } label: { Image(systemName: "line.3.horizontal.decrease").font(.subheadline.weight(.semibold)).foregroundStyle(on ? Color(hex: 0x14161B) : .white).frame(width: 36, height: 36).background(on ? .white : .black.opacity(0.35), in: .circle) }.buttonStyle(Press()).accessibilityLabel(L("Фильтр"))
+            .sheet(isPresented: $filtering) {
+                LowSheet {
+                    VStack(alignment: .leading, spacing: 14) {
+                        Text(L("Показать")).title(on ? L("Подходит: \(left)") : L("Все ролики: \(store.clips.count)"))
+                        choice(L("Откуда"), [(nil, L("Все"), nil)] + [Clip.Source.own, .youtube, .tiktok, .instagram].filter { s in store.clips.contains { $0.source == s } }.map { ($0, $0.title, nil) }, $source)
+                        if codes.count > 1 { choice(L("Страна"), [(nil, L("Все страны"), nil)] + codes.map { ($0, "\(Atlas.flag($0)) \(Atlas.name($0))", nil) }, $country) }
+                        if !kinds.isEmpty { choice(L("Что в ролике"), [(nil, L("Всё подряд"), nil)] + kinds.map { ($0, $0.title, $0.icon) }, $kind) }
+                        HStack(spacing: 8) {
+                            if on { Button(L("Сбросить")) { withAnimation(DS.quick) { country = nil; source = nil; kind = nil } }.buttonStyle(Pill(wide: true)) }
+                            Button(L("Готово")) { filtering = false }.buttonStyle(Pill(look: .dark, wide: true))
+                        }
+                    }
+                    .sensoryFeedback(.selection, trigger: "\(country ?? "")\(source?.rawValue ?? "")\(kind?.rawValue ?? "")")
+                }
+            }
+    }
+
+    private var left: Int { store.clips.filter(fits).count }
+    private func fits(_ c: Clip) -> Bool { (country == nil || c.code == country || c.places.contains { Atlas.country(at: $0.coord) == country }) && (source == nil || c.source == source) && (kind == nil || c.places.contains { $0.kind == kind }) }
+    private func choice<T: Hashable>(_ t: String, _ all: [(T?, String, String?)], _ on: Binding<T?>) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Head(t)
+            Wrap(gap: 8, line: 8) { ForEach(all, id: \.1) { x in Chip(title: x.1, icon: x.2, on: on.wrappedValue == x.0) { withAnimation(DS.quick) { on.wrappedValue = x.0 } } } }
+        }
     }
 
     private var empty: some View {
@@ -159,7 +179,7 @@ struct ClipPage: View {
     var active: Bool
     var saved: Bool
     /// Отступ снизу под панель вкладок.
-    var foot: CGFloat = 92
+    var foot: CGFloat = 80
     var keep: () -> Void
     var show: () -> Void
     @Environment(Store.self) private var store

@@ -21,6 +21,8 @@ enum Emergency {
 /// Готовые фразы работают без интернета.
 enum Phrase: CaseIterable, Identifiable {
     case taxi, help, doctor, nuts, dog, bill, advise, water, mild, card
+    case hello, thanks, sorry, lost, english, toilet, seat, price, bag, find, size, receipt, checkin, gate, late, luggage, booking
+    case breakfast, wifi, store, checkout, stopHere, center, ticket, station, ill, hurts, allergy, pharmacy, ambulance, police, robbed, passport
     var id: Self { self }
     var ru: String {
         switch self {
@@ -34,6 +36,7 @@ enum Phrase: CaseIterable, Identifiable {
         case .water: "Воду без газа, пожалуйста"
         case .mild: "Без острого, пожалуйста"
         case .card: "Можно картой?"
+        default: Self.more["ru"]![Self.allCases.firstIndex(of: self)! - 10]
         }
     }
     /// Подпись под фразой на языке приложения.
@@ -56,5 +59,8 @@ enum Phrase: CaseIterable, Identifiable {
         "cs": ["Prosím, odvezte mě na tuto adresu:", "Pomozte mi, prosím!", "Potřebuji lékaře", "Obsahuje to ořechy?", "Můžu dovnitř se psem?", "Účet, prosím", "Co doporučujete?", "Neperlivou vodu, prosím", "Nepálivé, prosím", "Můžu platit kartou?"],
         "bg": ["Моля, закарайте ме на този адрес:", "Помощ, моля!", "Имам нужда от лекар", "Има ли ядки в това?", "Може ли с куче?", "Сметката, моля", "Какво препоръчвате?", "Негазирана вода, моля", "Без лютиво, моля", "Мога ли да платя с карта?"]]
     static func lang(_ code: String?) -> String { code.flatMap { language[$0] } ?? "en" }
-    func text(_ lang: String) -> String { (Self.table[lang] ?? Self.table["en"]!)[Self.allCases.firstIndex(of: self)!] }
+    func text(_ lang: String) -> String {
+        let i = Self.allCases.firstIndex(of: self)!
+        return i < 10 ? (Self.table[lang] ?? Self.table["en"]!)[i] : (Self.more[lang] ?? Self.more["en"]!)[i - 10]
+    }
 }

@@ -38,7 +38,7 @@ struct SendPage: View {
                 if let link, link.count < 8000 { ShareLink(item: link) { Label(L("Отправить ссылкой"), systemImage: "link") }.buttonStyle(Pill(wide: true)) }
                 Text(L("Внутри только названия, вид и точки на карте. Заметок, фото, трат и документов нет. Другу нужен Daleko. Не все мессенджеры открывают такую ссылку нажатием, файл надёжнее.")).font(.footnote).foregroundStyle(DS.mut)
             }
-            .foregroundStyle(DS.ink).padding(.horizontal, 16).padding(.top, 24).padding(.bottom, 30)
+            .foregroundStyle(DS.ink).padding(.horizontal, 16).page()
         }
         .task {
             let l = p.link
@@ -87,7 +87,7 @@ struct ParcelPage: View {
                     Note(text: L("Попроси друга показать его ещё раз или прислать файл. Возможно, у него более новая версия Daleko."), icon: "qrcode", bad: true)
                 }
             }
-            .foregroundStyle(DS.ink).padding(.horizontal, 16).padding(.top, 24).padding(.bottom, 24)
+            .foregroundStyle(DS.ink).padding(.horizontal, 16).page()
         }
         .safeAreaInset(edge: .bottom) {
             if let info, !use.isEmpty {

@@ -458,4 +458,32 @@ final class IdeaTests: XCTestCase {
         let s = Stats.make([], w, today: "2026-12-26", center: { _ in nil }, continent: { _ in nil })
         XCTAssertEqual(s.countries, World.count(all))
     }
+
+    /// У каждой фразы есть все языки, и каждая лежит в разделе.
+    func testPhrases() {
+        let n = Phrase.allCases.count - 10
+        XCTAssertEqual(Set(Phrase.more.keys), Set(Phrase.voice.keys).union(["ru"]))
+        for (l, x) in Phrase.more { XCTAssertEqual(x.count, n, l); XCTAssertFalse(x.contains(""), l) }
+        XCTAssertEqual(Phrase.price.text("es"), "¿Cuánto cuesta esto?")
+        XCTAssertEqual(Phrase.passport.ru, "У меня пропал паспорт")
+        XCTAssertEqual(Set(Talk.allCases.flatMap(\.phrases)).count, Phrase.allCases.count)
+    }
+    func testPhraseBook() throws {
+        var b = PhraseBook(); let s = PhraseBook.Section(title: "Рынок"); b.sections = [s]
+        let o = PhraseBook.Own(section: s.id, text: "Дайте попробовать", said: ["es": "¿Puedo probar?"])
+        b.save(o); b.star(o.id); b.star("price")
+        XCTAssertEqual(try JSONDecoder().decode(PhraseBook.self, from: JSONEncoder().encode(b)), b)
+        XCTAssertEqual(try JSONDecoder().decode(PhraseBook.self, from: Data("{}".utf8)), PhraseBook())
+        var c = b; c.absorb(b); XCTAssertEqual(c, b)
+        b.drop(section: s.id); XCTAssertTrue(b.items.isEmpty && b.sections.isEmpty); XCTAssertEqual(b.stars, ["price"])
+    }
+    func testSearchWords() {
+        XCTAssertEqual(LocalWord.topic("ветеринар")?.id, "vet"); XCTAssertEqual(LocalWord.topic("Ветеринары")?.id, "vet")
+        XCTAssertEqual(LocalWord.topic("тренажёрный зал")?.id, "gym"); XCTAssertEqual(LocalWord.topic("апте"), nil); XCTAssertEqual(LocalWord.topic("банко")?.id, "atm")
+        XCTAssertNil(LocalWord.topic("Casa Batllo")); XCTAssertEqual(LocalWord.topic("парк")?.id, "park")
+        let t = LocalWord.topic("ветеринар")
+        XCTAssertEqual(LocalWord.tries("ветеринар", local: "Veterinari", topic: t, lang: "ca"), ["Veterinari", "veterinario", "vet", "ветеринар"])
+        XCTAssertEqual(LocalWord.tries("Casa", local: nil, topic: nil, lang: "es"), ["Casa"])
+        XCTAssertEqual(Set(LocalWord.topics.map(\.id)).count, LocalWord.topics.count)
+    }
 }

@@ -35,7 +35,7 @@ struct ToolPage: View {
                         }
                     }
                 }
-                .padding(.horizontal, 16).padding(.top, 24).padding(.bottom, 30)
+                .padding(.horizontal, 16).page()
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
             .scrollDismissesKeyboard(.interactively)

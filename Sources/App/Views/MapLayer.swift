@@ -20,7 +20,7 @@ struct MapLayer: View {
         MapReader { proxy in
         Map(position: $ui.camera) {
             if let trip, ui.tab != .world {
-                UserAnnotation()
+                MeMark()
                 ForEach(lines(trip)) { l in
                     MapPolyline(coordinates: l.points).stroke(.white, style: StrokeStyle(lineWidth: l.exact ? 8 : 5, lineCap: .round, lineJoin: .round))
                     MapPolyline(coordinates: l.points).stroke(l.color, style: StrokeStyle(lineWidth: l.exact ? 4.5 : 3.5, lineCap: .round, lineJoin: .round, dash: l.exact ? [] : [2, 8]))
@@ -113,7 +113,7 @@ struct MapLayer: View {
         switch ui.shown {
         case .trip: ui.page = .place(p.id, day: nil, stop: nil)
         case .shelf: ui.page = .spot(p.id)
-        case .near: ui.focus = p.id; ui.show(p.coord)
+        case .near: ui.focus = p.id; ui.show(p.coord); ui.look = p
         }
     }
     private func spread(_ p: [Place]) -> Double { p.dropFirst().map { Planner.distance($0.coord, p[0].coord) }.max() ?? 0 }

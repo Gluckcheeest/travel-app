@@ -16,6 +16,7 @@ struct RouteMini: View {
                 ForEach(Array(days.enumerated()), id: \.offset) { d, l in
                     if l.count > 1 { MapPolyline(coordinates: l.map(\.coord.cl)).stroke(DS.day(d), style: StrokeStyle(lineWidth: 3, lineCap: .round, lineJoin: .round)) }
                 }
+                MeMark()
                 ForEach(Array(days.enumerated()).flatMap { d, l in l.map { (d, $0) } }, id: \.1.id) { d, p in
                     Annotation(p.name, coordinate: p.coord.cl) { Circle().fill(DS.day(d)).frame(width: 13, height: 13).overlay { Circle().strokeBorder(.white, lineWidth: 2.5) } }.annotationTitles(.hidden)
                 }
@@ -102,7 +103,7 @@ struct BuildPage: View {
                     VStack(spacing: 0) { ForEach(out) { p in PlaceLine(place: p, sub: p.kind.title, size: 46) { Button { off.remove(p.id) } label: { Image(systemName: "plus").font(.caption.bold()).frame(width: 30, height: 30).track(.circle).contentShape(Rectangle().inset(by: -7)) }.buttonStyle(Press()).accessibilityLabel(L("Вернуть «\(p.name)»")) } } }.padding(.horizontal, 13).padding(.vertical, 4).card()
                 }
             }
-            .foregroundStyle(DS.ink).padding(.horizontal, 16).padding(.top, 24).padding(.bottom, 30).animation(DS.move, value: plan)
+            .foregroundStyle(DS.ink).padding(.horizontal, 16).page().animation(DS.move, value: plan)
         }
         .scrollDismissesKeyboard(.interactively)
         .safeAreaInset(edge: .bottom) {
@@ -228,7 +229,7 @@ struct TimelinePage: View {
                     }
                 }
             }
-            .foregroundStyle(DS.ink).padding(.horizontal, 16).padding(.top, 24).padding(.bottom, 30)
+            .foregroundStyle(DS.ink).padding(.horizontal, 16).page()
         }
     }
     private func dates(_ x: Journey) -> String {
@@ -260,7 +261,7 @@ struct AtlasPage: View {
                 if let card { ShareLink(item: Image(uiImage: card), preview: SharePreview(L("Моя карта мира"), image: Image(uiImage: card))) { Label(L("Отправить картинку"), systemImage: "photo") }.buttonStyle(Pill(look: .dark, wide: true)) }
                 ShareLink(item: Self.text(marks)) { Label(L("Список стран текстом"), systemImage: "list.bullet") }.buttonStyle(Pill(wide: true))
             }
-            .foregroundStyle(DS.ink).padding(.horizontal, 16).padding(.top, 24).padding(.bottom, 30)
+            .foregroundStyle(DS.ink).padding(.horizontal, 16).page()
         }
         .task(id: "\(legend)\(marks.count)") { let r = ImageRenderer(content: AtlasCard(marks: marks, legend: legend).frame(width: 720)); r.scale = 2; card = r.uiImage }
     }

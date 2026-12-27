@@ -11,46 +11,31 @@ struct MenuPage: View {
     @State private var original = false
     @State private var round = 0
 
-    @State private var big: Phrase?
-    @State private var spoken: Phrase?
     @State private var turned = false
 
-    /// Вся карточка это кнопка камеры, а на ней видно, что получится.
-    private func shot(_ lang: String) -> some View {
-        VStack(spacing: 0) {
-            Button { if Scanner.available { scanning = true } } label: {
-                VStack(alignment: .leading, spacing: 12) {
-                    ForEach(Array([("Pulpo a la gallega", L("Осьминог по-галисийски"), "18,50"), ("Pimientos de Padrón", L("Жареные зелёные перчики"), "7,90"), ("Crema catalana", L("Каталонский крем"), "6,00")].enumerated()), id: \.offset) { i, x in
-                        HStack { Text(turned ? x.1 : x.0).font(.system(size: 17, weight: .semibold, design: turned ? .default : .serif)).contentTransition(.opacity); Spacer(); Text(x.2).font(.footnote.monospacedDigit()).opacity(0.7) }.animation(.easeInOut(duration: 0.5).delay(Double(i) * 0.18), value: turned)
-                    }
-                    HStack { Spacer(); Label(L("Навести на меню"), systemImage: "camera.viewfinder").font(.headline).foregroundStyle(Color(hex: 0x14161B)).padding(.horizontal, 20).frame(height: 46).background(.white, in: .capsule); Spacer() }.padding(.top, 8)
+    /// Карточка показывает, что получится: меню само переводится на глазах.
+    private var shot: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            VStack(alignment: .leading, spacing: 9) {
+                ForEach(Array([("Pulpo a la gallega", L("Осьминог по-галисийски"), "18,50"), ("Crema catalana", L("Каталонский крем"), "6,00")].enumerated()), id: \.offset) { i, x in
+                    HStack { Text(turned ? x.1 : x.0).font(.system(size: 17, weight: .semibold, design: turned ? .default : .serif)).contentTransition(.opacity); Spacer(); Text(x.2).font(.footnote.monospacedDigit()).opacity(0.7) }.animation(.easeInOut(duration: 0.5).delay(Double(i) * 0.18), value: turned)
                 }
-                .foregroundStyle(.white).padding(18).background(DS.night, in: .rect(cornerRadius: 22))
             }
-            .buttonStyle(Press()).accessibilityLabel(L("Навести на меню"))
-            ScreenshotPicker(title: L("Из фото")) { read($0) }.padding(.top, 10)
+            .foregroundStyle(DS.ink).accessibilityHidden(true)
+            HStack(spacing: 8) {
+                if Scanner.available { Button { scanning = true } label: { Label(L("Навести камеру"), systemImage: "camera.viewfinder") }.buttonStyle(Pill(look: .dark, wide: true)) }
+                ScreenshotPicker(title: L("Из фото")) { read($0) }
+            }
         }
+        .padding(14).card(26)
         .task { try? await Task.sleep(for: .seconds(0.9)); turned = true }
-    }
-
-    private func say(_ p: Phrase, _ lang: String) -> some View {
-        VStack(alignment: .leading, spacing: 3) {
-            HStack(alignment: .top) { Text(p.text(lang)).font(.subheadline.weight(.semibold)).lineLimit(3).minimumScaleFactor(0.85); Spacer(minLength: 2); Image(systemName: "speaker.wave.2.fill").font(.caption).foregroundStyle(DS.mut).symbolEffect(.bounce, value: spoken == p) }
-            Text(p.own).font(.caption).foregroundStyle(DS.mut).lineLimit(2)
-            Spacer(minLength: 0)
-        }
-        .foregroundStyle(DS.ink).padding(12).frame(maxWidth: .infinity, minHeight: 70, maxHeight: .infinity, alignment: .topLeading).card(20).contentShape(.rect)
-        .onTapGesture { spoken = nil; spoken = p; Speaker.say(p.text(lang), lang) }
-        .onLongPressGesture { big = p }
-        .sensoryFeedback(.impact, trigger: big)
-        .accessibilityElement(children: .combine).accessibilityAddTraits(.isButton)
     }
 
     var body: some View {
         let lang = Phrase.lang(trip.code)
         VStack(alignment: .leading, spacing: 11) {
-            Text(L("Меню и вывески")).title()
-            if rows.isEmpty { shot(lang) } else {
+            Text(L("Разговорник")).title()
+            if rows.isEmpty { shot } else {
                 HStack(spacing: 8) {
                     if Scanner.available { Button { scanning = true } label: { Label(L("Ещё снимок"), systemImage: "camera.viewfinder") }.buttonStyle(Pill(look: .dark, wide: true)) }
                     ScreenshotPicker(title: L("Из фото")) { read($0) }
@@ -76,17 +61,7 @@ struct MenuPage: View {
                 .padding(.horizontal, 16).card()
                 Note(text: L("Метки состава ставятся по словам перевода и могут ошибиться. При аллергии всегда спрашивай официанта."), icon: "exclamationmark.triangle.fill", bad: true)
             }
-            Head(L("Сказать официанту"))
-            LazyVGrid(columns: [GridItem(.flexible(), spacing: 8), GridItem(.flexible())], spacing: 8) { ForEach([Phrase.advise, .bill, .water, .card, .nuts, .mild]) { say($0, lang) } }
-            Text(L("Нажми, и телефон скажет. Удержи, чтобы показать крупно.")).font(.caption).foregroundStyle(DS.mut)
-        }
-        .fullScreenCover(item: $big) { p in
-            ZStack(alignment: .topTrailing) {
-                DS.sun.ignoresSafeArea()
-                VStack(spacing: 18) { Text(p.text(lang)).font(.face(54, .bold)).minimumScaleFactor(0.4).multilineTextAlignment(.center); Text(p.own).font(.headline).opacity(0.7) }.foregroundStyle(Color(hex: 0x14161B)).padding(24).frame(maxWidth: .infinity, maxHeight: .infinity)
-                Image(systemName: "xmark").font(.headline).foregroundStyle(Color(hex: 0x14161B)).frame(width: 44, height: 44).background(.black.opacity(0.1), in: .circle).padding(16)
-            }
-            .onTapGesture { big = nil }.accessibilityAddTraits(.isButton).accessibilityHint(L("Закрыть"))
+            PhraseBookView(lang: lang)
         }
         .fullScreenCover(isPresented: $scanning) { Scanner { read($0) }.ignoresSafeArea() }
         .modifier(Translate(rows: rows, round: round) { r in
@@ -115,22 +90,26 @@ enum Allergens {
 }
 
 /// Перевод на телефоне, системный. Работает с iOS 18.
-private struct Translate: ViewModifier {
+struct Translate: ViewModifier {
     var rows: [String]
     var round: Int
+    var from: String?
+    var to = Lang.current
     var done: ([String: String]?) -> Void
     func body(content: Content) -> some View {
-        if #available(iOS 18, *) { content.modifier(Real(rows: rows, round: round, done: done)) } else { content }
+        if #available(iOS 18, *) { content.modifier(Real(rows: rows, round: round, from: from, to: to, done: done)) } else { content }
     }
     @available(iOS 18, *)
     private struct Real: ViewModifier {
         var rows: [String]
         var round: Int
+        var from: String?
+        var to: String
         var done: ([String: String]?) -> Void
         @State private var config: TranslationSession.Configuration?
         func body(content: Content) -> some View {
             content
-                .onChange(of: round) { if config == nil { config = .init(target: Locale.Language(identifier: Lang.current)) } else { config?.invalidate() } }
+                .onChange(of: round) { let t = Locale.Language(identifier: to); if config?.target != t { config = .init(source: from.map { Locale.Language(identifier: $0) }, target: t) } else { config?.invalidate() } }
                 .translationTask(config) { s in
                     guard !rows.isEmpty else { return }
                     let r = try? await s.translations(from: rows.map { .init(sourceText: $0) })

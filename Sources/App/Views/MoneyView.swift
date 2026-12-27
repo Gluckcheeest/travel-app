@@ -474,7 +474,7 @@ struct BudgetSettings: View {
                     Text(L("Траты делятся поровну. Кто участвует в каждой, выбирается в самой трате.")).font(.caption).foregroundStyle(DS.mut)
                     Link(L("Курсы: Rates By Exchange Rate API"), destination: URL(string: "https://www.exchangerate-api.com")!).font(.caption).foregroundStyle(DS.mut)
                 }
-                .padding(.horizontal, 16).padding(.top, 24).padding(.bottom, 30)
+                .padding(.horizontal, 16).page()
             }
         }
         .scrollDismissesKeyboard(.interactively)

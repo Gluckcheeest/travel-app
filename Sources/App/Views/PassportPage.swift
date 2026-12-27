@@ -268,7 +268,7 @@ struct StatsPage: View {
                 .padding(.vertical, 6).card()
                 Text(L("Километры считаются по прямой от дома до места и обратно, поэтому это примерная цифра.")).font(.footnote).foregroundStyle(DS.mut)
             }
-            .foregroundStyle(DS.ink).padding(.horizontal, 16).padding(.top, 24).padding(.bottom, 30)
+            .foregroundStyle(DS.ink).padding(.horizontal, 16).page()
         }
         .task(id: s) { let r = ImageRenderer(content: StatsCard(stats: s, marks: marks).frame(width: 390)); r.scale = 3; card = r.uiImage }
     }

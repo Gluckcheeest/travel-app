@@ -96,7 +96,7 @@ struct ReadyPage: View {
                     .padding(.horizontal, 13).padding(.vertical, 4).card(24)
                     Text(L("Кружок закрывает пункт руками: если он не нужен или уже сделан вне приложения.")).font(.footnote).foregroundStyle(DS.mut)
                 }
-                .foregroundStyle(DS.ink).padding(.horizontal, 16).padding(.top, 24).padding(.bottom, 30)
+                .foregroundStyle(DS.ink).padding(.horizontal, 16).page()
             }
         }
         .sensoryFeedback(.success, trigger: store.trip?.checked)
@@ -156,7 +156,7 @@ struct WhyPage: View {
                     }
                     Button { ui.landed() } label: { Text(L("К плану")) }.buttonStyle(Pill(look: .dark, wide: true))
                 }
-                .foregroundStyle(DS.ink).padding(.horizontal, 16).padding(.top, 24).padding(.bottom, 30)
+                .foregroundStyle(DS.ink).padding(.horizontal, 16).page()
             }
         }
     }

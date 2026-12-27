@@ -104,7 +104,7 @@ struct PlaceView: View {
             let kept = store.world.shelf.has(p)
             HStack(spacing: 8) {
                 quick(L("Маршрут"), "location.north.fill", main: true) { Directions.open(p, walk: false) }
-                Menu { ForEach(MapsApp.allCases) { a in Button(a.title) { Directions.out(p, false, a) } } } label: { quickLook(L("Другие карты"), "arrow.up.forward.app", main: false) }.accessibilityLabel(L("Открыть в другом приложении"))
+                Menu { MapsList(place: p) } label: { quickLook(L("Другие карты"), "arrow.up.forward.app", main: false) }.menuOrder(.fixed).accessibilityLabel(L("Открыть в другом приложении"))
                 quick(L("На карте"), "map.fill") { dismiss(); ui.focus = p.id; ui.detent = .low; ui.show(p.coord) }
                 quick(kept ? L("В коллекции") : L("В коллекцию"), kept ? "bookmark.fill" : "bookmark") { store.keep([place ?? p]) }.disabled(kept)
             }
@@ -138,6 +138,7 @@ struct PlaceView: View {
             hours
             contacts(p)
             notes(trip)
+            PlaceMap(place: p)
             HStack(spacing: 8) {
                 if let day, let stopID { Button { store.removeStop(stopID, day: day); dismiss() } label: { Label(L("Убрать из плана"), systemImage: "calendar.badge.minus") }.buttonStyle(Pill(wide: true)) }
                 Button { deleting = true } label: { Label(stopID == nil ? L("Удалить место") : L("Удалить"), systemImage: "trash").foregroundStyle(DS.bad) }.buttonStyle(Pill(wide: stopID == nil)).accessibilityLabel(L("Удалить место"))

@@ -8,7 +8,7 @@ final class FlowTests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments = ["-AppleLanguages", "(ru)", "-shot", "nowfull"]
         app.launch()
-        for (button, title) in [("SOS", "SOS, Испания"), ("Меню", "Меню и вывески"), ("Въезд", "Въезд: Испания"), ("Чемодан", "Собрано 0 из"), ("Голосование", "Голосование"), ("Блогер", "Режим блогера"), ("Питомец", "С питомцем"), ("Поделиться", "Поездка на всех"), ("Гид", "Куда идём дальше?")] {
+        for (button, title) in [("SOS", "SOS, Испания"), ("Фразы", "Разговорник"), ("Въезд", "Въезд: Испания"), ("Чемодан", "Собрано 0 из"), ("Голосование", "Голосование"), ("Блогер", "Режим блогера"), ("Питомец", "С питомцем"), ("Поделиться", "Поездка на всех"), ("Гид", "Куда идём дальше?")] {
             let b = app.buttons[button].firstMatch
             XCTAssertTrue(b.waitForExistence(timeout: 10), button)
             b.tap()
@@ -189,6 +189,67 @@ final class FlowTests: XCTestCase {
         copy.tap(); XCTAssertTrue(app.buttons["Адрес скопирован"].waitForExistence(timeout: 2), "кнопка не сработала при открытой клавиатуре"); snap(app, "copied")
         XCTAssertTrue(gone(), "кнопка не закрыла клавиатуру")
         field.tap(); XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 6)); field.typeText("\n"); XCTAssertTrue(gone(), "ввод не закрыл клавиатуру")
+    }
+
+    /// Поиск находит ветеринара, строка открывает описание, а не только плюс.
+    func testVet() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["-AppleLanguages", "(ru)", "-shot", "vet"]
+        app.launch()
+        let plus = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Добавить в день")).firstMatch
+        let ok = plus.waitForExistence(timeout: 60); snap(app, "vetList"); XCTAssertTrue(ok, "ветеринар не нашёлся")
+        app.buttons["На карте"].firstMatch.tap(); XCTAssertTrue(app.buttons["Где я"].waitForExistence(timeout: 6)); sleep(3); snap(app, "vetMap")
+        app.buttons["Списком"].tap(); XCTAssertTrue(plus.waitForExistence(timeout: 6))
+        app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: plus.frame.minX - 90, dy: plus.frame.midY)).tap()
+        XCTAssertTrue(app.buttons["Маршрут"].waitForExistence(timeout: 8), "описание места не открылось"); sleep(3); snap(app, "vetLook")
+        app.buttons["Добавить"].firstMatch.tap(); app.buttons["Без дня"].firstMatch.tap()
+        XCTAssertTrue(app.staticTexts["В поездке"].waitForExistence(timeout: 6))
+    }
+
+    /// Разговорник: раздел, своя фраза, свой раздел.
+    func testPhrases() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["-AppleLanguages", "(ru)", "-shot", "menu"]
+        app.launch()
+        let shop = app.buttons["Магазин"].firstMatch
+        XCTAssertTrue(shop.waitForExistence(timeout: 20)); shop.tap()
+        XCTAssertTrue(app.staticTexts["¿Cuánto cuesta esto?"].waitForExistence(timeout: 5)); snap(app, "phrasesShop")
+        let own = app.buttons["Своя фраза"].firstMatch
+        for _ in 0..<4 where !(own.exists && own.isHittable) { app.swipeUp() }
+        own.tap()
+        let box = app.textViews.firstMatch.waitForExistence(timeout: 5) ? app.textViews.firstMatch : app.textFields.firstMatch
+        box.tap(); box.typeText("No sugar")
+        app.staticTexts["Раздел"].tap(); snap(app, "phraseNew")
+        app.buttons["Сохранить"].tap()
+        let mine = app.staticTexts["No sugar"]
+        XCTAssertTrue(mine.waitForExistence(timeout: 6), "своя фраза не сохранилась"); snap(app, "phraseOwn")
+        let plus = app.buttons["Свой раздел"].firstMatch
+        for _ in 0..<5 where !(plus.exists && plus.isHittable) { shop.swipeLeft() }
+        plus.tap()
+        let name = app.textFields["Название"]; XCTAssertTrue(name.waitForExistence(timeout: 5)); name.tap(); name.typeText("Market\n")
+        snap(app, "phraseSection"); app.buttons["Создать раздел"].tap()
+        XCTAssertTrue(app.buttons["Market"].waitForExistence(timeout: 5))
+    }
+
+    /// Маршрут можно начать от другого места, лист с малым текстом открывается ниже.
+    func testOrigin() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["-AppleLanguages", "(ru)", "-shot", "route"]
+        app.launch()
+        let from = app.buttons["От тебя"].firstMatch
+        XCTAssertTrue(from.waitForExistence(timeout: 30)); sleep(4); snap(app, "routeMe"); from.tap()
+        let hotel = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Центр:")).firstMatch
+        XCTAssertTrue(hotel.waitForExistence(timeout: 5)); snap(app, "routeFrom"); hotel.tap()
+        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Отсюда:")).firstMatch.waitForExistence(timeout: 10))
+        app.terminate()
+        app.launchArguments = ["-AppleLanguages", "(ru)", "-shot", "planB"]
+        app.launch()
+        let x = app.buttons["Закрыть"].firstMatch
+        XCTAssertTrue(x.waitForExistence(timeout: 20)); sleep(2); snap(app, "planLow")
+        XCTAssertGreaterThan(x.frame.minY, 130, "лист с малым текстом открылся на весь экран")
     }
 
     /// Повтор поездки и вся коллекция на карте.

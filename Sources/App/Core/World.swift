@@ -97,6 +97,8 @@ struct World: Codable, Hashable {
     var goals: [Goal] = []
     /// Города в часах: ключи из базы городов.
     var clocks: [String] = []
+    /// Свои фразы и разделы разговорника.
+    var phrases = PhraseBook()
 
     init() {}
     init(from d: Decoder) throws {
@@ -117,6 +119,7 @@ struct World: Codable, Hashable {
         shelf = try c.decodeIfPresent(Shelf.self, forKey: .shelf) ?? Shelf()
         goals = try c.decodeIfPresent([Goal].self, forKey: .goals) ?? []
         clocks = try c.decodeIfPresent([String].self, forKey: .clocks) ?? []
+        phrases = try c.decodeIfPresent(PhraseBook.self, forKey: .phrases) ?? PhraseBook()
     }
 
     /// Добавляет из копии то, чего здесь нет. Своё не трогает.
@@ -134,6 +137,7 @@ struct World: Codable, Hashable {
         home = home ?? o.home
         goals += o.goals.filter { x in !goals.contains { $0.id == x.id || ($0.year == x.year && $0.kind == x.kind) } }
         clocks += o.clocks.filter { !clocks.contains($0) }
+        phrases.absorb(o.phrases)
         shelf.lists += o.shelf.lists.filter { x in !shelf.lists.contains { $0.id == x.id } }
         shelf.origins += o.shelf.origins.filter { x in !shelf.origins.contains { $0.id == x.id } }
         for x in o.shelf.spots {

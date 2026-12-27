@@ -338,7 +338,7 @@ struct SourcePage: View {
                     if !l.isEmpty { LazyVStack(spacing: 0) { ForEach(l) { x in if x.id != l.first?.id { Divider().padding(.leading, 62) }; SpotRow(spot: x) } }.padding(.horizontal, 12).padding(.vertical, 4).card(24) }
                     Button { store.changeWorld(L("Источник убран, места остались")) { $0.shelf.remove(origin: id) }; dismiss() } label: { Text(L("Убрать источник")).font(.subheadline.weight(.semibold)).foregroundStyle(DS.bad).frame(maxWidth: .infinity, minHeight: 44) }
                 }
-                .foregroundStyle(DS.ink).padding(.horizontal, 16).padding(.top, 24).padding(.bottom, 30)
+                .foregroundStyle(DS.ink).padding(.horizontal, 16).page()
             }
         }
     }
@@ -433,7 +433,7 @@ struct ListPage: View {
                 if spots.count < 6, let c = spots.first?.place.coord { more(c, spots) }
                 if let l { CoverRow(file: l.cover) { f in set(l.id) { $0.cover = f } }.padding(.top, 6) }
             }
-            .foregroundStyle(DS.ink).padding(.horizontal, 16).padding(.top, 24).padding(.bottom, 30)
+            .foregroundStyle(DS.ink).padding(.horizontal, 16).page()
         }
         .alert(asking == .folder ? L("Новая папка") : L("Название списка"), isPresented: Binding(get: { asking != nil }, set: { if !$0 { asking = nil } })) {
             TextField(L("Название"), text: $text)
@@ -506,13 +506,6 @@ struct SpotPage: View {
             .padding(.horizontal, 4).frame(maxWidth: .infinity, minHeight: 58).foregroundStyle(main ? DS.onSolid : DS.ink)
             .background { RoundedRectangle(cornerRadius: 20, style: .continuous).fill(main ? DS.solid : DS.card) }.contentShape(.rect)
     }
-    private func spotMap(_ p: Place) -> some View {
-        Map(initialPosition: .region(MKCoordinateRegion(center: p.coord.cl, latitudinalMeters: 1600, longitudinalMeters: 1600)), interactionModes: []) {
-            Annotation(p.name, coordinate: p.coord.cl) { Image(systemName: p.kind.icon).font(.footnote.bold()).foregroundStyle(.white).frame(width: 34, height: 34).background(Color(hex: p.kind.hex), in: .circle).overlay { Circle().strokeBorder(.white, lineWidth: 2.5) } }.annotationTitles(.hidden)
-        }
-        .mapStyle(.standard(elevation: .flat, emphasis: .muted)).mapControlVisibility(.hidden).frame(height: 150).clipShape(.rect(cornerRadius: 24, style: .continuous)).allowsHitTesting(false).accessibilityHidden(true)
-    }
-
     var body: some View {
         ScrollView {
             if let s = store.world.shelf.spots.first(where: { $0.id == id }) {
@@ -531,14 +524,14 @@ struct SpotPage: View {
                         let near = store.trip.map { Planner.distance($0.center, p.coord) < 150 } ?? false
                         if near { act(L("В поездку"), "plus", main: true) { store.savePlaces([p]); dismiss() } }
                         act(L("Маршрут"), "location.north.fill", main: !near) { Directions.open(p, walk: false) }
-                        Menu { ForEach(MapsApp.allCases) { a in Button(a.title) { Directions.out(p, false, a) } } } label: { face(L("Другие карты"), "arrow.up.forward.app", false) }
+                        Menu { MapsList(place: p) } label: { face(L("Другие карты"), "arrow.up.forward.app", false) }.menuOrder(.fixed)
                         if let u = p.url.flatMap(URL.init) { act(L("Сайт"), "globe") { openURL(u) } }
                         if let n = p.phone, let u = URL(string: "tel:" + n.filter { "+0123456789".contains($0) }) { act(L("Позвонить"), "phone.fill") { openURL(u) } }
                     }
                     if let about {
                         VStack(alignment: .leading, spacing: 6) { Text(about.text).font(.subheadline).lineSpacing(2); if let u = URL(string: about.page) { Link(L("Википедия, CC BY-SA"), destination: u).font(.caption).foregroundStyle(DS.mut) } }.padding(14).frame(maxWidth: .infinity, alignment: .leading).card().transition(.opacity)
                     }
-                    spotMap(p)
+                    PlaceMap(place: p)
                     PrepCard(place: p, prep: Binding(get: { p.prep ?? Prep() }, set: { v in change { $0.place.prep = v.empty ? nil : v } }))
                     MetIn(place: p)
                     ClipStrip(place: p)
@@ -559,7 +552,7 @@ struct SpotPage: View {
                         .confirmationDialog(L("Удалить место?"), isPresented: $deleting, titleVisibility: .visible) { Button(L("Удалить из коллекции"), role: .destructive) { store.changeWorld(L("Место удалено")) { $0.shelf.spots.removeAll { $0.id == id } }; dismiss() } }
                 }
                 .task { if let t = await About.of(p) { withAnimation(DS.move) { about = t } } }
-                .foregroundStyle(DS.ink).padding(.horizontal, 16).padding(.top, 24).padding(.bottom, 30)
+                .foregroundStyle(DS.ink).padding(.horizontal, 16).page()
             }
         }
         .scrollDismissesKeyboard(.interactively).sensoryFeedback(.selection, trigger: store.world.shelf.spots.first { $0.id == id }?.lists)
@@ -627,7 +620,7 @@ struct SorterPage: View {
                     .padding(.leading, 12).padding(.trailing, 2).padding(.vertical, 4).card(24)
                 }
             }
-            .foregroundStyle(DS.ink).padding(.horizontal, 16).padding(.top, 24).padding(.bottom, 30)
+            .foregroundStyle(DS.ink).padding(.horizontal, 16).page()
         }
         .onAppear { if start == nil { start = s.unsorted.count } }
         .sheet(isPresented: $filtering) { FilterSheet(filter: $filter, shelf: Shelf(spots: s.unsorted, lists: s.lists, origins: s.origins)) }

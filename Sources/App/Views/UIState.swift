@@ -39,7 +39,7 @@ enum Tool: String, CaseIterable, Identifiable {
         case .sos: "SOS"
         case .entry: L("Въезд")
         case .pack: L("Чемодан")
-        case .menu: L("Меню")
+        case .menu: L("Фразы")
         case .planB: L("План Б")
         case .polls: L("Голосование")
         case .blog: L("Блогер")
@@ -55,7 +55,7 @@ enum Tool: String, CaseIterable, Identifiable {
         case .sos: "sos"
         case .entry: "person.text.rectangle.fill"
         case .pack: "suitcase.fill"
-        case .menu: "text.viewfinder"
+        case .menu: "character.bubble.fill"
         case .planB: "umbrella.fill"
         case .polls: "hand.thumbsup.fill"
         case .blog: "video.fill"
@@ -97,6 +97,8 @@ final class UIState {
     var shown: Shown = .trip
     /// Найденное на экране «Рядом», чтобы показать на карте.
     var near: [Place] = []
+    /// Найденное место, которого ещё нет в поездке: открыто его описание.
+    var look: Place?
     /// Из чего собираем поездку на странице «Собрать план».
     var draft: Draft?
     /// Город, с которого начали на первом экране, и нужен ли его готовый маршрут.

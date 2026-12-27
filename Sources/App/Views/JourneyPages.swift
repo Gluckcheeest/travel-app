@@ -96,7 +96,7 @@ struct MilestonesPage: View {
                 }
                 Text(L("Вехи видишь только ты. Здесь нет очков и сравнения с другими.")).font(.caption).foregroundStyle(DS.mut)
             }
-            .foregroundStyle(DS.ink).padding(.horizontal, 16).padding(.top, 24).padding(.bottom, 30)
+            .foregroundStyle(DS.ink).padding(.horizontal, 16).page()
         }
         .onAppear { all = Milestones.all(store.lore(), town: townName) }
     }
@@ -182,7 +182,7 @@ struct MilestonePage: View {
                         if let u = m.url, let s = m.source { SourceLink(title: L("\(s). Состав сверен \(DocDate.text(Milestones.checked))"), url: u) }
                     }
                 }
-                .foregroundStyle(DS.ink).padding(.horizontal, 16).padding(.top, 24).padding(.bottom, 30)
+                .foregroundStyle(DS.ink).padding(.horizontal, 16).page()
             }
         }
     }
@@ -271,7 +271,7 @@ struct GoalsPage: View {
                     .padding(.horizontal, 12).card().rise(2)
                 }
             }
-            .foregroundStyle(DS.ink).padding(.horizontal, 16).padding(.top, 24).padding(.bottom, 30)
+            .foregroundStyle(DS.ink).padding(.horizontal, 16).page()
         }
         .onAppear { year = now }
         .sensoryFeedback(.success, trigger: store.world.goals.count)
@@ -389,7 +389,7 @@ struct TemperPage: View {
                     Blank(icons: [("mountain.2.fill", 0x187A3B), ("building.2.fill", 0x1669C0), ("beach.umbrella.fill", 0xE8501F)], hex: 0x8B2C6B, title: L("Горы, города или море?"), text: L("Характер станет виден, когда на карте будет три страны. Сейчас: \(l.been.count).")) { Button { ui.page = .photos } label: { Label(L("Собрать из фото"), systemImage: "photo.stack.fill") }.buttonStyle(Pill(look: .dark, wide: true)) }
                 }
             }
-            .foregroundStyle(DS.ink).padding(.horizontal, 16).padding(.top, 24).padding(.bottom, 30)
+            .foregroundStyle(DS.ink).padding(.horizontal, 16).page()
         }
     }
 }
@@ -436,7 +436,7 @@ struct CalendarPage: View {
                 LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 14, alignment: .top), count: 2), spacing: 16) { ForEach(1...12, id: \.self) { m in Month(year: year, month: m, map: map, home: home, day: $day, today: store.today) } }
                 if let day { picked(day) }
             }
-            .foregroundStyle(DS.ink).padding(.horizontal, 16).padding(.top, 24).padding(.bottom, 30)
+            .foregroundStyle(DS.ink).padding(.horizontal, 16).page()
         }
         .onAppear { map = DayMap.make(store.journeys(), snaps: Library.shared.snaps); year = Int(store.today.prefix(4)) ?? 2026; if !map.keys.contains(where: { $0.hasPrefix(String(year)) }), let l = map.keys.max() { year = Int(l.prefix(4)) ?? year } }
     }
@@ -604,7 +604,7 @@ struct ComparePage: View {
                     if bad { Text(L("Это не код карты Daleko.")).font(.footnote).foregroundStyle(DS.bad) }
                 }
             }
-            .foregroundStyle(DS.ink).padding(.horizontal, 16).padding(.top, 24).padding(.bottom, 30)
+            .foregroundStyle(DS.ink).padding(.horizontal, 16).page()
         }
         .onAppear { if let link { other = MapCard(link) } }
         .fullScreenCover(isPresented: $scanning) { CodeScanner { s in scanning = false; if let c = MapCard(s) { withAnimation(DS.move) { other = c }; bad = false } else { bad = true } }.ignoresSafeArea().overlay(alignment: .topTrailing) { Button { scanning = false } label: { Image(systemName: "xmark").font(.subheadline.bold()).foregroundStyle(.white).frame(width: 44, height: 44).background(.black.opacity(0.5), in: .circle) }.padding(16).accessibilityLabel(L("Закрыть")) } }

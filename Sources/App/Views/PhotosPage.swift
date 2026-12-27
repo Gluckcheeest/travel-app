@@ -55,7 +55,7 @@ struct PhotosPage: View {
                 }.headRow()
                 if lib.progress != nil { reading } else if lib.snaps.isEmpty { start } else { search; if let found { results(found) } else { main } }
             }
-            .foregroundStyle(DS.ink).padding(.horizontal, 16).padding(.top, 24).padding(.bottom, 30)
+            .foregroundStyle(DS.ink).padding(.horizontal, 16).page()
         }
         .scrollDismissesKeyboard(.interactively)
         .task { await lib.open(home: store.world.home?.coord) }
@@ -407,7 +407,7 @@ struct OutingPage: View {
                     }
                     Grid3(snaps: list)
                 }
-                .foregroundStyle(DS.ink).padding(.horizontal, 16).padding(.top, 24).padding(.bottom, 30)
+                .foregroundStyle(DS.ink).padding(.horizontal, 16).page()
             }
         }
     }
@@ -468,7 +468,7 @@ struct MemoriesPage: View {
                     Grid3(snaps: Array(list.prefix(24)))
                 }
             }
-            .foregroundStyle(DS.ink).padding(.horizontal, 16).padding(.top, 24).padding(.bottom, 30)
+            .foregroundStyle(DS.ink).padding(.horizontal, 16).page()
         }
         .onAppear {
             day = store.now
@@ -498,7 +498,7 @@ struct AlbumsPage: View {
                 } } else { ProgressView().frame(maxWidth: .infinity) }
                 Text(L("Список обновится, когда закроешь эту страницу.")).font(.caption).foregroundStyle(DS.mut)
             }
-            .foregroundStyle(DS.ink).padding(.horizontal, 16).padding(.top, 24).padding(.bottom, 30)
+            .foregroundStyle(DS.ink).padding(.horizontal, 16).page()
         }
         .task { albums = lib.demo ? [] : await Library.albums() }
         .onDisappear { Task { await lib.scan() } }
@@ -518,7 +518,7 @@ struct StrangePage: View {
                 Text(s.isEmpty ? L("Всё в порядке: снимков из невозможных лет нет.") : L("Эти снимки помечены датой, которой не могло быть. Исправить её можно в «Фото»: открой снимок, смахни вверх, «Скорректировать».")).foregroundStyle(DS.mut)
                 ForEach(Dictionary(grouping: s, by: \.year).sorted { $0.key < $1.key }, id: \.key) { y, l in Text("\(y), \(l.count)").font(.subheadline.bold()); Grid3(snaps: Array(l.prefix(200))) }
             }
-            .foregroundStyle(DS.ink).padding(.horizontal, 16).padding(.top, 24).padding(.bottom, 30)
+            .foregroundStyle(DS.ink).padding(.horizontal, 16).page()
         }
     }
 }
@@ -530,10 +530,31 @@ struct ScreensPage: View {
     @State private var found: [(id: String, ticket: TicketText)] = []
     @State private var progress: Double?
     @State private var done = false
+    /// Что ищем: плитки сверху включают и выключают виды.
+    @State private var want: Set<DocKind> = [.flight, .stay, .train, .ticket]
+    private static var kinds: [(DocKind, String, String)] { [(.flight, L("Посадочный"), L("Рейс и дата")), (.stay, L("Отель"), L("Название и бронь")), (.train, L("Поезд, автобус"), L("Маршрут и день")), (.ticket, L("Вход, концерт"), L("Дата и номер"))] }
+
+    private func kind(_ k: (DocKind, String, String)) -> some View {
+        let on = want.contains(k.0)
+        return Button { withAnimation(DS.quick) { if on { if want.count > 1 { want.remove(k.0) } } else { want.insert(k.0) } } } label: {
+            HStack(spacing: 10) {
+                Image(systemName: k.0.icon).font(.body.weight(.semibold)).foregroundStyle(on ? DS.onSolid : DS.mut).frame(width: 38, height: 38).background(on ? DS.solid : DS.fill, in: .rect(cornerRadius: 12, style: .continuous))
+                VStack(alignment: .leading, spacing: 0) { Text(k.1).font(.subheadline.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.75); Text(k.2).font(.caption2).foregroundStyle(DS.mut).lineLimit(1).minimumScaleFactor(0.75) }
+                Spacer(minLength: 0)
+            }
+            .foregroundStyle(DS.ink).padding(9).card(20).opacity(on ? 1 : 0.6).contentShape(.rect)
+        }
+        .buttonStyle(Press()).accessibilityAddTraits(on ? .isSelected : [])
+    }
+
     var body: some View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 12) {
                 Text(L("Билеты со скриншотов")).title()
+                if progress == nil {
+                    LazyVGrid(columns: [GridItem(.flexible(), spacing: 8), GridItem(.flexible())], spacing: 8) { ForEach(Self.kinds, id: \.0) { kind($0) } }.sensoryFeedback(.selection, trigger: want)
+                    Button { start() } label: { Label(done ? L("Искать ещё раз") : L("Найти билеты"), systemImage: "sparkle.magnifyingglass") }.buttonStyle(Pill(look: .dark, wide: true))
+                }
                 if let progress {
                     VStack(spacing: 12) {
                         Voyage(icons: [("text.viewfinder", 0x4338B8), ("ticket.fill", 0x9A2C8F), ("lock.doc.fill", 0x0F6170)], hex: 0x9A2C8F, height: 118)
@@ -543,24 +564,14 @@ struct ScreensPage: View {
                     }
                     .padding(13).card(28)
                 } else if found.isEmpty {
-                    Blank(icons: [("text.viewfinder", 0x4338B8), ("airplane", 0x1669C0), ("lock.doc.fill", 0x0F6170)], hex: 0x9A2C8F, title: done ? L("Билетов и броней не нашлось") : L("Билеты уже в телефоне"), text: done ? L("Сделай скриншот билета или брони и загляни сюда ещё раз.") : L("Прочитаю последние скриншоты и предложу сохранить найденное в документы под Face ID.")) {
-                        Button { start() } label: { Label(done ? L("Искать ещё раз") : L("Найти билеты"), systemImage: "sparkle.magnifyingglass") }.buttonStyle(Pill(look: .dark, wide: true))
-                    }
-                    let shots = Library.shared.snaps.filter(\.screen).suffix(9).reversed().map(\.id)
+                    Text(done ? L("Билетов и броней не нашлось. Сделай скриншот и загляни сюда ещё раз.") : L("Прочитаю последние скриншоты на телефоне. Найденное сохранишь в документы под Face ID.")).font(.footnote).foregroundStyle(DS.mut).fixedSize(horizontal: false, vertical: true)
+                    let shots = Library.shared.snaps.filter(\.screen).suffix(12).reversed().map(\.id)
                     if !shots.isEmpty {
-                        Head(L("Последние скриншоты"))
-                        ScrollView(.horizontal) { HStack(spacing: 8) { ForEach(shots, id: \.self) { Thumb(id: $0, size: 300).frame(width: 84, height: 160).clipShape(.rect(cornerRadius: 16, style: .continuous)) } }.padding(.horizontal, 16) }.scrollIndicators(.hidden).scrollClipDisabled().padding(.horizontal, -16)
-                    }
-                    Head(L("Что узнаю"))
-                    LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible())], spacing: 10) {
-                        WayTile(icon: "airplane", hex: 0x1669C0, title: L("Посадочный"), sub: L("Рейс, дата и код брони"))
-                        WayTile(icon: "bed.double.fill", hex: 0x5B35B8, title: L("Отель"), sub: L("Название и номер брони"))
-                        WayTile(icon: "tram.fill", hex: 0x0F6170, title: L("Поезд и автобус"), sub: L("Маршрут и день"))
-                        WayTile(icon: "ticket.fill", hex: 0xC02860, title: L("Вход и концерт"), sub: L("Дата и номер билета"))
+                        Head(L("Или выбери сам"))
+                        ScrollView(.horizontal) { HStack(spacing: 8) { ForEach(shots, id: \.self) { s in Button { go([s]) } label: { Thumb(id: s, size: 300).frame(width: 92, height: 172).clipShape(.rect(cornerRadius: 16, style: .continuous)).overlay { RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(DS.line, lineWidth: 1) }.contentShape(.rect) }.buttonStyle(Press()).accessibilityLabel(L("Прочитать этот скриншот")) } }.padding(.horizontal, 16) }.scrollIndicators(.hidden).scrollClipDisabled().padding(.horizontal, -16)
                     }
                 } else {
                     Text(L("Проверь дату и номер перед сохранением.")).foregroundStyle(DS.mut)
-                    Button { start() } label: { Label(L("Искать ещё раз"), systemImage: "arrow.clockwise") }.buttonStyle(Pill(wide: true))
                 }
                 ForEach(found, id: \.id) { x in
                     HStack(spacing: 12) {
@@ -576,7 +587,7 @@ struct ScreensPage: View {
                     .padding(10).card()
                 }
             }
-            .foregroundStyle(DS.ink).padding(.horizontal, 16).padding(.top, 24).padding(.bottom, 30)
+            .foregroundStyle(DS.ink).padding(.horizontal, 16).page()
         }
         .task { if Library.shared.demo { found = [("demo-4", TicketText(kind: .flight, title: "OTP – BCN, W43151", number: "K7QP2M", date: "2027-01-14")), ("demo-6", TicketText(kind: .stay, title: "Hotel Jazz Barcelona", number: "4820116", date: "2027-01-14"))]; done = true } }
     }
@@ -587,16 +598,17 @@ struct ScreensPage: View {
             go()
         }
     }
-    private func go() {
-        let ids = Library.shared.snaps.filter(\.screen).suffix(250).reversed().map(\.id), today = store.today
+    private func go(_ one: [String]? = nil) {
+        let ids = one ?? Library.shared.snaps.filter(\.screen).suffix(250).reversed().map(\.id), today = store.today, all = one != nil || want.count == Self.kinds.count
         progress = 0; found = []
         Task { @MainActor in
             let air = Set(Heritage.all(.air).compactMap(\.w))
             for (i, id) in ids.enumerated() {
-                if let img = await Library.picture(id, 1400, net: false), let t = TicketText.read(await TextReader.rows(img), airports: air, today: today) { withAnimation(DS.move) { found.append((id, t)) } }
+                if let img = await Library.picture(id, 1400, net: false), let t = TicketText.read(await TextReader.rows(img), airports: air, today: today), all || want.contains(t.kind) { withAnimation(DS.move) { found.append((id, t)) } }
                 progress = Double(i + 1) / Double(max(1, ids.count))
             }
             progress = nil; done = true
+            if one != nil, found.isEmpty { store.toast = Toast(text: L("Билета на этом снимке не видно"), undo: false) }
         }
     }
     private func save(_ id: String, _ t: TicketText) {

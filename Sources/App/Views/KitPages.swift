@@ -13,6 +13,8 @@ enum Kit: String, CaseIterable, Identifiable {
 }
 
 struct KitsPage: View {
+    /// Ответы плиток считаются после появления листа: база городов большая и держала открытие.
+    @State private var facts: [Kit: (String, String)] = [:]
     @Environment(Store.self) private var store
     @Environment(UIState.self) private var ui
     var body: some View {
@@ -21,16 +23,22 @@ struct KitsPage: View {
                 Text(L("Инструменты")).title()
                 // Плитки сразу показывают ответ: открывать нужно, только если хочется подробнее.
                 LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible())], spacing: 10) {
-                    ForEach(Array(Kit.allCases.enumerated()), id: \.element) { i, k in Button { ui.page = .kit(k) } label: { tile(k) }.buttonStyle(Press()).rise(i) }
-                    Button { ui.page = .tool(.photos) } label: { tile("photo.stack.fill", 0x9A2C8F, L("Из фото"), L("Найти"), L("поездки по снимкам")) }.buttonStyle(Press()).rise(7)
+                    ForEach(Kit.allCases) { k in Button { ui.page = .kit(k) } label: { tile(k) }.buttonStyle(Press()) }
+                    Button { ui.page = .tool(.photos) } label: { tile("photo.stack.fill", 0x9A2C8F, L("Из фото"), L("Найти"), L("поездки по снимкам")) }.buttonStyle(Press())
                 }
                 Head(L("Паспорт и планы"))
                 list([("wave.3.right", L("Чип паспорта"), L("Имя, фото и срок по NFC, без интернета"), 0x14614A, .chip), ("seal.fill", L("Штампы в паспорте"), L("Камера прочитает страну и дату"), 0x8A4B10, .stamps), ("calendar", L("Места из календаря"), L("События с адресом в план поездки"), 0xB4470B, .agenda), ("text.viewfinder", L("Билеты со скриншотов"), L("Найти и сохранить в документы"), 0x4338B8, .screens)])
             }
-            .foregroundStyle(DS.ink).padding(.horizontal, 16).padding(.top, 24).padding(.bottom, 30)
+            .foregroundStyle(DS.ink).padding(.horizontal, 16).page()
+        }
+        .task {
+            await Task.detached(priority: .userInitiated) { _ = Cities.shared }.value
+            guard !Task.isCancelled else { return }
+            let r = Dictionary(uniqueKeysWithValues: Kit.allCases.map { ($0, live($0)) })
+            if facts.isEmpty { facts = r } else { withAnimation(DS.quick) { facts = r } }
         }
     }
-    private func tile(_ k: Kit) -> some View { let l = live(k); return tile(k.icon, k.hex, k.title, l.0, l.1) }
+    private func tile(_ k: Kit) -> some View { let l = facts[k]; return tile(k.icon, k.hex, k.title, l?.0 ?? " ", l?.1 ?? k.sub) }
     private func tile(_ i: String, _ h: UInt32, _ name: String, _ big: String, _ small: String) -> some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 7) { Image(systemName: i).font(.footnote.weight(.semibold)).frame(width: 18); Text(name).font(.footnote.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.8); Spacer(minLength: 0) }
@@ -88,7 +96,7 @@ struct KitPage: View {
                 case .tips: TipsKit()
                 }
             }
-            .foregroundStyle(DS.ink).padding(.horizontal, 16).padding(.top, 24).padding(.bottom, 30)
+            .foregroundStyle(DS.ink).padding(.horizontal, 16).page()
         }
         .scrollDismissesKeyboard(.interactively)
     }
@@ -172,6 +180,7 @@ private struct FlightKit: View {
         if let a, let b {
             let path = [a] + stops + [b], legs = zip(path, path.dropFirst()).map { Planner.distance($0.coord, $1.coord) }, sum = legs.reduce(0, +), direct = Planner.distance(a.coord, b.coord)
             Map(initialPosition: .automatic, interactionModes: [.pan, .zoom]) {
+                MeMark()
                 ForEach(Array(zip(path, path.dropFirst()).enumerated()), id: \.offset) { _, p in MapPolyline(coordinates: Geo.arc(p.0.coord, p.1.coord).map(\.cl)).stroke(DS.accent, style: StrokeStyle(lineWidth: 3, lineCap: .round)) }
                 ForEach(path) { t in Annotation(t.name, coordinate: t.coord.cl) { Circle().fill(.white).frame(width: 12, height: 12).overlay { Circle().strokeBorder(DS.accent, lineWidth: 3) } } }
             }
@@ -240,12 +249,15 @@ private struct RadiusKit: View {
         let km = Self.steps[Int(level)]
         VStack(spacing: 0) { TownField(title: L("Центр"), town: $town) }.padding(.horizontal, 13).card()
             .onAppear { if town == nil { town = store.tripTown ?? store.baseTown } }
+            .task { if big.isEmpty { big = await Task.detached(priority: .userInitiated) { Cities.shared.top(1500) }.value } }
         if let town {
             Map(position: $camera, interactionModes: [.pan, .zoom]) {
+                MeMark()
                 MapPolygon(coordinates: (0..<180).map { Geo.shift(town.coord, km: km, bearing: Double($0) * 2).cl }).foregroundStyle(DS.accent.opacity(0.16)).stroke(DS.accent, lineWidth: 2)
                 Annotation(town.name, coordinate: town.coord.cl) { Circle().fill(DS.accent).frame(width: 12, height: 12).overlay { Circle().strokeBorder(.white, lineWidth: 2) } }
             }
-            .mapStyle(.standard(elevation: km > 2500 ? .realistic : .flat, emphasis: .muted, pointsOfInterest: .excludingAll)).frame(height: 300).clipShape(.rect(cornerRadius: 20))
+            .mapStyle(.standard(elevation: km > 2500 ? .realistic : .flat, emphasis: .muted, pointsOfInterest: .excludingAll)).frame(height: 300).clipShape(.rect(cornerRadius: 24, style: .continuous))
+            .overlay(alignment: .topTrailing) { LocateButton { c in if let t = Cities.shared.at(c)?.town { withAnimation(DS.quick) { self.town = t } } }.environment(\.onMap, true).padding(10) }
             .onChange(of: "\(town.id)\(km)", initial: true) { withAnimation(.easeInOut(duration: 0.5)) { camera = .camera(MapCamera(centerCoordinate: town.coord.cl, distance: min(40_000_000, km * 5600))) } }
             HStack { Text(Fmt.km(km)).font(.title2.bold()).monospacedDigit().contentTransition(.numericText()); Spacer(); Text(how(km)).font(.footnote).foregroundStyle(DS.mut) }
             Slider(value: $level.animation(DS.quick), in: 0...Double(Self.steps.count - 1), step: 1).accessibilityLabel(L("Радиус"))
@@ -257,8 +269,8 @@ private struct RadiusKit: View {
         }
     }
     private func how(_ km: Double) -> String { km <= 5 ? L("можно дойти пешком") : km <= 100 ? L("около \(Fmt.span(Int(km / 70 * 60) / 5 * 5)) на машине") : km <= 600 ? L("день на машине или поезд") : L("≈ \(Fmt.span(Geo.flight(km))) самолётом") }
-    private func near(_ c: Town, _ km: Double) -> [Town] { Self.big.filter { $0.id != c.id && Planner.distance($0.coord, c.coord) < km }.prefix(14).map { $0 } }
-    private static let big: [Town] = Cities.shared.top(1500)
+    private func near(_ c: Town, _ km: Double) -> [Town] { big.filter { $0.id != c.id && Planner.distance($0.coord, c.coord) < km }.prefix(14).map { $0 } }
+    @State private var big: [Town] = []
 }
 
 struct ClocksKit: View {

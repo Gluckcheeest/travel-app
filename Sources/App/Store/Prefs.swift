@@ -2,7 +2,8 @@ import Observation
 import UIKit
 
 enum MapsApp: String, CaseIterable, Identifiable {
-    case apple, google, waze
+    /// Порядок общий для всех меню.
+    case google, apple, waze
     var id: String { rawValue }
     var title: String { switch self { case .apple: L("Apple Карты"); case .google: L("Google Карты"); case .waze: "Waze" } }
 }
