@@ -4,11 +4,12 @@ on:
   workflow_dispatch:
     inputs:
       test: {description: "например TravelUITests/FlowTests/testTallPhoto", required: true}
+      os: {default: macos-26}
 permissions: {contents: write}
-concurrency: {group: "one-${{ github.ref }}", cancel-in-progress: true}
+concurrency: {group: "one-${{ github.ref }}-${{ inputs.os }}", cancel-in-progress: true}
 jobs:
   one:
-    runs-on: macos-26
+    runs-on: ${{ inputs.os }}
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
