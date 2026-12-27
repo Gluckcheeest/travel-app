@@ -1,0 +1,130 @@
+	 Executed 1 test, with 0 failures (0 unexpected) in 0.010 (0.018) seconds
+	 Executed 1 test, with 0 failures (0 unexpected) in 0.040 (0.041) seconds
+	 Executed 1 test, with 0 failures (0 unexpected) in 4.432 (4.438) seconds
+	 Executed 10 tests, with 0 failures (0 unexpected) in 0.144 (0.152) seconds
+	 Executed 11 tests, with 0 failures (0 unexpected) in 0.050 (0.057) seconds
+	 Executed 11 tests, with 0 failures (0 unexpected) in 644.595 (644.611) seconds
+	 Executed 11 tests, with 0 failures (0 unexpected) in 644.595 (644.614) seconds
+	 Executed 11 tests, with 0 failures (0 unexpected) in 644.595 (644.622) seconds
+	 Executed 17 tests, with 0 failures (0 unexpected) in 126.054 (126.064) seconds
+	 Executed 2 tests, with 0 failures (0 unexpected) in 0.004 (0.035) seconds
+	 Executed 2 tests, with 0 failures (0 unexpected) in 167.107 (167.112) seconds
+	 Executed 36 tests, with 0 failures (0 unexpected) in 13.816 (13.832) seconds
+	 Executed 9 tests, with 0 failures (0 unexpected) in 0.014 (0.043) seconds
+	 Executed 9 tests, with 0 failures (0 unexpected) in 26.120 (26.127) seconds
+	 Executed 99 tests, with 0 failures (0 unexpected) in 337.791 (337.926) seconds
+	 Executed 99 tests, with 0 failures (0 unexpected) in 337.791 (337.928) seconds
+    builtin-copyPlist --validate --convert xml1 --macro-expansion WRAPPEDPRODUCTNAME TravelUITests-Runner --macro-expansion WRAPPEDPRODUCTBUNDLEIDENTIFIER com.stanislav.travelapp.uitests.xctrunner --macro-expansion TESTPRODUCTNAME TravelUITests --macro-expansion TESTPRODUCTBUNDLEIDENTIFIER com.stanislav.travelapp.uitests --copy-value UIDeviceFamily /Users/runner/work/travel-app/travel-app/build/Build/Products/Debug-iphonesimulator/TravelUITests-Runner.app/PlugIns/TravelUITests.xctest/Info.plist --outdir /Users/runner/work/travel-app/travel-app/build/Build/Products/Debug-iphonesimulator/TravelUITests-Runner.app -- /Applications/Xcode_26.3.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/Library/Xcode/Agents/XCTRunner.app/Info.plist
+** TEST SUCCEEDED **
+Test Case '-[TravelTests.FeedTests testArticlesLive]' passed (18.572 seconds).
+Test Case '-[TravelTests.FeedTests testLinks]' passed (0.005 seconds).
+Test Case '-[TravelTests.FeedTests testMatch]' passed (0.001 seconds).
+Test Case '-[TravelTests.FeedTests testMergeKeepsMyPhoto]' passed (0.014 seconds).
+Test Case '-[TravelTests.FeedTests testNamesFromCaption]' passed (0.005 seconds).
+Test Case '-[TravelTests.FeedTests testRealPhoto]' passed (6.619 seconds).
+Test Case '-[TravelTests.FeedTests testTikTokCaption]' passed (0.898 seconds).
+Test Case '-[TravelTests.FeedTests testTikTokPage]' passed (0.003 seconds).
+Test Case '-[TravelTests.FeedTests testWeakPhotos]' passed (0.003 seconds).
+Test Case '-[TravelTests.GlanceTests testStates]' passed (0.010 seconds).
+Test Case '-[TravelTests.GuideAndVideoTests testGuideAnswersFromPlan]' passed (0.005 seconds).
+Test Case '-[TravelTests.GuideAndVideoTests testVideo]' passed (167.102 seconds).
+Test Case '-[TravelTests.HandyTests testImport]' passed (0.067 seconds).
+Test Case '-[TravelTests.HandyTests testMerge]' passed (0.005 seconds).
+Test Case '-[TravelTests.HandyTests testOldPlaceFileOpens]' passed (0.016 seconds).
+Test Case '-[TravelTests.HandyTests testPassport]' passed (0.003 seconds).
+Test Case '-[TravelTests.HandyTests testPastTripsFromPhotos]' passed (0.005 seconds).
+Test Case '-[TravelTests.HandyTests testPlanBRain]' passed (0.006 seconds).
+Test Case '-[TravelTests.HandyTests testPoll]' passed (0.003 seconds).
+Test Case '-[TravelTests.HandyTests testSchengen]' passed (0.012 seconds).
+Test Case '-[TravelTests.HandyTests testSunLight]' passed (0.005 seconds).
+Test Case '-[TravelTests.HandyTests testWorldData]' passed (0.023 seconds).
+Test Case '-[TravelTests.IdeaTests testAgain]' passed (0.012 seconds).
+Test Case '-[TravelTests.IdeaTests testArticle]' passed (4.981 seconds).
+Test Case '-[TravelTests.IdeaTests testChipKeys]' passed (0.004 seconds).
+Test Case '-[TravelTests.IdeaTests testClusters]' passed (0.013 seconds).
+Test Case '-[TravelTests.IdeaTests testCountryCount]' passed (0.005 seconds).
+Test Case '-[TravelTests.IdeaTests testDatesStampsTickets]' passed (0.005 seconds).
+Test Case '-[TravelTests.IdeaTests testFit]' passed (0.001 seconds).
+Test Case '-[TravelTests.IdeaTests testGeo]' passed (0.001 seconds).
+Test Case '-[TravelTests.IdeaTests testGeoFiles]' passed (0.002 seconds).
+Test Case '-[TravelTests.IdeaTests testGoals]' passed (0.002 seconds).
+Test Case '-[TravelTests.IdeaTests testGoogleList]' passed (7.754 seconds).
+Test Case '-[TravelTests.IdeaTests testHive]' passed (0.040 seconds).
+Test Case '-[TravelTests.IdeaTests testKnownPlaces]' passed (0.006 seconds).
+Test Case '-[TravelTests.IdeaTests testLabels]' passed (0.073 seconds).
+Test Case '-[TravelTests.IdeaTests testLocalWord]' passed (0.002 seconds).
+Test Case '-[TravelTests.IdeaTests testLore]' passed (0.018 seconds).
+Test Case '-[TravelTests.IdeaTests testMapCardAndLinks]' passed (0.018 seconds).
+Test Case '-[TravelTests.IdeaTests testMemoriesAndCells]' passed (0.012 seconds).
+Test Case '-[TravelTests.IdeaTests testMetFeed]' passed (0.038 seconds).
+Test Case '-[TravelTests.IdeaTests testMetTwice]' passed (0.003 seconds).
+Test Case '-[TravelTests.IdeaTests testMilestones]' passed (0.052 seconds).
+Test Case '-[TravelTests.IdeaTests testMRZ]' passed (0.048 seconds).
+Test Case '-[TravelTests.IdeaTests testOldSky]' passed (0.003 seconds).
+Test Case '-[TravelTests.IdeaTests testOutings]' passed (0.006 seconds).
+Test Case '-[TravelTests.IdeaTests testPacking]' passed (0.029 seconds).
+Test Case '-[TravelTests.IdeaTests testParcel]' passed (0.004 seconds).
+Test Case '-[TravelTests.IdeaTests testPlanBOptions]' passed (0.001 seconds).
+Test Case '-[TravelTests.IdeaTests testReadyAndTickets]' passed (0.122 seconds).
+Test Case '-[TravelTests.IdeaTests testSpread]' passed (0.001 seconds).
+Test Case '-[TravelTests.IdeaTests testTowns]' passed (0.513 seconds).
+Test Case '-[TravelTests.IdeaTests testTrack]' passed (0.003 seconds).
+Test Case '-[TravelTests.IdeaTests testWhy]' passed (0.002 seconds).
+Test Case '-[TravelTests.IdeaTests testWishes]' passed (0.001 seconds).
+Test Case '-[TravelTests.IdeaTests testWords]' passed (0.002 seconds).
+Test Case '-[TravelTests.IdeaTests testWorldFile]' passed (0.041 seconds).
+Test Case '-[TravelTests.IdeaTests testWorldHome]' passed (0.001 seconds).
+Test Case '-[TravelTests.PlannerTests testConflicts]' passed (0.015 seconds).
+Test Case '-[TravelTests.PlannerTests testDistance]' passed (0.002 seconds).
+Test Case '-[TravelTests.PlannerTests testLateKeepsLocked]' passed (0.003 seconds).
+Test Case '-[TravelTests.PlannerTests testMoment]' passed (0.003 seconds).
+Test Case '-[TravelTests.PlannerTests testPlural]' passed (0.002 seconds).
+Test Case '-[TravelTests.PlannerTests testSampleHasNoConflicts]' passed (0.002 seconds).
+Test Case '-[TravelTests.PlannerTests testSettleFixesOverlap]' passed (0.017 seconds).
+Test Case '-[TravelTests.PlannerTests testSlot]' passed (0.001 seconds).
+Test Case '-[TravelTests.PlannerTests testStoreEditAndUndo]' passed (0.005 seconds).
+Test Case '-[TravelTests.PlannerTests testSunBarcelona]' passed (0.001 seconds).
+Test Case '-[TravelTests.PlannerTests testTripPhaseUsesTripTimeZone]' passed (0.002 seconds).
+Test Case '-[TravelTests.SkyTests testRange]' passed (0.002 seconds).
+Test Case '-[TravelTests.SkyTests testTipOnlyForOpenPlacesAhead]' passed (0.002 seconds).
+Test Case '-[TravelTests.StageTwoTests testChangeCurrencyKeepsValue]' passed (0.002 seconds).
+Test Case '-[TravelTests.StageTwoTests testDailyLimitAndOneOff]' passed (0.001 seconds).
+Test Case '-[TravelTests.StageTwoTests testDebtsSettle]' passed (0.001 seconds).
+Test Case '-[TravelTests.StageTwoTests testMoneyText]' passed (0.001 seconds).
+Test Case '-[TravelTests.StageTwoTests testOldFileStillOpens]' passed (0.001 seconds).
+Test Case '-[TravelTests.StageTwoTests testPassportWarning]' passed (0.001 seconds).
+Test Case '-[TravelTests.StageTwoTests testPhotosGoToDaysAndPlaces]' passed (0.001 seconds).
+Test Case '-[TravelTests.StageTwoTests testReceipt]' passed (0.003 seconds).
+Test Case '-[TravelTests.StageTwoTests testVaultEncryptsAndReads]' passed (0.005 seconds).
+Test Case '-[TravelTests.TextReaderTests testReadsDrawnReceipt]' passed (4.432 seconds).
+Test Case '-[TravelTests.VaultKeyTests testKeyStaysTheSame]' passed (0.040 seconds).
+Test Case '-[TravelTests.WorldTests testBackupRestore]' passed (0.045 seconds).
+Test Case '-[TravelTests.WorldTests testBackupRoundTrip]' passed (1.422 seconds).
+Test Case '-[TravelTests.WorldTests testBuilder]' passed (0.002 seconds).
+Test Case '-[TravelTests.WorldTests testChosenTransport]' passed (0.000 seconds).
+Test Case '-[TravelTests.WorldTests testDataLoads]' passed (0.138 seconds).
+Test Case '-[TravelTests.WorldTests testDayBegins]' passed (0.002 seconds).
+Test Case '-[TravelTests.WorldTests testEnglish]' passed (0.023 seconds).
+Test Case '-[TravelTests.WorldTests testGuidesMakeWorkingDays]' passed (0.006 seconds).
+Test Case '-[TravelTests.WorldTests testHotelNight]' passed (0.001 seconds).
+Test Case '-[TravelTests.WorldTests testMapSeam]' passed (0.005 seconds).
+Test Case '-[TravelTests.WorldTests testOldFilesOpen]' passed (0.000 seconds).
+Test Case '-[TravelTests.WorldTests testRealRoads]' passed (124.364 seconds).
+Test Case '-[TravelTests.WorldTests testRegionShapes]' passed (0.020 seconds).
+Test Case '-[TravelTests.WorldTests testShelf]' passed (0.005 seconds).
+Test Case '-[TravelTests.WorldTests testStats]' passed (0.012 seconds).
+Test Case '-[TravelTests.WorldTests testUndated]' passed (0.003 seconds).
+Test Case '-[TravelTests.WorldTests testUnits]' passed (0.005 seconds).
+Test Case '-[TravelUITests.FlowTests testAgainAndMap]' passed (37.286 seconds).
+Test Case '-[TravelUITests.FlowTests testFastTaps]' passed (74.577 seconds).
+Test Case '-[TravelUITests.FlowTests testImport]' passed (28.823 seconds).
+Test Case '-[TravelUITests.FlowTests testLoose]' passed (21.368 seconds).
+Test Case '-[TravelUITests.FlowTests testMainFlow]' passed (124.131 seconds).
+Test Case '-[TravelUITests.FlowTests testNewTrip]' passed (49.186 seconds).
+Test Case '-[TravelUITests.FlowTests testReady]' passed (59.064 seconds).
+Test Case '-[TravelUITests.FlowTests testShelf]' passed (32.226 seconds).
+Test Case '-[TravelUITests.FlowTests testTallPhoto]' passed (20.077 seconds).
+Test Case '-[TravelUITests.FlowTests testTaps]' passed (101.206 seconds).
+Test Case '-[TravelUITests.FlowTests testTools]' passed (96.652 seconds).
+WATCH OK
+ARCHIVE OK
