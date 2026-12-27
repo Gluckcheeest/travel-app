@@ -130,25 +130,39 @@ enum Why {
         if p.count > 1 {
             let far = p.flatMap { a in p.map { Planner.distance(a.coord, $0.coord) } }.max() ?? 0
             r.append(far < 40 ? Line(icon: "scope", text: L("Всё рядом: между крайними точками \(Fmt.km(far))")) : Line(icon: "arrow.left.and.right", text: L("Дальний день: между крайними точками \(Fmt.km(far))"), bad: far > 150))
-            let now = Planner.totalKm(items), best = shortest(p)
-            if best > 0.5, now > best * 1.35, now - best > 1.5 { r.append(Line(icon: "arrow.triangle.swap", text: L("Порядок можно сократить на \(Fmt.km(now - best))"), bad: true)) }
+            if let b = better(items) { r.append(Line(icon: "arrow.triangle.swap", text: L("Порядок можно сократить на \(Fmt.km(b.saved))"), bad: true)) }
         }
         let start = items[0].stop.start
-        if t.wishes.contains(.late), start >= 600 { r.append(Line(icon: "moon.zzz.fill", text: L("Начинаем в \(Fmt.time(start)): ты просил поздний старт"))) }
+        if t.wishes.contains(.late), (600...690).contains(start) { r.append(Line(icon: "moon.zzz.fill", text: L("Начинаем в \(Fmt.time(start)): ты просил поздний старт"))) }
         if t.wishes.contains(.early), start <= 510 { r.append(Line(icon: "sunrise.fill", text: L("Начинаем в \(Fmt.time(start)): ты просил ранний старт"))) }
         if let sunset { for e in items where e.place.kind == .view || e.place.prep?.moment == .sunset { if e.stop.start - 20 <= sunset, sunset <= e.stop.end + 20 { r.append(Line(icon: "sunset.fill", text: L("\(e.place.name): попадаешь на закат"))) } else if e.place.prep?.moment == .sunset { r.append(Line(icon: "sunset", text: L("\(e.place.name): закат в \(Fmt.time(sunset)), а ты там в \(Fmt.time(e.stop.start))"), bad: true)) } } }
         for i in items.indices { if let c = Planner.conflict(items, i) { r.append(Line(icon: "exclamationmark.triangle.fill", text: "\(items[i].place.name): \(c.text)", bad: true)) } }
         return r
     }
-    /// Самый короткий порядок ближайшими соседями от каждого начала. Приблизительно, но хватает, чтобы заметить зигзаг.
-    static func shortest(_ p: [Place]) -> Double {
-        var best = Double.infinity
-        for s in p.indices {
-            var rest = Array(p.indices).filter { $0 != s }, at = s, sum = 0.0
-            while let i = rest.indices.min(by: { Planner.distance(p[at].coord, p[rest[$0]].coord) < Planner.distance(p[at].coord, p[rest[$1]].coord) }) { sum += Planner.leg(p[at], p[rest[i]]).km; at = rest.remove(at: i) }
-            best = min(best, sum)
+    /// Можно ли переставить: аэропорт, отель, еда, закат и закреплённое время держатся своих мест, двигаем только прогулочное.
+    static func free(_ e: Item) -> Bool { [.sight, .museum, .nature, .shop, .other].contains(e.place.kind) && !e.stop.locked && e.place.prep?.moment == nil && e.place.opens == nil }
+    /// Порядок короче нынешнего и сколько он сберегает. nil: переставлять незачем.
+    static func better(_ items: [Item]) -> (order: [Int], saved: Double)? {
+        let slots = items.indices.filter { free(items[$0]) }
+        guard slots.count > 1, items.count > 2 else { return nil }
+        let n = items.count, c = items.map(\.place.coord)
+        var m = [[Double]](repeating: [Double](repeating: 0, count: n), count: n)
+        for a in 0..<n { for b in 0..<n where a < b { m[a][b] = Planner.distance(c[a], c[b]) * 1.3; m[b][a] = m[a][b] } }
+        func km(_ o: [Int]) -> Double { var s = 0.0; for i in 1..<n { s += m[o[i - 1]][o[i]] }; return s }
+        let now = Array(0..<n)
+        var best = now, low = km(now)
+        // Меняем местами пары, пока становится короче: день небольшой, этого хватает.
+        var moved = true, turns = 0
+        while moved, turns < 40 {
+            moved = false; turns += 1
+            for a in slots.indices { for b in slots.indices where b > a {
+                var swap = best; swap.swapAt(slots[a], slots[b])
+                var turn = best; let part = slots[a...b].map { best[$0] }.reversed(); for (i, v) in zip(slots[a...b], part) { turn[i] = v }
+                for o in [swap, turn] { let k = km(o); if k < low - 0.05 { best = o; low = k; moved = true } }
+            } }
         }
-        return best.isFinite ? best : 0
+        let saved = km(now) - low
+        return saved > 1.5 && saved > km(now) * 0.15 ? (best, saved) : nil
     }
 
     /// Почему место осталось без дня.

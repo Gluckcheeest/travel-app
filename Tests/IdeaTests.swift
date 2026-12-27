@@ -126,7 +126,13 @@ final class IdeaTests: XCTestCase {
         XCTAssertEqual(Why.left(Place(name: "z", kind: .sight, coord: Coord(lat: 43, lon: 2)), t).icon, "arrow.left.and.right")
         let zig = [l[0], l[7], l[1], l[6]].map { p in var x = p; x.coord.lat = 41.38 + (p.coord.lat - 41.38) * 6; return x }
         t.places = zig; t.wishes = []; t.days = [TripBuilder.day(zig)]
+        for i in t.places.indices { t.places[i].kind = .sight }
         XCTAssertTrue(Why.day(t, 0).contains { $0.icon == "arrow.triangle.swap" }, "зигзаг замечен")
+        let it = t.items(0), b = Why.better(it)!
+        XCTAssertEqual(b.order.sorted(), [0, 1, 2, 3]); XCTAssertNil(Why.better(b.order.map { it[$0] }), "после правки советовать нечего")
+        // Аэропорт первым и ужин последним остаются, где были.
+        t.places[0].kind = .move; t.places[3].kind = .food
+        if let k = Why.better(t.items(0)) { XCTAssertEqual(k.order.first, 0); XCTAssertEqual(k.order.last, 3) }
     }
 
     func testFit() {

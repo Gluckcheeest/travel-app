@@ -17,7 +17,7 @@ struct ReadyRing: View {
         ZStack {
             Circle().stroke(DS.fill, lineWidth: size * 0.11)
             Circle().trim(from: 0, to: shown).stroke(DS.accent, style: StrokeStyle(lineWidth: size * 0.11, lineCap: .round)).rotationEffect(.degrees(-90))
-            if part >= 1 { Image(systemName: "checkmark").font(.system(size: size * 0.32, weight: .bold)).transition(.scale) } else { Text("\(Int(part * 100))").font(.face(size * 0.32, .bold)).monospacedDigit().contentTransition(.numericText(value: part)) }
+            if part >= 1 { Image(systemName: "checkmark").font(.system(size: size * 0.32, weight: .bold)).transition(.scale) } else { Text("\(Int(part * 100))%").font(.face(size * 0.27, .bold)).monospacedDigit().contentTransition(.numericText(value: part)) }
         }
         .foregroundStyle(DS.ink).padding(size * 0.055).frame(width: size, height: size)
         .onAppear { if calm { shown = part } else { withAnimation(.spring(duration: 0.9, bounce: 0.12).delay(0.1)) { shown = part } } }
