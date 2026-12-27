@@ -81,7 +81,7 @@ struct MediaPicture: View {
     var size = 700
     @State private var image: UIImage?
     var body: some View {
-        DS.fill.overlay { if let image { Image(uiImage: image).resizable().scaledToFill().transition(.opacity) } }.clipped()
+        DS.fill.overlay { if let image { Image(uiImage: image).resizable().scaledToFill().allowsHitTesting(false).transition(.opacity) } }.clipped().contentShape(.rect)
             .task(id: name) { let i = await Media.image(name, size: size); withAnimation(.easeOut(duration: 0.2)) { image = i } }
             .accessibilityLabel(L("Фото"))
     }

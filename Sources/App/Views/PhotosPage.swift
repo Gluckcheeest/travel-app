@@ -8,7 +8,7 @@ struct Thumb: View {
     var video = false
     @State private var image: UIImage?
     var body: some View {
-        DS.fill.overlay { if let image { Image(uiImage: image).resizable().scaledToFill().transition(.opacity) } }.clipped()
+        DS.fill.overlay { if let image { Image(uiImage: image).resizable().scaledToFill().allowsHitTesting(false).transition(.opacity) } }.clipped().contentShape(.rect)
             .overlay(alignment: .bottomTrailing) { if video { Image(systemName: "play.fill").font(.system(size: 10)).foregroundStyle(.white).shadow(radius: 2).padding(6) } }
             .task(id: id) { let i = await Library.picture(id, size); withAnimation(.easeOut(duration: 0.18)) { image = i } }
             .accessibilityLabel(video ? L("Видео") : L("Фото"))

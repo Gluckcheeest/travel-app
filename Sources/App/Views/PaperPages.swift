@@ -55,7 +55,7 @@ struct ChipPage: View {
     }
     @ViewBuilder private func result(_ c: ChipCard) -> some View {
         HStack(alignment: .top, spacing: 14) {
-            Group { if let d = c.photo, let i = UIImage(data: d) { Image(uiImage: i).resizable().scaledToFill() } else { Image(systemName: "person.fill").font(.system(size: 34)).foregroundStyle(DS.mut).frame(maxWidth: .infinity, maxHeight: .infinity).background(DS.fill) } }.frame(width: 92, height: 118).clipShape(.rect(cornerRadius: 14))
+            Group { if let d = c.photo, let i = UIImage(data: d) { Image(uiImage: i).resizable().scaledToFill().allowsHitTesting(false) } else { Image(systemName: "person.fill").font(.system(size: 34)).foregroundStyle(DS.mut).frame(maxWidth: .infinity, maxHeight: .infinity).background(DS.fill) } }.frame(width: 92, height: 118).clipShape(.rect(cornerRadius: 14))
             VStack(alignment: .leading, spacing: 8) {
                 Text(c.mrz.name).font(.headline)
                 if let n = c.mrz.country { Text("\(Atlas.flag(n)) \(Atlas.name(n))") }
@@ -96,7 +96,7 @@ struct StampsPage: View {
                 if busy { ProgressView().frame(maxWidth: .infinity) }
                 ForEach($found) { $x in
                     HStack(alignment: .top, spacing: 12) {
-                        Image(uiImage: x.image).resizable().scaledToFill().frame(width: 84, height: 104).clipShape(.rect(cornerRadius: 12))
+                        Image(uiImage: x.image).resizable().scaledToFill().allowsHitTesting(false).frame(width: 84, height: 104).clipShape(.rect(cornerRadius: 12))
                         VStack(alignment: .leading, spacing: 6) {
                             Menu { Picker("", selection: $x.code) { ForEach(Atlas.countries.map(\.i).sorted { Atlas.name($0) < Atlas.name($1) }, id: \.self) { Text("\(Atlas.flag($0)) \(Atlas.name($0))").tag(String?.some($0)) } } } label: { HStack(spacing: 4) { Text(x.code.map { "\(Atlas.flag($0)) \(Atlas.name($0))" } ?? L("Выбери страну")).font(.subheadline.weight(.semibold)); Image(systemName: "chevron.up.chevron.down").font(.caption2) }.foregroundStyle(x.code == nil ? DS.ink : DS.ink) }
                             DatePicker(L("Дата"), selection: Binding(get: { DayText.date(x.date ?? store.today, tz: .gmt) }, set: { x.date = DayText.text($0, tz: .gmt) }), displayedComponents: .date).environment(\.timeZone, .gmt).labelsHidden()

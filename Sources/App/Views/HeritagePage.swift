@@ -152,7 +152,7 @@ struct VisitPage: View {
                     HStack(spacing: 10) {
                         PhotosPicker(selection: $picks, maxSelectionCount: 12, matching: .images) { VStack(spacing: 6) { Image(systemName: "photo.badge.plus").font(.title3); Text(L("Фото")).font(.caption.weight(.semibold)) }.foregroundStyle(DS.ink).frame(width: 72, height: 72).background(DS.fill, in: .rect(cornerRadius: 16, style: .continuous)) }.buttonStyle(Press())
                         ForEach(v.photos, id: \.self) { f in
-                            Color.clear.overlay { if let i = images[f] { Image(uiImage: i).resizable().scaledToFill() } else { DS.fill } }.frame(width: 72, height: 72).clipShape(.rect(cornerRadius: 14))
+                            Color.clear.overlay { if let i = images[f] { Image(uiImage: i).resizable().scaledToFill().allowsHitTesting(false) } else { DS.fill } }.frame(width: 72, height: 72).clipShape(.rect(cornerRadius: 14)).contentShape(.rect)
                                 .overlay(alignment: .topTrailing) { Button { v.photos.removeAll { $0 == f } } label: { Image(systemName: "xmark").font(.caption.bold()).foregroundStyle(.white).frame(width: 26, height: 26).background(.black.opacity(0.6), in: .circle).padding(5) }.accessibilityLabel(L("Убрать фото")) }
                                 .task { if images[f] == nil { images[f] = await Media.image(f, size: 300) } }
                         }
