@@ -372,7 +372,7 @@ struct TemperPage: View {
                             if i > 0 { Divider() }
                             VStack(spacing: 6) {
                                 HStack { Image(systemName: x.icon).font(.footnote).foregroundStyle(DS.mut).frame(width: 22); Text(x.title).font(.subheadline.weight(.medium)); Spacer(); Text(x.why).font(.caption).foregroundStyle(DS.mut).multilineTextAlignment(.trailing) }
-                                Bar(part: x.part, color: i == 0 ? Color.tint(t.hex) : DS.grab)
+                                Bar(part: x.part, color: i == 0 ? DS.accent : DS.grab)
                             }
                             .padding(.vertical, 10)
                         }
@@ -396,7 +396,7 @@ private struct TemperCard: View {
             Image(systemName: t.icon).font(.system(size: 40, weight: .light)).symbolRenderingMode(.hierarchical)
         }
         .foregroundStyle(.white).padding(18).frame(maxWidth: .infinity, alignment: .leading)
-        .background(LinearGradient(colors: [Color(hex: t.hex), Color(hex: 0x101A33)], startPoint: .topLeading, endPoint: .bottomTrailing))
+        .background(DS.night)
     }
 }
 

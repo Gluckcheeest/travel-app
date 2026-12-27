@@ -224,7 +224,7 @@ struct WelcomePage: View {
         ZStack {
             RadialGradient(colors: [Color(hex: 0x1F2229), Color(hex: 0x0A0A0C)], center: .init(x: 0.5, y: 0.3), startRadius: 0, endRadius: 520).ignoresSafeArea()
             VStack(spacing: 16) {
-                GeometryReader { g in GlobeCanvas(look: look, marks: lit, center: CGPoint(x: g.size.width / 2, y: g.size.height / 2), radius: min(g.size.width * 0.42, g.size.height * 0.44), pin: nil, lights: true) }
+                GeometryReader { g in GlobeCanvas(look: look, marks: lit, center: CGPoint(x: g.size.width / 2, y: g.size.height / 2), radius: min(g.size.width * 0.37, g.size.height * 0.42), pin: nil, lights: true) }.padding(.horizontal, -24)
                 Group {
                     switch stage {
                     case 0:

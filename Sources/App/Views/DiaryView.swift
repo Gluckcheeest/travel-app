@@ -190,11 +190,14 @@ struct EntryView: View {
                 DatePicker(L("День"), selection: Binding(get: { DayText.date(d.date, tz: t.timeZone) }, set: { draft?.date = DayText.text($0, tz: t.timeZone) }), displayedComponents: .date).environment(\.timeZone, t.timeZone).frame(minHeight: 44)
                 Divider()
                 FormRow(title: L("Место")) {
-                    Picker(L("Место"), selection: Binding(get: { d.placeID }, set: { draft?.placeID = $0 })) {
-                        Text(L("не указано")).tag(UUID?.none)
-                        ForEach(t.places) { Text($0.name).tag(UUID?.some($0.id)) }
+                    Menu {
+                        Picker(L("Место"), selection: Binding(get: { d.placeID }, set: { draft?.placeID = $0 })) {
+                            Text(L("не указано")).tag(UUID?.none)
+                            ForEach(t.places) { Text($0.name).tag(UUID?.some($0.id)) }
+                        }
+                    } label: {
+                        HStack(spacing: 5) { Text(d.placeID.flatMap(t.place)?.name ?? L("не указано")).lineLimit(1); Image(systemName: "chevron.up.chevron.down").font(.caption2) }.foregroundStyle(DS.ink).frame(minHeight: 44).contentShape(.rect)
                     }
-                    .labelsHidden()
                 }
             }
             .padding(.horizontal, 16).card()

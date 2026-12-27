@@ -326,7 +326,7 @@ struct PollsPage: View {
             Check(on: mine)
         }
         .foregroundStyle(DS.ink).padding(9)
-        .background(alignment: .leading) { GeometryReader { g in RoundedRectangle(cornerRadius: 20, style: .continuous).fill(Color.soft(0x16834F)).frame(width: part > 0 ? max(40, g.size.width * part) : 0) } }
+        .background(alignment: .leading) { GeometryReader { g in RoundedRectangle(cornerRadius: 20, style: .continuous).fill(DS.accent.opacity(0.13)).frame(width: part > 0 ? max(40, g.size.width * part) : 0) } }
         .overlay { RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(mine ? DS.ink.opacity(0.7) : DS.line, lineWidth: mine ? 1.5 : 1) }.contentShape(.rect)
     }
     /// Готовые вопросы с местами поездки: опрос в одно касание.

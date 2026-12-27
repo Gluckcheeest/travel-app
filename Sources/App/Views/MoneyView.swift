@@ -75,11 +75,12 @@ struct MoneyView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 11) {
-            MoneyCard(trip: trip, day: $day, kind: $kind) { ui.page = .budget }
+            // Кнопки первыми: ниже карточки они попадали под нижнее меню, и нажатие доставалось ему.
             HStack(spacing: 8) {
                 Button { ui.page = .expense(nil, scan: false) } label: { Label(L("Трата"), systemImage: "plus") }.buttonStyle(Pill(look: .dark, wide: true))
                 Button { ui.page = .expense(nil, scan: true) } label: { Label(L("По чеку"), systemImage: "doc.text.viewfinder") }.buttonStyle(Pill(wide: true))
             }
+            MoneyCard(trip: trip, day: $day, kind: $kind) { ui.page = .budget }
             if trip.expenses.isEmpty {
                 Blank(icons: [("fork.knife", 0xA34A06), ("creditcard.fill", 0x16834F), ("person.2.fill", 0x1669C0)], hex: 0x16834F, title: L("Первая трата?"), text: L("Записывай в любой валюте. Приложение посчитает остаток, лимит на день и кто кому должен."))
             } else {

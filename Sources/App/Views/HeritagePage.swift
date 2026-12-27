@@ -203,7 +203,7 @@ struct RegionsPage: View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 12) {
                 HStack(alignment: .firstTextBaseline) { Text(Atlas.name(code)).title(); Spacer(); Text(L("\(n) из \(list.count)")).font(.subheadline.bold()).contentTransition(.numericText()) }.headRow()
-                RegionMap(regions: list, on: on) { r in hint = r.title; toggle(r) }.frame(height: 330).background(Color(0xEAF3FA, 0x16202F), in: .rect(cornerRadius: 18))
+                RegionMap(regions: list, on: on) { r in hint = r.title; toggle(r) }.frame(height: 330).background(DS.card, in: .rect(cornerRadius: 18))
                 Text(hint ?? L("Нажми на регион, где был")).font(.footnote.weight(.semibold)).foregroundStyle(hint == nil ? DS.mut : DS.ink)
                 LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 0) {
                 ForEach(list) { r in
@@ -237,7 +237,7 @@ struct RegionMap: View {
             let shapes = Self.paths(regions, g.size)
             Canvas { c, _ in
                 for (r, p) in shapes {
-                    c.fill(p, with: .color(on.contains(r.i) ? DS.accent : Color(0xFFFFFF, 0x2B2B2F)))
+                    c.fill(p, with: .color(on.contains(r.i) ? DS.accent : DS.knob))
                     c.stroke(p, with: .color(DS.grab), lineWidth: 0.7)
                 }
             }

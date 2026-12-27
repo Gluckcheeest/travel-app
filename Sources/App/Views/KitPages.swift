@@ -245,7 +245,7 @@ private struct RadiusKit: View {
                 MapPolygon(coordinates: (0..<180).map { Geo.shift(town.coord, km: km, bearing: Double($0) * 2).cl }).foregroundStyle(DS.accent.opacity(0.16)).stroke(DS.accent, lineWidth: 2)
                 Annotation(town.name, coordinate: town.coord.cl) { Circle().fill(DS.accent).frame(width: 12, height: 12).overlay { Circle().strokeBorder(.white, lineWidth: 2) } }
             }
-            .mapStyle(.standard(elevation: km > 2500 ? .realistic : .flat, pointsOfInterest: .excludingAll)).frame(height: 300).clipShape(.rect(cornerRadius: 20))
+            .mapStyle(.standard(elevation: km > 2500 ? .realistic : .flat, emphasis: .muted, pointsOfInterest: .excludingAll)).frame(height: 300).clipShape(.rect(cornerRadius: 20))
             .onChange(of: "\(town.id)\(km)", initial: true) { withAnimation(.easeInOut(duration: 0.5)) { camera = .camera(MapCamera(centerCoordinate: town.coord.cl, distance: min(40_000_000, km * 5600))) } }
             HStack { Text(Fmt.km(km)).font(.title2.bold()).monospacedDigit().contentTransition(.numericText()); Spacer(); Text(how(km)).font(.footnote).foregroundStyle(DS.mut) }
             Slider(value: $level.animation(DS.quick), in: 0...Double(Self.steps.count - 1), step: 1).accessibilityLabel(L("Радиус"))
@@ -314,7 +314,7 @@ struct ClocksKit: View {
                     }
                 }
             }
-            Text(L("Жёлтым: день с 9 до 22. Зелёным: удобно всем.")).font(.caption).foregroundStyle(DS.mut)
+            Text(L("Жёлтым: день с 9 до 22. Оранжевым: удобно всем.")).font(.caption).foregroundStyle(DS.mut)
         }
         .padding(13).card()
     }
