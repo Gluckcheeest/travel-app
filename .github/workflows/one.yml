@@ -21,8 +21,8 @@ jobs:
           brew install xcodegen; xcodegen generate
           UDID=$(xcrun simctl list devices available | grep -E "iPhone 1[5-9] Pro \(|iPhone 1[5-9] \(" | tail -1 | grep -oE '[0-9A-F]{8}-[0-9A-F-]{27}')
           xcrun simctl boot "$UDID"
-          A=""; for t in $(printf %s "$T" | tr -cd 'a-zA-Z0-9/_ '); do A="$A -only-testing:$t"; done
-          xcodebuild test -project Travel.xcodeproj -scheme Travel -destination "id=$UDID" -derivedDataPath build -test-iterations "$((N + 0))" $A CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO > build.log 2>&1 || true
+          A=""; [ "$((N + 0))" -gt 1 ] && A="-test-iterations $((N + 0))"; for t in $(printf %s "$T" | tr -cd 'a-zA-Z0-9/_ '); do A="$A -only-testing:$t"; done
+          xcodebuild test -project Travel.xcodeproj -scheme Travel -destination "id=$UDID" -derivedDataPath build $A CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO > build.log 2>&1 || true
           grep -E "error:|Test Case.*(failed|passed)|TEST (SUCC|FAIL)" build.log | sort -u | cut -c1-500
           (cp -r out pics; cd pics; touch log; git init -q -b one-pics; git config user.name ci; git config user.email ci@example.com; git add .; git commit -q -m "${{ github.sha }}"; git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" one-pics) || true
           grep -q "TEST SUCCEEDED" build.log
