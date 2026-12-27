@@ -67,6 +67,22 @@ final class FlowTests: XCTestCase {
         XCTAssertTrue(app.buttons["Поездка"].waitForExistence(timeout: 5))
     }
 
+    /// Обрезанная часть высокого фото не должна закрывать кнопки над ним и соседние карточки.
+    func testTallPhoto() {
+        continueAfterFailure = true
+        let app = XCUIApplication()
+        app.launchArguments = ["-AppleLanguages", "(ru)", "-shot", "tall"]
+        app.launch()
+        XCTAssertTrue(app.buttons["Импорт"].waitForExistence(timeout: 20))
+        sleep(3)
+        app.buttons["Импорт"].firstMatch.tap()
+        XCTAssertTrue(app.staticTexts["Импорт мест"].waitForExistence(timeout: 6), "«Импорт» не открылся")
+        if app.buttons["Закрыть"].firstMatch.exists { app.buttons["Закрыть"].firstMatch.tap() }
+        sleep(1)
+        app.buttons["Коллекция"].firstMatch.tap()
+        XCTAssertFalse(app.buttons["Без дня"].waitForExistence(timeout: 2) && app.buttons["Импорт"].firstMatch.isHittable && app.staticTexts["15 мест"].exists, "«Коллекция» не открылась")
+    }
+
     /// Быстрые нажатия подряд: раздел переключили и сразу нажали кнопку в нём, пока всё ещё движется.
     func testFastTaps() {
         continueAfterFailure = true

@@ -63,6 +63,11 @@ enum Shots {
             var x = t.items(1); x[2].stop.start = 640
             store.setStops(x, day: 1, message: ""); store.toast = nil
             ui.tab = .plan; ui.detent = .full
+        case "tall":
+            // Очень высокое фото у каждого места: видно, не забирает ли обрезанная часть чужие нажатия.
+            let tall = UIGraphicsImageRenderer(size: CGSize(width: 300, height: 1800), format: { let f = UIGraphicsImageRendererFormat(); f.scale = 1; return f }()).image { c in UIColor.systemTeal.setFill(); c.fill(CGRect(x: 0, y: 0, width: 300, height: 1800)) }
+            if let d = tall.jpegData(compressionQuality: 0.8), let f = Media.save(d) { store.change(nil) { x in for i in x.places.indices { x.places[i].photo = f } } }
+            ui.tab = .places
         case "places": ui.tab = .places; ui.detent = .full
         case "place": let e = t.items(1)[1]; ui.tab = .plan; ui.page = .place(e.place.id, day: 1, stop: e.id)
         case "add": ui.tab = .plan; ui.searchText = "Кофе"; ui.page = .add
