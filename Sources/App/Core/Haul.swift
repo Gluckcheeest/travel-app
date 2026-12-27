@@ -107,7 +107,7 @@ enum Article {
         t = Importer.clean(t)
         guard junk(t) == false else { return nil }
         // «Visit the Belém Tower», «Прогуляться по Алфаме»: действие убираем, место оставляем.
-        t = t.replacingOccurrences(of: #"(?i)^(?:visit|explore|see|discover|go to|head to|head up to|stop by|stop at|stroll (?:through|around|along|down)|wander (?:through|around|along)|walk (?:through|across|along|around|down)|climb(?: up)?(?: to)?|admire|enjoy|experience|check out|relax (?:at|in|on)|shop at|eat at|dine at|marvel at|tour|get lost in|step inside|посетить|посетите|прогуляться по|прогуляйтесь по|погулять по|подняться на|поднимитесь на|увидеть|сходить в|сходите в|заглянуть в|загляните в|побывать в|побывайте в)\s+(?:the\s+)?"#, with: "", options: .regularExpression)
+        t = t.replacingOccurrences(of: #"(?i)^(?:visit|explore|see|discover|go to|head to|head up to|stop by|stop at|stroll (?:through|around|along|down)|wander (?:through|around|along)|walk (?:through|across|along|around|down)|climb(?: up)?(?: to)?|admire|enjoy|experience|check out|relax (?:at|in|on)|shop at|eat at|dine at|marvel at|tour|get lost in|step inside|(?:take|ride) (?:a|the) [\p{L} ]{3,20} to|посетить|посетите|прогуляться по|прогуляйтесь по|погулять по|подняться на|поднимитесь на|увидеть|сходить в|сходите в|заглянуть в|загляните в|побывать в|побывайте в)\s+(?:the\s+)?"#, with: "", options: .regularExpression)
         if let x = t.range(of: " at ", options: .backwards), t.distance(from: x.upperBound, to: t.endIndex) > 3 { t = String(t[x.upperBound...]).replacingOccurrences(of: #"^(?:the|a)\s+"#, with: "", options: [.regularExpression, .caseInsensitive]) }
         for cut in [" – ", " — ", " - ", ": "] { if let x = t.range(of: cut), t.distance(from: t.startIndex, to: x.lowerBound) > 2 { t = String(t[..<x.lowerBound]) } }
         t = t.trimmingCharacters(in: CharacterSet(charactersIn: " .,:;!«»\"“”"))
@@ -117,7 +117,7 @@ enum Article {
     private static func junk(_ t: String) -> Bool {
         let low = t.lowercased()
         return ["comment", "related", "share", "faq", "conclusion", "newsletter", "subscribe", "about", "read more", "read next", "contents", "how to", "where to", "when to", "best time", "map of", "tips", "summary", "more ", "you may", "follow", "sign up", "leave a", "getting", "final", "why ", "what ", "things to", "places to", "day ",
-                    "коммент", "похожие", "поделит", "содержан", "оглавл", "вывод", "заключ", "подпис", "читайте", "как ", "где ", "когда ", "что ", "почему", "советы", "итог", "карта ", "ещё ", "еще ", "лучшее время", "полезн", "отзыв", "день ", "рекоменд"].contains { low.hasPrefix($0) }
+                    "коммент", "похожие", "поделит", "содержан", "оглавл", "вывод", "заключ", "подпис", "читайте", "как ", "где ", "когда ", "что ", "почему", "советы", "итог", "карта ", "ещё ", "еще ", "лучшее время", "полезн", "отзыв", "день ", "рекоменд", "цены", "за 1", "за 2", "за 3", "мои ", "моя ", "мой ", "с пересадкой", "c пересадкой", "book ", "go on a", "do a "].contains { low.hasPrefix($0) }
     }
 
     static func plain(_ s: String) -> String {

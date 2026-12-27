@@ -21,7 +21,7 @@ final class IdeaTests: XCTestCase {
         let b = Article.read("<title>Best of Rome</title><h2>Where to stay</h2><h2>Pantheon</h2><h2>Trevi Fountain</h2><h2>FAQ</h2><h2>Villa Borghese</h2>")
         XCTAssertEqual(b.names, ["Pantheon", "Trevi Fountain", "Villa Borghese"]); XCTAssertEqual(b.title, "Best of Rome")
         XCTAssertNil(Article.name("Where to eat in Rome?")); XCTAssertNil(Article.name("Day 1"))
-        XCTAssertEqual(Article.name("5. Visit the Belém Tower"), "Belém Tower"); XCTAssertEqual(Article.name("Try the best food at the Time Out Market"), "Time Out Market"); XCTAssertEqual(Article.name("Прогуляться по Алфаме"), "Алфаме")
+        XCTAssertEqual(Article.name("5. Visit the Belém Tower"), "Belém Tower"); XCTAssertEqual(Article.name("Try the best food at the Time Out Market"), "Time Out Market"); XCTAssertEqual(Article.name("Take a tram to Jardim da Estrela"), "Jardim da Estrela"); XCTAssertNil(Article.name("Цены в Стамбуле")); XCTAssertEqual(Article.name("Прогуляться по Алфаме"), "Алфаме")
         XCTAssertEqual(Article.read("<p><a href=\"https://www.google.com/maps/place/Pastel+Shop/@38.7,-9.1,17z/data=!3d38.71!4d-9.14\">карта</a></p>").maps, [.place("Pastel Shop", Coord(lat: 38.71, lon: -9.14))])
     }
 

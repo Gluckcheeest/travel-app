@@ -118,14 +118,23 @@ final class Importing {
         }
         if let hint {
             look((try? await PlaceSearch.places(head, near: hint)) ?? [])
-            if best?.1 ?? 0 < 1 { look((try? await PlaceSearch.smart(head, near: hint) { _ in }) ?? [], trust: true) }
+            if best?.1 ?? 0 < 0.85 { look((try? await PlaceSearch.smart(head, near: hint) { _ in }) ?? [], trust: true) }
         }
         if best == nil { look(((try? await PlaceSearch.anywhere(n)) ?? []).filter { p in town == nil && c == nil || hint.map { Planner.distance($0, p.coord) < 600 } ?? true }, trust: hint == nil) }
         return best?.0
     }
+    /// По три сразу: быстрее в разы, и Apple ещё не просит подождать. Без города первое место ищем одно, оно подскажет, где остальные.
     @MainActor private func names(_ l: [String], _ c: Coord?) async {
         search(l.count)
-        for n in l { if Task.isCancelled { return }; if let p = await find(n, c) { add(p) } else { missing.append(n) }; tick() }
+        var i = 0
+        while i < l.count, !Task.isCancelled {
+            let n = c == nil && places.isEmpty ? 1 : 3, part = Array(l[i..<min(i + n, l.count)])
+            i += n
+            async let a = find(part[0], c)
+            async let b: Place? = part.count > 1 ? find(part[1], c) : nil
+            async let d: Place? = part.count > 2 ? find(part[2], c) : nil
+            for (n, p) in zip(part, await [a, b, d]) { if let p { add(p) } else { missing.append(n) }; tick() }
+        }
     }
 
     @MainActor private func video(_ u: URL, _ near: Coord?) async {
@@ -166,6 +175,8 @@ final class Importing {
     @MainActor private func lines(_ l: [Importer.Found], _ near: Coord?) async {
         let l = Array(l.prefix(300))
         guard !l.isEmpty else { return }
+        let plain = l.compactMap { x -> String? in if case .name(let n) = x { n } else { nil } }
+        if plain.count == l.count { await names(plain, near); return }
         search(l.count)
         for x in l {
             if Task.isCancelled { return }

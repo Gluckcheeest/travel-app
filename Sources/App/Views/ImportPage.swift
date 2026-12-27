@@ -120,7 +120,7 @@ struct OriginCard: View {
         VStack(alignment: .leading, spacing: 6) {
             OriginFace(origin: origin, places: places).frame(width: width).frame(maxWidth: width == nil ? .infinity : nil).frame(height: 104).clipShape(.rect(cornerRadius: 20, style: .continuous))
                 .overlay(alignment: .topLeading) { Image(systemName: origin.kind.icon).font(.caption.weight(.semibold)).foregroundStyle(.white).frame(width: 28, height: 28).background(.black.opacity(0.45), in: .circle).padding(8) }
-                .overlay(alignment: .bottomTrailing) { Text("\(places.count)").font(.caption.bold()).monospacedDigit().foregroundStyle(.white).padding(.horizontal, 9).frame(height: 24).background(.black.opacity(0.45), in: .capsule).padding(8) }
+                .overlay(alignment: .bottomTrailing) { if !places.isEmpty { Text("\(places.count)").font(.caption.bold()).monospacedDigit().foregroundStyle(.white).padding(.horizontal, 9).frame(height: 24).background(.black.opacity(0.45), in: .capsule).padding(8) } }
             VStack(alignment: .leading, spacing: 1) { Text(origin.name).font(.footnote.weight(.semibold)).lineLimit(2).multilineTextAlignment(.leading); Text(origin.kind.title).font(.caption).foregroundStyle(DS.mut) }.padding(.horizontal, 3)
         }
         .foregroundStyle(DS.ink).frame(width: width, alignment: .topLeading).contentShape(.rect)

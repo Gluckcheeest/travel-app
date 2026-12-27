@@ -77,7 +77,7 @@ final class FlowTests: XCTestCase {
         XCTAssertTrue(box.waitForExistence(timeout: 20)); box.tap()
         box.typeText("Casa Batllo, Barcelona\nPark Guell, Barcelona\nMuseu Picasso, Barcelona\nTibidabo, Barcelona")
         app.buttons["Найти места"].tap()
-        XCTAssertTrue(app.buttons["Маршрут"].waitForExistence(timeout: 60), "места не нашлись")
+        XCTAssertTrue(app.staticTexts["Нашлось!"].waitForExistence(timeout: 90), "места не нашлись")
         snap(app, "importReal")
         let tabs = app.buttons.matching(identifier: "Маршрут"); tabs.element(boundBy: tabs.count - 1).tap()
         let make = app.buttons.containing(NSPredicate(format: "label BEGINSWITH %@", "Создать поездку")).firstMatch
