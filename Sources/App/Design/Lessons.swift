@@ -54,6 +54,7 @@ extension Page {
         case .lit: return l("lit", "flashlight.on.fill", 0xC76A00)
         case .compare: return l("compare", "qrcode", 0x16834F, L("Где были оба и куда хотите вместе"), [("qrcode", L("Покажи свой код"), L("В нём имя и список стран, больше ничего.")), ("camera.viewfinder", L("Сними код друга"), L("Камерой прямо отсюда.")), ("heart.fill", L("Найдите общее"), L("Карта покажет, где были оба и о чём мечтаете вместе."))])
         case .glist: return l("glist", "list.star", 0x16834F, L("Места из списка по ссылке"))
+        case .widgets: return l("widgets", "rectangle.3.group.fill", 0x1669C0, L("День поездки без открытия приложения"))
         case .kits: return l("kits", "wrench.and.screwdriver.fill", 0x0F6170, L("Мелочи, которые выручают в дороге"))
         case .kit(let k): return l("kit-" + k.rawValue, k.icon, k.hex, k.sub)
         case .chip: return l("chip", "wave.3.right", 0x14614A, L("Имя, фото и срок прямо из паспорта"))

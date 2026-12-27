@@ -10,7 +10,7 @@ struct WidgetsPage: View {
         ScrollViewReader { roll in
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
-                    Text(L("Виджеты и часы")).title(L("День поездки без открытия приложения"))
+                    Text(L("Виджеты и часы")).title()
                     HStack(spacing: 12) { frame(.small, g); steps }.rise()
                     frame(.medium, g).rise(1)
                     Text(L("Значок чека и плюс в виджете сразу открывают новую трату.")).font(.caption).foregroundStyle(DS.mut).padding(.horizontal, 4)
