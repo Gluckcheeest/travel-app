@@ -115,7 +115,7 @@ struct TownSearch: View {
     @FocusState private var on: Bool
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            HStack(spacing: 8) { Image(systemName: "magnifyingglass").foregroundStyle(DS.mut); TextField(L("Город"), text: $text).focused($on).autocorrectionDisabled() }.padding(.horizontal, 13).frame(minHeight: 46).background(DS.fill, in: .rect(cornerRadius: 16, style: .continuous)).padding(.top, 24)
+            HStack(spacing: 8) { Image(systemName: "magnifyingglass").foregroundStyle(DS.mut); TextField(L("Город"), text: $text).focused($on).autocorrectionDisabled() }.padding(.horizontal, 13).frame(minHeight: 46).background(DS.card, in: .rect(cornerRadius: 16, style: .continuous)).padding(.top, 24)
             ForEach(list) { t in
                 Button { done(t); dismiss() } label: { HStack(spacing: 10) { Text(Atlas.flag(t.code)).font(.body); VStack(alignment: .leading, spacing: 0) { Text(t.name).font(.subheadline.weight(.medium)); Text(Atlas.name(t.code)).font(.caption).foregroundStyle(DS.mut) }; Spacer() }.frame(minHeight: 42).contentShape(.rect) }.buttonStyle(Press())
             }

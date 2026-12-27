@@ -33,7 +33,7 @@ targets:
         CFBundleDisplayName: Daleko
         CFBundleDevelopmentRegion: ru
         CFBundleLocalizations: [ru, en]
-        CFBundleShortVersionString: "0.10.1"
+        CFBundleShortVersionString: "0.11.0"
         CFBundleVersion: "1"
         UILaunchScreen: {}
         UIAppFonts: [Onest-Regular.ttf, Onest-Medium.ttf, Onest-SemiBold.ttf, Onest-Bold.ttf]
@@ -91,7 +91,7 @@ targets:
         CFBundleDisplayName: Daleko
         CFBundleDevelopmentRegion: ru
         CFBundleLocalizations: [ru, en]
-        CFBundleShortVersionString: "0.10.1"
+        CFBundleShortVersionString: "0.11.0"
         CFBundleVersion: "1"
         NSExtension:
           NSExtensionPointIdentifier: com.apple.widgetkit-extension
@@ -110,7 +110,7 @@ targets:
       path: Sources/ShareExt/Info.plist
       properties:
         CFBundleDisplayName: Daleko
-        CFBundleShortVersionString: "0.10.1"
+        CFBundleShortVersionString: "0.11.0"
         CFBundleVersion: "1"
         NSExtension:
           NSExtensionPointIdentifier: com.apple.share-services
@@ -138,7 +138,7 @@ targets:
         CFBundleDisplayName: Daleko
         CFBundleDevelopmentRegion: ru
         CFBundleLocalizations: [ru, en]
-        CFBundleShortVersionString: "0.10.1"
+        CFBundleShortVersionString: "0.11.0"
         CFBundleVersion: "1"
         WKApplication: true
         WKCompanionAppBundleIdentifier: com.stanislav.travelapp

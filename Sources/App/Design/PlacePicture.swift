@@ -26,11 +26,12 @@ private struct Plain: View {
     var big: Bool
     var body: some View {
         GeometryReader { g in
-            let s = min(g.size.width, g.size.height)
+            let s = min(g.size.width, g.size.height), wide = g.size.height > 130
             ZStack {
-                DS.knob
-                Voyage.Road().stroke(DS.ink.opacity(0.09), style: StrokeStyle(lineWidth: max(1.5, s / 34), lineCap: .round, dash: [s / 14, s / 11]))
-                Image(systemName: place.kind.icon).font(.system(size: big ? min(56, s * 0.3) : s * 0.36, weight: .semibold)).foregroundStyle(place.kind.tint)
+                // Крупная заглушка тёмная: поверх неё лежит белое название.
+                wide ? DS.night : DS.knob
+                Voyage.Road().stroke(wide ? .white.opacity(0.14) : DS.ink.opacity(0.09), style: StrokeStyle(lineWidth: max(1.5, s / 34), lineCap: .round, dash: [s / 14, s / 11]))
+                Image(systemName: place.kind.icon).font(.system(size: wide ? min(52, s * 0.3) : s * 0.36, weight: .semibold)).foregroundStyle(wide ? .white.opacity(0.85) : place.kind.tint)
             }
             .frame(width: g.size.width, height: g.size.height)
         }

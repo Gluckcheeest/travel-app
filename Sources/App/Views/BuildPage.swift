@@ -319,8 +319,8 @@ struct AtlasCard: View {
                             }
                         }
                     }
-                    c.fill(path, with: .color(m == nil ? Color(hex: 0x35507C) : Color(cgColor: Globe.color(m))))
-                    c.stroke(path, with: .color(Color(hex: 0x0D1B3A)), lineWidth: 0.5)
+                    c.fill(path, with: .color(m == nil ? Color(hex: 0x3A3F4A) : Color(cgColor: Globe.color(m))))
+                    c.stroke(path, with: .color(Color(hex: 0x16171B)), lineWidth: 0.5)
                     if x.p.isEmpty, m != nil { let q = pt(x.o[0], x.o[1]); c.fill(Path(ellipseIn: CGRect(x: q.x - 2.5, y: q.y - 2.5, width: 5, height: 5)), with: .color(Color(cgColor: Globe.color(m)))) }
                 }
             }

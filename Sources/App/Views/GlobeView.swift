@@ -5,7 +5,7 @@ enum Globe {
     struct Look: Equatable { var lat = 38.0; var lon = 15.0; var zoom = 1.0 }
 
     static func color(_ m: Mark?) -> CGColor {
-        let c: Color = switch m { case .been: Color(hex: 0xFF9D2E); case .plan: Color(hex: 0x3D9BFF); case .dream: Color(hex: 0xF06CA0); case nil: Color(hex: 0x4C6C96) }
+        let c: Color = switch m { case .been: Color(hex: 0xFF6B3D); case .plan: Color(hex: 0x8FB8E8); case .dream: Color(hex: 0xF06CA0); case nil: Color(hex: 0x424854) }
         return UIColor(c).cgColor
     }
 

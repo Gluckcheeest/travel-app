@@ -93,7 +93,7 @@ enum Shots {
         case "imports": ui.page = .tool(.importer)
         case _ where Tool(rawValue: s) != nil: ui.page = .tool(Tool(rawValue: s)!)
         case "low": ui.tab = .plan; ui.detent = .low
-        case _ where s.hasPrefix("panel"):
+        case "panel":
             // Панель ездит сама: на записи видно, что делает карта под ней.
             ui.tab = .plan; ui.detent = .full
             Task { @MainActor in

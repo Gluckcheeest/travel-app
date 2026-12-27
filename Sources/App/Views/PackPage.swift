@@ -109,8 +109,8 @@ struct PackingPage: View {
     private func cell(_ t: Thing, _ on: Bool) -> some View {
         HStack(spacing: 9) {
             ZStack {
-                RoundedRectangle(cornerRadius: 10).fill(on ? DS.accent : DS.fill)
-                if on { Image(systemName: "checkmark").font(.footnote.bold()).foregroundStyle(.white).transition(.scale.combined(with: .opacity)) }
+                RoundedRectangle(cornerRadius: 10).fill(DS.fill)
+                if on { Image(systemName: "checkmark").font(.footnote.bold()).foregroundStyle(DS.accent).transition(.scale.combined(with: .opacity)) }
                 else { Glyph(name: t.icon, size: 19).foregroundStyle(DS.ink).matchedGeometryEffect(id: t.id, in: fly).transition(.opacity) }
             }
             .frame(width: 34, height: 34)
@@ -140,7 +140,7 @@ struct PackingPage: View {
                 TextField(L("Добавить своё"), text: $text).focused($typing).submitLabel(.done).onSubmit { add(text); text = "" }
                 if !text.isEmpty { Button { add(text); text = "" } label: { Image(systemName: "arrow.up.circle.fill").font(.title3).foregroundStyle(DS.ink).frame(width: 40, height: 38) }.accessibilityLabel(L("Добавить вещь")) }
             }
-            .padding(.leading, 13).frame(minHeight: 46).background(DS.fill, in: .rect(cornerRadius: 16, style: .continuous))
+            .padding(.leading, 13).frame(minHeight: 46).background(DS.card, in: .rect(cornerRadius: 16, style: .continuous))
             ScrollView(.horizontal) { HStack(spacing: 7) { ForEach(Packing.ideas.filter { !trip.pack.extra.contains($0) }, id: \.self) { x in Chip(title: x, icon: nil, on: false) { add(x) } } }.padding(.horizontal, 16) }.scrollIndicators(.hidden).scrollClipDisabled().padding(.horizontal, -16)
             Text(L("Пауэрбанк и запасные аккумуляторы только в ручную кладь: в багаж их сдавать нельзя.")).font(.caption).foregroundStyle(DS.mut)
             SourceLink(title: L("Правила EASA"), url: "https://www.easa.europa.eu/en/newsroom-and-events/press-releases/easa-publishes-new-recommendations-managing-risks-lithium-batteries")

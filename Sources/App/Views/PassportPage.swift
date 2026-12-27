@@ -222,7 +222,7 @@ private struct PassportEdit: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             Text(L("Имя и фото")).title()
-            TextField(L("Имя"), text: $name).padding(16).background(DS.fill, in: .rect(cornerRadius: 18))
+            TextField(L("Имя"), text: $name).padding(16).background(DS.card, in: .rect(cornerRadius: 18))
             PhotosPicker(selection: $pick, matching: .images) { Label(store.world.photo == nil ? L("Выбрать фото") : L("Другое фото"), systemImage: "person.crop.square") }.buttonStyle(Pill(wide: true))
             Button(L("Готово")) { store.changeWorld(nil) { $0.name = name.trimmingCharacters(in: .whitespaces) }; dismiss() }.buttonStyle(Pill(look: .dark, wide: true))
             Spacer()

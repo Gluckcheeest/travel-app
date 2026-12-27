@@ -67,7 +67,7 @@ struct AddPlaceView: View {
                 .foregroundStyle(DS.ink).padding(.bottom, 9).transition(.move(edge: .top).combined(with: .opacity)).accessibilityElement(children: .combine)
             }
         }
-        .padding(.leading, 15).padding(.trailing, 4).padding(.vertical, 4).background(DS.fill, in: .rect(cornerRadius: 18, style: .continuous)).clipShape(.rect(cornerRadius: 18, style: .continuous))
+        .padding(.leading, 15).padding(.trailing, 4).padding(.vertical, 4).background(DS.card, in: .rect(cornerRadius: 18, style: .continuous)).clipShape(.rect(cornerRadius: 18, style: .continuous))
         .animation(DS.quick, value: local)
     }
 

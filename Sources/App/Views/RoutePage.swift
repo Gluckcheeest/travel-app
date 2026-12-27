@@ -188,7 +188,7 @@ struct RoutePage: View {
             Spacer()
             if scene != nil { Button { looking = true } label: { Label(L("Осмотреться"), systemImage: "binoculars.fill").font(.footnote.weight(.semibold)).padding(.horizontal, 14).frame(height: 40).glass(.capsule) }.buttonStyle(Press()) }
         }
-        .padding(.top, 4)
+        .padding(.top, 4).environment(\.onMap, true)
     }
     private func circle(_ i: String, _ t: String, _ a: @escaping () -> Void) -> some View {
         Button(action: a) { Image(systemName: i).font(.footnote.bold()).frame(width: 40, height: 40).glass(.circle) }.buttonStyle(Press()).accessibilityLabel(t)

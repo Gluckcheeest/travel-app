@@ -21,7 +21,7 @@ struct HeritagePage: View {
             LazyVStack(alignment: .leading, spacing: 12, pinnedViews: []) {
                 let n = Heritage.count(kind, seen)
                 HStack(alignment: .firstTextBaseline) { Text(kind.title).title(); Spacer(); Text(L("\(n) из \(all.count)")).font(.subheadline.bold()).monospacedDigit().contentTransition(.numericText()) }.headRow()
-                Bar(part: Double(n) / Double(max(1, all.count)), color: Color.tint(kind.hex))
+                Bar(part: Double(n) / Double(max(1, all.count)), color: DS.accent)
                 row { ForEach(Heritage.Kind.allCases) { k in Chip(title: k.title, icon: k.icon, on: kind == k) { withAnimation(DS.quick) { kind = k; focus() } } } }
                 map(list, seen).frame(height: 250).clipShape(.rect(cornerRadius: 18))
                 row {
@@ -55,12 +55,12 @@ struct HeritagePage: View {
             ForEach(Array(shown)) { x in
                 Annotation(x.title, coordinate: x.coord.cl) {
                     let on = seen.contains(x.q)
-                    Button { open = x } label: { Image(systemName: on ? "checkmark" : kind.icon).font(.system(size: 9, weight: .bold)).foregroundStyle(on ? .white : Color.tint(kind.hex)).frame(width: 20, height: 20).background(on ? Color.tint(kind.hex) : .white, in: .circle).overlay { Circle().stroke(on ? .white : Color.tint(kind.hex), lineWidth: 1.5) } }.buttonStyle(Press())
+                    Button { open = x } label: { Image(systemName: on ? "checkmark" : kind.icon).font(.system(size: 9, weight: .bold)).foregroundStyle(on ? .white : DS.accent).frame(width: 20, height: 20).background(on ? DS.accent : .white, in: .circle).overlay { Circle().stroke(on ? .white : DS.accent, lineWidth: 1.5) } }.buttonStyle(Press())
                 }
             }
             .annotationTitles(.hidden)
         }
-        .mapStyle(.standard(pointsOfInterest: .excludingAll)).mapControlVisibility(.hidden)
+        .mapStyle(.standard(elevation: .flat, emphasis: .muted, pointsOfInterest: .excludingAll)).mapControlVisibility(.hidden)
         .onMapCameraChange(frequency: .onEnd) { region = $0.region }
     }
 
@@ -92,7 +92,7 @@ struct HeritagePage: View {
                 .contentShape(.rect)
             }
             .buttonStyle(Press())
-            Button { store.changeWorld(nil) { if $0.seen.remove(x.q) == nil { $0.seen.insert(x.q) } } } label: { Image(systemName: on ? "checkmark.circle.fill" : "circle").font(.title3).foregroundStyle(on ? Color.tint(kind.hex) : DS.mut).contentTransition(.symbolEffect(.replace)).frame(width: 44, height: 44) }
+            Button { store.changeWorld(nil) { if $0.seen.remove(x.q) == nil { $0.seen.insert(x.q) } } } label: { Image(systemName: on ? "checkmark.circle.fill" : "circle").font(.title3).foregroundStyle(on ? DS.accent : DS.mut).contentTransition(.symbolEffect(.replace)).frame(width: 44, height: 44) }
                 .buttonStyle(Press()).accessibilityLabel(on ? L("\(x.title): был") : L("Отметить \(x.title)"))
         }
     }
@@ -237,8 +237,8 @@ struct RegionMap: View {
             let shapes = Self.paths(regions, g.size)
             Canvas { c, _ in
                 for (r, p) in shapes {
-                    c.fill(p, with: .color(on.contains(r.i) ? Color(hex: 0xFF9D2E) : Color(0xFFFFFF, 0x2A3750)))
-                    c.stroke(p, with: .color(Color(hex: 0x8FA6B8)), lineWidth: 0.7)
+                    c.fill(p, with: .color(on.contains(r.i) ? DS.accent : Color(0xFFFFFF, 0x2B2B2F)))
+                    c.stroke(p, with: .color(DS.grab), lineWidth: 0.7)
                 }
             }
             .contentShape(.rect)

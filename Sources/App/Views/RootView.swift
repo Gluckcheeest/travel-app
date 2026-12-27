@@ -406,7 +406,7 @@ struct PlusPanel: View {
                     tile(1, "square.and.arrow.down.fill", 0x4338B8, L("Импорт"), L("Ссылка, заметка, скриншот")) { ui.page = .tool(.importer) }
                     tile(2, "creditcard.fill", 0x16834F, L("Трата"), L("В любой валюте")) { ui.page = .expense(nil, scan: false) }
                     tile(3, "doc.text.viewfinder", 0x0F6170, L("Трата по чеку"), L("Камера прочитает сумму")) { ui.page = .expense(nil, scan: true) }
-                    tile(4, "book.fill", 0xD0326A, L("Запись в дневник"), L("Фото, голос или пара слов")) { ui.page = .entry(nil) }
+                    tile(4, "book.fill", 0xD0326A, L("Запись"), L("Фото, голос или пара слов")) { ui.page = .entry(nil) }
                     tile(5, "play.rectangle.fill", 0xC02860, L("Видео"), L("Места из роликов")) { ui.tab = .feed }
                 }
                 Button { close(); ui.page = .newTrip } label: {

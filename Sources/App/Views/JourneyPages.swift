@@ -463,7 +463,7 @@ struct CalendarPage: View {
                     ForEach(1...n, id: \.self) { d in
                         let k = String(format: "%04d-%02d-%02d", year, month, d), c = map[k], away = c != nil && c != home
                         Button { withAnimation(DS.quick) { day = day == k ? nil : k } } label: {
-                            Text("\(d)").font(.face(9.5, away ? .bold : .regular)).foregroundStyle(away ? .white : c != nil ? DS.ink : DS.mut.opacity(0.8))
+                            Text("\(d)").font(.face(10.5, away ? .bold : .regular)).foregroundStyle(away ? .white : c != nil ? DS.ink : DS.mut)
                                 .frame(maxWidth: .infinity, maxHeight: .infinity).aspectRatio(1, contentMode: .fit)
                                 .background(away ? CalendarPage.color(c!) : c != nil ? DS.fill : .clear, in: .rect(cornerRadius: 5))
                                 .overlay { if day == k { RoundedRectangle(cornerRadius: 5).strokeBorder(DS.ink, lineWidth: 1.5) } else if k == today { RoundedRectangle(cornerRadius: 5).strokeBorder(DS.ink, lineWidth: 1) } }

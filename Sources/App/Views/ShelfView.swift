@@ -21,7 +21,7 @@ struct ShelfView: View {
                     TextField(L("Искать в коллекции"), text: $text).autocorrectionDisabled()
                     if !text.isEmpty { Button { text = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(DS.mut).frame(width: 44, height: 44) }.accessibilityLabel(L("Очистить")) }
                 }
-                .padding(.leading, 16).padding(.trailing, 4).frame(minHeight: 46).background(DS.fill, in: .rect(cornerRadius: 16, style: .continuous))
+                .padding(.leading, 16).padding(.trailing, 4).frame(minHeight: 46).background(DS.card, in: .rect(cornerRadius: 16, style: .continuous))
                 filters(s)
                 if text.isEmpty, code == nil, kind == nil { main(s) } else { results(s) }
             }
@@ -385,7 +385,7 @@ struct SorterPage: View {
                 TextField(s.lists.isEmpty ? L("Назови первый список") : L("Новый список"), text: $name).submitLabel(.done).onSubmit(create)
                 if !name.isEmpty { Button(action: create) { Image(systemName: "arrow.up.circle.fill").font(.title2).foregroundStyle(DS.ink).frame(width: 44, height: 44) }.accessibilityLabel(L("Создать список")) }
             }
-            .padding(.leading, 16).frame(minHeight: 46).background(DS.fill, in: .rect(cornerRadius: 16, style: .continuous))
+            .padding(.leading, 16).frame(minHeight: 46).background(DS.card, in: .rect(cornerRadius: 16, style: .continuous))
             HStack {
                 Menu { Picker(L("Страна"), selection: $code) { Text(L("Все страны")).tag(String?.none); ForEach(Set(all.compactMap(\.code)).sorted { Atlas.name($0) < Atlas.name($1) }, id: \.self) { Text(Atlas.name($0)).tag(String?.some($0)) } } } label: { Label(code.map(Atlas.name) ?? L("Страна"), systemImage: "line.3.horizontal.decrease").frame(minHeight: 44) }
                 Menu { Picker(L("Тип"), selection: $kind) { Text(L("Все типы")).tag(PlaceKind?.none); ForEach(PlaceKind.allCases) { Text($0.title).tag(PlaceKind?.some($0)) } } } label: { Text(kind?.title ?? L("Тип")).frame(minHeight: 44) }

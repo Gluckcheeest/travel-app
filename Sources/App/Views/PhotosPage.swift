@@ -112,7 +112,7 @@ struct PhotosPage: View {
                 TextField(L("Закат на море, Испания 2025"), text: $text).autocorrectionDisabled().submitLabel(.search)
                 if !text.isEmpty { Button { text = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(DS.mut) }.accessibilityLabel(L("Очистить")) }
             }
-            .padding(.horizontal, 13).frame(minHeight: 46).background(DS.fill, in: .rect(cornerRadius: 16, style: .continuous))
+            .padding(.horizontal, 13).frame(minHeight: 46).background(DS.card, in: .rect(cornerRadius: 16, style: .continuous))
             if let p = lib.seeing {
                 HStack(spacing: 10) { Bar(part: p, color: DS.ink); Text("\(Int(p * 100))%").font(.caption.monospacedDigit()); Button(L("Пауза")) { lib.pause() }.font(.caption.weight(.semibold)) }
                 Text(L("Телефон учится узнавать, что на снимках. Можно пользоваться дальше.")).font(.caption).foregroundStyle(DS.mut)

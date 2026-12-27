@@ -30,7 +30,7 @@ struct BackupPage: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 11) {
                 Text(L("Резервная копия")).title()
-                if let busy { HStack(spacing: 12) { ProgressView(); Text(busy) }.frame(maxWidth: .infinity, minHeight: 60).background(DS.fill, in: .rect(cornerRadius: 16, style: .continuous)) }
+                if let busy { HStack(spacing: 12) { ProgressView(); Text(busy) }.frame(maxWidth: .infinity, minHeight: 60).background(DS.card, in: .rect(cornerRadius: 16, style: .continuous)) }
                 if let problem { Note(text: problem, icon: "exclamationmark.triangle.fill", bad: true) }
                 if let done { Note(text: done, icon: "checkmark.circle.fill") }
                 if let head, let source { restore(head, source) } else { make }

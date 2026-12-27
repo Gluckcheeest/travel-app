@@ -122,7 +122,7 @@ struct SettingsPage: View {
             (dark ? Color(hex: 0x101012) : Color(hex: 0xE4E5E3))
             Voyage.Road().stroke(DS.accent, style: StrokeStyle(lineWidth: 2, lineCap: .round, dash: [4, 4])).frame(height: 44).frame(maxHeight: .infinity, alignment: .top).padding(.top, 6)
             VStack(alignment: .leading, spacing: 5) { ForEach(0..<2, id: \.self) { i in HStack(spacing: 5) { RoundedRectangle(cornerRadius: 4).fill(i == 0 ? Color(hex: 0xE8501F) : Color(hex: 0x0E8A66)).frame(width: 13, height: 13); Capsule().fill(dark ? .white.opacity(0.35) : .black.opacity(0.2)).frame(height: 5) } } }
-                .padding(9).background(dark ? Color(hex: 0x1D2230) : .white, in: .rect(cornerRadius: 12)).padding(6)
+                .padding(9).background(dark ? Color(hex: 0x29292D) : .white, in: .rect(cornerRadius: 12)).padding(6)
         }
     }
 

@@ -51,12 +51,12 @@ struct BlogPage: View {
         if trip.shots.isEmpty { Button(L("Составить по плану")) { store.change(L("Кадры добавлены")) { $0.shots = ShotIdeas.make($0) } }.buttonStyle(Pill(look: .dark, wide: true)) }
         ForEach(trip.shots) { s in
             Button { withAnimation(DS.quick) { store.change(nil) { t in if let i = t.shots.firstIndex(where: { $0.id == s.id }) { t.shots[i].done.toggle() } } } } label: {
-                HStack(alignment: .top, spacing: 12) { Image(systemName: s.done ? "checkmark.circle.fill" : "circle").font(.title3).foregroundStyle(s.done ? Color.tint(0x16834F) : DS.mut).contentTransition(.symbolEffect(.replace)); VStack(alignment: .leading, spacing: 1) { Text(s.title).font(.subheadline.weight(.medium)).strikethrough(s.done).multilineTextAlignment(.leading); if let p = s.placeID.flatMap(trip.place) { Text(p.name).font(.caption).foregroundStyle(DS.mut) } }; Spacer() }.foregroundStyle(DS.ink).contentShape(.rect)
+                HStack(alignment: .top, spacing: 12) { Image(systemName: s.done ? "checkmark.circle.fill" : "circle").font(.title3).foregroundStyle(s.done ? DS.accent : DS.mut).contentTransition(.symbolEffect(.replace)); VStack(alignment: .leading, spacing: 1) { Text(s.title).font(.subheadline.weight(.medium)).strikethrough(s.done).multilineTextAlignment(.leading); if let p = s.placeID.flatMap(trip.place) { Text(p.name).font(.caption).foregroundStyle(DS.mut) } }; Spacer() }.foregroundStyle(DS.ink).contentShape(.rect)
             }
             .buttonStyle(Press()).accessibilityAddTraits(s.done ? .isSelected : [])
             .contextMenu { Button(role: .destructive) { store.change(L("Кадр убран")) { $0.shots.removeAll { $0.id == s.id } } } label: { Label(L("Убрать"), systemImage: "trash") } }
         }
-        HStack { TextField(L("Свой кадр"), text: $text).submitLabel(.done).onSubmit(add); Button(action: add) { Image(systemName: "plus.circle.fill").font(.title3).foregroundStyle(DS.ink).frame(width: 44, height: 44) }.accessibilityLabel(L("Добавить кадр")) }.padding(.leading, 16).frame(minHeight: 46).background(DS.fill, in: .rect(cornerRadius: 16, style: .continuous))
+        HStack { TextField(L("Свой кадр"), text: $text).submitLabel(.done).onSubmit(add); Button(action: add) { Image(systemName: "plus.circle.fill").font(.title3).foregroundStyle(DS.ink).frame(width: 44, height: 44) }.accessibilityLabel(L("Добавить кадр")) }.padding(.leading, 16).frame(minHeight: 46).background(DS.card, in: .rect(cornerRadius: 16, style: .continuous))
         Button { ui.page = .entry(nil) } label: { Label(L("Голосовая заметка в дневник"), systemImage: "mic.fill") }.buttonStyle(Pill(wide: true))
     }
 
