@@ -112,8 +112,10 @@ final class IdeaTests: XCTestCase {
         let c = [Coord(lat: 41.38, lon: 2.17), Coord(lat: 41.381, lon: 2.171), Coord(lat: 41.9, lon: 12.49), Coord(lat: 41.3805, lon: 2.1705)]
         XCTAssertEqual(Hive.groups(c, gap: 5).map(\.items.count).sorted(), [1, 3]); XCTAssertEqual(Hive.groups(c, gap: 0.01).count, 4)
         XCTAssertEqual(Hive.groups(c, gap: 5).first { $0.items.count == 3 }?.id, 3, "лицо группы самое новое")
-        let many = (0..<3000).map { Coord(lat: Double($0 % 60) + 0.1 * Double($0 % 7), lon: Double($0 % 97) * 1.3) }, a = Date(), g = Hive.groups(many, gap: 300)
-        XCTAssertEqual(g.flatMap(\.items).count, 3000); XCTAssertLessThan(Date().timeIntervalSince(a), 1.5)
+        var many: [Coord] = []
+        for i in 0..<3000 { let lat = Double(i % 60) + Double(i % 7) / 10, lon = Double(i % 97) * 1.3; many.append(Coord(lat: lat, lon: lon)) }
+        let a = Date(), g = Hive.groups(many, gap: 300)
+        XCTAssertEqual(g.reduce(0) { $0 + $1.items.count }, 3000); XCTAssertLessThan(Date().timeIntervalSince(a), 1.5)
     }
 
     func testWhy() {
