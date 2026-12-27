@@ -172,6 +172,25 @@ final class FlowTests: XCTestCase {
         app.swipeUp(); snap(app, "prepCard")
     }
 
+    /// Клавиатура уходит от нажатия мимо поля и по кнопке ввода, адрес копируется.
+    func testKeyboard() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["-AppleLanguages", "(ru)", "-shot", "sos"]
+        app.launch()
+        let copy = app.buttons["Скопировать адрес"]
+        XCTAssertTrue(app.staticTexts["Показать таксисту"].waitForExistence(timeout: 20))
+        for _ in 0..<3 where !(copy.exists && copy.isHittable) { app.swipeUp() }
+        let field = app.textViews.firstMatch.exists ? app.textViews.firstMatch : app.textFields.element(boundBy: app.textFields.count - 1)
+        func gone() -> Bool { app.keyboards.firstMatch.waitForNonExistence(timeout: 5) }
+        field.tap(); XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 6)); snap(app, "keysOpen")
+        app.staticTexts["Показать таксисту"].tap(); XCTAssertTrue(gone(), "нажатие мимо поля не закрыло клавиатуру")
+        field.tap(); XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 6))
+        copy.tap(); XCTAssertTrue(app.buttons["Адрес скопирован"].waitForExistence(timeout: 2), "кнопка не сработала при открытой клавиатуре"); snap(app, "copied")
+        XCTAssertTrue(gone(), "кнопка не закрыла клавиатуру")
+        field.tap(); XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 6)); field.typeText("\n"); XCTAssertTrue(gone(), "ввод не закрыл клавиатуру")
+    }
+
     /// Повтор поездки и вся коллекция на карте.
     func testAgainAndMap() {
         continueAfterFailure = false

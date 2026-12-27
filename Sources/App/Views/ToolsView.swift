@@ -110,6 +110,8 @@ struct SOSPage: View {
     @State private var searching = false
     @State private var asked = false
     @State private var big = false
+    @State private var copied = 0
+    @State private var fresh = false
 
     private func taxi(_ t: String, _ i: String) -> some View { Label(t, systemImage: i).font(.footnote.weight(.semibold)).frame(maxWidth: .infinity, minHeight: 40).background(.black.opacity(0.09), in: .capsule).contentShape(Rectangle().inset(by: -4)) }
 
@@ -137,7 +139,15 @@ struct SOSPage: View {
             VStack(alignment: .leading, spacing: 12) {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(Phrase.taxi.text(lang)).font(.subheadline.weight(.medium)).opacity(0.75)
-                    Text(address.isEmpty ? L("Впиши адрес ниже") : address).font(.title2.bold()).tracking(-0.4).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
+                    HStack(alignment: .top, spacing: 10) {
+                        Text(address.isEmpty ? L("Впиши адрес ниже") : address).font(.title2.bold()).tracking(-0.4).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
+                        Spacer(minLength: 0)
+                        if !address.isEmpty {
+                            Button { UIPasteboard.general.string = address; copied += 1; fresh = true } label: { Image(systemName: fresh ? "checkmark" : "doc.on.doc").font(.body.weight(.semibold)).contentTransition(.symbolEffect(.replace)).frame(width: 44, height: 44).background(.black.opacity(0.1), in: .circle).contentShape(.circle) }
+                                .buttonStyle(Press()).sensoryFeedback(.success, trigger: copied).accessibilityLabel(fresh ? L("Адрес скопирован") : L("Скопировать адрес"))
+                                .task(id: copied) { guard copied > 0 else { return }; try? await Task.sleep(for: .seconds(2)); if !Task.isCancelled { withAnimation(DS.quick) { fresh = false } } }
+                        }
+                    }
                 }
                 HStack(spacing: 8) {
                     Button { Speaker.say(Phrase.taxi.text(lang) + " " + address, lang) } label: { taxi(L("Произнести"), "speaker.wave.2.fill") }
@@ -156,7 +166,12 @@ struct SOSPage: View {
                 .foregroundStyle(Color(hex: 0x14161B)).contentShape(.rect).onTapGesture { big = false }.accessibilityAddTraits(.isButton).accessibilityHint(L("Закрыть"))
             }
             TextField(L("Адрес отеля на местном языке"), text: $address, axis: .vertical).field("bed.double.fill")
-                .onChange(of: address) { saveAddress() }
+                .submitLabel(.done)
+                .onChange(of: address) {
+                    // Адрес одной строкой: ввод закрывает клавиатуру, а не переносит строку.
+                    if address.contains("\n") { address = address.replacingOccurrences(of: "\n", with: " ").trimmingCharacters(in: .whitespaces); UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil) }
+                    saveAddress()
+                }
             Head(L("Сказать на месте"))
             VStack(spacing: 0) { PhraseRow(phrase: .help, lang: lang); Divider(); PhraseRow(phrase: .doctor, lang: lang) }.padding(.horizontal, 13).padding(.vertical, 4).card()
             Head(L("Посольство"))

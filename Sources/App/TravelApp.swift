@@ -28,6 +28,8 @@ struct TravelApp: App {
                 .environment(weather)
                 .environment(\.locale, Lang.locale)
                 .tint(DS.ink)
+                .scrollDismissesKeyboard(.interactively)
+                .background { TapAway().accessibilityHidden(true) }
                 .onAppear {
                     #if DEBUG
                     if let s = UserDefaults.standard.string(forKey: "shot") { Shots.prepare(s, store, ui, vault, weather) }
