@@ -203,7 +203,8 @@ final class FlowTests: XCTestCase {
         app.buttons["Списком"].tap(); XCTAssertTrue(plus.waitForExistence(timeout: 6))
         app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: plus.frame.minX - 90, dy: plus.frame.midY)).tap()
         XCTAssertTrue(app.buttons["Маршрут"].waitForExistence(timeout: 8), "описание места не открылось"); sleep(3); snap(app, "vetLook")
-        app.buttons["Добавить"].firstMatch.tap(); app.buttons["Без дня"].firstMatch.tap()
+        let add = app.buttons.matching(identifier: "Добавить"); add.element(boundBy: add.count - 1).tap()
+        XCTAssertTrue(app.buttons["Без дня"].firstMatch.waitForExistence(timeout: 5)); app.buttons["Без дня"].firstMatch.tap()
         XCTAssertTrue(app.staticTexts["В поездке"].waitForExistence(timeout: 6))
     }
 
@@ -231,6 +232,18 @@ final class FlowTests: XCTestCase {
         let name = app.textFields["Название"]; XCTAssertTrue(name.waitForExistence(timeout: 5)); name.tap(); name.typeText("Market\n")
         snap(app, "phraseSection"); app.buttons["Создать раздел"].tap()
         XCTAssertTrue(app.buttons["Market"].waitForExistence(timeout: 5))
+    }
+
+    /// Фильтр ленты: отдельный лист с кнопками вместо меню внутри меню.
+    func testFeedFilter() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["-AppleLanguages", "(ru)", "-shot", "feedtiktok"]
+        app.launch()
+        let b = app.buttons["Фильтр"].firstMatch
+        XCTAssertTrue(b.waitForExistence(timeout: 60)); b.tap()
+        XCTAssertTrue(app.buttons["TikTok"].firstMatch.waitForExistence(timeout: 6)); app.buttons["TikTok"].firstMatch.tap(); snap(app, "feedFilter")
+        app.buttons["Готово"].firstMatch.tap(); XCTAssertTrue(b.waitForExistence(timeout: 5))
     }
 
     /// Маршрут можно начать от другого места, лист с малым текстом открывается ниже.

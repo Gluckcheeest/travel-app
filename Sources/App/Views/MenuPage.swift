@@ -118,3 +118,20 @@ struct Translate: ViewModifier {
         }
     }
 }
+
+/// Скачан ли язык для перевода без интернета. Пока нет, системное окно загрузки само не всплывает.
+enum Languages {
+    enum State { case ready, askable, never }
+    static func state(_ from: String, _ to: String) async -> State {
+        #if targetEnvironment(simulator)
+        return .never
+        #else
+        guard #available(iOS 18, *) else { return .never }
+        switch await LanguageAvailability().status(from: Locale.Language(identifier: from), to: Locale.Language(identifier: to)) {
+        case .installed: return .ready
+        case .supported: return .askable
+        default: return .never
+        }
+        #endif
+    }
+}

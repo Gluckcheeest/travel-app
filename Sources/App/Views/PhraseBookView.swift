@@ -65,7 +65,7 @@ struct PhraseBookView: View {
             guard let r else { return }
             store.changeWorld(nil) { w in for i in w.phrases.items.indices where w.phrases.items[i].said[lang] == nil { w.phrases.items[i].said[lang] = r[w.phrases.items[i].text] } }
         })
-        .onAppear { if !missing.isEmpty { round += 1 } }
+        .task { if !missing.isEmpty, await Languages.state(Lang.current, lang) == .ready { round += 1 } }
         .sensoryFeedback(.selection, trigger: open)
     }
 
@@ -133,7 +133,7 @@ private struct PhraseEdit: View {
     /// Перевод правили руками: автоматический его больше не заменяет.
     @State private var mine = false
     private var text: String { item.text.trimmingCharacters(in: .whitespacesAndNewlines) }
-    private static var auto: Bool { if #available(iOS 18, *) { true } else { false } }
+    @State private var help = Languages.State.never
 
     var body: some View {
         LowSheet {
@@ -146,7 +146,8 @@ private struct PhraseEdit: View {
                         if busy { ProgressView().controlSize(.small) } else if !said.isEmpty { Button { Speaker.say(said, lang) } label: { Image(systemName: "speaker.wave.2.fill").font(.footnote).frame(width: 34, height: 30) }.accessibilityLabel(L("Произнести")) }
                     }
                     .field("character.bubble.fill")
-                    if failed || !Self.auto { Text(Self.auto ? L("Перевод не сработал. Впиши его сам или скачай язык в приложении «Перевод» на iPhone.") : L("Впиши перевод сам: автоматический работает с iOS 18.")).font(.caption).foregroundStyle(DS.mut) }
+                    if help == .askable, !text.isEmpty, said.isEmpty, !busy { Button { busy = true; failed = false; round += 1 } label: { Label(L("Перевести"), systemImage: "character.bubble.fill") }.buttonStyle(Pill(wide: true)) }
+                    if failed { Text(L("Перевод не сработал. Впиши его сам или скачай язык в приложении «Перевод» на iPhone.")).font(.caption).foregroundStyle(DS.mut) } else if help == .never { Text(L("Перевод впиши сам или сохрани без него: фразу можно показать на экране.")).font(.caption).foregroundStyle(DS.mut) }
                 }
                 Head(L("Раздел"))
                 Wrap(gap: 8, line: 8) {
@@ -164,14 +165,16 @@ private struct PhraseEdit: View {
             }
         }
         .onAppear { said = item.said[lang] ?? "" }
+        .task { help = await Languages.state(Lang.current, lang) }
         .task(id: text) {
-            guard Self.auto, lang != Lang.current, text.count > 1, !mine, item.said[lang] == nil || item.said[lang] != said || said.isEmpty else { return }
+            guard help == .ready, lang != Lang.current, text.count > 1, !mine, item.said[lang] == nil || item.said[lang] != said || said.isEmpty else { return }
             try? await Task.sleep(for: .milliseconds(700))
             if !Task.isCancelled { busy = true; failed = false; round += 1 }
         }
         .task(id: round) { if busy { try? await Task.sleep(for: .seconds(15)); if !Task.isCancelled, busy { busy = false; failed = said.isEmpty } } }
         .modifier(Translate(rows: [text], round: round, from: Lang.current, to: lang) { r in
             busy = false
+            if r != nil { help = .ready }
             if let t = r?[text] { if !mine { withAnimation(DS.quick) { said = t } } } else if r == nil { failed = true }
         })
     }
