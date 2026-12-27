@@ -90,7 +90,7 @@ struct StampsPage: View {
                 Text(L("Штампы в паспорте")).title()
                 if found.isEmpty, !busy {
                     let mine = store.world.marks.filter { $0.value == .been }.keys.sorted().prefix(3)
-                    HStack(spacing: -22) { ForEach(Array((mine.count == 3 ? Array(mine) : ["IT", "JP", "TR"]).enumerated()), id: \.offset) { i, c in Stamp(code: c, date: ["2023-06-12", "2024-10-03", "2025-04-21"][i]).rotationEffect(.degrees([-9, 4, 11][i])).offset(y: [6, -8, 8][i]).rise(i * 2) } }
+                    HStack(spacing: -12) { ForEach(Array((mine.count == 3 ? Array(mine) : ["IT", "JP", "TR"]).enumerated()), id: \.offset) { i, c in Stamp(code: c, date: ["2023-06-12", "2024-10-03", "2025-04-21"][i]).rotationEffect(.degrees([-9, 4, 11][i])).offset(y: [6, -8, 8][i]).rise(i * 2) } }
                         .frame(maxWidth: .infinity).frame(height: 148).background(Color(0xF3EFE4, 0x221F18), in: .rect(cornerRadius: 24, style: .continuous)).accessibilityHidden(true)
                 }
                 HStack(spacing: 8) {
