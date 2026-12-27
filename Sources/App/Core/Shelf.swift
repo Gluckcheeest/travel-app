@@ -7,6 +7,8 @@ struct Spot: Codable, Identifiable, Hashable {
     /// ГГГГ-ММ-ДД
     var added: String
     var lists: Set<UUID> = []
+    /// Ролик, статья или список, откуда место пришло. nil: добавлено руками.
+    var origin: UUID?
     var id: UUID { place.id }
 }
 
@@ -26,6 +28,11 @@ struct Shelf: Codable, Hashable {
     }
     var spots: [Spot] = []
     var lists: [SpotList] = []
+    var origins: [Origin] = []
+
+    func origin(_ s: Spot) -> Origin? { s.origin.flatMap { o in origins.first { $0.id == o } } }
+    func source(_ s: Spot) -> String { origin(s)?.kind.rawValue ?? SpotFilter.hand }
+    func spots(from id: UUID) -> [Spot] { spots.filter { $0.origin == id } }
 
     static func same(_ a: Place, _ b: Place) -> Bool { a.name == b.name && Planner.distance(a.coord, b.coord) < 0.05 }
     func has(_ p: Place) -> Bool { spots.contains { Shelf.same($0.place, p) } }
@@ -35,14 +42,15 @@ struct Shelf: Codable, Hashable {
 
     /// Добавляет новые места, уже сохранённым дописывает список. Возвращает, сколько новых.
     @discardableResult
-    mutating func add(_ places: [Place], date: String, list: UUID? = nil, code: (Coord) -> String?) -> Int {
+    mutating func add(_ places: [Place], date: String, list: UUID? = nil, origin: Origin? = nil, code: (Coord) -> String?) -> Int {
         var n = 0
+        if let origin, !origins.contains(where: { $0.id == origin.id }) { origins.insert(origin, at: 0) }
         for p in places {
             if let i = spots.firstIndex(where: { Shelf.same($0.place, p) }) { if let list { spots[i].lists.insert(list) }; continue }
             var x = p
             x.id = UUID()
             x.list = nil
-            spots.append(Spot(place: x, code: code(p.coord), added: date, lists: list.map { [$0] } ?? []))
+            spots.append(Spot(place: x, code: code(p.coord), added: date, lists: list.map { [$0] } ?? [], origin: origin?.id))
             n += 1
         }
         return n
@@ -67,9 +75,36 @@ struct Shelf: Codable, Hashable {
         return l.id
     }
 
+    /// Источник убираем, места остаются.
+    mutating func remove(origin id: UUID) {
+        origins.removeAll { $0.id == id }
+        for i in spots.indices where spots[i].origin == id { spots[i].origin = nil }
+    }
+    /// Неразобранное одним нажатием: на каждый город свой список. Возвращает, сколько списков.
+    mutating func sortByTown(date: String, town: (Coord) -> Town?) -> Int {
+        var made = Set<UUID>()
+        for i in spots.indices where spots[i].lists.isEmpty {
+            guard let t = town(spots[i].place.coord) else { continue }
+            let l: SpotList
+            if let x = lists.first(where: { $0.title == t.name }) { l = x } else { l = SpotList(title: t.name, created: date); lists.append(l) }
+            spots[i].lists.insert(l.id); made.insert(l.id)
+        }
+        return made.count
+    }
+
     /// Места остаются в коллекции.
     mutating func remove(list id: UUID) {
         lists.removeAll { $0.id == id }
         for i in spots.indices { spots[i].lists.remove(id) }
+    }
+}
+
+extension Shelf {
+    /// В старом файле источников нет.
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        spots = try c.decodeIfPresent([Spot].self, forKey: .spots) ?? []
+        lists = try c.decodeIfPresent([SpotList].self, forKey: .lists) ?? []
+        origins = try c.decodeIfPresent([Origin].self, forKey: .origins) ?? []
     }
 }

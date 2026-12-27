@@ -15,7 +15,7 @@ struct ToolPage: View {
     var tool: Tool
     @Environment(Store.self) private var store
     var body: some View {
-        if tool == .photos { PhotosPage() } else if tool == .guide, let t = store.trip { GuidePage(trip: t) } else {
+        if tool == .photos { PhotosPage() } else if tool == .importer { ImportPage() } else if tool == .guide, let t = store.trip { GuidePage(trip: t) } else {
             ScrollView {
                 Group {
                     if let t = store.trip {
@@ -29,7 +29,7 @@ struct ToolPage: View {
                         case .polls: PollsPage(trip: t)
                         case .blog: BlogPage(trip: t)
                         case .pet: PetPage(trip: t)
-                        case .importer: ImportPage(trip: t)
+                        case .importer: EmptyView()
                         case .share: SharePage(trip: t)
                         case .photos: PhotosPage()
                         }
@@ -470,109 +470,4 @@ struct IncomingPage: View {
         }
     }
     private func done() { store.incoming = nil; ui.page = nil; ui.segment = .plan; ui.tab = .plan }
-}
-
-// MARK: импорт
-
-struct ImportPage: View {
-    var trip: Trip
-    @Environment(Store.self) private var store
-    @Environment(UIState.self) private var ui
-    @Environment(\.dismiss) private var dismiss
-    @State private var text = ""
-    @State private var picking = false
-    @State private var busy = false
-    @State private var found: [Place] = []
-    @State private var chosen = Set<UUID>()
-    @State private var missing: [String] = []
-    /// Сохранять в коллекцию, а не в поездку. Тогда ищем по всему миру.
-    @State private var shelf = false
-
-    @State private var writing = false
-    @State private var step = 0
-    @State private var total = 0
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Text(L("Импорт мест")).title()
-            Segments([(false, L("В «\(trip.title)»")), (true, L("В коллекцию"))], $shelf)
-            if busy { reading } else if found.isEmpty {
-                VStack(spacing: 14) {
-                    PhoneDemo()
-                    PasteButton(payloadType: String.self) { s in Task { @MainActor in text = s.joined(separator: "\n"); search() } }.buttonBorderShape(.capsule).tint(DS.solid).controlSize(.large)
-                }
-                .padding(16).frame(maxWidth: .infinity).card(28).rise()
-                if writing || !text.isEmpty {
-                    VStack(spacing: 10) {
-                        TextField(L("Каждое место с новой строки"), text: $text, axis: .vertical).lineLimit(4...10).autocorrectionDisabled().field()
-                        Button { search() } label: { Label(L("Найти места"), systemImage: "sparkle.magnifyingglass") }.buttonStyle(Pill(look: .dark, wide: true)).disabled(text.isEmpty)
-                    }
-                    .transition(.opacity)
-                }
-                Head(L("Другие способы"))
-                LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible())], spacing: 10) {
-                    ScreenshotPicker(tile: true) { i in busy = true; Task { @MainActor in for x in i { text += (text.isEmpty ? "" : "\n") + (await TextReader.rows(x)).filter { $0.filter(\.isLetter).count >= 4 }.joined(separator: "\n") }; search() } }.rise(1)
-                    Button { withAnimation(DS.move) { writing.toggle() } } label: { WayTile(icon: "note.text", hex: 0xC76A00, title: L("Заметка"), sub: L("Напиши или вставь список")) }.buttonStyle(Press()).rise(2)
-                    Button { ui.page = nil; ui.tab = .feed } label: { WayTile(icon: "play.rectangle.fill", hex: 0xC02860, title: L("Видео"), sub: L("Места из ролика YouTube или TikTok")) }.buttonStyle(Press()).rise(3)
-                    Button { ui.page = shelf ? .find : .add } label: { WayTile(icon: "magnifyingglass", hex: 0x1669C0, title: L("Найти самому"), sub: L("По названию или на карте рядом")) }.buttonStyle(Press()).rise(4)
-                }
-                Label(L("Ещё быстрее: в любом приложении нажми «Поделиться» и выбери Daleko."), systemImage: "square.and.arrow.up").font(.footnote).foregroundStyle(DS.mut).padding(.top, 2)
-            }
-            if !found.isEmpty {
-                VStack(spacing: 0) {
-                    ForEach(found) { p in
-                        if p.id != found.first?.id { Divider().padding(.leading, 62) }
-                        let on = chosen.contains(p.id)
-                        Button { if on { chosen.remove(p.id) } else { chosen.insert(p.id) } } label: { PlaceLine(place: p, sub: p.address, fetch: false) { Check(on: on) } }.buttonStyle(Press()).accessibilityAddTraits(on ? .isSelected : [])
-                    }
-                }
-                .padding(.horizontal, 12).padding(.vertical, 4).card(24)
-            }
-            if !found.isEmpty, !busy { Button { withAnimation(DS.move) { found = []; chosen = []; text = "" } } label: { Label(L("Начать заново"), systemImage: "arrow.counterclockwise") }.buttonStyle(Pill(wide: true)) }
-            if !missing.isEmpty { Text(L("Не нашлось: \(missing.joined(separator: ", "))")).font(.caption).foregroundStyle(DS.mut) }
-            if !chosen.isEmpty {
-                Button(L("Сохранить: \(chosen.count)")) {
-                    let new = found.filter { chosen.contains($0.id) }
-                    if shelf { store.keep(new); dismiss(); return }
-                    store.change(L("Добавлено: \(Fmt.plural(new.count, L("место"), L("места"), L("мест")))")) { t in t.places += new.filter { n in !t.places.contains { $0.name == n.name && Planner.distance($0.coord, n.coord) < 0.05 } } }
-                    dismiss()
-                }
-                .buttonStyle(Pill(look: .dark, wide: true))
-            }
-        }
-        .onAppear { if let t = store.inbox, text.isEmpty { text = t; search() } }
-    }
-
-    /// Идёт поиск: дорога рисуется, найденные места выстраиваются под ней.
-    private var reading: some View {
-        VStack(spacing: 12) {
-            Voyage(icons: [("doc.text.magnifyingglass", 0x4338B8), ("mappin", 0xE8501F), ("photo.fill", 0x9A2C8F)], hex: 0x4338B8)
-            Text(total > 0 ? L("Ищу место \(min(step + 1, total)) из \(total)") : L("Читаю текст")).font(.headline).contentTransition(.numericText())
-            Bar(part: total > 0 ? Double(step) / Double(total) : 0.05, color: DS.solid)
-        }
-        .padding(12).padding(.bottom, 4).card(28)
-    }
-
-    private func search() {
-        store.inbox = nil
-        withAnimation(DS.move) { busy = true }; found = []; missing = []; chosen = []; step = 0; total = 0
-        Task { @MainActor in
-            let list = Array(Importer.parse(text).prefix(40))
-            total = list.count
-            for x in list {
-                defer { withAnimation(DS.quick) { step += 1 } }
-                var item = x
-                if case .short(let u) = x, let (_, r) = try? await URLSession.shared.data(from: u), let real = r.url { item = Importer.isList(real) ? x : Importer.link(real) ?? x }
-                // Список мест или страница, которую не прочитать запросом: открываем её саму.
-                if case .short(let u) = item, u.host()?.contains("goo.gl") == true || u.host()?.contains("google.") == true { busy = false; ui.page = .glist(u); return }
-                switch item {
-                case .place(let n, let c): add(Place(name: n, kind: ((try? await PlaceSearch.places(n, near: c)) ?? []).first { Planner.distance($0.coord, c) < 0.2 }?.kind ?? .other, coord: c))
-                case .name(let n): if let p = (shelf ? (try? await PlaceSearch.anywhere(n))?.first : (try? await PlaceSearch.places(n, near: trip.center))?.first) { add(p) } else { missing.append(n) }
-                case .short(let u): missing.append(u.absoluteString)
-                }
-            }
-            withAnimation(DS.move) { busy = false }
-        }
-    }
-    private func add(_ p: Place) { guard !found.contains(where: { $0.name == p.name }) else { return }; withAnimation(DS.quick) { found.append(p) }; chosen.insert(p.id) }
 }

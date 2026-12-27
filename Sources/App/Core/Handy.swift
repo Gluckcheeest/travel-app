@@ -152,6 +152,7 @@ enum Merger {
         x.visa = nil
         x.reminders = false
         x.cover = nil
+        x.note = ""
         return x
     }
 
@@ -165,6 +166,7 @@ enum Merger {
         r.transfers = file.currency == mine.currency ? join(mine.transfers, file.transfers) : mine.transfers
         r.shots = join(mine.shots, file.shots)
         r.hotels = join(mine.hotels, file.hotels)
+        r.links = join(mine.links, file.links)
         r.people = mine.people + file.people.filter { x in !mine.people.contains { $0.id == x.id } }
         if file.start == mine.start {
             while r.days.count < file.days.count { r.days.append(TripDay()) }

@@ -54,7 +54,7 @@ struct PlanView: View {
             Button { ui.page = .add } label: { Label(L("Найти место"), systemImage: "magnifyingglass") }.buttonStyle(Pill(look: .dark, wide: true))
             HStack(spacing: 8) {
                 let loose = trip.places.filter { trip.dayIndex(of: $0.id) == nil && $0.kind != .stay }.count
-                if loose > 0 { Button { ui.shown = .trip; ui.tab = .places } label: { Label(L("Без дня: \(loose)"), systemImage: "tray.fill") }.buttonStyle(Pill(wide: true)) }
+                if loose > 0 { Button { withAnimation(DS.quick) { ui.whole = true } } label: { Label(L("Без дня: \(loose)"), systemImage: "tray.fill") }.buttonStyle(Pill(wide: true)) }
                 Button { ui.page = .tool(.importer) } label: { Label(L("Импорт"), systemImage: "square.and.arrow.down") }.buttonStyle(Pill(wide: true))
             }
         }

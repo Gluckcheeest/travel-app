@@ -127,18 +127,7 @@ struct BuildPage: View {
 
     private func create(_ plan: [[Place]]) {
         busy = true
-        let days = fresh(plan), all = days.flatMap { $0 }, c = TripBuilder.center(all)
-        Task { @MainActor in
-            let city = await PlaceSearch.about(c)
-            let name = title.trimmingCharacters(in: .whitespaces)
-            var t = Trip(title: name.isEmpty ? city?.name ?? L("Новая поездка") : name, country: city?.country ?? "", center: c, timeZoneID: city?.tz ?? TimeZone.current.identifier,
-                         start: dated ? DayText.text(start, tz: .current) : Trip.someday, days: days.map(TripBuilder.day))
-            t.places = all
-            t.currency = city?.currency ?? "EUR"
-            t.code = city?.code ?? Atlas.country(at: c)
-            busy = false
-            store.add(t); ui.page = nil; ui.segment = .plan; ui.tab = .plan; ui.whole = true; ui.detent = .mid
-        }
+        Task { @MainActor in await store.make(title: title, days: plan, start: dated ? DayText.text(start, tz: .current) : nil); busy = false; ui.landed() }
     }
     private func spread(_ plan: [[Place]], _ t: Trip) {
         let days = fresh(plan)

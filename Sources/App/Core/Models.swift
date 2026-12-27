@@ -121,6 +121,11 @@ struct Trip: Codable, Identifiable, Hashable {
     var hotels: [Hotel] = []
     /// Своя обложка: файл в Media.
     var cover: String?
+    /// Ролики, статьи и списки, из которых собрана поездка.
+    var links: [Origin] = []
+    /// Пожелания к раскладке и своя заметка.
+    var wishes: Set<Wish> = []
+    var note = ""
 
     var timeZone: TimeZone { TimeZone(identifier: timeZoneID) ?? .current }
     func place(_ id: UUID) -> Place? { places.first { $0.id == id } }
@@ -166,6 +171,9 @@ extension Trip {
         visa = try c.decodeIfPresent(VisaCheck.self, forKey: .visa)
         hotels = try c.decodeIfPresent([Hotel].self, forKey: .hotels) ?? []
         cover = try c.decodeIfPresent(String.self, forKey: .cover)
+        links = try c.decodeIfPresent([Origin].self, forKey: .links) ?? []
+        wishes = try c.decodeIfPresent(Set<Wish>.self, forKey: .wishes) ?? []
+        note = try c.decodeIfPresent(String.self, forKey: .note) ?? ""
     }
 
     /// Номер дня поездки для даты ГГГГ-ММ-ДД, если она внутри поездки.

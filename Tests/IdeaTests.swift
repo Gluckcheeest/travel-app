@@ -5,6 +5,69 @@ import Vision
 @testable import Travel
 
 final class IdeaTests: XCTestCase {
+    // MARK: импорт
+
+    func testArticle() {
+        let a = Article.read("""
+        <html><head><meta content="https://x.com/a.jpg?w=1&amp;h=2" property="og:image"><meta property="og:title" content="10 мест в Барселоне &#8211; гид"></head><body>
+        <nav><h3>Меню</h3></nav><h2>Содержание</h2><h3>1. Парк Гуэль</h3><p>текст</p><h3>2) <a href="#">Casa Batll&#243;</a> &mdash; дом</h3><h3>3. Bar C&agrave;nyi: пинчос</h3><h3>Комментарии</h3></body></html>
+        """)
+        XCTAssertEqual(a.image, "https://x.com/a.jpg?w=1&h=2")
+        XCTAssertEqual(Array(a.names.prefix(2)), ["Парк Гуэль", "Casa Batlló"]); XCTAssertEqual(a.names.count, 3)
+        XCTAssertEqual(Article.town(a.title)?.en, "Barcelona")
+        XCTAssertEqual(Article.town("Tokyo food guide: where to eat")?.en, "Tokyo")
+        XCTAssertEqual(Article.town("Что посмотреть в Стамбуле за 3 дня")?.en, "Istanbul")
+        XCTAssertNil(Article.town("Красивые места для отпуска"))
+        let b = Article.read("<title>Best of Rome</title><h2>Where to stay</h2><h2>Pantheon</h2><h2>Trevi Fountain</h2><h2>FAQ</h2><h2>Villa Borghese</h2>")
+        XCTAssertEqual(b.names, ["Pantheon", "Trevi Fountain", "Villa Borghese"]); XCTAssertEqual(b.title, "Best of Rome")
+        XCTAssertNil(Article.name("Where to eat in Rome?")); XCTAssertNil(Article.name("Day 1"))
+    }
+
+    func testGeoFiles() {
+        func p(_ s: String) -> [Importer.Found] { GeoFile.parse(Data(s.utf8)) }
+        XCTAssertEqual(p("<kml><Placemark><name><![CDATA[Кафе & бар]]></name><Point><coordinates> 2.17,41.38,0</coordinates></Point></Placemark><Placemark><name>Путь</name><LineString><coordinates>1,2 3,4</coordinates></LineString></Placemark></kml>"), [.place("Кафе & бар", Coord(lat: 41.38, lon: 2.17))])
+        XCTAssertEqual(p("<gpx><wpt lon=\"2.1\" lat=\"41.4\"><name>Дом</name></wpt></gpx>"), [.place("Дом", Coord(lat: 41.4, lon: 2.1))])
+        XCTAssertEqual(p(#"{"type":"FeatureCollection","features":[{"geometry":{"type":"Point","coordinates":[2.5,41.5]},"properties":{"location":{"name":"Bar"}}},{"geometry":{"type":"Point","coordinates":[0,0]},"properties":{"Title":"Без точки"}}]}"#), [.place("Bar", Coord(lat: 41.5, lon: 2.5)), .name("Без точки")])
+        XCTAssertEqual(p("Title,Note,URL\n\"Can Culleretes, 1786\",,https://www.google.com/maps/place/x/data=!3d41.3812!4d2.1751\nLa Boqueria,,"), [.place("Can Culleretes, 1786", Coord(lat: 41.3812, lon: 2.1751)), .name("La Boqueria")])
+        XCTAssertTrue(p("просто текст").isEmpty)
+    }
+
+    func testClusters() {
+        func at(_ n: String, _ a: Double, _ o: Double, _ k: PlaceKind = .sight) -> Place { Place(name: n, kind: k, coord: Coord(lat: a, lon: o)) }
+        let l = [at("Colosseo", 41.8902, 12.4922), at("Guell", 41.4145, 2.1527), at("Batllo", 41.3917, 2.1649)]
+        let c = Cluster.make(l)
+        XCTAssertEqual(c.map(\.code), ["ES", "IT"]); XCTAssertEqual(c[0].places.map(\.name), ["Guell", "Batllo"])
+        XCTAssertEqual(Cluster.line(c), "3 места, 2 города, 2 страны")
+
+        var s = Shelf(), o = Origin(kind: .tiktok, title: "Гид")
+        o.date = "2026-12-27"
+        XCTAssertEqual(s.add(l, date: "2026-12-27", origin: o) { Atlas.country(at: $0) }, 3)
+        XCTAssertEqual(s.add([l[0]], date: "2026-12-27", origin: o) { _ in nil }, 0)
+        XCTAssertEqual(s.origins.count, 1); XCTAssertEqual(s.spots(from: o.id).count, 3)
+        var f = SpotFilter(); f.sources = ["tiktok"]; f.codes = ["ES"]
+        XCTAssertEqual(s.spots.filter { f.fits($0, source: s.source($0), town: nil) }.count, 2); XCTAssertEqual(f.count, 2)
+        XCTAssertEqual(s.sortByTown(date: "2026-12-27") { Cities.shared.at($0)?.town }, 2); XCTAssertTrue(s.unsorted.isEmpty)
+        // Старый файл без источников открывается.
+        let old = try! JSONDecoder().decode(Shelf.self, from: Data(#"{"spots":[],"lists":[]}"#.utf8)); XCTAssertTrue(old.origins.isEmpty)
+        s.remove(origin: o.id); XCTAssertEqual(s.spots.count, 3); XCTAssertNil(s.spots[0].origin)
+    }
+
+    func testWishes() {
+        let l = (0..<12).map { i in Place(name: "p\(i)", kind: i % 3 == 0 ? .museum : .cafe, coord: Coord(lat: 41.38 + Double(i) * 0.004, lon: 2.1 + Double(i) * 0.004)) }
+        let a = TripBuilder.arrange(l, days: 4)
+        XCTAssertEqual(a.days.count, 4); XCTAssertTrue(a.left.isEmpty)
+        let b = TripBuilder.arrange(l, days: 5, wishes: [.calm, .free, .one])
+        XCTAssertEqual(b.days.count, 5); XCTAssertTrue(b.days[2].isEmpty, "середина свободна")
+        XCTAssertTrue(b.days.allSatisfy { $0.count <= 3 && $0.filter { $0.kind == .museum }.count <= 1 })
+        XCTAssertEqual(b.days.flatMap { $0 }.count + b.left.count, 12, "ни одно место не потерялось")
+        XCTAssertEqual(TripBuilder.day(a.days[0], wishes: [.late]).stops.first?.start, 660)
+        XCTAssertEqual(TripBuilder.day(a.days[0], wishes: [.early]).stops.first?.start, 480)
+        XCTAssertFalse(Planner.hasConflicts({ let d = TripBuilder.day(a.days[0], wishes: [.early]); return d.stops.compactMap { s in l.first { $0.id == s.placeID }.map { Item(stop: s, place: $0) } } }()))
+        var t = Trip(title: "x", center: l[0].coord, timeZoneID: "Europe/Madrid", start: "2027-01-10", days: [TripBuilder.day([l[0]]), TripBuilder.day([l[11]])])
+        t.places = l
+        XCTAssertEqual(TripBuilder.best(l[10], in: t), 1); XCTAssertEqual(TripBuilder.best(l[1], in: t), 0)
+    }
+
     // MARK: города
 
     /// Один город, один ключ: районы внутри города, пригород отдельно.

@@ -173,7 +173,16 @@ enum Shots {
         case "agenda": ui.page = .agenda
         case "clocks": seed(store); store.changeWorld(nil) { $0.clocks = ["Bucharest", "Barcelona", "New York City", "Bangkok"].compactMap { Cities.shared.find($0, limit: 1).first?.id } }; ui.page = .kit(.clocks)
         case _ where Kit(rawValue: s) != nil: seed(store); ui.page = .kit(Kit(rawValue: s)!)
-        case "glist": if let u = UserDefaults.standard.string(forKey: "listURL").flatMap(URL.init(string:)) { ui.page = .glist(u) }
+        case "found", "foundroute", "scan":
+            let l = CityGuide.all.filter { ["Barcelona", "Rome"].contains($0.en) }.flatMap { g in (g.en == "Rome" ? Array(g.days[0].prefix(4)) : g.days[0]).map(g.place) }
+            Importing.shared.demo(l, stage: s == "scan" ? .finding : .ready); ui.page = .tool(.importer)
+        case "pill": Importing.shared.demo(CityGuide.all[0].days[0].map(CityGuide.all[0].place), stage: .finding); ui.tab = .places
+        case "shelfplaces", "shelffilter", "shelfsources": shelf(store, t); ui.tab = .places; ui.shown = .shelf; ui.detent = .full; UserDefaults.standard.set(s, forKey: "shelfDemo")
+        case "source": shelf(store, t); ui.tab = .places; ui.shown = .shelf; ui.page = .source(store.world.shelf.origins[0].id)
+        case "loose", "wholelow": ui.tab = .plan; ui.whole = true; ui.detent = .full
+            store.change(nil) { x in x.days[2].stops = []; x.days[3].stops = []; x.links = [Origin(kind: .tiktok, title: L("Барселона за три дня"), link: "https://www.tiktok.com"), Origin(kind: .article, title: L("Где завтракают местные"), link: "https://example.com")] }
+        case "when": ui.tab = .plan; ui.page = .when
+        case "step1", "step2", "step3", "step4", "step5": shelf(store, t); store.keep(CityGuide.all[0].days.flatMap { $0 }.map(CityGuide.all[0].place)); UserDefaults.standard.set(String(s.dropFirst(4)), forKey: "stepDemo"); ui.page = .newTrip
         case "new": ui.searchText = "Лиссабон"; ui.page = .newTrip
         default: break
         }
@@ -191,7 +200,9 @@ enum Shots {
         store.saveHotel(Hotel(placeID: p.id, from: t.start, to: t.dateText(ofDay: 4), note: L("Код двери 2580")), place: p)
     }
     private static func shelf(_ store: Store, _ t: Trip) {
-        store.keep(CityGuide.all.flatMap { g in g.days[0].map(g.place) })
+        store.keep(CityGuide.all.flatMap { g in g.days[0].map(g.place) }.filter { $0.address != CityGuide.all[1].title && $0.address != CityGuide.all[2].title })
+        store.keep(CityGuide.all[1].days[0].map(CityGuide.all[1].place), origin: Origin(kind: .tiktok, title: L("Барселона и Рим за четыре дня"), link: "https://www.tiktok.com", date: "2027-01-14"))
+        store.keep(CityGuide.all[2].days[0].map(CityGuide.all[2].place), origin: Origin(kind: .google, title: L("Мой список на весну"), link: "https://maps.app.goo.gl", date: "2027-01-13"))
         let a = store.newList(L("Хочу в Азию"), folder: L("Мечты")), b = store.newList(L("Рим на выходные")), c = store.newList(L("Виды сверху"))
         store.changeWorld(nil) { w in
             for i in w.shelf.spots.indices {

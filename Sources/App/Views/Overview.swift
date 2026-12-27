@@ -6,14 +6,24 @@ struct Overview: View {
     var trip: Trip
     @Environment(Store.self) private var store
     @Environment(UIState.self) private var ui
+    /// Места, которым выбираем день.
+    @State private var moving: [UUID]?
+    @State private var all = false
+    @Environment(\.openURL) private var openURL
 
     var body: some View {
         let km = trip.days.indices.reduce(0) { $0 + Planner.totalKm(trip.items($1)) }
         let loose = trip.places.filter { trip.dayIndex(of: $0.id) == nil && $0.kind != .stay }
         VStack(alignment: .leading, spacing: 12) {
-            Text(L("\(Fmt.plural(trip.days.count, L("день"), L("дня"), L("дней"))), \(Fmt.km(km)) пути")).font(.headline)
+            HStack(spacing: 8) {
+                VStack(alignment: .leading, spacing: 0) { Text(Fmt.plural(trip.days.count, L("день"), L("дня"), L("дней"))).font(.headline); Text(L("\(Fmt.km(km)) пути")).font(.caption).foregroundStyle(DS.mut) }
+                Spacer(minLength: 4)
+                Button { ui.page = .when } label: { Label(L("Даты"), systemImage: "calendar") }.buttonStyle(Pill())
+                Button { ui.page = .tool(.share) } label: { Label(L("Позвать"), systemImage: "person.badge.plus") }.buttonStyle(Pill())
+            }
+            if !trip.note.isEmpty { Note(text: trip.note, icon: "note.text") }
             ForEach(trip.hotels.sorted { $0.from < $1.from }) { h in HotelRow(hotel: h, trip: trip, day: nil) }
-            if trip.undated { Button { ui.page = .trips } label: { Label(L("Выбрать даты"), systemImage: "calendar") }.buttonStyle(Pill(look: .dark, wide: true)) }
+            if trip.undated { Button { ui.page = .when } label: { Label(L("Выбрать даты"), systemImage: "calendar") }.buttonStyle(Pill(look: .dark, wide: true)) }
             // Отель уже стоит в плане: не спрашиваем заново, а предлагаем его.
             let known = trip.hotels.isEmpty ? trip.places.first { $0.kind == .stay } : nil
             if let known, !trip.undated {
@@ -35,13 +45,52 @@ struct Overview: View {
             }
             .buttonStyle(Press()) }
             ForEach(trip.days.indices, id: \.self) { d in day(d) }
-            if !loose.isEmpty {
-                Button { ui.shown = .trip; ui.tab = .places } label: {
-                    HStack { Image(systemName: "tray.fill").foregroundStyle(DS.mut); Text(L("Без дня: \(loose.count)")).font(.subheadline.weight(.semibold)); Spacer(); Image(systemName: "chevron.right").font(.caption.bold()).foregroundStyle(DS.mut) }
-                        .foregroundStyle(DS.ink).padding(.horizontal, 16).frame(minHeight: 46).background(DS.fill, in: .rect(cornerRadius: 16, style: .continuous)).contentShape(.rect)
+            Button { withAnimation(DS.move) { store.addDay() } } label: { Label(L("Добавить день"), systemImage: "plus") }.buttonStyle(Pill(wide: true)).disabled(trip.days.count >= 60)
+            if !loose.isEmpty { unplanned(loose) }
+            if !trip.links.isEmpty { links }
+        }
+        .sheet(isPresented: Binding(get: { moving != nil }, set: { if !$0 { moving = nil } })) { DayPick(trip: trip, ids: moving ?? []) { moving = nil } }
+    }
+
+    /// Места без дня: каждое в свой день или все сразу туда, где они ближе.
+    private func unplanned(_ l: [Place]) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack { VStack(alignment: .leading, spacing: 1) { Text(L("Ждут своего дня")).font(.headline); Text(Fmt.plural(l.count, L("место"), L("места"), L("мест"))).font(.caption).foregroundStyle(DS.mut).contentTransition(.numericText(value: Double(l.count))) }; Spacer() }
+            VStack(spacing: 0) {
+                ForEach(all ? l : Array(l.prefix(4))) { p in
+                    HStack(spacing: 0) {
+                        Button { ui.page = .place(p.id, day: nil, stop: nil) } label: { PlaceLine(place: p, sub: near(p)) { EmptyView() } }.buttonStyle(Press())
+                        Button { moving = [p.id] } label: { Image(systemName: "plus").font(.footnote.bold()).frame(width: 34, height: 34).track(.circle).contentShape(Rectangle().inset(by: -5)) }.buttonStyle(Press()).accessibilityLabel(L("Выбрать день для «\(p.name)»"))
+                    }
+                    .transition(.asymmetric(insertion: .opacity, removal: .move(edge: .trailing).combined(with: .opacity)))
                 }
-                .buttonStyle(Press())
+                if l.count > 4 { Button { withAnimation(DS.move) { all.toggle() } } label: { Text(all ? L("Свернуть") : L("Показать все: \(l.count)")).font(.footnote.weight(.semibold)).foregroundStyle(DS.mut).frame(maxWidth: .infinity, minHeight: 40).contentShape(.rect) }.buttonStyle(Press()) }
             }
+            HStack(spacing: 8) {
+                Button { withAnimation(DS.move) { _ = store.assign(l.map(\.id)) } } label: { Label(L("Разложить всё"), systemImage: "wand.and.stars") }.buttonStyle(Pill(look: .dark, wide: true))
+                Button { moving = l.map(\.id) } label: { Text(L("Всё в один день")) }.buttonStyle(Pill(wide: true))
+            }
+        }
+        .foregroundStyle(DS.ink).padding(14).card(24)
+    }
+    private func near(_ p: Place) -> String { TripBuilder.best(p, in: trip).map { L("\(p.kind.title), ближе к дню \($0 + 1)") } ?? p.kind.title }
+
+    /// Откуда взялись места поездки.
+    private var links: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Head(L("Откуда идеи"))
+            ScrollView(.horizontal) {
+                HStack(alignment: .top, spacing: 10) {
+                    ForEach(trip.links) { o in
+                        let p = store.world.shelf.spots(from: o.id).map(\.place)
+                        Button { if store.world.shelf.origins.contains(where: { $0.id == o.id }) { ui.page = .source(o.id) } else if let u = o.link.flatMap(URL.init) { openURL(u) } } label: { OriginCard(origin: o, places: p) }.buttonStyle(Press())
+                            .contextMenu { Button(role: .destructive) { store.change(L("Источник убран")) { $0.links.removeAll { $0.id == o.id } } } label: { Label(L("Убрать"), systemImage: "trash") } }
+                    }
+                    Button { ui.page = .tool(.importer) } label: { VStack(spacing: 7) { Image(systemName: "plus").font(.headline); Text(L("Добавить")).font(.footnote.weight(.semibold)) }.foregroundStyle(DS.mut).frame(width: 104, height: 104).overlay { RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(DS.grab, style: StrokeStyle(lineWidth: 1.5, dash: [5, 5])) }.contentShape(.rect) }.buttonStyle(Press())
+                }
+                .padding(.horizontal, 16)
+            }
+            .scrollIndicators(.hidden).scrollClipDisabled().padding(.horizontal, -16)
         }
     }
 
@@ -68,6 +117,44 @@ struct Overview: View {
             .foregroundStyle(DS.ink).padding(12).card(22).contentShape(.rect)
         }
         .buttonStyle(Press())
+    }
+}
+
+/// Выбор дня: видно, сколько в нём уже мест и далеко ли до них.
+struct DayPick: View {
+    var trip: Trip
+    var ids: [UUID]
+    var done: () -> Void
+    @Environment(Store.self) private var store
+    var body: some View {
+        let l = ids.compactMap(trip.place), c = TripBuilder.center(l), best = l.count == 1 ? TripBuilder.best(l[0], in: trip) : nil
+        ScrollView {
+            VStack(alignment: .leading, spacing: 12) {
+                Text(l.count == 1 ? l[0].name : L("В какой день?")).title(l.count == 1 ? L("В какой день?") : Fmt.plural(l.count, L("место"), L("места"), L("мест"))).lineLimit(2)
+                VStack(spacing: 0) {
+                    ForEach(trip.days.indices, id: \.self) { d in
+                        let items = trip.items(d), km = items.map { Planner.distance($0.place.coord, c) }.min()
+                        if d > 0 { Divider().padding(.leading, 56) }
+                        Button { withAnimation(DS.move) { _ = store.assign(ids, day: d) }; done() } label: {
+                            HStack(spacing: 12) {
+                                Text("\(d + 1)").font(.headline).foregroundStyle(.white).frame(width: 42, height: 42).background(DS.day(d), in: .rect(cornerRadius: 13, style: .continuous))
+                                VStack(alignment: .leading, spacing: 1) {
+                                    HStack(spacing: 6) { Text(trip.undated ? L("День \(d + 1)") : RuDate.short(trip.date(ofDay: d), trip.timeZone)).font(.subheadline.weight(.semibold)); if best == d { Tag(text: L("ближе всего"), bg: DS.solid, fg: DS.onSolid) } }
+                                    Text(items.isEmpty ? L("Пусто") : Fmt.plural(items.count, L("место"), L("места"), L("мест")) + (km.map { L(", \(Fmt.km($0)) рядом") } ?? "")).font(.caption).foregroundStyle(DS.mut)
+                                }
+                                Spacer(minLength: 4)
+                                HStack(spacing: -10) { ForEach(items.prefix(3)) { PlacePicture(place: $0.place).frame(width: 30, height: 30).clipShape(.circle).overlay { Circle().strokeBorder(DS.card, lineWidth: 2) } } }
+                            }
+                            .foregroundStyle(DS.ink).padding(.vertical, 9).contentShape(.rect)
+                        }
+                        .buttonStyle(Press())
+                    }
+                }
+                .padding(.horizontal, 12).padding(.vertical, 4).card(24)
+            }
+            .foregroundStyle(DS.ink).padding(.horizontal, 16).padding(.top, 24).padding(.bottom, 30)
+        }
+        .presentationDetents([.medium, .large]).sheetLook(Lesson(id: "daypick", icon: "calendar", hex: 0x1669C0))
     }
 }
 

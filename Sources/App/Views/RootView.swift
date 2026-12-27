@@ -16,6 +16,8 @@ struct RootView: View {
             let full = g.size.height - 56
             let heights: [Detent: CGFloat] = [.low: 186, .mid: g.size.height * (store.trip != nil && ui.tab == .now ? 0.63 : 0.56), .full: full]
             ZStack(alignment: .bottom) {
+                // Google отдаёт список только странице в открытом окне: она работает под картой.
+                if let r = Importing.shared.reader { GoogleWeb(reader: r).frame(width: 390, height: 640).allowsHitTesting(false).accessibilityHidden(true) }
                 MapLayer(bottom: g.size.height * 0.6)
                 if ui.tab == .world { GlobeScreen(trip: store.trip, bottom: heights[ui.detent == .full ? .mid : ui.detent] ?? 300).transition(.opacity) }
                 LinearGradient(colors: [(ui.night ? Color(hex: 0x101012) : .white).opacity(0.75), .clear], startPoint: .top, endPoint: .bottom)
@@ -67,12 +69,13 @@ struct RootView: View {
                                 WorldView()
                             } else {
                                 VStack(alignment: .leading, spacing: 12) {
-                                    NewTripForm(first: true)
+                                    NewTripForm()
                                     Button { withAnimation(DS.move) { ui.tab = .world } } label: { Label(L("Мой мир"), systemImage: "globe.europe.africa.fill") }.buttonStyle(Pill(wide: true))
                                 }
                             }
                         }
                     }
+                    ImportPill().frame(maxHeight: .infinity, alignment: .top)
                     if ui.plus { PlusPanel() }
                     if let t = store.toast { ToastView(toast: t) }
                 }
@@ -124,13 +127,11 @@ struct RootView: View {
         .sensoryFeedback(.selection, trigger: ui.tab)
     }
 
-    /// Ролики идут в ленту, всё остальное в импорт мест.
+    /// Всё, чем поделились с приложением, идёт в один импорт: ролик, статья, список или заметка.
     private func received(_ s: String) {
-        guard let t = store.trip else { return }
-        let links = ClipLink.links(in: s).filter { ClipLink.parse($0) != nil }
-        guard !links.isEmpty else { store.inbox = s; ui.page = .tool(.importer); return }
-        ui.page = nil; ui.tab = .feed
-        Task { @MainActor in _ = await store.addClips(links, trip: t) }
+        store.inbox = nil
+        Importing.shared.start(text: s, near: store.trip?.center)
+        ui.page = .tool(.importer)
     }
 
     private func resetDay() {

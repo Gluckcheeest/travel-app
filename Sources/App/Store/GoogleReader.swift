@@ -1,80 +1,7 @@
 import SwiftUI
 import WebKit
 
-/// Список мест Google по ссылке: названия читает невидимая страница, места и фото показываем сами.
-struct GoogleListPage: View {
-    var url: URL
-    @Environment(Store.self) private var store
-    @Environment(UIState.self) private var ui
-    @Environment(\.dismiss) private var dismiss
-    @State private var reader = GoogleReader()
-    @State private var off = Set<UUID>()
-    @State private var toTrip = false
-    @State private var finding: String?
-
-    var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 12) {
-                Text(reader.title.isEmpty ? L("Список Google") : reader.title).title().lineLimit(2)
-                switch reader.stage {
-                case .reading: status(reader.total > 0 ? L("Читаю список: \(reader.names.count) из \(reader.total)") : L("Открываю список"), reader.total > 0 ? Double(reader.names.count) / Double(reader.total) : 0.04)
-                case .finding: status(L("Ставлю на карту: \(reader.done) из \(reader.names.count)"), Double(reader.done) / Double(max(1, reader.names.count)))
-                case .ready: EmptyView()
-                case .empty:
-                    Text(L("Список не прочитался. Проверь, что он открыт по ссылке, и попробуй ещё раз.")).foregroundStyle(DS.bad)
-                    Button { reader.again(url) } label: { Label(L("Ещё раз"), systemImage: "arrow.clockwise") }.buttonStyle(Pill(look: .dark, wide: true))
-                }
-                if reader.stage == .reading, reader.places.isEmpty {
-                    VStack(spacing: 14) { ForEach(0..<6, id: \.self) { i in HStack(spacing: 12) { RoundedRectangle(cornerRadius: 12).fill(DS.fill).frame(width: 46, height: 46); VStack(alignment: .leading, spacing: 7) { Capsule().fill(DS.fill).frame(width: CGFloat(180 - i % 3 * 34), height: 11); Capsule().fill(DS.fill).frame(width: 100, height: 9) }; Spacer() } } }
-                        .phaseAnimator([1, 0.45]) { v, o in v.opacity(o) } animation: { _ in .easeInOut(duration: 0.7) }.accessibilityHidden(true)
-                }
-                if !reader.places.isEmpty {
-                    let near = store.trip.map { t in reader.places.contains { Planner.distance($0.coord, t.center) < 150 } } ?? false
-                    if near, let t = store.trip { HStack(spacing: 6) { Chip(title: L("В коллекцию"), icon: "books.vertical.fill", on: !toTrip) { toTrip = false }; Chip(title: L("В «\(t.title)»"), icon: "suitcase.rolling.fill", on: toTrip) { toTrip = true } } }
-                    if reader.stage == .ready, !reader.missing.isEmpty { lost }
-                    LazyVStack(spacing: 0) {
-                        ForEach(Array(reader.places.enumerated()), id: \.element.id) { i, p in
-                            if i > 0 { Divider().padding(.leading, 62) }
-                            let on = !off.contains(p.id)
-                            Button { if on { off.insert(p.id) } else { off.remove(p.id) } } label: { PlaceLine(place: p, sub: p.address.isEmpty ? p.kind.title : p.address, fetch: false) { Check(on: on) } }
-                                .buttonStyle(Press()).accessibilityAddTraits(on ? .isSelected : [])
-                        }
-                    }
-                    .padding(.horizontal, 12).padding(.vertical, 4).card(24)
-                }
-            }
-            .foregroundStyle(DS.ink).padding(.horizontal, 16).padding(.top, 24).padding(.bottom, 90)
-        }
-        .safeAreaInset(edge: .bottom) {
-            let use = reader.places.filter { !off.contains($0.id) }
-            if reader.stage == .ready, !use.isEmpty { Button(L("Сохранить: \(Fmt.plural(use.count, L("место"), L("места"), L("мест")))")) { save(use) }.buttonStyle(Pill(look: .dark, wide: true)).dock() }
-        }
-        // Страница работает за экраном: Google отдаёт список только открытому окну.
-        .background { ZStack { GoogleWeb(reader: reader).frame(width: 390, height: 640).allowsHitTesting(false).accessibilityHidden(true); DS.page.ignoresSafeArea() } }
-        .onAppear { reader.start(url) }
-        .onDisappear { reader.stop() }
-    }
-    /// Чего не нашлось: видно сразу, и тут же можно найти самому.
-    private var lost: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text(L("Не нашлось на карте: \(reader.missing.count)")).font(.subheadline.weight(.semibold))
-            ForEach(reader.missing, id: \.self) { n in
-                HStack { Text(n).foregroundStyle(DS.mut).lineLimit(1); Spacer(); Button(L("Найти")) { finding = n }.font(.footnote.weight(.semibold)).padding(.horizontal, 13).frame(height: 32).track(.capsule).buttonStyle(Press()) }
-            }
-        }
-        .padding(13).card(22)
-        .sheet(isPresented: Binding(get: { finding != nil }, set: { if !$0 { finding = nil } })) { FindPage(start: finding ?? "").sheetLook(Page.find.lesson) }
-    }
-    private func status(_ t: String, _ p: Double) -> some View { VStack(alignment: .leading, spacing: 6) { Text(t).font(.footnote).foregroundStyle(DS.mut).contentTransition(.numericText()); Bar(part: p, color: DS.ink) } }
-    private func save(_ use: [Place]) {
-        if toTrip { store.savePlaces(use); dismiss(); return }
-        let id = store.newList(String((reader.title.isEmpty ? L("Список Google") : reader.title).prefix(40)))
-        store.keep(use, list: id)
-        dismiss()
-        ui.shown = .shelf; ui.tab = .places
-    }
-}
-
+/// Читает общий список Google невидимой страницей: названия берём оттуда, места и фото ищем сами.
 @Observable
 final class GoogleReader: NSObject, WKNavigationDelegate {
     enum Stage { case reading, finding, ready, empty }
@@ -215,7 +142,7 @@ final class GoogleReader: NSObject, WKNavigationDelegate {
     }
 }
 
-private struct GoogleWeb: UIViewRepresentable {
+struct GoogleWeb: UIViewRepresentable {
     var reader: GoogleReader
     func makeUIView(context: Context) -> WKWebView { reader.web }
     func updateUIView(_ v: WKWebView, context: Context) {}

@@ -135,6 +135,7 @@ struct World: Codable, Hashable {
         goals += o.goals.filter { x in !goals.contains { $0.id == x.id || ($0.year == x.year && $0.kind == x.kind) } }
         clocks += o.clocks.filter { !clocks.contains($0) }
         shelf.lists += o.shelf.lists.filter { x in !shelf.lists.contains { $0.id == x.id } }
+        shelf.origins += o.shelf.origins.filter { x in !shelf.origins.contains { $0.id == x.id } }
         for x in o.shelf.spots {
             if let i = shelf.spots.firstIndex(where: { $0.id == x.id || Shelf.same($0.place, x.place) }) { shelf.spots[i].lists.formUnion(x.lists) } else { shelf.spots.append(x) }
         }

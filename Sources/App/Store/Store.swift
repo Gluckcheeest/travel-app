@@ -299,10 +299,10 @@ final class Store {
     // MARK: коллекция
 
     var today: String { DayText.text(now, tz: .current) }
-    func keep(_ places: [Place], list: UUID? = nil) {
+    func keep(_ places: [Place], list: UUID? = nil, origin: Origin? = nil) {
         let fresh = places.filter { !world.shelf.has($0) }.count
         let to = list.flatMap { l in world.shelf.lists.first { $0.id == l }?.title }
-        changeWorld(fresh == 0 && list == nil ? L("Уже в коллекции") : L("В \(to.map { "«\($0)»" } ?? L("коллекции")): \(Fmt.plural(places.count, L("место"), L("места"), L("мест")))")) { $0.shelf.add(places, date: today, list: list) { Atlas.country(at: $0) } }
+        changeWorld(fresh == 0 && list == nil ? L("Уже в коллекции") : L("В \(to.map { "«\($0)»" } ?? L("коллекции")): \(Fmt.plural(places.count, L("место"), L("места"), L("мест")))")) { $0.shelf.add(places, date: today, list: list, origin: origin) { Atlas.country(at: $0) } }
     }
     @discardableResult
     func newList(_ title: String, folder: String? = nil) -> UUID {
@@ -329,10 +329,13 @@ final class Store {
         }
         return n
     }
-    func savePlaces(_ list: [Place]) {
+    func savePlaces(_ list: [Place], origin: Origin? = nil) {
         // Свои номера, чтобы место из коллекции могло лежать в нескольких поездках.
         let list = list.map { p in var x = p; x.id = UUID(); x.list = nil; return x }
-        change(L("Добавлено: \(Fmt.plural(list.count, L("место"), L("места"), L("мест")))")) { t in t.places += list.filter { n in !t.places.contains { $0.name == n.name && Planner.distance($0.coord, n.coord) < 0.05 } } }
+        change(L("Добавлено: \(Fmt.plural(list.count, L("место"), L("места"), L("мест")))")) { t in
+            t.places += list.filter { n in !t.places.contains { $0.name == n.name && Planner.distance($0.coord, n.coord) < 0.05 } }
+            if let origin { t.links.insert(origin, at: 0) }
+        }
     }
 
     // MARK: бюджет

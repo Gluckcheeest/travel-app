@@ -1,104 +1,143 @@
 import MapKit
 import SwiftUI
 
-/// Коллекция: места из всех поездок и планов, списки и папки.
+/// Коллекция: места из всех поездок и планов, списки, папки и источники.
 struct ShelfView: View {
     @Environment(Store.self) private var store
     @Environment(UIState.self) private var ui
+    enum Side: String { case lists, places, sources }
     @AppStorage("shelfSort") private var sort = Shelf.Sort.recent.rawValue
+    @AppStorage("spotSort") private var order = SpotSort.recent.rawValue
+    @AppStorage("spotGrid") private var tiles = false
+    @State private var side = Side.lists
     @State private var text = ""
-    @State private var code: String?
-    @State private var kind: PlaceKind?
+    @State private var filter = SpotFilter()
+    @State private var filtering = false
     @State private var naming = false
     @State private var name = ""
+    /// Отмеченные места. nil: не выбираем.
+    @State private var picked: Set<UUID>?
+    @State private var deleting = false
 
     var body: some View {
-        let s = store.world.shelf
-        VStack(alignment: .leading, spacing: 11) {
+        let s = store.world.shelf, on = !text.isEmpty || filter.count > 0
+        VStack(alignment: .leading, spacing: 12) {
             if s.spots.isEmpty && s.lists.isEmpty { empty } else {
-                HStack(spacing: 10) {
-                    Image(systemName: "magnifyingglass").foregroundStyle(DS.mut)
-                    TextField(L("Искать в коллекции"), text: $text).autocorrectionDisabled()
-                    if !text.isEmpty { Button { text = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(DS.mut).frame(width: 44, height: 44) }.accessibilityLabel(L("Очистить")) }
+                HStack(spacing: 8) {
+                    HStack(spacing: 10) {
+                        Image(systemName: "magnifyingglass").foregroundStyle(DS.mut)
+                        TextField(L("Искать в коллекции"), text: $text).autocorrectionDisabled()
+                        if !text.isEmpty { Button { text = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(DS.mut).frame(width: 44, height: 44) }.accessibilityLabel(L("Очистить")) }
+                    }
+                    .padding(.leading, 16).padding(.trailing, 4).frame(minHeight: 46).background(DS.card, in: .rect(cornerRadius: 16, style: .continuous))
+                    Button { filtering = true } label: {
+                        Image(systemName: "slider.horizontal.3").font(.body.weight(.semibold)).foregroundStyle(filter.count > 0 ? DS.onSolid : DS.ink).frame(width: 46, height: 46)
+                            .background(filter.count > 0 ? DS.solid : DS.card, in: .rect(cornerRadius: 16, style: .continuous))
+                            .overlay(alignment: .topTrailing) { if filter.count > 0 { Text("\(filter.count)").font(.caption2.bold()).foregroundStyle(.white).frame(width: 18, height: 18).background(DS.accent, in: .circle).offset(x: 5, y: -5).transition(.scale) } }.contentShape(.rect)
+                    }
+                    .buttonStyle(Press()).accessibilityLabel(L("Фильтры"))
                 }
-                .padding(.leading, 16).padding(.trailing, 4).frame(minHeight: 46).background(DS.card, in: .rect(cornerRadius: 16, style: .continuous))
-                filters(s)
-                if text.isEmpty, code == nil, kind == nil { main(s) } else { results(s) }
+                if filter.count > 0 { active(s) }
+                if on { places(s) } else {
+                    Text(summary(s)).font(.footnote).foregroundStyle(DS.mut).padding(.leading, 2)
+                    Segments([(Side.lists, L("Списки")), (.places, L("Места")), (.sources, L("Источники"))], $side)
+                    switch side {
+                    case .lists: main(s)
+                    case .places: places(s)
+                    case .sources: sources(s)
+                    }
+                }
             }
         }
+        .animation(DS.quick, value: filter)
+        .sheet(isPresented: $filtering) { FilterSheet(filter: $filter, shelf: s) }
+        .onChange(of: side) { picked = nil }
+        #if DEBUG
+        .onAppear { if let d = UserDefaults.standard.string(forKey: "shelfDemo") { side = d == "shelfsources" ? .sources : .places; filtering = d == "shelffilter"; UserDefaults.standard.removeObject(forKey: "shelfDemo") } }
+        #endif
         .alert(L("Новый список"), isPresented: $naming) {
             TextField(L("Кофейни, Рим, На выходные"), text: $name)
-            Button(L("Создать")) { let n = name.trimmingCharacters(in: .whitespaces); if !n.isEmpty { ui.page = .list(store.newList(n)) }; name = "" }
+            Button(L("Создать")) { let n = name.trimmingCharacters(in: .whitespaces); if !n.isEmpty { let id = store.newList(n); if let p = picked, !p.isEmpty { put(p, id) } else { ui.page = .list(id) } }; name = "" }
             Button(L("Отмена"), role: .cancel) { name = "" }
+        }
+        .confirmationDialog(L("Удалить выбранные места?"), isPresented: $deleting, titleVisibility: .visible) {
+            Button(L("Удалить из коллекции"), role: .destructive) { let p = picked ?? []; store.changeWorld(L("Удалено: \(p.count)")) { $0.shelf.spots.removeAll { p.contains($0.id) } }; picked = nil }
         }
     }
 
+    private func summary(_ s: Shelf) -> String {
+        let lands = Set(s.spots.compactMap(\.code)).count, towns = Set(s.spots.compactMap { TownBook.shared.town($0.place.coord)?.id }).count
+        return [Fmt.plural(s.spots.count, L("место"), L("места"), L("мест")), Fmt.plural(towns, L("город"), L("города"), L("городов")), Fmt.plural(lands, L("страна"), L("страны"), L("стран"))].joined(separator: ", ")
+    }
     private var fromTrips: [Place] { store.trips.filter { !$0.isSample || store.trips.count == 1 }.flatMap(\.places).filter { $0.kind != .stay && $0.kind != .move && !store.world.shelf.has($0) } }
 
     private var empty: some View {
         Blank(icons: [("bookmark.fill", 0x6A45C8), ("list.star", 0x1669C0), ("suitcase.rolling.fill", 0x0E8A66)], hex: 0x6A45C8, title: L("Все места в одной коллекции"), text: L("Сохраняй места впрок, раскладывай по спискам и папкам, а потом бери в поездку.")) {
-            Button { ui.page = .find } label: { Label(L("Найти место"), systemImage: "magnifyingglass") }.buttonStyle(Pill(look: .dark, wide: true))
+            Button { ui.page = .tool(.importer) } label: { Label(L("Импорт мест"), systemImage: "square.and.arrow.down") }.buttonStyle(Pill(look: .dark, wide: true))
+            Button { ui.page = .find } label: { Label(L("Найти место"), systemImage: "magnifyingglass") }.buttonStyle(Pill(wide: true))
             take
         }
     }
-
     @ViewBuilder private var take: some View {
         let p = fromTrips
         if !p.isEmpty { Button { store.keep(p) } label: { Label(L("Взять из поездок: \(p.count)"), systemImage: "suitcase.rolling.fill") }.buttonStyle(Pill(wide: true)) }
     }
 
-    private func filters(_ s: Shelf) -> some View {
-        let codes = Dictionary(grouping: s.spots.compactMap(\.code)) { $0 }.mapValues(\.count)
-        let kinds = PlaceKind.allCases.filter { k in s.spots.contains { $0.place.kind == k } }
-        return ScrollView(.horizontal) {
-            HStack(spacing: 8) {
-                Menu {
-                    Picker(L("Страна"), selection: $code) {
-                        Text(L("Все страны")).tag(String?.none)
-                        ForEach(codes.keys.sorted { Atlas.name($0) < Atlas.name($1) }, id: \.self) { c in Text("\(Atlas.flag(c)) \(Atlas.name(c)), \(codes[c] ?? 0)").tag(String?.some(c)) }
-                    }
-                } label: {
-                    Label(code.map(Atlas.name) ?? L("Страна"), systemImage: "globe.europe.africa.fill").font(.footnote.weight(.semibold)).padding(.horizontal, 15).frame(minHeight: 44)
-                        .foregroundStyle(code == nil ? DS.ink.opacity(0.85) : DS.onSolid).chipBack(code != nil)
-                }
-                ForEach(kinds) { k in Chip(title: k.title, icon: k.icon, on: kind == k) { withAnimation(DS.quick) { kind = kind == k ? nil : k } } }
+    /// Выбранные фильтры плашками: видно, что отобрано, и каждый снимается отдельно.
+    private func active(_ s: Shelf) -> some View {
+        ScrollView(.horizontal) {
+            HStack(spacing: 6) {
+                ForEach(filter.codes.sorted(), id: \.self) { c in off("\(Atlas.flag(c)) \(Atlas.name(c))") { filter.codes.remove(c) } }
+                ForEach(filter.towns.sorted(), id: \.self) { t in off(Cities.shared.byKey(t)?.name ?? t) { filter.towns.remove(t) } }
+                ForEach(PlaceKind.allCases.filter(filter.kinds.contains)) { k in off(k.title) { filter.kinds.remove(k) } }
+                ForEach(filter.sources.sorted(), id: \.self) { x in off(FilterSheet.source(x)) { filter.sources.remove(x) } }
+                Button(L("Сбросить")) { filter = SpotFilter() }.font(.footnote.weight(.semibold)).foregroundStyle(DS.mut).frame(minHeight: 36).padding(.horizontal, 8)
             }
             .padding(.horizontal, 16)
         }
         .scrollIndicators(.hidden).scrollClipDisabled().padding(.horizontal, -16)
     }
+    private func off(_ t: String, _ go: @escaping () -> Void) -> some View {
+        Button { withAnimation(DS.quick) { go() } } label: { HStack(spacing: 6) { Text(t); Image(systemName: "xmark").font(.caption2.bold()) }.font(.footnote.weight(.semibold)).foregroundStyle(DS.onSolid).padding(.horizontal, 12).frame(height: 34).background(DS.solid, in: .capsule).contentShape(Rectangle().inset(by: -5)) }.buttonStyle(Press()).accessibilityHint(L("Снять фильтр"))
+    }
+
+    // MARK: списки
 
     @ViewBuilder private func main(_ s: Shelf) -> some View {
-        let left = s.unsorted.count
-        if left > 0 {
-            Button { ui.page = .sorter } label: {
-                HStack(spacing: 12) {
-                    Plate(icon: "tray.full.fill", hex: 0x6A45C8, size: 38)
-                    VStack(alignment: .leading, spacing: 1) { Text(L("Разобрать по спискам")).font(.subheadline.weight(.semibold)); Text(L("Без списка: \(left)")).font(.caption).foregroundStyle(DS.mut) }
-                    Spacer(); Image(systemName: "chevron.right").font(.caption.bold())
-                }
-                .foregroundStyle(DS.ink).padding(12).card(22).contentShape(.rect)
-            }
-            .buttonStyle(Press())
-        }
+        let left = s.unsorted
+        if !left.isEmpty { tray(left) }
         HStack {
-            Head(L("Списки"))
-            Spacer()
-            Menu { Picker(L("Порядок"), selection: $sort) { ForEach(Shelf.Sort.allCases) { Text($0.title).tag($0.rawValue) } }; if s.lists.count > 1 { Button { ui.page = .arrange } label: { Label(L("Переставить"), systemImage: "line.3.horizontal") } } } label: { Label(Shelf.Sort(rawValue: sort)?.title ?? "", systemImage: "arrow.up.arrow.down").font(.footnote.weight(.semibold)).frame(minHeight: 44) }
+            Head(L("Списки: \(s.lists.count)"))
+            Menu { Picker(L("Порядок"), selection: $sort) { ForEach(Shelf.Sort.allCases) { Text($0.title).tag($0.rawValue) } }; if s.lists.count > 1 { Button { ui.page = .arrange } label: { Label(L("Переставить"), systemImage: "line.3.horizontal") } } } label: { Label(Shelf.Sort(rawValue: sort)?.title ?? "", systemImage: "arrow.up.arrow.down").font(.footnote.weight(.semibold)).foregroundStyle(DS.mut).frame(minHeight: 44) }
         }
         let lists = s.sorted(Shelf.Sort(rawValue: sort) ?? .recent)
         ForEach(s.folders, id: \.self) { f in
             DisclosureGroup {
                 grid(lists.filter { $0.folder == f }, s).padding(.top, 6)
-            } label: { Label("\(f), \(lists.filter { $0.folder == f }.count)", systemImage: "folder.fill").font(.subheadline.weight(.semibold)).foregroundStyle(DS.ink).frame(minHeight: 40) }
+            } label: { Label("\(f), \(lists.filter { $0.folder == f }.count)", systemImage: "folder.fill").font(.subheadline.weight(.semibold)).foregroundStyle(DS.ink).frame(minHeight: 40) }.tint(DS.mut)
         }
         grid(lists.filter { $0.folder == nil }, s)
-        if s.spots.count > 0 { Button { ui.page = .list(nil) } label: { Label(L("Все места: \(s.spots.count)"), systemImage: "square.grid.2x2.fill") }.buttonStyle(Pill(wide: true)) }
         HStack(spacing: 8) {
             Button { naming = true } label: { Label(L("Список"), systemImage: "plus") }.buttonStyle(Pill(look: .dark, wide: true))
+            Button { ui.page = .tool(.importer) } label: { Label(L("Импорт"), systemImage: "square.and.arrow.down") }.buttonStyle(Pill(wide: true))
             Button { ui.page = .find } label: { Label(L("Место"), systemImage: "magnifyingglass") }.buttonStyle(Pill(wide: true)).accessibilityLabel(L("Найти место для коллекции"))
         }
         take
+    }
+    /// Неразобранное: одним нажатием по городам или руками.
+    private func tray(_ l: [Spot]) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(spacing: 12) {
+                HStack(spacing: -16) { ForEach(Array(l.suffix(3).reversed())) { PlacePicture(place: $0.place).frame(width: 40, height: 40).clipShape(.circle).overlay { Circle().strokeBorder(DS.card, lineWidth: 2.5) } } }
+                VStack(alignment: .leading, spacing: 1) { Text(L("Разобрать по спискам")).font(.subheadline.weight(.semibold)); Text(L("Без списка: \(l.count)")).font(.caption).foregroundStyle(DS.mut).contentTransition(.numericText()) }
+                Spacer(minLength: 0)
+            }
+            HStack(spacing: 8) {
+                Button { withAnimation(DS.move) { store.changeWorld(L("Разложено по городам: \(l.count)")) { _ = $0.shelf.sortByTown(date: store.today) { TownBook.shared.town($0) } } } } label: { Label(L("По городам"), systemImage: "wand.and.stars") }.buttonStyle(Pill(look: .dark, wide: true))
+                Button { ui.page = .sorter } label: { Text(L("Самому")) }.buttonStyle(Pill(wide: true))
+            }
+        }
+        .foregroundStyle(DS.ink).padding(14).card(24)
     }
 
     private func grid(_ l: [SpotList], _ s: Shelf) -> some View {
@@ -106,7 +145,7 @@ struct ShelfView: View {
     }
     /// Список обложкой: одно крупное фото и два маленьких.
     private func row(_ l: SpotList, _ s: Shelf) -> some View {
-        let p = s.spots(in: l.id), n = Set(p.compactMap(\.code)).count, face = Array(p.suffix(3).reversed())
+        let p = s.spots(in: l.id), towns = Set(p.compactMap { TownBook.shared.town($0.place.coord)?.id }).count, lands = Set(p.compactMap(\.code)), face = Array(p.suffix(3).reversed())
         return Button { ui.page = .list(l.id) } label: {
             Group {
                 if let c = l.cover { StoredImage(file: c, size: 600) } else if face.isEmpty {
@@ -118,24 +157,189 @@ struct ShelfView: View {
                     }
                 }
             }
-            .frame(height: 150).frame(maxWidth: .infinity)
-            .overlay { LinearGradient(colors: [.clear, .black.opacity(0.7)], startPoint: .init(x: 0.5, y: 0.35), endPoint: .bottom) }
+            .frame(height: 156).frame(maxWidth: .infinity)
+            .overlay { LinearGradient(colors: [.clear, .black.opacity(0.72)], startPoint: .init(x: 0.5, y: 0.3), endPoint: .bottom) }
+            .overlay(alignment: .topLeading) { Text("\(p.count)").font(.caption.bold()).monospacedDigit().foregroundStyle(.white).padding(.horizontal, 9).frame(height: 24).background(.black.opacity(0.4), in: .capsule).padding(9).accessibilityHidden(true) }
             .overlay(alignment: .bottomLeading) {
                 VStack(alignment: .leading, spacing: 0) {
                     Text(l.title).font(.headline).lineLimit(1)
-                    Text(Fmt.plural(p.count, L("место"), L("места"), L("мест")) + (n > 1 ? ", \(Fmt.plural(n, L("страна"), L("страны"), L("стран")))" : "")).font(.caption).lineLimit(1).minimumScaleFactor(0.8)
+                    Text(p.isEmpty ? L("Пока пусто") : lands.count == 1 ? "\(Atlas.name(lands.first!)), \(Fmt.plural(towns, L("город"), L("города"), L("городов")))" : "\(Fmt.plural(lands.count, L("страна"), L("страны"), L("стран"))), \(Fmt.plural(towns, L("город"), L("города"), L("городов")))").font(.caption).lineLimit(1).minimumScaleFactor(0.8)
                 }
                 .foregroundStyle(.white).padding(12)
             }
             .clipShape(.rect(cornerRadius: 24, style: .continuous)).contentShape(.rect)
         }
-        .buttonStyle(Press())
+        .buttonStyle(Press()).accessibilityLabel("\(l.title), \(Fmt.plural(p.count, L("место"), L("места"), L("мест")))")
     }
 
-    @ViewBuilder private func results(_ s: Shelf) -> some View {
-        let r = s.spots.filter { x in (code == nil || x.code == code) && (kind == nil || x.place.kind == kind) && (text.isEmpty || x.place.name.localizedCaseInsensitiveContains(text) || x.place.address.localizedCaseInsensitiveContains(text)) }
+    // MARK: места
+
+    private func sorted(_ s: Shelf) -> [Spot] {
+        let r = s.spots.filter { x in filter.fits(x, source: s.source(x), town: TownBook.shared.town(x.place.coord)?.id) && (text.isEmpty || x.place.name.localizedCaseInsensitiveContains(text) || x.place.address.localizedCaseInsensitiveContains(text) || TownBook.shared.town(x.place.coord)?.name.localizedCaseInsensitiveContains(text) == true) }
+        return order == SpotSort.name.rawValue ? r.sorted { $0.place.name.localizedCaseInsensitiveCompare($1.place.name) == .orderedAscending } : r.reversed()
+    }
+    @ViewBuilder private func places(_ s: Shelf) -> some View {
+        let r = sorted(s)
+        HStack(spacing: 14) {
+            Text(Fmt.plural(r.count, L("место"), L("места"), L("мест"))).font(.headline).contentTransition(.numericText(value: Double(r.count)))
+            Spacer(minLength: 0)
+            Menu { Picker(L("Порядок"), selection: $order) { ForEach(SpotSort.allCases) { Text($0.title).tag($0.rawValue) } } } label: { Label(SpotSort(rawValue: order)?.title ?? "", systemImage: "arrow.up.arrow.down").font(.footnote.weight(.semibold)).foregroundStyle(DS.mut).frame(minHeight: 44) }
+            Button { withAnimation(DS.move) { tiles.toggle() } } label: { Image(systemName: tiles ? "list.bullet" : "square.grid.2x2").font(.subheadline.weight(.semibold)).foregroundStyle(DS.mut).contentTransition(.symbolEffect(.replace)).frame(width: 30, height: 44) }.accessibilityLabel(tiles ? L("Показать строками") : L("Показать сеткой"))
+            Button(picked == nil ? L("Выбрать") : L("Готово")) { withAnimation(DS.quick) { picked = picked == nil ? [] : nil } }.font(.footnote.weight(.semibold)).frame(minHeight: 44)
+        }
+        .foregroundStyle(DS.ink)
+        if let picked { acts(picked, r) }
         if r.isEmpty { Text(L("Таких мест в коллекции нет.")).foregroundStyle(DS.mut) }
-        if !r.isEmpty { LazyVStack(spacing: 0) { ForEach(r) { x in if x.id != r.first?.id { Divider().padding(.leading, 62) }; SpotRow(spot: x) } }.padding(.horizontal, 12).padding(.vertical, 4).card(24) }
+        if order == SpotSort.town.rawValue {
+            ForEach(Cluster.make(r.map(\.place))) { c in
+                let ids = Set(c.places.map(\.id))
+                HStack(spacing: 8) {
+                    Text(c.code.map(Atlas.flag) ?? "📍"); Text(c.name).font(.subheadline.weight(.semibold)); Text("\(c.places.count)").font(.footnote).foregroundStyle(DS.mut); Spacer()
+                    if let p = picked { Button { withAnimation(DS.quick) { picked = ids.isSubset(of: p) ? p.subtracting(ids) : p.union(ids) } } label: { Check(on: ids.isSubset(of: p)).frame(width: 44, height: 36) }.accessibilityLabel(L("Выбрать весь город")) }
+                }
+                .padding(.top, 4)
+                block(r.filter { ids.contains($0.id) })
+            }
+        } else if !r.isEmpty { block(r) }
+    }
+    @ViewBuilder private func block(_ r: [Spot]) -> some View {
+        if tiles {
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8, alignment: .top), count: 3), spacing: 12) { ForEach(r) { x in Button { tap(x) } label: { SpotTile(place: x.place, on: picked?.contains(x.id)) }.buttonStyle(Press()) } }
+        } else {
+            LazyVStack(spacing: 0) { ForEach(r) { x in
+                if x.id != r.first?.id { Divider().padding(.leading, 62) }
+                if let p = picked { Button { tap(x) } label: { PlaceLine(place: x.place, sub: x.place.address.isEmpty ? x.place.kind.title : x.place.address) { Check(on: p.contains(x.id)) } }.buttonStyle(Press()).accessibilityAddTraits(p.contains(x.id) ? .isSelected : []) } else { SpotRow(spot: x) }
+            } }.padding(.horizontal, 12).padding(.vertical, 4).card(24)
+        }
+    }
+    private func tap(_ x: Spot) { if var p = picked { if p.remove(x.id) == nil { p.insert(x.id) }; withAnimation(DS.quick) { picked = p } } else { ui.page = .spot(x.id) } }
+    /// Что сделать с отмеченным.
+    private func acts(_ p: Set<UUID>, _ r: [Spot]) -> some View {
+        let l = store.world.shelf.spots.filter { p.contains($0.id) }.map(\.place)
+        return VStack(spacing: 8) {
+            HStack {
+                Text(L("Выбрано: \(p.count)")).font(.subheadline.weight(.semibold)).contentTransition(.numericText())
+                Spacer()
+                Button(p.count == r.count ? L("Снять всё") : L("Выбрать все")) { withAnimation(DS.quick) { picked = p.count == r.count ? [] : Set(r.map(\.id)) } }.font(.footnote.weight(.semibold)).frame(minHeight: 36)
+            }
+            HStack(spacing: 8) {
+                Menu { ForEach(store.world.shelf.sorted(.recent)) { x in Button(x.title) { put(p, x.id) } }; Button { naming = true } label: { Label(L("Новый список"), systemImage: "plus") } } label: { act("bookmark.fill", L("В список")) }
+                Menu { if let t = store.trip { Button(L("В «\(t.title)»")) { store.savePlaces(l); picked = nil } }; Button(L("Новая поездка")) { ui.draft = Draft(title: "", places: l); picked = nil; ui.page = .newTrip } } label: { act("suitcase.rolling.fill", L("В поездку")) }
+                Button { deleting = true } label: { act("trash", L("Удалить")) }
+            }
+            .disabled(p.isEmpty).opacity(p.isEmpty ? 0.45 : 1)
+        }
+        .foregroundStyle(DS.ink).padding(12).card(22).transition(.move(edge: .top).combined(with: .opacity))
+    }
+    private func act(_ i: String, _ t: String) -> some View { VStack(spacing: 4) { Image(systemName: i).font(.body.weight(.semibold)).frame(height: 20); Text(t).font(.caption2.weight(.semibold)).lineLimit(1) }.foregroundStyle(DS.ink).frame(maxWidth: .infinity, minHeight: 54).background(DS.fill, in: .rect(cornerRadius: 16, style: .continuous)).contentShape(.rect) }
+    private func put(_ ids: Set<UUID>, _ l: UUID) {
+        let t = store.world.shelf.lists.first { $0.id == l }?.title ?? ""
+        store.changeWorld(L("В «\(t)»: \(Fmt.plural(ids.count, L("место"), L("места"), L("мест")))")) { w in for i in w.shelf.spots.indices where ids.contains(w.shelf.spots[i].id) { w.shelf.spots[i].lists.insert(l) } }
+        picked = nil
+    }
+
+    // MARK: источники
+
+    @ViewBuilder private func sources(_ s: Shelf) -> some View {
+        if s.origins.isEmpty {
+            Blank(icons: [("play.rectangle.fill", 0xC02860), ("doc.richtext.fill", 0x1669C0), ("list.star", 0x16834F)], title: L("Откуда ты берёшь идеи"), text: L("Здесь останутся ролики, статьи и списки, из которых пришли места.")) { Button { ui.page = .tool(.importer) } label: { Label(L("Импорт мест"), systemImage: "square.and.arrow.down") }.buttonStyle(Pill(look: .dark, wide: true)) }
+        } else {
+            LazyVGrid(columns: [GridItem(.flexible(), spacing: 10, alignment: .top), GridItem(.flexible(), alignment: .top)], spacing: 14) { ForEach(s.origins) { o in Button { ui.page = .source(o.id) } label: { OriginCard(origin: o, places: s.spots(from: o.id).map(\.place), width: nil) }.buttonStyle(Press()) } }
+            Button { ui.page = .tool(.importer) } label: { Label(L("Ещё импорт"), systemImage: "plus") }.buttonStyle(Pill(look: .dark, wide: true))
+        }
+    }
+}
+
+/// Место плиткой: фото, имя и отметка выбора.
+struct SpotTile: View {
+    var place: Place
+    /// nil: просто плитка, без отметки.
+    var on: Bool?
+    var body: some View {
+        VStack(alignment: .leading, spacing: 5) {
+            PlacePicture(place: place).aspectRatio(1, contentMode: .fit).clipShape(.rect(cornerRadius: 18, style: .continuous))
+                .overlay { RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(DS.ink, lineWidth: on == true ? 2.5 : 0) }
+                .overlay(alignment: .topTrailing) { if let on { Image(systemName: on ? "checkmark.circle.fill" : "circle").font(.title3).symbolRenderingMode(.palette).foregroundStyle(on ? DS.onSolid : .white, on ? DS.solid : .white).background { if !on { Circle().fill(.black.opacity(0.3)) } }.contentTransition(.symbolEffect(.replace)).padding(7) } }
+            Text(place.name).font(.caption.weight(.semibold)).lineLimit(2, reservesSpace: true).multilineTextAlignment(.leading)
+        }
+        .foregroundStyle(DS.ink).contentShape(.rect).accessibilityAddTraits(on == true ? .isSelected : [])
+    }
+}
+
+/// Все фильтры коллекции на одном листе: сразу видно, сколько мест останется.
+struct FilterSheet: View {
+    @Binding var filter: SpotFilter
+    var shelf: Shelf
+    @State private var open = Set<String>()
+    @Environment(\.dismiss) private var dismiss
+    static func source(_ x: String) -> String { Origin.Kind(rawValue: x)?.title ?? L("Добавлено руками") }
+
+    var body: some View {
+        let rows = shelf.spots.map { s in (s, shelf.source(s), TownBook.shared.town(s.place.coord)) }
+        let left = rows.filter { filter.fits($0.0, source: $0.1, town: $0.2?.id) }.count
+        let lands = Dictionary(grouping: rows.filter { $0.0.code != nil }) { $0.0.code! }.sorted { ($1.value.count, $0.key) < ($0.value.count, $1.key) }
+        let kinds = Dictionary(grouping: rows) { $0.0.place.kind }.mapValues(\.count), from = Dictionary(grouping: rows) { $0.1 }.mapValues(\.count)
+        ScrollView {
+            VStack(alignment: .leading, spacing: 14) {
+                Text(L("Фильтры")).title()
+                Head(L("Что это"))
+                Wrap(gap: 7, line: 9) { ForEach(PlaceKind.allCases.filter { kinds[$0] != nil }) { k in Chip(title: "\(k.title) \(kinds[k] ?? 0)", icon: k.icon, on: filter.kinds.contains(k)) { flip(&filter.kinds, k) } } }
+                Head(L("Где"))
+                VStack(spacing: 0) {
+                    ForEach(lands, id: \.key) { c, l in
+                        let towns = Dictionary(grouping: l.compactMap(\.2)) { $0.id }.values.sorted { ($1.count, $0[0].name) < ($0.count, $1[0].name) }, on = filter.codes.contains(c)
+                        if c != lands.first?.key { Divider().padding(.leading, 42) }
+                        HStack(spacing: 10) {
+                            Button { flip(&filter.codes, c) } label: { HStack(spacing: 10) { Text(Atlas.flag(c)).font(.title3).frame(width: 32); Text(Atlas.name(c)).font(.subheadline.weight(.semibold)); Text("\(l.count)").font(.footnote).foregroundStyle(DS.mut); Spacer(); Check(on: on) }.frame(minHeight: 48).contentShape(.rect) }.buttonStyle(Press()).accessibilityAddTraits(on ? .isSelected : [])
+                            if towns.count > 1 { Button { withAnimation(DS.move) { if open.remove(c) == nil { open.insert(c) } } } label: { Image(systemName: "chevron.down").font(.caption.bold()).foregroundStyle(DS.mut).rotationEffect(.degrees(open.contains(c) ? 180 : 0)).frame(width: 36, height: 44).contentShape(.rect) }.buttonStyle(Press()).accessibilityLabel(L("Города: \(Atlas.name(c))")) }
+                        }
+                        if open.contains(c) { Wrap(gap: 7, line: 9) { ForEach(towns, id: \.[0].id) { t in Chip(title: "\(t[0].name) \(t.count)", on: filter.towns.contains(t[0].id)) { flip(&filter.towns, t[0].id) } } }.padding(.leading, 42).padding(.bottom, 12).frame(maxWidth: .infinity, alignment: .leading).transition(.opacity) }
+                    }
+                }
+                .padding(.horizontal, 13).padding(.vertical, 3).card(24)
+                if from.count > 1 {
+                    Head(L("Откуда"))
+                    Wrap(gap: 7, line: 9) { ForEach(from.keys.sorted { (from[$0] ?? 0, $1) > (from[$1] ?? 0, $0) }, id: \.self) { x in Chip(title: "\(Self.source(x)) \(from[x] ?? 0)", icon: Origin.Kind(rawValue: x)?.icon ?? "hand.point.up.left.fill", on: filter.sources.contains(x)) { flip(&filter.sources, x) } } }
+                }
+            }
+            .foregroundStyle(DS.ink).padding(.horizontal, 16).padding(.top, 24).padding(.bottom, 24)
+        }
+        .safeAreaInset(edge: .bottom) {
+            HStack(spacing: 8) {
+                if filter.count > 0 { Button(L("Сбросить")) { withAnimation(DS.quick) { filter = SpotFilter() } }.buttonStyle(Pill()) }
+                Button { dismiss() } label: { Text(left == 0 ? L("Ничего не подходит") : L("Показать: \(Fmt.plural(left, L("место"), L("места"), L("мест")))")).contentTransition(.numericText(value: Double(left))) }.buttonStyle(Pill(look: .dark, wide: true)).disabled(left == 0)
+            }
+            .dock()
+        }
+        .presentationDetents([.large]).sheetLook(Lesson(id: "filter", icon: "slider.horizontal.3", hex: 0x1669C0)).sensoryFeedback(.selection, trigger: filter)
+    }
+    private func flip<T: Hashable>(_ s: inout Set<T>, _ v: T) { if s.remove(v) == nil { s.insert(v) } }
+}
+
+/// Источник: ролик или ссылка и всё, что из неё взято.
+struct SourcePage: View {
+    var id: UUID
+    @Environment(Store.self) private var store
+    @Environment(UIState.self) private var ui
+    @Environment(\.dismiss) private var dismiss
+    var body: some View {
+        let s = store.world.shelf
+        ScrollView {
+            if let o = s.origins.first(where: { $0.id == id }) {
+                let l = s.spots(from: id), clip = store.clips.first { $0.page?.absoluteString == o.link }
+                VStack(alignment: .leading, spacing: 14) {
+                    Text(o.name).title("\(o.kind.title), \(Cluster.line(Cluster.make(l.map(\.place))))").lineLimit(3)
+                    if let clip { ClipHead(clip: clip, count: l.count) } else { OriginFace(origin: o, places: l.map(\.place)).frame(height: 180).clipShape(.rect(cornerRadius: 26, style: .continuous)) }
+                    HStack(spacing: 8) {
+                        Button { ui.draft = Draft(title: "", places: l.map(\.place)); ui.page = .build } label: { Label(L("План по дням"), systemImage: "wand.and.stars") }.buttonStyle(Pill(look: .dark, wide: true)).disabled(l.count < 2)
+                        if let u = o.link.flatMap(URL.init) { Link(destination: u) { Label(L("Открыть"), systemImage: "arrow.up.forward") }.buttonStyle(Pill(wide: true)) }
+                    }
+                    if !l.isEmpty { LazyVStack(spacing: 0) { ForEach(l) { x in if x.id != l.first?.id { Divider().padding(.leading, 62) }; SpotRow(spot: x) } }.padding(.horizontal, 12).padding(.vertical, 4).card(24) }
+                    Button { store.changeWorld(L("Источник убран, места остались")) { $0.shelf.remove(origin: id) }; dismiss() } label: { Text(L("Убрать источник")).font(.subheadline.weight(.semibold)).foregroundStyle(DS.bad).frame(maxWidth: .infinity, minHeight: 44) }
+                }
+                .foregroundStyle(DS.ink).padding(.horizontal, 16).padding(.top, 24).padding(.bottom, 30)
+            }
+        }
     }
 }
 
@@ -360,66 +564,90 @@ struct SpotPage: View {
     }
 }
 
-/// Разбор накопленного: выбираешь список сверху и нажимаешь на места.
+/// Разбор накопленного: сверху списки, ниже места. Выбрал список, и каждое нажатие отправляет место туда.
 struct SorterPage: View {
     @Environment(Store.self) private var store
+    @Environment(UIState.self) private var ui
     @State private var target: UUID?
-    @State private var code: String?
-    @State private var kind: PlaceKind?
+    @State private var filter = SpotFilter()
+    @State private var filtering = false
     @State private var name = ""
+    @State private var naming = false
     @State private var start: Int?
+    @State private var later = Set<UUID>()
 
     var body: some View {
-        let s = store.world.shelf, all = s.unsorted
-        let shown = all.filter { (code == nil || $0.code == code) && (kind == nil || $0.place.kind == kind) }
-        VStack(alignment: .leading, spacing: 12) {
-            Text(L("Разобрать")).title().padding(.top, 24)
-            let total = max(start ?? all.count, 1), done = max(0, total - all.count)
-            Bar(part: Double(done) / Double(total), color: Color(hex: 0x6A45C8))
-            Text(L("Осталось \(all.count)")).font(.caption).foregroundStyle(DS.mut).contentTransition(.numericText())
-            ScrollView(.horizontal) {
-                HStack(spacing: 8) { ForEach(s.sorted(.recent)) { l in Chip(title: "\(l.title) \(s.spots(in: l.id).count)", icon: "list.bullet", on: target == l.id) { target = l.id } } }.padding(.horizontal, 16)
-            }
-            .scrollIndicators(.hidden).scrollClipDisabled().padding(.horizontal, -16)
-            HStack {
-                TextField(s.lists.isEmpty ? L("Назови первый список") : L("Новый список"), text: $name).submitLabel(.done).onSubmit(create)
-                if !name.isEmpty { Button(action: create) { Image(systemName: "arrow.up.circle.fill").font(.title2).foregroundStyle(DS.ink).frame(width: 44, height: 44) }.accessibilityLabel(L("Создать список")) }
-            }
-            .padding(.leading, 16).frame(minHeight: 46).background(DS.card, in: .rect(cornerRadius: 16, style: .continuous))
-            HStack {
-                Menu { Picker(L("Страна"), selection: $code) { Text(L("Все страны")).tag(String?.none); ForEach(Set(all.compactMap(\.code)).sorted { Atlas.name($0) < Atlas.name($1) }, id: \.self) { Text(Atlas.name($0)).tag(String?.some($0)) } } } label: { Label(code.map(Atlas.name) ?? L("Страна"), systemImage: "line.3.horizontal.decrease").frame(minHeight: 44) }
-                Menu { Picker(L("Тип"), selection: $kind) { Text(L("Все типы")).tag(PlaceKind?.none); ForEach(PlaceKind.allCases) { Text($0.title).tag(PlaceKind?.some($0)) } } } label: { Text(kind?.title ?? L("Тип")).frame(minHeight: 44) }
-                Spacer()
-                if let target, shown.count > 1 { Button(L("Все \(shown.count) сюда")) { let ids = Set(shown.map(\.id)); withAnimation(DS.move) { put(ids, target) } }.disabled(shown.isEmpty) }
-            }
-            .font(.footnote.weight(.semibold))
-            ScrollView {
-                LazyVStack(spacing: 8) {
-                    ForEach(shown) { x in
-                        Button { if let target { withAnimation(DS.move) { put([x.id], target) } } } label: {
-                            HStack(spacing: 12) {
-                                PlacePicture(place: x.place).frame(width: 42, height: 42).clipShape(.rect(cornerRadius: 10))
-                                VStack(alignment: .leading, spacing: 2) { Text(x.place.name).font(.subheadline.weight(.semibold)).multilineTextAlignment(.leading); Text(x.code.map(Atlas.name) ?? x.place.address).font(.caption).foregroundStyle(DS.mut).lineLimit(1) }
-                                Spacer()
-                                Image(systemName: "plus.circle.fill").font(.title3).foregroundStyle(target == nil ? DS.mut : DS.ink)
-                            }
-                            .foregroundStyle(DS.ink).contentShape(.rect)
-                        }
-                        .buttonStyle(Press()).disabled(target == nil).transition(.move(edge: .trailing).combined(with: .opacity))
-                    }
+        let s = store.world.shelf, all = s.unsorted.filter { !later.contains($0.id) }
+        let shown = all.filter { filter.fits($0, source: s.source($0), town: TownBook.shared.town($0.place.coord)?.id) }
+        let total = max(start ?? s.unsorted.count, 1), done = max(0, total - s.unsorted.count)
+        ScrollView {
+            LazyVStack(alignment: .leading, spacing: 14, pinnedViews: []) {
+                HStack(alignment: .firstTextBaseline) {
+                    Text(L("Разобрать")).title(L("Осталось: \(all.count)"))
+                    Spacer()
                 }
-                .padding(.bottom, 30)
-                if all.isEmpty { Label(L("Всё разложено"), systemImage: "checkmark.seal.fill").font(.subheadline.bold()).foregroundStyle(Color.tint(0x16834F)).frame(maxWidth: .infinity).padding(40) }
+                Bar(part: Double(done) / Double(total), color: DS.accent)
+                if all.isEmpty { finish(done) } else {
+                    ScrollView(.horizontal) {
+                        LazyHGrid(rows: s.lists.count > 5 ? [GridItem(.fixed(58), spacing: 8), GridItem(.fixed(58))] : [GridItem(.fixed(58))], spacing: 8) {
+                            Button { naming = true } label: { Label(L("Новый"), systemImage: "plus").font(.footnote.weight(.semibold)).padding(.horizontal, 16).frame(height: 58).overlay { RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(DS.grab, style: StrokeStyle(lineWidth: 1.5, dash: [5, 5])) }.contentShape(.rect) }.buttonStyle(Press())
+                            ForEach(s.sorted(.recent)) { l in goal(l, s.spots(in: l.id)) }
+                        }
+                        .padding(.horizontal, 16)
+                    }
+                    .scrollIndicators(.hidden).scrollClipDisabled().padding(.horizontal, -16).frame(height: s.lists.count > 5 ? 124 : 58)
+                    HStack(spacing: 8) {
+                        Button { filtering = true } label: { Label(filter.count > 0 ? L("Фильтры: \(filter.count)") : L("Фильтры"), systemImage: "slider.horizontal.3") }.buttonStyle(Pill())
+                        Spacer(minLength: 0)
+                        if let target, shown.count > 1 { Button(L("Все \(shown.count) сюда")) { let ids = Set(shown.map(\.id)); withAnimation(DS.move) { put(ids, target) } }.buttonStyle(Pill()) } else { Button { withAnimation(DS.move) { store.changeWorld(L("Разложено по городам: \(all.count)")) { _ = $0.shelf.sortByTown(date: store.today) { TownBook.shared.town($0) } } } } label: { Label(L("Всё по городам"), systemImage: "wand.and.stars") }.buttonStyle(Pill()) }
+                    }
+                    if target == nil { Note(text: L("Сначала выбери список сверху, потом нажимай на места."), icon: "hand.tap.fill") }
+                    LazyVStack(spacing: 0) {
+                        ForEach(shown) { x in
+                            HStack(spacing: 0) {
+                                Button { if let target { withAnimation(DS.move) { put([x.id], target) } } } label: {
+                                    PlaceLine(place: x.place, sub: TownBook.shared.town(x.place.coord)?.name ?? x.code.map(Atlas.name) ?? x.place.address) {
+                                        Image(systemName: "plus").font(.footnote.bold()).foregroundStyle(target == nil ? DS.mut : DS.onSolid).frame(width: 34, height: 34).background(target == nil ? DS.fill : DS.solid, in: .circle)
+                                    }
+                                }
+                                .buttonStyle(Press()).disabled(target == nil)
+                                Button { withAnimation(DS.move) { _ = later.insert(x.id) } } label: { Text(L("Позже")).font(.caption.weight(.semibold)).foregroundStyle(DS.mut).frame(width: 58, height: 44).contentShape(.rect) }.buttonStyle(Press())
+                            }
+                            .transition(.asymmetric(insertion: .opacity, removal: .scale(scale: 0.6, anchor: .top).combined(with: .offset(y: -60)).combined(with: .opacity)))
+                        }
+                    }
+                    .padding(.leading, 12).padding(.trailing, 2).padding(.vertical, 4).card(24)
+                }
             }
-            .scrollIndicators(.hidden)
+            .foregroundStyle(DS.ink).padding(.horizontal, 16).padding(.top, 24).padding(.bottom, 30)
         }
-        .padding(.horizontal, 16)
-        .onAppear { if start == nil { start = all.count }; target = target ?? s.sorted(.recent).first?.id }
-        .sensoryFeedback(.success, trigger: all.count)
+        .onAppear { if start == nil { start = s.unsorted.count } }
+        .sheet(isPresented: $filtering) { FilterSheet(filter: $filter, shelf: Shelf(spots: s.unsorted, lists: s.lists, origins: s.origins)) }
+        .alert(L("Новый список"), isPresented: $naming) { TextField(L("Кофейни, Рим, На выходные"), text: $name); Button(L("Создать"), action: create); Button(L("Отмена"), role: .cancel) { name = "" } }
+        .sensoryFeedback(.success, trigger: store.world.shelf.unsorted.count) { $1 < $0 }.sensoryFeedback(.selection, trigger: target)
+    }
+    /// Список-цель: фото, имя и счётчик, который растёт на глазах.
+    private func goal(_ l: SpotList, _ p: [Spot]) -> some View {
+        let on = target == l.id
+        return Button { withAnimation(DS.quick) { target = on ? nil : l.id } } label: {
+            HStack(spacing: 9) {
+                Group { if let x = p.last { PlacePicture(place: x.place) } else { ZStack { DS.knob; Image(systemName: "bookmark.fill").font(.footnote).foregroundStyle(DS.mut) } } }.frame(width: 42, height: 42).clipShape(.rect(cornerRadius: 12, style: .continuous))
+                VStack(alignment: .leading, spacing: 0) { Text(l.title).font(.footnote.weight(.semibold)).lineLimit(1); Text(Fmt.plural(p.count, L("место"), L("места"), L("мест"))).font(.caption).opacity(0.7).contentTransition(.numericText(value: Double(p.count))) }.frame(maxWidth: 130, alignment: .leading)
+            }
+            .foregroundStyle(on ? DS.onSolid : DS.ink).padding(.leading, 8).padding(.trailing, 13).frame(height: 58).background(on ? DS.solid : DS.card, in: .rect(cornerRadius: 18, style: .continuous)).contentShape(.rect)
+        }
+        .buttonStyle(Press()).accessibilityAddTraits(on ? .isSelected : [])
+    }
+    private func finish(_ n: Int) -> some View {
+        Blank(icons: [("tray", 0x6A45C8), ("checkmark", 0x16834F), ("bookmark.fill", 0x1669C0)], title: later.isEmpty ? L("Всё разобрано") : L("На сегодня хватит"), text: later.isEmpty ? L("Новые места без списка появятся здесь.") : L("Отложено: \(later.count). Вернёшься, когда будет время.")) {
+            Button { ui.page = nil } label: { Text(L("Готово")) }.buttonStyle(Pill(look: .dark, wide: true))
+            if !later.isEmpty { Button { withAnimation(DS.move) { later = [] } } label: { Text(L("Вернуть отложенные")) }.buttonStyle(Pill(wide: true)) }
+        }
     }
     private func put(_ ids: Set<UUID>, _ l: UUID) { store.changeWorld(nil) { w in for i in w.shelf.spots.indices where ids.contains(w.shelf.spots[i].id) { w.shelf.spots[i].lists.insert(l) } } }
-    private func create() { let n = name.trimmingCharacters(in: .whitespaces); guard !n.isEmpty else { return }; target = store.newList(n); name = "" }
+    private func create() { let n = name.trimmingCharacters(in: .whitespaces); name = ""; guard !n.isEmpty else { return }; let id = store.newList(n); withAnimation(DS.quick) { target = id } }
 }
+
 
 /// Поиск по всему миру для коллекции. Пустым не бывает: виды мест, любимые города и чудеса света.
 struct FindPage: View {
