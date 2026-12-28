@@ -246,6 +246,17 @@ final class FlowTests: XCTestCase {
         app.buttons["Готово"].firstMatch.tap(); XCTAssertTrue(b.waitForExistence(timeout: 5))
     }
 
+    /// Лист растёт вслед за содержимым: в «Полёте» города появляются уже после открытия.
+    func testSheetGrows() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["-AppleLanguages", "(ru)", "-shot", "flight"]
+        app.launch()
+        let x = app.buttons["Закрыть"].firstMatch
+        XCTAssertTrue(x.waitForExistence(timeout: 30)); sleep(3); snap(app, "flightTall")
+        XCTAssertLessThan(x.frame.minY, 130, "лист остался низким, содержимое обрезано")
+    }
+
     /// Маршрут можно начать от другого места, лист с малым текстом открывается ниже.
     func testOrigin() {
         continueAfterFailure = false

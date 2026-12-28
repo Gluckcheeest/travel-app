@@ -8,7 +8,20 @@ final class PageFit {
     init() { high = (UserDefaults.standard.dictionary(forKey: "pages") as? [String: Double] ?? [:]).mapValues { CGFloat($0) } }
 
     func set(_ k: String, _ h: CGFloat) {
-        guard abs((high[k] ?? 0) - h) > 6, h > 40 else { return }
+        guard h > 40 else { return }
+        waits[k]?.cancel()
+        guard high[k] != nil else { apply(k, h); return }
+        // Пока лист выезжает, система пропускает смену высоты: ждём, пока он встанет и содержимое уляжется.
+        let pause = Date().timeIntervalSince(opened) < 0.7 ? 0.75 : 0.25
+        waits[k] = Task { @MainActor [weak self] in
+            try? await Task.sleep(for: .seconds(pause))
+            if !Task.isCancelled { withAnimation(.spring(duration: 0.35, bounce: 0)) { self?.apply(k, h) } }
+        }
+    }
+    @ObservationIgnored private var waits: [String: Task<Void, Never>] = [:]
+    @ObservationIgnored var opened = Date()
+    private func apply(_ k: String, _ h: CGFloat) {
+        guard abs((high[k] ?? 0) - h) > 6 else { return }
         high[k] = h
         UserDefaults.standard.set(high.mapValues { Double($0) }, forKey: "pages")
     }
@@ -32,7 +45,7 @@ private struct PageEdge: ViewModifier {
     @Environment(\.pageFit) private var fit
     @Environment(\.pageName) private var name
     func body(content: Content) -> some View {
-        content.padding(.top, 24).padding(.bottom, 30).onGeometryChange(for: CGFloat.self) { $0.size.height } action: { fit?.set(name, $0) }
+        content.padding(.top, 24).padding(.bottom, 30).onGeometryChange(for: CGFloat.self) { $0.size.height } action: { fit?.set(name, $0) }.onAppear { fit?.opened = Date() }
     }
 }
 private struct DockEdge: ViewModifier {
