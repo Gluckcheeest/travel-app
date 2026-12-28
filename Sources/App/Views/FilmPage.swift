@@ -39,6 +39,7 @@ struct FilmPage: View {
     @State private var job: Task<Void, Never>?
     @State private var kept = false
     @State private var round = 0
+    @State private var shown: Want?
 
     private struct Want: Equatable { var key: String?; var options: Film.Options; var loaded: Int }
 
@@ -122,15 +123,19 @@ struct FilmPage: View {
     }
 
     private func prepare() async {
-        job?.cancel(); saving = nil; file = nil; kept = false; problem = nil; busy = true
+        job?.cancel(); saving = nil; file = nil; kept = false; problem = nil
+        // Из-за дорог черновик меняется на ходу, без экрана ожидания.
+        let now = Want(key: key, options: options, loaded: 0)
+        if shown != now { busy = true; shown = now }
         guard let key, let t = store.tale(key) else { return }
         // Формат меняется сразу, а старый черновик в новой рамке не показываем.
         try? await Task.sleep(for: .milliseconds(150))
         guard !Task.isCancelled else { return }
         let f = await Film.make(t, home: store.world.home?.coord, marks: store.world.all(store.trips, today: store.today), options, draft: true)
         guard !Task.isCancelled else { return }
+        let fresh = busy
         withAnimation(.easeOut(duration: 0.25)) { film = f; busy = false }
-        began = Date(); held = nil
+        if fresh { began = Date(); held = nil }
         #if DEBUG
         if let s = UserDefaults.standard.string(forKey: "shot"), s.hasPrefix("film"), let n = Double(s.dropFirst(4)) { held = n }
         #endif
