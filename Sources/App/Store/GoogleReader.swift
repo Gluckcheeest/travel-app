@@ -37,7 +37,7 @@ final class GoogleReader: NSObject, WKNavigationDelegate {
         r.l.push([t[0],t[t.length-1]]); last=b;
       });
       var p=last; while(p && p.scrollHeight<=p.clientHeight+8) p=p.parentElement;
-      if(p) p.scrollTop=p.scrollHeight;
+      if(p){ var end=p.scrollHeight-p.clientHeight; p.scrollTop = p.scrollTop>=end-4 ? Math.max(0,end-90) : end; }
       return JSON.stringify(r);
     })()
     """
@@ -76,7 +76,7 @@ final class GoogleReader: NSObject, WKNavigationDelegate {
     @MainActor private func run() async {
         var still = 0, center: Coord?, wait = 0
         // Страница отдаёт места порциями по двадцать. Пока их нет, ждём до минуты.
-        while !Task.isCancelled, still < 9, wait < 80 {
+        while !Task.isCancelled, still < (total > names.count && total > 0 ? 28 : 9), wait < 80 {
             try? await Task.sleep(for: .milliseconds(750))
             guard await passed() else { wait += 1; continue }
             guard let r = await look() else { wait += 1; continue }

@@ -341,7 +341,7 @@ final class IdeaTests: XCTestCase {
         let r = GoogleReader()
         r.web.loadHTMLString(html, baseURL: URL(string: "https://example.com"))
         var last = 0
-        for _ in 0..<40 {
+        for _ in 0..<80 {
             try await Task.sleep(for: .milliseconds(400))
             guard let x = await r.look(), let l = x.l else { continue }
             last = l.count
@@ -485,5 +485,59 @@ final class IdeaTests: XCTestCase {
         XCTAssertEqual(LocalWord.tries("ветеринар", local: "Veterinari", topic: t, lang: "ca"), ["Veterinari", "veterinario", "vet", "ветеринар"])
         XCTAssertEqual(LocalWord.tries("Casa", local: nil, topic: nil, lang: "es"), ["Casa"])
         XCTAssertEqual(Set(LocalWord.topics.map(\.id)).count, LocalWord.topics.count)
+    }
+
+    // MARK: дни, границы, таблица, год
+
+    func testLimits() {
+        let zone = StayRule(code: StayRule.schengen, days: 90, window: 180)
+        XCTAssertTrue(zone.covers("ES") && zone.covers("RO")); XCTAssertFalse(zone.covers("CY") || zone.covers(nil))
+        // Внутри: 15 дней использовано, осталось 75 после сегодняшнего.
+        let a = Limits.check(zone, [Stay(from: "2027-01-01", to: "2027-01-15")], today: "2027-01-15")
+        XCTAssertEqual(a.used, 15); XCTAssertEqual(a.left, 75); XCTAssertTrue(a.inside); XCTAssertEqual(a.last, "2027-03-31")
+        // Снаружи можно пробыть столько же, сколько говорит счётчик Шенгена.
+        let s = [Stay(from: "2026-10-01", to: "2026-11-20")]
+        XCTAssertEqual(Limits.check(zone, s, today: "2027-01-10").left, Schengen.check(s, on: "2027-01-10").canStay)
+        // На въезд: считается только текущий заезд.
+        let uae = StayRule(code: "AE", days: 30)
+        let b = Limits.check(uae, [Stay(from: "2026-05-01", to: "2026-05-20"), Stay(from: "2027-01-10", to: "2027-01-15")], today: "2027-01-15")
+        XCTAssertEqual(b.used, 6); XCTAssertEqual(b.left, 24); XCTAssertEqual(b.last, "2027-02-08")
+        XCTAssertEqual(Limits.check(uae, [], today: "2027-01-15").left, 30)
+        // Виза кончается раньше.
+        let c = Limits.check(StayRule(code: "AE", days: 30, until: "2027-01-20"), [Stay(from: "2027-01-10", to: "2027-01-15")], today: "2027-01-15")
+        XCTAssertEqual(c.left, 5); XCTAssertTrue(c.byVisa)
+        XCTAssertEqual(Limits.check(StayRule(code: "AE", days: 30, until: "2026-01-20"), [], today: "2027-01-15").left, 0)
+        XCTAssertEqual(Limits.over(uae, [], from: "2027-03-01", to: "2027-04-01"), 2)
+        XCTAssertEqual(Limits.over(zone, [Stay(from: "2027-01-01", to: "2027-03-31")], from: "2027-04-10", to: "2027-04-12"), 3)
+    }
+    func testBorders() {
+        var l: [Crossing] = []
+        var k: [Crossing] = []; XCTAssertNil(Borders.note(&k, code: "RO", date: "2027-01-01", home: nil)); XCTAssertNotNil(Borders.note(&k, code: "BG", date: "2027-01-02", home: nil))
+        XCTAssertNil(Borders.note(&l, code: "RO", date: "2027-01-01", home: "RO"))
+        let x = Borders.note(&l, code: "ES", date: "2027-01-05", home: "RO")
+        XCTAssertEqual(x?.code, "ES"); XCTAssertEqual(x?.state, .asked)
+        XCTAssertNil(Borders.note(&l, code: "ES", date: "2027-01-08", home: "RO")); XCTAssertEqual(l.last?.to, "2027-01-08"); XCTAssertEqual(l.last?.from, "2027-01-05")
+        XCTAssertNil(Borders.note(&l, code: "RO", date: "2027-01-09", home: "RO")); XCTAssertEqual(l.count, 3); XCTAssertEqual(l[1].to, "2027-01-08")
+    }
+    private func trail() -> [Journey] {
+        var w = World(); w.home = Home(name: "Бухарест", code: "RO", coord: Coord(lat: 44.43, lon: 26.1))
+        w.visits = [Visit(code: "ES", title: "=Мадрид; весна", from: "2025-12-28", to: "2026-01-03"), Visit(code: "HU", from: "2026-05-01", to: "2026-05-04"), Visit(code: "HU", title: "Ещё раз", from: "2026-08-01", to: "2026-08-02")]
+        w.past = [PastTrip(code: "ES", from: "2024-02-01", to: "2024-02-03", photos: 9)]
+        return Journey.all([], w, today: "2026-12-28", center: { $0 == "ES" ? Coord(lat: 40.4, lon: -3.7) : Coord(lat: 47.5, lon: 19) })
+    }
+    func testLedger() {
+        let r = Ledger.rows(trail(), from: "2026-01-01", to: "2026-12-31")
+        XCTAssertEqual(r.map(\.code), ["ES", "HU", "HU"]); XCTAssertEqual(r[0].from, "2026-01-01"); XCTAssertEqual(r[0].days, 3)
+        XCTAssertEqual(Ledger.totals(r).map(\.code), ["HU", "ES"]); XCTAssertEqual(Ledger.totals(r)[0].days, 6)
+        let t = Ledger.csv(r)
+        XCTAssertTrue(t.hasPrefix("\u{FEFF}")); XCTAssertTrue(t.contains("\"'=Мадрид; весна\"")); XCTAssertEqual(t.components(separatedBy: "\r\n").count, 5)
+        XCTAssertEqual(Ledger.rows(trail(), from: "2026-01-01", to: "2026-12-31") { $0 == "HU" }.count, 2)
+    }
+    func testYear() {
+        let j = trail(), map = DayMap.make(j, snaps: []), home = Home(name: "Бухарест", code: "RO", coord: Coord(lat: 44.43, lon: 26.1))
+        let y = YearSum.make(2026, j, days: map, home: home)
+        XCTAssertEqual(y.countries, ["HU", "ES"]); XCTAssertEqual(y.fresh, ["HU"]); XCTAssertEqual(y.days, 9); XCTAssertEqual(y.trips, 3)
+        XCTAssertEqual(y.months[0], 3); XCTAssertEqual(y.months[4], 4); XCTAssertEqual(y.longest?.value, 4); XCTAssertEqual(y.furthest?.name, "=Мадрид; весна")
+        XCTAssertEqual(YearSum.years(map, home: "RO"), [2026, 2025, 2024])
     }
 }

@@ -96,6 +96,10 @@ struct NowView: View {
         return VStack(alignment: .leading, spacing: 12) {
             TripTicket(trip: trip)
             Text(L("В плане было \(Fmt.plural(Set(done.map(\.place.id)).count, L("место"), L("места"), L("мест"))) и \(Fmt.km(trip.days.indices.reduce(0) { $0 + Planner.totalKm(trip.items($1)) })) пути."))
+            HStack(spacing: 8) {
+                Button { ui.page = .film("trip/\(trip.id)") } label: { Label(L("Фильм"), systemImage: "film.stack") }.buttonStyle(Pill(wide: true))
+                Button { ui.page = .card("trip/\(trip.id)") } label: { Label(L("Открытка"), systemImage: "envelope.fill") }.buttonStyle(Pill(wide: true))
+            }
             ToolsGrid()
             Button(L("Новая поездка")) { ui.page = .newTrip }.buttonStyle(Pill(look: .dark, wide: true))
         }

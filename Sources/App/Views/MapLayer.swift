@@ -60,7 +60,7 @@ struct MapLayer: View {
                 }
             }
         }
-        .mapStyle(.standard(elevation: trip == nil ? .realistic : .flat, emphasis: .muted, pointsOfInterest: .excludingAll))
+        .mapStyle(.mine(globe: trip == nil))
         .mapControlVisibility(.hidden)
         .onMapCameraChange(frequency: .onEnd) { seen = $0.region; measure(proxy, $0.region); group() }
         .onChange(of: pool) { group() }

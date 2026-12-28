@@ -28,6 +28,12 @@ struct WorldPages: View {
         case .stamps: StampsPage()
         case .agenda: AgendaPage()
         case .welcome: WelcomePage()
+        case .limits: LimitsPage()
+        case .borders: BordersPage()
+        case .export: ExportPage()
+        case .film(let k): FilmPage(key: k)
+        case .card(let k): CardPage(key: k)
+        case .year(let y): YearPage(first: y)
         default: EmptyView()
         }
     }

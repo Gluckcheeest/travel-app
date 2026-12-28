@@ -184,7 +184,7 @@ private struct FlightKit: View {
                 ForEach(Array(zip(path, path.dropFirst()).enumerated()), id: \.offset) { _, p in MapPolyline(coordinates: Geo.arc(p.0.coord, p.1.coord).map(\.cl)).stroke(DS.accent, style: StrokeStyle(lineWidth: 3, lineCap: .round)) }
                 ForEach(path) { t in Annotation(t.name, coordinate: t.coord.cl) { Circle().fill(.white).frame(width: 12, height: 12).overlay { Circle().strokeBorder(DS.accent, lineWidth: 3) } } }
             }
-            .mapStyle(.standard(elevation: .flat, emphasis: .muted, pointsOfInterest: .excludingAll)).id(path.map(\.id).joined()).frame(height: 230).clipShape(.rect(cornerRadius: 24, style: .continuous))
+            .mapStyle(.mine()).id(path.map(\.id).joined()).frame(height: 230).clipShape(.rect(cornerRadius: 24, style: .continuous))
             HStack(spacing: 8) {
                 fact(Fmt.km(sum), stops.isEmpty ? L("по прямой") : L("весь путь"))
                 fact("\(Int((sum / 40075 * 100).rounded()))%", L("оборота Земли"))
@@ -256,7 +256,7 @@ private struct RadiusKit: View {
                 MapPolygon(coordinates: (0..<180).map { Geo.shift(town.coord, km: km, bearing: Double($0) * 2).cl }).foregroundStyle(DS.accent.opacity(0.16)).stroke(DS.accent, lineWidth: 2)
                 Annotation(town.name, coordinate: town.coord.cl) { Circle().fill(DS.accent).frame(width: 12, height: 12).overlay { Circle().strokeBorder(.white, lineWidth: 2) } }
             }
-            .mapStyle(.standard(elevation: km > 2500 ? .realistic : .flat, emphasis: .muted, pointsOfInterest: .excludingAll)).frame(height: 300).clipShape(.rect(cornerRadius: 24, style: .continuous))
+            .mapStyle(.mine(globe: km > 2500)).frame(height: 300).clipShape(.rect(cornerRadius: 24, style: .continuous))
             .overlay(alignment: .topTrailing) { LocateButton { c in if let t = Cities.shared.at(c)?.town { withAnimation(DS.quick) { self.town = t } } }.environment(\.onMap, true).padding(10) }
             .onChange(of: "\(town.id)\(km)", initial: true) { withAnimation(.easeInOut(duration: 0.5)) { camera = .camera(MapCamera(centerCoordinate: town.coord.cl, distance: min(40_000_000, km * 5600))) } }
             HStack { Text(Fmt.km(km)).font(.title2.bold()).monospacedDigit().contentTransition(.numericText()); Spacer(); Text(how(km)).font(.footnote).foregroundStyle(DS.mut) }

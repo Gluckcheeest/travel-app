@@ -20,6 +20,7 @@ final class Store {
     @ObservationIgnored var fixedNow: Date?
     @ObservationIgnored private var previous: ([Trip], UUID?, World)?
     @ObservationIgnored private let memoryOnly: Bool
+    @ObservationIgnored private var sharing: Task<Void, Never>?
 
     private struct Saved: Codable { var trips: [Trip]; var current: UUID?; var world: World?; var clips: [Clip]? }
     private static var file: URL {
@@ -48,7 +49,7 @@ final class Store {
 
     func tick() {
         now = fixedNow ?? Date()
-        if !memoryOnly { Outside.shared.push(trip, now: now) }
+        if !memoryOnly { Outside.shared.push(trip, now: now); share(false) }
     }
 
     // MARK: изменения
@@ -60,8 +61,17 @@ final class Store {
         } catch {
             toast = Toast(text: L("Не удалось сохранить. Проверь свободное место на телефоне"), undo: false)
         }
-        Reminders.schedule(trip, all: trips, now: now)
+        Reminders.schedule(trip, all: trips, limits: warnings, now: now)
         Outside.shared.push(trip, now: now)
+        share(true)
+    }
+    /// Правки подряд (ввод текста, ползунок) виджеты получают один раз.
+    private func share(_ saved: Bool) {
+        sharing?.cancel()
+        sharing = Task { @MainActor [weak self] in
+            if saved { try? await Task.sleep(for: .seconds(1)) }
+            if !Task.isCancelled, let self { Outside.shared.share(self, saved: saved) }
+        }
     }
 
     func change(_ message: String?, _ body: (inout Trip) -> Void) {

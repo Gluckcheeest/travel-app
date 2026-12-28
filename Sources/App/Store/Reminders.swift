@@ -27,13 +27,36 @@ enum Reminders {
         }
     }
 
+    struct Limit: Equatable { var id: UUID; var title: String; var last: String }
+    /// Последний разрешённый день: за две недели и за три дня, в десять утра.
+    private static func limits(_ l: [Limit], now: Date) {
+        for x in l { for d in [14, 3] {
+            let at = DayText.date(x.last, tz: .current, plus: -d, minute: 600)
+            guard at > now else { continue }
+            let n = UNMutableNotificationContent()
+            n.title = L("\(x.title): осталось \(Fmt.plural(d, L("день"), L("дня"), L("дней")))")
+            n.body = L("Последний разрешённый день \(DocDate.text(x.last))")
+            n.sound = .default
+            UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: "limit-\(x.id)-\(d)", content: n, trigger: UNCalendarNotificationTrigger(dateMatching: Calendar.current.dateComponents([.year, .month, .day, .hour, .minute], from: at), repeats: false)))
+        } }
+    }
+    /// Новая страна. Уходит сразу, если уведомления разрешены.
+    static func arrived(_ x: Crossing) {
+        let n = UNMutableNotificationContent()
+        n.title = "\(Atlas.flag(x.code)) \(Atlas.name(x.code))"
+        n.body = L("Поставить штамп в паспорт?")
+        n.sound = .default
+        // Со своим временем: общий пересчёт напоминаний его не сотрёт.
+        UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: "border-\(x.id)", content: n, trigger: nil))
+    }
+
     static func ask() async -> Bool {
         (try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound])) ?? false
     }
 
     /// За 10 минут до выхода к каждому месту. iOS хранит до 64 напоминаний, берём ближайшие.
-    static func schedule(_ trip: Trip?, all: [Trip], now: Date) {
-        defer { if let trip { pack(trip, now: now) }; tickets(all, now: now) }
+    static func schedule(_ trip: Trip?, all: [Trip], limits l: [Limit] = [], now: Date) {
+        defer { if let trip { pack(trip, now: now) }; tickets(all, now: now); limits(l, now: now) }
         let c = UNUserNotificationCenter.current()
         c.removeAllPendingNotificationRequests()
         guard let trip, trip.reminders, !trip.undated else { return }

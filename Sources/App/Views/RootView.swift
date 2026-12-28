@@ -98,6 +98,12 @@ struct RootView: View {
         .onOpenURL { u in
             // Нажатие на виджет или полосу на экране блокировки.
             if u.scheme == "daleko", u.host() == "open" {
+                switch u.lastPathComponent {
+                case "passport": ui.page = .passport; return
+                case "limits": ui.page = .limits; return
+                case "trips": ui.page = store.trips.isEmpty ? .newTrip : .trips; return
+                default: break
+                }
                 guard store.trip != nil else { ui.page = nil; return }
                 switch u.lastPathComponent {
                 case "expense": ui.page = .expense(nil, scan: false)
@@ -122,6 +128,8 @@ struct RootView: View {
             Directions.store = store; Whereabouts.shared.refresh(); Roads.shared.connect(); resetDay(); prefs.look()
             if store.trips.isEmpty, store.world == World(), !UserDefaults.standard.bool(forKey: "welcomed"), UserDefaults.standard.string(forKey: "shot") == nil { ui.page = .welcome }
         }
+        .onChange(of: phase, initial: true) { if phase == .active { Whereabouts.shared.refresh(); border() } }
+        .onChange(of: store.world.crossings) { border() }
         // Большую базу городов читаем заранее, вдали от главного потока.
         .task { try? await Task.sleep(for: .seconds(1)); _ = await Task.detached(priority: .utility) { Cities.shared.top(1) }.value }
         .task { if !Library.shared.demo { await Library.shared.open(home: store.world.home?.coord) } }
@@ -130,6 +138,13 @@ struct RootView: View {
         .onChange(of: store.trip?.days.count) { if let t = store.trip { ui.day = min(ui.day, t.days.count - 1) } }
         .onChange(of: ui.page) { if ui.page != .docs { vault.lock() } }
         .sensoryFeedback(.selection, trigger: ui.tab)
+    }
+
+    /// Телефон в новой стране: страница со штампом открывается сама, но один раз и не поверх дела.
+    private func border() {
+        guard let x = store.world.crossings.last, x.state == .asked, x.to >= store.today, ui.page == nil, !ui.plus, UserDefaults.standard.string(forKey: "bordered") != x.id.uuidString else { return }
+        UserDefaults.standard.set(x.id.uuidString, forKey: "bordered")
+        ui.page = .borders
     }
 
     /// Всё, чем поделились с приложением, идёт в один импорт: ролик, статья, список или заметка.

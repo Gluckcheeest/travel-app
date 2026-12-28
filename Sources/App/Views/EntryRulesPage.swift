@@ -4,6 +4,7 @@ import SwiftUI
 struct EntryRulesPage: View {
     var trip: Trip
     @Environment(Store.self) private var store
+    @Environment(UIState.self) private var ui
     @State private var on: String?
     @State private var open: String?
     private static var checked: String { L("проверено 25 декабря 2026") }
@@ -23,6 +24,7 @@ struct EntryRulesPage: View {
             }
             .padding(.horizontal, 12).padding(.vertical, 6).card(24)
             HStack { Text(L("Решает пограничник, а правила меняются.")).font(.caption).foregroundStyle(DS.mut); Spacer(); Sources(list: links(eu)) }
+            Button { ui.page = .limits } label: { Row(icon: "hourglass", title: L("Дни по странам"), sub: L("Сколько ещё можно остаться"), hex: 0xB4470B) { Image(systemName: "chevron.right").font(.caption2.bold()).foregroundStyle(DS.mut) }.padding(.horizontal, 12).padding(.vertical, 6).card() }.buttonStyle(Press())
             if let c = trip.code { Head(L("Пригодится в стране")); CountryFacts(code: c, brief: true) }
         }
         .onAppear { if on == nil { on = trip.undated ? store.today : max(trip.start, store.today) } }

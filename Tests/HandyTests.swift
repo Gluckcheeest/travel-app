@@ -116,19 +116,24 @@ final class GuideAndVideoTests: XCTestCase {
         XCTAssertNil(a("Расскажи анекдот"))
     }
     /// Собирает настоящий ролик и проверяет длину и размер кадра.
-    func testVideo() async throws {
-        var t = Sample.trip(start: "2027-01-14")
+    @MainActor func testVideo() async throws {
+        let store = Store(memoryOnly: true)
+        store.fixedNow = DayText.date("2027-01-16", tz: .current); store.tick()
+        store.add(Sample.trip(start: "2027-01-14"))
+        var t = try XCTUnwrap(store.tale("trip/\(store.trips[0].id)"))
+        XCTAssertGreaterThan(t.frames.count, 0)
         t.days = Array(t.days.prefix(2))
-        let u = try await VideoMaker.make(t, marks: ["ES": .been]) { _ in }
+        let film = await Film.make(t, home: Coord(lat: 44.43, lon: 26.1), marks: ["ES": .been], .init(), draft: false)
+        let u = try await film.write { _ in }
         let a = AVURLAsset(url: u)
         let d = try await a.load(.duration).seconds
-        XCTAssertGreaterThan(d, 9)
+        XCTAssertEqual(d, film.seconds, accuracy: 0.2); XCTAssertGreaterThan(d, 9)
         let s = try await a.loadTracks(withMediaType: .video)[0].load(.naturalSize)
         XCTAssertEqual(s, CGSize(width: 1080, height: 1920))
         let g = AVAssetImageGenerator(asset: a)
         g.requestedTimeToleranceBefore = .zero; g.requestedTimeToleranceAfter = .zero
         if let dir = ProcessInfo.processInfo.environment["SHOTS_DIR"] {
-            for (i, sec) in [1.0, 3.6, 6.8, 8.6].enumerated() where sec < d { let c = try await g.image(at: CMTime(seconds: sec, preferredTimescale: 600)).image; try UIImage(cgImage: c).pngData()?.write(to: URL(fileURLWithPath: dir + "/video\(i).png")) }
+            for (i, sec) in [1.6, 3.2, 6.4, 8.2, 9.6, d - 0.4].enumerated() where sec < d { let c = try await g.image(at: CMTime(seconds: sec, preferredTimescale: 600)).image; try UIImage(cgImage: c).pngData()?.write(to: URL(fileURLWithPath: dir + "/video\(i).png")) }
         }
     }
 }

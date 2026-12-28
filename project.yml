@@ -34,13 +34,14 @@ targets:
         CFBundleDisplayName: Daleko
         CFBundleDevelopmentRegion: ru
         CFBundleLocalizations: [ru, en]
-        CFBundleShortVersionString: "0.15.0"
+        CFBundleShortVersionString: "0.16.0"
         CFBundleVersion: "1"
         UILaunchScreen: {}
         UIAppFonts: [Onest-Regular.ttf, Onest-Medium.ttf, Onest-SemiBold.ttf, Onest-Bold.ttf]
         ITSAppUsesNonExemptEncryption: false
         NSSupportsLiveActivities: true
         NSLocationWhenInUseUsageDescription: Чтобы показать тебя на карте и найти места рядом
+        NSLocationAlwaysAndWhenInUseUsageDescription: Чтобы заметить новую страну, даже когда приложение закрыто, и предложить штамп
         NSFaceIDUsageDescription: Чтобы открывать документы только тебе
         NSCameraUsageDescription: Чтобы сканировать чеки, документы, штампы и коды друзей
         NSMicrophoneUsageDescription: Чтобы записать голосовую заметку в дневник
@@ -93,7 +94,7 @@ targets:
         CFBundleDisplayName: Daleko
         CFBundleDevelopmentRegion: ru
         CFBundleLocalizations: [ru, en]
-        CFBundleShortVersionString: "0.15.0"
+        CFBundleShortVersionString: "0.16.0"
         CFBundleVersion: "1"
         UIAppFonts: [Onest-Regular.ttf, Onest-Medium.ttf, Onest-SemiBold.ttf, Onest-Bold.ttf]
         NSExtension:
@@ -113,7 +114,7 @@ targets:
       path: Sources/ShareExt/Info.plist
       properties:
         CFBundleDisplayName: Daleko
-        CFBundleShortVersionString: "0.15.0"
+        CFBundleShortVersionString: "0.16.0"
         CFBundleVersion: "1"
         NSExtension:
           NSExtensionPointIdentifier: com.apple.share-services
@@ -142,7 +143,7 @@ targets:
         CFBundleDisplayName: Daleko
         CFBundleDevelopmentRegion: ru
         CFBundleLocalizations: [ru, en]
-        CFBundleShortVersionString: "0.15.0"
+        CFBundleShortVersionString: "0.16.0"
         CFBundleVersion: "1"
         UIAppFonts: [Onest-Regular.ttf, Onest-Medium.ttf, Onest-SemiBold.ttf, Onest-Bold.ttf]
         WKApplication: true

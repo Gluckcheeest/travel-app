@@ -21,7 +21,7 @@ struct RouteMini: View {
                     Annotation(p.name, coordinate: p.coord.cl) { Circle().fill(DS.day(d)).frame(width: 13, height: 13).overlay { Circle().strokeBorder(.white, lineWidth: 2.5) } }.annotationTitles(.hidden)
                 }
             }
-            .mapStyle(.standard(elevation: .flat, emphasis: .muted, pointsOfInterest: .excludingAll)).mapControlVisibility(.hidden)
+            .mapStyle(.mine()).mapControlVisibility(.hidden)
             .id(all.map(\.name)).frame(height: height).clipShape(.rect(cornerRadius: 24, style: .continuous)).allowsHitTesting(false).accessibilityHidden(true)
         }
     }

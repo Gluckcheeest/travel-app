@@ -1,4 +1,3 @@
-import AVKit
 import SwiftUI
 
 struct BlogPage: View {
@@ -7,11 +6,6 @@ struct BlogPage: View {
     @Environment(UIState.self) private var ui
     @State private var after = false
     @State private var text = ""
-    @State private var progress: Double?
-    @State private var video: URL?
-    @State private var player: AVPlayer?
-    @State private var problem: String?
-    @State private var job: Task<Void, Never>?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 11) {
@@ -20,7 +14,6 @@ struct BlogPage: View {
             if after { result } else { shoot }
         }
         .onAppear { if case .after = trip.phase(at: store.now) { after = true } }
-        .onDisappear { job?.cancel() }
     }
 
     @ViewBuilder private var shoot: some View {
@@ -61,16 +54,10 @@ struct BlogPage: View {
     }
 
     @ViewBuilder private var result: some View {
-        if let player {
-            VideoPlayer(player: player).aspectRatio(9 / 16, contentMode: .fit).frame(maxHeight: 460).frame(maxWidth: .infinity).clipShape(.rect(cornerRadius: 18))
-            if let video { ShareLink(item: video) { Label(L("Сохранить или отправить"), systemImage: "square.and.arrow.up") }.buttonStyle(Pill(look: .dark, wide: true)) }
-        } else if let progress {
-            ProgressView(value: progress) { Text(L("Собираю ролик: \(Int(progress * 100))%")).monospacedDigit() }.padding(13).card()
-        } else {
-            Text(L("Вертикальный черновик: глобус летит к городу, потом маршрут каждого дня на карте и фото из дневника. Музыку и голос добавишь в монтаже.")).foregroundStyle(DS.mut)
-            Button { make() } label: { Label(L("Собрать ролик"), systemImage: "film") }.buttonStyle(Pill(look: .dark, wide: true))
+        Button { ui.page = .film("trip/\(trip.id)") } label: {
+            Row(icon: "film.stack", title: L("Фильм поездки"), sub: L("Перелёт, дорога каждого дня и твои снимки"), hex: 0xC02860) { Image(systemName: "chevron.right").font(.caption2.bold()).foregroundStyle(DS.mut) }.padding(.horizontal, 13).padding(.vertical, 6).card()
         }
-        if let problem { Text(problem).font(.footnote).foregroundStyle(DS.bad) }
+        .buttonStyle(Press())
         copy(L("Сценарий"), Story.script(trip).map { "\($0.0)  \($0.1)" }.joined(separator: "\n"))
         copy(L("Описание"), Story.description(trip))
         copy(L("Места для подписчиков"), Story.places(trip))
@@ -84,12 +71,4 @@ struct BlogPage: View {
         .padding(.top, 6)
     }
     private func add() { let s = text.trimmingCharacters(in: .whitespaces); guard !s.isEmpty else { return }; store.change(nil) { $0.shots.append(Shot(title: s)) }; text = "" }
-    private func make() {
-        progress = 0; problem = nil
-        let t = trip, m = store.world.all(store.trips, today: DayText.text(store.now, tz: .current))
-        job = Task { @MainActor in
-            do { let u = try await VideoMaker.make(t, marks: m) { progress = $0 }; video = u; player = AVPlayer(url: u); player?.play() } catch { if !Task.isCancelled { problem = L("Ролик не собрался. Проверь свободное место и попробуй ещё раз.") } }
-            progress = nil
-        }
-    }
 }

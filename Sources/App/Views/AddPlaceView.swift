@@ -72,7 +72,7 @@ struct AddPlaceView: View {
             }
             MeMark()
         }
-        .mapStyle(.standard(elevation: .flat, emphasis: .muted, pointsOfInterest: .excludingAll)).mapControlVisibility(.hidden)
+        .mapStyle(.mine()).mapControlVisibility(.hidden)
         .overlay(alignment: .topTrailing) { LocateButton(on: mine) { c in mine.toggle(); withAnimation(.easeInOut(duration: 0.6)) { camera = mine ? .region(MKCoordinateRegion(center: c.cl, latitudinalMeters: 1500, longitudinalMeters: 1500)) : .rect(RouteMini.rect(Array(found.prefix(20)))) } }.environment(\.onMap, true).padding(12) }
         .clipShape(.rect(cornerRadius: 28, style: .continuous)).padding(.horizontal, -6).padding(.bottom, 8)
         .onChange(of: found) { camera = .rect(RouteMini.rect(Array(found.prefix(20)))) }

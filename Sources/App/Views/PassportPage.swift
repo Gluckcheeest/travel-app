@@ -20,7 +20,7 @@ struct PassportPage: View {
             HStack {
                 Text(L("Паспорт")).title().foregroundStyle(glow ? .white : DS.ink)
                 Spacer()
-                Button { editing = true } label: { RoundFace(icon: "pencil").environment(\.colorScheme, glow ? .dark : scheme) }.buttonStyle(Press()).glass(.circle).accessibilityLabel(L("Имя и фото"))
+                Button { editing = true } label: { RoundFace(icon: "pencil").environment(\.colorScheme, glow ? .dark : scheme) }.buttonStyle(Press()).glass(.circle).accessibilityLabel(L("Имя, фото и обложка"))
                 if let card {
                     ShareLink(item: Image(uiImage: card), preview: SharePreview(L("Мой паспорт путешественника"), image: Image(uiImage: card))) { RoundFace(icon: "square.and.arrow.up").environment(\.colorScheme, glow ? .dark : scheme) }.buttonStyle(Press()).glass(.circle).accessibilityLabel(L("Поделиться паспортом"))
                 }
@@ -31,7 +31,7 @@ struct PassportPage: View {
                 LazyHStack(spacing: 0) {
                     ForEach(0..<count, id: \.self) { i in
                         Group {
-                            if i == 0 { PassportCover(glow: glow) } else if i == 1 { PassportData(world: w, photo: photo, countries: World.count(all), glow: glow) } else if i < 2 + sheets { PassportStamps(codes: Array(been.dropFirst((i - 2) * 6).prefix(6)), dates: dates, number: i - 1, glow: glow) } else { PassportTotals(stats: stats, codes: been, glow: glow) }
+                            if i == 0 { PassportCover(glow: glow, skin: Skin(w.skin), emblem: w.emblem) } else if i == 1 { PassportData(world: w, photo: photo, countries: World.count(all), glow: glow) } else if i < 2 + sheets { PassportStamps(codes: Array(been.dropFirst((i - 2) * 6).prefix(6)), dates: dates, number: i - 1, glow: glow) } else { PassportTotals(stats: stats, codes: been, glow: glow) }
                         }
                         .aspectRatio(0.7, contentMode: .fit).padding(.horizontal, 26)
                         .containerRelativeFrame(.horizontal)
@@ -55,7 +55,7 @@ struct PassportPage: View {
         .task { if UserDefaults.standard.string(forKey: "shot") == "passportglow" { glow = true; try? await Task.sleep(for: .seconds(0.8)); page = count - 1 } }
         #endif
         .sensoryFeedback(.selection, trigger: page).sensoryFeedback(.impact(weight: .medium), trigger: glow)
-        .sheet(isPresented: $editing) { PassportEdit().presentationDetents([.medium]).sheetLook() }
+        .sheet(isPresented: $editing) { PassportEdit() }
         .task(id: "\(w.name)\(w.photo ?? "")\(glow)\(World.count(all))") {
             photo = if let f = w.photo { await Media.image(f, size: 600) } else { nil }
             let v = PassportData(world: w, photo: photo, countries: World.count(all), glow: glow).frame(width: 350, height: 500).padding(24).background(glow ? Color(hex: 0x1B0E48) : Color(hex: 0xDDE9E0)).environment(\.colorScheme, .light)
@@ -108,23 +108,42 @@ private struct Paper: View {
     }
 }
 
-private struct PassportCover: View {
-    var glow: Bool
+/// Обложка: два тона кожи и цвет тиснения.
+struct Skin: Identifiable, Equatable {
+    var id: String
+    var top: UInt32, low: UInt32, foil: UInt32
+    static let all = [Skin(id: "forest", top: 0x14614A, low: 0x0B3B2E, foil: 0xF0CE7A), Skin(id: "navy", top: 0x1E3A6E, low: 0x101F40, foil: 0xE9D9A8), Skin(id: "wine", top: 0x7A1F3D, low: 0x4A1024, foil: 0xF3D08B), Skin(id: "ink", top: 0x2B2B30, low: 0x121215, foil: 0xD9DBE0), Skin(id: "rust", top: 0xB4471C, low: 0x74280B, foil: 0xFFE3B3), Skin(id: "sand", top: 0xDCCBA8, low: 0xBFA97E, foil: 0x5A4322)]
+    static let emblems = ["globe", "airplane", "mountain.2.fill", "sailboat.fill", "safari.fill", "pawprint.fill"]
+    init(id: String, top: UInt32, low: UInt32, foil: UInt32) { self.id = id; self.top = top; self.low = low; self.foil = foil }
+    init(_ id: String) { self = Self.all.first { $0.id == id } ?? Self.all[0] }
+}
+
+struct PassportCover: View {
+    var glow = false
+    var skin: Skin
+    var emblem: String
+    /// Маленькая обложка в выборе: без надписей и тени.
+    var tiny = false
     var body: some View {
         ZStack {
-            LinearGradient(colors: glow ? [Color(hex: 0x1C0E4B), Color(hex: 0x0E0730)] : [Color(hex: 0x14614A), Color(hex: 0x0B3B2E)], startPoint: .topLeading, endPoint: .bottomTrailing)
-            Rosette(lobes: 5, rings: 14).stroke(glow ? Color(hex: 0x54F0C0) : .white, lineWidth: 0.8).opacity(glow ? 0.8 : 0.1).padding(-30)
-            VStack(spacing: 22) {
-                Text(L("ПАСПОРТ")).font(.system(size: 30, weight: .heavy, design: .serif)).tracking(6)
-                Image(systemName: "globe.europe.africa.fill").font(.system(size: 96, weight: .light))
-                VStack(spacing: 4) { Text(L("путешественника")).font(.system(size: 19, weight: .semibold, design: .serif)); Text("Traveller’s passport").font(.system(size: 14, design: .serif)).opacity(0.75) }
+            LinearGradient(colors: glow ? [Color(hex: 0x1C0E4B), Color(hex: 0x0E0730)] : [Color(hex: skin.top), Color(hex: skin.low)], startPoint: .topLeading, endPoint: .bottomTrailing)
+            Rosette(lobes: 5, rings: tiny ? 5 : 14).stroke(glow ? Color(hex: 0x54F0C0) : .white, lineWidth: 0.8).opacity(glow ? 0.8 : 0.1).padding(-30)
+            Group {
+                if tiny { Image(systemName: icon).font(.system(size: 24, weight: .light)) } else {
+                    VStack(spacing: 22) {
+                        Text(L("ПАСПОРТ")).font(.system(size: 30, weight: .heavy, design: .serif)).tracking(6)
+                        Image(systemName: icon).font(.system(size: 96, weight: .light)).frame(height: 112).contentTransition(.symbolEffect(.replace))
+                        VStack(spacing: 4) { Text(L("путешественника")).font(.system(size: 19, weight: .semibold, design: .serif)); Text("Traveller’s passport").font(.system(size: 14, design: .serif)).opacity(0.75) }
+                    }
+                }
             }
-            .foregroundStyle(glow ? Color(hex: 0xC9FFE9) : Color(hex: 0xF0CE7A))
-            VStack { Spacer(); Image(systemName: "chevron.left.2").font(.footnote.bold()).foregroundStyle(.white.opacity(0.5)).padding(16) }.accessibilityHidden(true)
+            .foregroundStyle(glow ? Color(hex: 0xC9FFE9) : Color(hex: skin.foil))
+            if !tiny { VStack { Spacer(); Image(systemName: "chevron.left.2").font(.footnote.bold()).foregroundStyle(.white.opacity(0.5)).padding(16) }.accessibilityHidden(true) }
         }
-        .clipShape(.rect(cornerRadius: 22)).shadow(color: .black.opacity(0.28), radius: 18, y: 12)
+        .clipShape(.rect(cornerRadius: tiny ? 9 : 22)).shadow(color: .black.opacity(tiny ? 0 : 0.28), radius: 18, y: 12)
         .accessibilityElement(children: .combine)
     }
+    private var icon: String { emblem == "globe" ? "globe.europe.africa.fill" : emblem }
 }
 
 struct PassportData: View {
@@ -220,14 +239,32 @@ private struct PassportEdit: View {
     @State private var name = ""
     @State private var pick: PhotosPickerItem?
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            Text(L("Имя и фото")).title()
-            TextField(L("Имя"), text: $name).padding(16).background(DS.card, in: .rect(cornerRadius: 18))
-            PhotosPicker(selection: $pick, matching: .images) { Label(store.world.photo == nil ? L("Выбрать фото") : L("Другое фото"), systemImage: "person.crop.square") }.buttonStyle(Pill(wide: true))
-            Button(L("Готово")) { store.changeWorld(nil) { $0.name = name.trimmingCharacters(in: .whitespaces) }; dismiss() }.buttonStyle(Pill(look: .dark, wide: true))
-            Spacer()
+        LowSheet {
+            VStack(alignment: .leading, spacing: 14) {
+                Text(L("Твой паспорт")).title()
+                TextField(L("Имя"), text: $name).submitLabel(.done).field("person.fill")
+                PhotosPicker(selection: $pick, matching: .images) { Label(store.world.photo == nil ? L("Выбрать фото") : L("Другое фото"), systemImage: "person.crop.square") }.buttonStyle(Pill(wide: true))
+                Head(L("Обложка"))
+                HStack(spacing: 9) {
+                    ForEach(Skin.all) { s in
+                        let on = Skin(store.world.skin) == s
+                        Button { withAnimation(DS.move) { store.changeWorld(nil) { $0.skin = s.id } } } label: {
+                            PassportCover(skin: s, emblem: store.world.emblem, tiny: true).aspectRatio(0.7, contentMode: .fit).padding(3).overlay { RoundedRectangle(cornerRadius: 12).strokeBorder(on ? DS.solid : .clear, lineWidth: 2) }
+                        }
+                        .buttonStyle(Press()).accessibilityLabel(L("Обложка \((Skin.all.firstIndex(of: s) ?? 0) + 1)")).accessibilityAddTraits(on ? .isSelected : [])
+                    }
+                }
+                HStack(spacing: 8) {
+                    ForEach(Skin.emblems, id: \.self) { e in
+                        let on = store.world.emblem == e
+                        Button { withAnimation(DS.move) { store.changeWorld(nil) { $0.emblem = e } } } label: { Image(systemName: e == "globe" ? "globe.europe.africa.fill" : e).font(.system(size: 18, weight: .medium)).foregroundStyle(on ? DS.onSolid : DS.ink).frame(maxWidth: .infinity, minHeight: 46).background(on ? DS.solid : DS.fill, in: .rect(cornerRadius: 14, style: .continuous)) }
+                            .buttonStyle(Press()).accessibilityLabel(L("Рисунок \((Skin.emblems.firstIndex(of: e) ?? 0) + 1)")).accessibilityAddTraits(on ? .isSelected : [])
+                    }
+                }
+                Button(L("Готово")) { store.changeWorld(nil) { $0.name = name.trimmingCharacters(in: .whitespaces) }; dismiss() }.buttonStyle(Pill(look: .dark, wide: true))
+            }
+            .sensoryFeedback(.selection, trigger: store.world.skin + store.world.emblem)
         }
-        .foregroundStyle(DS.ink).padding(.horizontal, 16).padding(.top, 34)
         .onAppear { name = store.world.name }
         .onChange(of: pick) {
             guard let pick else { return }

@@ -170,7 +170,7 @@ struct RoutePage: View {
                 }
             }
         }
-        .mapStyle(.standard(elevation: .flat, emphasis: .muted, pointsOfInterest: .excludingAll))
+        .mapStyle(.mine())
         .mapControls {}
         .safeAreaPadding(EdgeInsets(top: nav.stage == .going ? 120 : 176, leading: 44, bottom: max(120, low + 6), trailing: 44))
         .onMapCameraChange(frequency: .continuous) { heading = $0.camera.heading }
