@@ -91,7 +91,7 @@ struct ExportPage: View {
 
     // MARK: файлы
 
-    @MainActor static func write(_ rows: [Ledger.Row], name: String, en: Bool, from: String?, to: String) -> (pdf: URL, csv: URL)? {
+    static func write(_ rows: [Ledger.Row], name: String, en: Bool, from: String?, to: String) -> (pdf: URL, csv: URL)? {
         let base = URL.temporaryDirectory.appending(path: en ? "Travel history" : "История поездок")
         let p = base.appendingPathExtension("pdf"), c = base.appendingPathExtension("csv")
         do { try pdf(rows, name: name, en: en, from: from, to: to).write(to: p, options: .atomic); try Data(Ledger.csv(rows, en: en).utf8).write(to: c, options: .atomic) } catch { return nil }
@@ -100,7 +100,7 @@ struct ExportPage: View {
     private static func date(_ s: String) -> String { let p = DayText.parts(s); return String(format: "%02d.%02d.%04d", p.2, p.1, p.0) }
 
     /// A4 с таблицей. Длинный список переходит на следующие листы, шапка повторяется.
-    @MainActor static func pdf(_ rows: [Ledger.Row], name: String, en: Bool, from: String?, to: String) -> Data {
+    static func pdf(_ rows: [Ledger.Row], name: String, en: Bool, from: String?, to: String) -> Data {
         let page = CGRect(x: 0, y: 0, width: 595, height: 842), left = 48.0, right = 547.0
         let cols: [Double] = [48, 128, 208, 254, 392]
         let ink = UIColor(red: 0.09, green: 0.09, blue: 0.1, alpha: 1), mut = UIColor(red: 0.42, green: 0.42, blue: 0.44, alpha: 1)

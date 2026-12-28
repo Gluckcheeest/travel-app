@@ -211,7 +211,7 @@ struct Film: @unchecked Sendable {
             w.add(input)
             guard w.startWriting() else { throw w.error ?? Failure() }
             w.startSession(atSourceTime: .zero)
-            let total = Int(film.seconds * Double(fps)), space = CGColorSpace(name: CGColorSpace.sRGB)!
+            let total = Int(film.seconds * Double(Self.fps)), space = CGColorSpace(name: CGColorSpace.sRGB)!
             for n in 0..<total {
                 if Task.isCancelled { w.cancelWriting(); throw CancellationError() }
                 while !input.isReadyForMoreMediaData { if w.status == .failed { throw w.error ?? Failure() }; try await Task.sleep(for: .milliseconds(4)) }
@@ -222,8 +222,8 @@ struct Film: @unchecked Sendable {
                     defer { CVPixelBufferUnlockBaseAddress(b, []) }
                     guard let g = CGContext(data: CVPixelBufferGetBaseAddress(b), width: W, height: H, bitsPerComponent: 8, bytesPerRow: CVPixelBufferGetBytesPerRow(b), space: space, bitmapInfo: CGImageAlphaInfo.premultipliedFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue) else { throw Failure() }
                     g.translateBy(x: 0, y: CGFloat(H)); g.scaleBy(x: 1, y: -1)
-                    UIGraphicsPushContext(g); film.draw(g, at: Double(n) / Double(fps)); UIGraphicsPopContext()
-                    guard ad.append(b, withPresentationTime: CMTime(value: CMTimeValue(n), timescale: CMTimeScale(fps))) else { throw w.error ?? Failure() }
+                    UIGraphicsPushContext(g); film.draw(g, at: Double(n) / Double(Self.fps)); UIGraphicsPopContext()
+                    guard ad.append(b, withPresentationTime: CMTime(value: CMTimeValue(n), timescale: CMTimeScale(Self.fps))) else { throw w.error ?? Failure() }
                 }
                 if n % 15 == 0 { let p = Double(n) / Double(max(1, total)); await progress(p) }
             }
