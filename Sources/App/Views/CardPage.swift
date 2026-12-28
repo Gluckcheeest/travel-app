@@ -33,9 +33,9 @@ struct CardPage: View {
                         Button { withAnimation(DS.quick) { tone = i } } label: { Circle().fill(Color(hex: CardArt.tones[i].0)).frame(width: 34, height: 34).overlay { Circle().strokeBorder(DS.line, lineWidth: 1) }.padding(3).overlay { Circle().strokeBorder(tone == i ? DS.solid : .clear, lineWidth: 2) } }
                             .buttonStyle(Press()).accessibilityLabel(L("Бумага \(i + 1)")).accessibilityAddTraits(tone == i ? .isSelected : [])
                     }
-                    Spacer()
-                    Segments([(false, L("Пост")), (true, L("Истории"))], $tall.animation(DS.move)).frame(width: 170)
+                    Spacer(minLength: 0)
                 }
+                Segments([(false, L("Пост")), (true, L("Истории"))], $tall.animation(DS.move))
             }
             .foregroundStyle(DS.ink).padding(.horizontal, 16).page()
         }
@@ -63,7 +63,7 @@ struct CardPage: View {
     }
 
     private var use: [UIImage] { chosen.compactMap { c in pics.first { $0.id == c }?.image } }
-    private var art: CardArt { CardArt(kind: kind, photos: use, title: tale?.title ?? "", dates: tale?.dates ?? "", code: tale?.code, from: store.world.home, days: tale?.days.count ?? 0, text: text, tone: tone, tall: tall) }
+    private var art: CardArt { CardArt(kind: kind, photos: use, title: tale?.title ?? "", dates: tale?.dates ?? "", day: tale?.from, code: tale?.code, from: store.world.home, days: tale?.days.count ?? 0, text: text, tone: tone, tall: tall) }
 
     private var strip: some View {
         ScrollView(.horizontal) {
@@ -116,6 +116,8 @@ struct CardArt: View {
     var photos: [UIImage]
     var title: String
     var dates: String
+    /// День на почтовом гашении.
+    var day: String?
     var code: String?
     var from: Home?
     var days: Int
@@ -162,7 +164,7 @@ struct CardArt: View {
                 .shadow(color: .black.opacity(0.25), radius: 3 * u, y: 1 * u)
             ZStack {
                 Circle().stroke(.white, lineWidth: 1.6 * u); Circle().inset(by: 5 * u).stroke(.white, lineWidth: 0.8 * u)
-                Text(dates.isEmpty ? "DALEKO" : String(dates.prefix(12))).font(.system(size: 7.5 * u, weight: .bold, design: .monospaced)).foregroundStyle(.white).lineLimit(1).minimumScaleFactor(0.5).padding(8 * u)
+                Text(day.map { let p = DayText.parts($0); return String(format: "%02d.%02d.%02d", p.2, p.1, p.0 % 100) } ?? "DALEKO").font(.system(size: 9 * u, weight: .bold, design: .monospaced)).foregroundStyle(.white).lineLimit(1).minimumScaleFactor(0.5).padding(8 * u)
             }
             .frame(width: 58 * u, height: 58 * u).rotationEffect(.degrees(-14)).offset(x: -48 * u, y: 30 * u).shadow(color: .black.opacity(0.5), radius: 2 * u)
         }

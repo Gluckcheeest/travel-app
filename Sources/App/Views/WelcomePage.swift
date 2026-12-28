@@ -144,7 +144,7 @@ struct WelcomePage: View {
     private func skip() { if step == .trip { seen(); dismiss() } else { next() } }
     private func fly() {
         guard let h = store.world.home?.coord else { return }
-        withAnimation(calm ? nil : .easeInOut(duration: 1.2)) { look = .init(lat: h.lat * 0.85, lon: h.lon, zoom: step == .trip ? 1 : 1.5) }
+        withAnimation(calm ? nil : .easeInOut(duration: 1.2)) { look = .init(lat: h.lat * 0.85, lon: h.lon, zoom: step == .trip ? 1 : 1.12) }
     }
     private var found: [String] {
         var n: [String: Int] = [:]
@@ -165,7 +165,7 @@ struct WelcomePage: View {
         withAnimation(DS.move) { stage = 2 }
         let c = found
         Task { @MainActor in
-            if let f = c.first, let p = Atlas.byCode[f]?.coord { withAnimation(calm ? nil : .easeInOut(duration: 1.2)) { look = .init(lat: p.lat * 0.8, lon: p.lon, zoom: 1.5) } }
+            if let f = c.first, let p = Atlas.byCode[f]?.coord { withAnimation(calm ? nil : .easeInOut(duration: 1.2)) { look = .init(lat: p.lat * 0.8, lon: p.lon, zoom: 1.12) } }
             for x in c.prefix(40) { try? await Task.sleep(for: .milliseconds(calm ? 0 : 160)); lit[x] = .been }
         }
     }

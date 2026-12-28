@@ -162,7 +162,7 @@ struct LimitEdit: View {
                             Stepper("", value: $rule.days.animation(DS.quick), in: 1...730).labelsHidden().accessibilityLabel(L("Сколько дней разрешено"))
                         }
                         .padding(.vertical, 8)
-                        Wrap(gap: 6, line: 6) { ForEach([14, 30, 60, 90, 180, 365], id: \.self) { n in Chip(title: "\(n)", on: rule.days == n) { withAnimation(DS.quick) { rule.days = n } } } }.padding(.bottom, 12)
+                        Wrap(gap: 6, line: 6) { ForEach([14, 30, 60, 90, 180, 365], id: \.self) { n in Chip(title: "\(n)", on: rule.days == n) { withAnimation(DS.quick) { rule.days = n } } } }.frame(maxWidth: .infinity, alignment: .leading).padding(.bottom, 12)
                     }
                     .padding(.horizontal, 14).card()
                     Segments([(0, L("На въезд")), (180, L("За 180 дней")), (365, L("За год"))], Binding(get: { rule.window ?? 0 }, set: { v in withAnimation(DS.move) { rule.window = v == 0 ? nil : v } }))

@@ -14,11 +14,11 @@ struct TalePick: View {
                 Text(now?.code.map(Atlas.flag) ?? "🌍").font(.title3)
                 VStack(alignment: .leading, spacing: 0) { Text(now?.title ?? L("Выбери поездку")).font(.subheadline.weight(.semibold)).lineLimit(1); if let l = now?.line, !l.isEmpty { Text(l).font(.caption).foregroundStyle(DS.mut).lineLimit(1) } }
                 Spacer(minLength: 0)
-                Image(systemName: "chevron.up.chevron.down").font(.caption2.bold()).foregroundStyle(DS.mut)
+                if names.count > 1 { Image(systemName: "chevron.up.chevron.down").font(.caption2.bold()).foregroundStyle(DS.mut) }
             }
             .padding(.horizontal, 14).frame(minHeight: 54).card(18).contentShape(.rect)
         }
-        .buttonStyle(.plain).disabled(names.count < 2)
+        .buttonStyle(.plain).allowsHitTesting(names.count > 1)
     }
 }
 
@@ -28,7 +28,8 @@ struct FilmPage: View {
     @State private var names: [Store.TaleName] = []
     @State private var options = Film.Options()
     @State private var film: Film?
-    @State private var making = 0.0
+    /// Черновик по новым настройкам ещё собирается.
+    @State private var busy = true
     @State private var began = Date()
     /// Где остановились, секунды. nil: играет.
     @State private var held: Double?
@@ -37,6 +38,7 @@ struct FilmPage: View {
     @State private var problem: String?
     @State private var job: Task<Void, Never>?
     @State private var kept = false
+    @State private var round = 0
 
     private struct Want: Equatable { var key: String?; var options: Film.Options; var loaded: Int }
 
@@ -65,7 +67,9 @@ struct FilmPage: View {
         .safeAreaInset(edge: .bottom, spacing: 0) { if !names.isEmpty { action.dock() } }
         .onAppear { names = store.taleNames(); if key == nil || !names.contains(where: { $0.id == key }) { key = names.first?.id } }
         .onChange(of: Library.shared.outings.count) { names = store.taleNames() }
-        .task(id: Want(key: key, options: options, loaded: Roads.shared.book.count / 20)) { await prepare() }
+        .task(id: Want(key: key, options: options, loaded: round)) { await prepare() }
+        // Дороги догрузились: черновик по ним точнее. Готовое видео и запись не трогаем.
+        .onChange(of: Roads.shared.book.count / 20) { if saving == nil, file == nil { round += 1 } }
         .onDisappear { job?.cancel() }
         .sensoryFeedback(.success, trigger: file)
     }
@@ -74,7 +78,7 @@ struct FilmPage: View {
         let z = options.format.size
         return ZStack {
             Color(hex: 0x0E0E11)
-            if let film, film.size == z {
+            if let film, film.size == z, !busy {
                 TimelineView(.animation(minimumInterval: 1 / 30, paused: held != nil)) { c in
                     Canvas { g, box in
                         let t = held ?? c.date.timeIntervalSince(began).truncatingRemainder(dividingBy: film.seconds)
@@ -89,7 +93,7 @@ struct FilmPage: View {
                 VStack(spacing: 10) { ProgressView().tint(.white); Text(L("Собираю карту")).font(.footnote).foregroundStyle(.white.opacity(0.7)) }
             }
         }
-        .aspectRatio(z.width / z.height, contentMode: .fit).frame(maxHeight: 440).clipShape(.rect(cornerRadius: 24, style: .continuous))
+        .frame(width: options.format == .wide ? nil : 440 * z.width / z.height, height: options.format == .wide ? nil : 440).aspectRatio(options.format == .wide ? z.width / z.height : nil, contentMode: .fit).clipShape(.rect(cornerRadius: 24, style: .continuous))
         .contentShape(.rect).onTapGesture(perform: toggle)
         .frame(maxWidth: .infinity)
         .accessibilityElement().accessibilityLabel(L("Черновик фильма")).accessibilityAddTraits(.isButton).accessibilityAction { toggle() }
@@ -113,19 +117,19 @@ struct FilmPage: View {
                 ShareLink(item: file) { Label(L("Отправить"), systemImage: "square.and.arrow.up") }.buttonStyle(Pill(look: .dark, wide: true))
             }
         } else {
-            Button(action: save) { Label(film.map { L("Сохранить видео, \(Int($0.seconds.rounded())) с") } ?? L("Сохранить видео"), systemImage: "film") }.buttonStyle(Pill(look: .dark, wide: true)).disabled(film == nil)
+            Button(action: save) { Label(film.flatMap { busy ? nil : L("Сохранить видео, \(Int($0.seconds.rounded())) с") } ?? L("Сохранить видео"), systemImage: "film") }.buttonStyle(Pill(look: .dark, wide: true)).disabled(film == nil || busy)
         }
     }
 
     private func prepare() async {
-        job?.cancel(); saving = nil; file = nil; kept = false; problem = nil
+        job?.cancel(); saving = nil; file = nil; kept = false; problem = nil; busy = true
         guard let key, let t = store.tale(key) else { return }
         // Формат меняется сразу, а старый черновик в новой рамке не показываем.
         try? await Task.sleep(for: .milliseconds(150))
         guard !Task.isCancelled else { return }
         let f = await Film.make(t, home: store.world.home?.coord, marks: store.world.all(store.trips, today: store.today), options, draft: true)
         guard !Task.isCancelled else { return }
-        withAnimation(.easeOut(duration: 0.25)) { film = f }
+        withAnimation(.easeOut(duration: 0.25)) { film = f; busy = false }
         began = Date(); held = nil
         #if DEBUG
         if let s = UserDefaults.standard.string(forKey: "shot"), s.hasPrefix("film"), let n = Double(s.dropFirst(4)) { held = n }

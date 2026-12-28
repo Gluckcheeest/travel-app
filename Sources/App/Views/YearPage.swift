@@ -102,7 +102,7 @@ struct YearCard: View {
     private static func paint(_ k: Kind) -> (UInt32, UInt32) { switch k { case .cover: (0x1C1C1F, 0x101012); case .days: (0xB4471C, 0x7A2C0D); case .far: (0x1E3A6E, 0x0F1F42); case .fresh: (0x14614A, 0x0B3B2E); case .all: (0x5A2546, 0x2E1026) } }
 
     private func big(_ n: Int, _ word: String, _ go: Bool) -> some View {
-        VStack(alignment: .leading, spacing: -4) { Text(Fmt.whole(Double(go ? n : 0))).font(.face(92, .heavy)).tracking(-4).monospacedDigit().contentTransition(.numericText(value: Double(go ? n : 0))).lineLimit(1).minimumScaleFactor(0.5); Text(word).font(.face(24, .bold)) }
+        VStack(alignment: .leading, spacing: -4) { Text(Fmt.whole(Double(go ? n : 0))).font(.face(92, .heavy)).tracking(-3).contentTransition(.numericText(value: Double(go ? n : 0))).lineLimit(1).minimumScaleFactor(0.5); Text(word).font(.face(24, .bold)) }
     }
     private func cover(_ go: Bool) -> some View {
         let c = sum.countries.first.flatMap { Atlas.byCode[$0]?.coord } ?? Coord(lat: 30, lon: 15)
@@ -118,7 +118,7 @@ struct YearCard: View {
         let f = DateFormatter(); f.locale = Lang.locale
         return VStack(alignment: .leading, spacing: 10) {
             big(sum.days, Fmt.word(sum.days, L("день в пути"), L("дня в пути"), L("дней в пути")), go)
-            if sum.days > 0 { Text(L("Больше всего в месяце: \(f.standaloneMonthSymbols[best].lowercased())")).font(.face(16, .medium)).opacity(0.85) }
+            if sum.days > 0 { Text(L("Больше всего дней: \(f.standaloneMonthSymbols[best].lowercased())")).font(.face(16, .medium)).opacity(0.85) }
             Spacer()
             HStack(alignment: .bottom, spacing: 7) {
                 ForEach(0..<12, id: \.self) { m in
@@ -153,7 +153,7 @@ struct YearCard: View {
             Spacer()
             Wrap(gap: 14, line: 16) {
                 ForEach(Array(sum.fresh.prefix(6).enumerated()), id: \.element) { i, c in
-                    Stamp(code: c, date: nil).environment(\.colorScheme, .light).background(Color(hex: 0xF7F3E6), in: .rect(cornerRadius: 12))
+                    Stamp(code: c, date: nil).environment(\.colorScheme, .light).padding(9).background(Color(hex: 0xF7F3E6), in: .rect(cornerRadius: 12))
                         .scaleEffect(go ? 1 : 2.2).opacity(go ? 1 : 0).animation(still ? nil : .spring(duration: 0.35, bounce: 0.25).delay(0.2 + Double(i) * 0.16), value: go)
                 }
             }
