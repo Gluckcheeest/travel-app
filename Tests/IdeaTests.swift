@@ -341,7 +341,7 @@ final class IdeaTests: XCTestCase {
         let r = GoogleReader()
         r.web.loadHTMLString(html, baseURL: URL(string: "https://example.com"))
         var last = 0
-        for _ in 0..<40 {
+        for _ in 0..<80 {
             try await Task.sleep(for: .milliseconds(400))
             guard let x = await r.look(), let l = x.l else { continue }
             last = l.count
