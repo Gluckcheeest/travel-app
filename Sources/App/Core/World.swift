@@ -99,6 +99,14 @@ struct World: Codable, Hashable {
     var clocks: [String] = []
     /// Свои фразы и разделы разговорника.
     var phrases = PhraseBook()
+    /// Разрешённые дни по странам и надо ли предупреждать заранее.
+    var limits: [StayRule] = []
+    var warn = false
+    /// Границы, которые заметил телефон.
+    var crossings: [Crossing] = []
+    /// Обложка паспорта: цвет и рисунок.
+    var skin = "forest"
+    var emblem = "globe"
 
     init() {}
     init(from d: Decoder) throws {
@@ -120,6 +128,11 @@ struct World: Codable, Hashable {
         goals = try c.decodeIfPresent([Goal].self, forKey: .goals) ?? []
         clocks = try c.decodeIfPresent([String].self, forKey: .clocks) ?? []
         phrases = try c.decodeIfPresent(PhraseBook.self, forKey: .phrases) ?? PhraseBook()
+        limits = try c.decodeIfPresent([StayRule].self, forKey: .limits) ?? []
+        warn = try c.decodeIfPresent(Bool.self, forKey: .warn) ?? false
+        crossings = try c.decodeIfPresent([Crossing].self, forKey: .crossings) ?? []
+        skin = try c.decodeIfPresent(String.self, forKey: .skin) ?? "forest"
+        emblem = try c.decodeIfPresent(String.self, forKey: .emblem) ?? "globe"
     }
 
     /// Добавляет из копии то, чего здесь нет. Своё не трогает.
@@ -138,6 +151,9 @@ struct World: Codable, Hashable {
         goals += o.goals.filter { x in !goals.contains { $0.id == x.id || ($0.year == x.year && $0.kind == x.kind) } }
         clocks += o.clocks.filter { !clocks.contains($0) }
         phrases.absorb(o.phrases)
+        limits += o.limits.filter { x in !limits.contains { $0.id == x.id || $0.code == x.code } }
+        crossings += o.crossings.filter { x in !crossings.contains { $0.id == x.id || ($0.code == x.code && $0.from == x.from) } }
+        crossings.sort { $0.from < $1.from }
         shelf.lists += o.shelf.lists.filter { x in !shelf.lists.contains { $0.id == x.id } }
         shelf.origins += o.shelf.origins.filter { x in !shelf.origins.contains { $0.id == x.id } }
         for x in o.shelf.spots {
