@@ -37,16 +37,16 @@ struct PhraseBookView: View {
         let list = lines
         VStack(alignment: .leading, spacing: 11) {
             HStack { Text(L("Фразы")).font(.headline).tracking(-0.2); Spacer(); Text(language).font(.footnote).foregroundStyle(DS.mut) }.padding(.top, 4)
-            ScrollView(.horizontal) {
+            ScrollViewReader { r in ScrollView(.horizontal) {
                 HStack(spacing: 8) {
                     if !book.stars.isEmpty { tab("stars", L("Избранное"), "star.fill") }
                     ForEach(Talk.allCases) { tab($0.rawValue, $0.title, $0.icon) }
                     ForEach(book.sections) { tab($0.id, $0.title, $0.icon) }
-                    Button { making = true } label: { Image(systemName: "plus").font(.footnote.bold()).foregroundStyle(DS.ink).frame(width: 40, height: 34).track(.capsule).contentShape(Rectangle().inset(by: -5)) }.buttonStyle(Press()).accessibilityLabel(L("Свой раздел"))
                 }
                 .padding(.horizontal, 16)
             }
-            .scrollIndicators(.hidden).scrollClipDisabled().padding(.horizontal, -16)
+            .scrollIndicators(.hidden).scrollClipDisabled()
+            .onChange(of: open, initial: true) { withAnimation(DS.quick) { r.scrollTo(section, anchor: .center) } } }.padding(.horizontal, -16)
             if list.isEmpty {
                 Text(L("Здесь пока пусто. Добавь первую фразу, а я переведу.")).font(.subheadline).foregroundStyle(DS.mut).padding(14).frame(maxWidth: .infinity, alignment: .leading).card()
             } else {
@@ -54,8 +54,10 @@ struct PhraseBookView: View {
             }
             HStack(spacing: 8) {
                 Button { editing = PhraseBook.Own(section: section == "stars" ? Talk.basic.rawValue : section, text: "") } label: { Label(L("Своя фраза"), systemImage: "plus") }.buttonStyle(Pill(wide: true))
+                Button { making = true } label: { Label(L("Свой раздел"), systemImage: "folder.badge.plus") }.buttonStyle(Pill(wide: true))
                 if book.sections.contains(where: { $0.id == section }) { Button { dropping = true } label: { Image(systemName: "trash").foregroundStyle(DS.bad) }.buttonStyle(Pill()).accessibilityLabel(L("Удалить раздел")) }
             }
+            .labelStyle(.titleAndIcon)
         }
         .sheet(item: $editing) { PhraseEdit(item: $0, lang: lang, language: language) { open = $0 } }
         .sheet(isPresented: $making) { SectionEdit { s in store.changeWorld(nil) { $0.phrases.sections.append(s) }; open = s.id } }
@@ -69,7 +71,7 @@ struct PhraseBookView: View {
         .sensoryFeedback(.selection, trigger: open)
     }
 
-    private func tab(_ id: String, _ t: String, _ i: String) -> some View { Chip(title: t, icon: i, on: section == id) { withAnimation(DS.quick) { open = id } } }
+    private func tab(_ id: String, _ t: String, _ i: String) -> some View { Chip(title: t, icon: i, on: section == id) { withAnimation(DS.quick) { open = id } }.id(id) }
 
     private func row(_ s: Saying) -> some View {
         HStack(spacing: 6) {

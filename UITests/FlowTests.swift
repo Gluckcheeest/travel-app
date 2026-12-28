@@ -227,7 +227,7 @@ final class FlowTests: XCTestCase {
         let mine = app.staticTexts["No sugar"]
         XCTAssertTrue(mine.waitForExistence(timeout: 6), "своя фраза не сохранилась"); snap(app, "phraseOwn")
         let plus = app.buttons["Свой раздел"].firstMatch
-        for _ in 0..<5 where !(plus.exists && plus.isHittable) { shop.swipeLeft() }
+        for _ in 0..<5 where !(plus.exists && plus.isHittable) { app.swipeUp() }
         plus.tap()
         let name = app.textFields["Название"]; XCTAssertTrue(name.waitForExistence(timeout: 5)); name.tap(); name.typeText("Market\n")
         snap(app, "phraseSection"); app.buttons["Создать раздел"].tap()
