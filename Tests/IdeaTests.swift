@@ -512,6 +512,7 @@ final class IdeaTests: XCTestCase {
     }
     func testBorders() {
         var l: [Crossing] = []
+        var k: [Crossing] = []; XCTAssertNil(Borders.note(&k, code: "RO", date: "2027-01-01", home: nil)); XCTAssertNotNil(Borders.note(&k, code: "BG", date: "2027-01-02", home: nil))
         XCTAssertNil(Borders.note(&l, code: "RO", date: "2027-01-01", home: "RO"))
         let x = Borders.note(&l, code: "ES", date: "2027-01-05", home: "RO")
         XCTAssertEqual(x?.code, "ES"); XCTAssertEqual(x?.state, .asked)

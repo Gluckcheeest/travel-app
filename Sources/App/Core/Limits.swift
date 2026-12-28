@@ -92,8 +92,8 @@ enum Borders {
     /// Записывает страну на сегодня. Возвращает новую запись, если о ней надо спросить.
     static func note(_ l: inout [Crossing], code: String, date: String, home: String?) -> Crossing? {
         if let i = l.indices.last, l[i].code == code { if date > l[i].to { l[i].to = date }; return nil }
-        // Вечером был в одной стране, ночью уже в другой: прошлая запись кончается своим последним днём.
-        let x = Crossing(code: code, from: date, to: date, state: code == home ? .skipped : .asked)
+        // Дом не указан: первая замеченная страна, скорее всего, он и есть, о ней не спрашиваем.
+        let x = Crossing(code: code, from: date, to: date, state: code == home || (home == nil && l.isEmpty) ? .skipped : .asked)
         l.append(x)
         if l.count > 80 { l.removeFirst(l.count - 80) }
         return x.state == .asked ? x : nil
@@ -119,15 +119,17 @@ enum Ledger {
         return d.map { ($0.key, $0.value.count) }.sorted { ($1.days, $0.code) < ($0.days, $1.code) }
     }
     /// Таблица, которую открывают Excel, Numbers и Google Таблицы.
-    static func csv(_ r: [Row]) -> String {
+    static func csv(_ r: [Row], en: Bool = Lang.en) -> String {
         func q(_ s: String) -> String {
             // Знак равенства в начале Excel принял бы за формулу.
             let t = s.first.map { "=+-@".contains($0) } == true ? "'" + s : s
             return t.contains(where: { ";\"\n".contains($0) }) ? "\"" + t.replacingOccurrences(of: "\"", with: "\"\"") + "\"" : t
         }
-        let head = [L("Въезд"), L("Выезд"), L("Дней"), L("Страна"), L("Код"), L("Поездка"), L("Источник")]
-        return "\u{FEFF}" + ([head] + r.map { [$0.from, $0.to, "\($0.days)", Atlas.name($0.code), $0.code, $0.name, $0.source] }).map { $0.map(q).joined(separator: ";") }.joined(separator: "\r\n") + "\r\n"
+        return "\u{FEFF}" + ([heads(en) + [en ? "Code" : "Код"]] + r.map { [$0.from, $0.to, "\($0.days)", land($0.code, en), $0.name, $0.code] }).map { $0.map(q).joined(separator: ";") }.joined(separator: "\r\n") + "\r\n"
     }
+    /// Для анкеты нужен английский, даже если приложение на русском.
+    static func heads(_ en: Bool) -> [String] { en ? ["Entry", "Exit", "Days", "Country", "Trip"] : ["Въезд", "Выезд", "Дней", "Страна", "Поездка"] }
+    static func land(_ c: String, _ en: Bool) -> String { Locale(identifier: en ? "en" : "ru").localizedString(forRegionCode: c) ?? c }
 }
 
 /// Год в путешествиях.

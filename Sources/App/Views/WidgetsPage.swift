@@ -4,6 +4,7 @@ import SwiftUI
 struct WidgetsPage: View {
     @Environment(Store.self) private var store
     @State private var live = Outside.liveOn
+    @State private var brief: Brief?
 
     var body: some View {
         let g = store.trip.flatMap { $0.undated ? nil : Outside.glance($0, now: store.now) }
@@ -14,6 +15,15 @@ struct WidgetsPage: View {
                     HStack(spacing: 12) { frame(.small, g); steps }.rise()
                     frame(.medium, g).rise(1)
                     Text(L("Значок чека и плюс в виджете сразу открывают новую трату.")).font(.caption).foregroundStyle(DS.mut).padding(.horizontal, 4)
+                    Head(L("Ещё виджеты"))
+                    if let brief {
+                        HStack(spacing: 12) {
+                            tile { WaitBoard(brief: brief, now: store.now, wide: false) }
+                            tile { LimitsBoard(brief: brief, now: store.now, wide: false) }
+                        }
+                        .rise(2)
+                        SealsBoard(brief: brief, wide: true).padding(16).frame(maxWidth: .infinity).frame(height: 158).background(SealsBoard.paper, in: .rect(cornerRadius: 24, style: .continuous)).allowsHitTesting(false).environment(\.dynamicTypeSize, .large).rise(3)
+                    }
                     Head(L("Экран блокировки"))
                     VStack(alignment: .leading, spacing: 10) {
                         if let c = sample(g) { LiveView(state: c, now: store.now).padding(16).background(Tone.night, in: .rect(cornerRadius: 24, style: .continuous)) }
@@ -26,6 +36,7 @@ struct WidgetsPage: View {
                 .foregroundStyle(DS.ink).padding(.horizontal, 16).page()
             }
             .onAppear {
+                brief = Outside.brief(store)
                 #if DEBUG
                 if UserDefaults.standard.string(forKey: "shot") == "widgets2" { Task { @MainActor in try? await Task.sleep(for: .seconds(1)); roll.scrollTo("large", anchor: .bottom) } }
                 #endif
@@ -38,6 +49,9 @@ struct WidgetsPage: View {
         BoardView(size: s, glance: g, now: store.now).padding(16)
             .frame(maxWidth: s == .small ? 158 : .infinity).frame(height: s == .large ? 354 : 158)
             .background(Tone.card, in: .rect(cornerRadius: 24, style: .continuous)).allowsHitTesting(false).environment(\.dynamicTypeSize, .large)
+    }
+    private func tile<V: View>(@ViewBuilder _ v: () -> V) -> some View {
+        v().padding(16).frame(maxWidth: .infinity).frame(height: 158).background(Tone.card, in: .rect(cornerRadius: 24, style: .continuous)).allowsHitTesting(false).environment(\.dynamicTypeSize, .large)
     }
     private var steps: some View {
         VStack(alignment: .leading, spacing: 9) {

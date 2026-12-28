@@ -4,3 +4,4 @@
 "NSMicrophoneUsageDescription" = "To record a voice note for the diary";
 "NSSpeechRecognitionUsageDescription" = "To turn a voice note into text";
 "NSPhotoLibraryUsageDescription" = "To collect past trips from the dates and locations of your pictures";
+"NSLocationAlwaysAndWhenInUseUsageDescription" = "To notice a new country even when the app is closed and offer a stamp";

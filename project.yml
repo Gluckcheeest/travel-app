@@ -41,6 +41,7 @@ targets:
         ITSAppUsesNonExemptEncryption: false
         NSSupportsLiveActivities: true
         NSLocationWhenInUseUsageDescription: Чтобы показать тебя на карте и найти места рядом
+        NSLocationAlwaysAndWhenInUseUsageDescription: Чтобы заметить новую страну, даже когда приложение закрыто, и предложить штамп
         NSFaceIDUsageDescription: Чтобы открывать документы только тебе
         NSCameraUsageDescription: Чтобы сканировать чеки, документы, штампы и коды друзей
         NSMicrophoneUsageDescription: Чтобы записать голосовую заметку в дневник

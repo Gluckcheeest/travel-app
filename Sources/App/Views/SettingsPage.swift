@@ -27,6 +27,7 @@ struct SettingsPage: View {
                 }
                 .padding(.horizontal, 13).padding(.vertical, 4).card().rise(3)
                 Head(L("Карты"))
+                MapLooks(center: store.trip?.center ?? store.world.home?.coord ?? Coord(lat: 41.3874, lon: 2.1686)).rise(4)
                 VStack(spacing: 0) {
                     Menu {
                         Picker(L("Маршруты открывать в"), selection: $prefs.maps) { Text("Daleko").tag(MapsApp?.none); ForEach(MapsApp.allCases) { Text($0.title).tag(MapsApp?.some($0)) } }
@@ -37,6 +38,7 @@ struct SettingsPage: View {
                 .padding(.horizontal, 13).padding(.vertical, 2).card().rise(4)
                 Head(L("Данные"))
                 VStack(spacing: 0) {
+                    link("flag.fill", 0x16834F, L("Границы"), L("Новая страна запишется сама"), nil, .borders); line
                     link("house.fill", 0x16834F, L("Дом"), L("От него считаются километры"), store.world.home?.name ?? L("Указать"), .home); line
                     link("externaldrive.fill.badge.icloud", 0x0F6170, L("Резервная копия"), L("Всё в одном файле"), nil, .backup); line
                     Row(icon: "arrow.down.circle.fill", title: L("Скачанные фото и дороги"), sub: ByteCountFormatter.string(fromByteCount: Int64(cache), countStyle: .file), hex: 0x6A45C8) {

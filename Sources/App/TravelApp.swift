@@ -10,12 +10,16 @@ struct TravelApp: App {
     init() {
         #if DEBUG
         let shot = UserDefaults.standard.string(forKey: "shot")
-        _store = State(initialValue: Store(memoryOnly: shot != nil))
+        let s = Store(memoryOnly: shot != nil)
         _weather = State(initialValue: WeatherStore(demo: shot != nil))
         #else
-        _store = State(initialValue: Store())
+        let s = Store()
         _weather = State(initialValue: WeatherStore())
         #endif
+        _store = State(initialValue: s)
+        // Здесь, а не на экране: система может разбудить приложение на границе без единого окна.
+        Whereabouts.shared.moved = { s.tick(); s.crossed($0) }
+        Whereabouts.shared.watch()
     }
 
     var body: some Scene {
@@ -53,7 +57,7 @@ enum Shots {
         if s == "empty" { store.add(Trip(title: L("Рим"), country: L("Италия"), center: Coord(lat: 41.9, lon: 12.49), timeZoneID: "Europe/Rome", start: "2027-02-05", days: Array(repeating: TripDay(), count: 3))) }
         ui.day = s == "empty" ? 0 : 1
         let t = store.trip!
-        if ["photos", "photocountry", "outing", "memories", "milestones", "milestone", "ladder", "goals", "temper", "calendar", "lit", "screens", "welcome", "photosearch"].contains(s) { Library.shared.openDemo(today: "2027-01-15"); seed(store) }
+        if ["photos", "photocountry", "outing", "memories", "milestones", "milestone", "ladder", "goals", "temper", "calendar", "lit", "screens", "welcome", "photosearch"].contains(s) || s.hasPrefix("year") { Library.shared.openDemo(today: "2027-01-15"); seed(store) }
         if s != "before", s != "empty" { weather.openDemo(t) }
         switch s {
         case "late":
@@ -158,6 +162,19 @@ enum Shots {
         case "lit": ui.page = .lit
         case "screens": ui.page = .screens
         case "welcome": ui.page = .welcome
+        case "hello0", "hello2", "hello3", "hello4": if s != "hello0" { seed(store) }; ui.page = .welcome
+        case "limits":
+            seed(store); store.changeWorld(nil) { w in
+                w.limits = [StayRule(code: StayRule.schengen, days: 90, window: 180), StayRule(code: "TR", days: 90, window: 180, until: "2027-02-20"), StayRule(code: "AE", days: 30)]; w.stays = [Stay(from: "2026-10-05", to: "2026-12-20")]
+            }
+            store.add(CityGuide.all[1].trip(start: "2027-02-05")); store.select(t.id); ui.page = .limits
+        case "limitsempty": ui.page = .limits
+        case "borders": seed(store); store.changeWorld(nil) { $0.crossings = [Crossing(code: "RO", from: "2026-12-20", to: "2027-01-10", state: .skipped), Crossing(code: "HU", from: "2027-01-11", to: "2027-01-13", state: .stamped), Crossing(code: "ES", from: "2027-01-14", to: "2027-01-15")] }; ui.page = .borders
+        case "export": seed(store); store.changeWorld(nil) { $0.past = [PastTrip(code: "TR", from: "2025-05-02", to: "2025-05-09", photos: 214), PastTrip(code: "GR", from: "2024-09-03", to: "2024-09-12", photos: 90)] }; ui.page = .export
+        case _ where s.hasPrefix("film"): seed(store); ui.page = .film("trip/\(t.id)")
+        case "card", "cardmosaic", "cardfilm", "cardticket": seed(store); ui.page = .card("trip/\(t.id)")
+        case _ where s.hasPrefix("year"): seed(store); ui.page = .year(2025)
+        case "covers": seed(store); store.changeWorld(nil) { $0.skin = "wine"; $0.emblem = "airplane" }; ui.page = .passport
         case "compare": seed(store); ui.page = .compare(MapCard(name: "Макс", been: ["ES", "IT", "FR", "HU", "PT"], dream: ["JP", "IS"]).link)
         case "qr": seed(store); ui.page = .compare(nil)
         case "kits": ui.page = .kits

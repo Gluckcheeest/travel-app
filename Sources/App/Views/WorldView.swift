@@ -49,8 +49,17 @@ struct WorldView: View {
                 Tile(icon: "map.fill", title: L("Картинка"), hex: 0x0F6170) { ui.page = .atlas }
                 Tile(icon: "building.columns.fill", title: L("Наследие"), hex: 0x8A4B10) { ui.page = .heritage(nil) }
             }
+            Head(L("Создать"))
+            Tiles {
+                Tile(icon: "film.stack", title: L("Фильм"), hex: 0xC02860) { ui.page = .film(nil) }
+                Tile(icon: "envelope.fill", title: L("Открытка"), hex: 0xB02A4E) { ui.page = .card(nil) }
+                Tile(icon: "sparkles", title: L("Год"), hex: 0xA35C00) { ui.page = .year(nil) }
+                Tile(icon: "tablecells", title: L("Выгрузка"), hex: 0x0F6170) { ui.page = .export }
+            }
             Head(L("Дальше"))
             Tiles {
+                Tile(icon: "hourglass", title: L("Дни"), hex: 0xB4470B) { ui.page = .limits }
+                Tile(icon: "flag.fill", title: L("Границы"), hex: 0x16834F) { ui.page = .borders }
                 Tile(icon: "target", title: L("Цели"), hex: 0xC4213A) { ui.page = .goals }
                 Tile(icon: "figure.walk", title: L("Характер"), hex: 0x4338B8) { ui.page = .temper }
                 Tile(icon: "qrcode", title: L("Сравнить"), hex: 0x16834F) { ui.page = .compare(nil) }

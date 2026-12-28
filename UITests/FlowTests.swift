@@ -341,14 +341,77 @@ final class FlowTests: XCTestCase {
         app.coordinate(withNormalizedOffset: .init(dx: 0.5, dy: 0.085)).press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: .init(dx: 0.5, dy: 0.95)))
     }
 
+    /// Дни, граница, выгрузка: правка срока, штамп и готовые файлы.
+    func testNewWorld() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["-AppleLanguages", "(ru)", "-shot", "limitsempty"]
+        app.launch()
+        let zone = app.buttons.containing(NSPredicate(format: "label CONTAINS %@", "Шенген, 90 из 180")).firstMatch
+        XCTAssertTrue(zone.waitForExistence(timeout: 20)); zone.tap()
+        let card = app.buttons.containing(NSPredicate(format: "label CONTAINS %@", "90 из 180 дней")).firstMatch
+        XCTAssertTrue(card.waitForExistence(timeout: 8), "карточка не появилась"); card.tap()
+        XCTAssertTrue(app.buttons["На въезд"].waitForExistence(timeout: 8)); sleep(1)
+        app.buttons["30"].firstMatch.tap(); app.buttons["На въезд"].tap(); sleep(1)
+        snap(app, "limit_edit")
+        app.buttons["Готово"].firstMatch.tap()
+        XCTAssertTrue(app.buttons.containing(NSPredicate(format: "label CONTAINS %@", "30 на въезд")).firstMatch.waitForExistence(timeout: 8), "срок не сохранился")
+        app.terminate()
+        app.launchArguments = ["-AppleLanguages", "(ru)", "-shot", "borders"]
+        app.launch()
+        let stamp = app.buttons["Поставить штамп"]
+        XCTAssertTrue(stamp.waitForExistence(timeout: 20)); stamp.tap()
+        XCTAssertTrue(app.staticTexts["Визит записан, дни считаются"].waitForExistence(timeout: 8)); sleep(1)
+        snap(app, "border_done")
+        app.terminate()
+        app.launchArguments = ["-AppleLanguages", "(ru)", "-shot", "export"]
+        app.launch()
+        XCTAssertTrue(app.buttons["PDF"].waitForExistence(timeout: 20), "файл не собрался")
+        app.buttons["10 лет"].tap()
+        XCTAssertTrue(app.buttons["PDF"].waitForExistence(timeout: 10))
+    }
+
+    /// Фильм играет, встаёт по нажатию и меняет формат. Открытка собирается картинкой.
+    func testFilmAndCard() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["-AppleLanguages", "(ru)", "-shot", "film"]
+        app.launch()
+        let ready = NSPredicate(format: "label BEGINSWITH %@ AND enabled == true", "Сохранить видео,")
+        XCTAssertTrue(app.buttons.matching(ready).firstMatch.waitForExistence(timeout: 90), "черновик не собрался")
+        app.buttons["Экран"].tap()
+        XCTAssertTrue(app.buttons.matching(ready).firstMatch.waitForExistence(timeout: 90)); sleep(2)
+        snap(app, "film_wide")
+        app.terminate()
+        app.launchArguments = ["-AppleLanguages", "(ru)", "-shot", "card"]
+        app.launch()
+        XCTAssertTrue(app.buttons["Отправить картинку"].waitForExistence(timeout: 40))
+        for k in ["Коллаж", "Плёнка", "Талон"] { app.buttons[k].tap(); sleep(1); snap(app, "card_" + k.applyingTransform(.toLatin, reverse: false)!.filter(\.isLetter)) }
+    }
+
     func testMainFlow() {
         continueAfterFailure = false
         let app = XCUIApplication()
         app.launchArguments = ["-AppleLanguages", "(ru)"]
         app.launch()
-        let around = app.buttons["Осмотреться"]
-        XCTAssertTrue(around.waitForExistence(timeout: 20), "нет экрана знакомства")
-        around.tap()
+        // Знакомство по шагам: снимки, дом, паспорт, поездка.
+        let own = app.buttons["Отмечу страны сам"]
+        XCTAssertTrue(own.waitForExistence(timeout: 20), "нет экрана знакомства")
+        own.tap()
+        let city = app.textFields["Другой город"]
+        XCTAssertTrue(city.waitForExistence(timeout: 10)); city.tap(); city.typeText("Бухарест")
+        let home = app.buttons.containing(NSPredicate(format: "label CONTAINS %@", "Румыния")).firstMatch
+        XCTAssertTrue(home.waitForExistence(timeout: 15), "дом не нашёлся"); home.tap()
+        XCTAssertTrue(app.staticTexts["Дом: Бухарест?"].waitForExistence(timeout: 5))
+        app.buttons["Дальше"].tap()
+        let land = app.textFields["Страна"]
+        XCTAssertTrue(land.waitForExistence(timeout: 10)); land.tap(); land.typeText("Молд")
+        let pass = app.buttons.containing(NSPredicate(format: "label CONTAINS %@", "Молдова")).firstMatch
+        XCTAssertTrue(pass.waitForExistence(timeout: 10)); pass.tap()
+        snap(app, "hello_pass")
+        app.buttons["Дальше"].tap()
+        XCTAssertTrue(app.staticTexts["Куда летим?"].waitForExistence(timeout: 10))
+        app.buttons["Закрыть"].firstMatch.tap()
         let start = app.buttons["Посмотреть на примере"]
         XCTAssertTrue(start.waitForExistence(timeout: 20))
         start.tap()

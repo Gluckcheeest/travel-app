@@ -62,7 +62,7 @@ struct HeritagePage: View {
             }
             .annotationTitles(.hidden)
         }
-        .mapStyle(.standard(elevation: .flat, emphasis: .muted, pointsOfInterest: .excludingAll)).mapControlVisibility(.hidden)
+        .mapStyle(.mine()).mapControlVisibility(.hidden)
         .onMapCameraChange(frequency: .onEnd) { region = $0.region }
     }
 

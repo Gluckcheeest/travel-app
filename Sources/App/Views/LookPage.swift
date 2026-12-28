@@ -99,7 +99,7 @@ struct PlaceMap: View {
             Annotation(place.name, coordinate: place.coord.cl) { Image(systemName: place.kind.icon).font(.footnote.bold()).foregroundStyle(.white).frame(width: 34, height: 34).background(Color(hex: place.kind.hex), in: .circle).overlay { Circle().strokeBorder(.white, lineWidth: 2.5) }.shadow(color: .black.opacity(0.25), radius: 4, y: 2) }.annotationTitles(.hidden)
             MeMark()
         }
-        .mapStyle(.standard(elevation: .flat, emphasis: .muted)).mapControlVisibility(.hidden)
+        .mapStyle(.mine(signs: true)).mapControlVisibility(.hidden)
         .overlay(alignment: .topTrailing) { LocateButton(size: 36, on: mine) { c in mine.toggle(); withAnimation(.easeInOut(duration: 0.6)) { camera = mine ? .rect(both(c)) : home } }.environment(\.onMap, true).padding(10) }
         .overlay(alignment: .bottomTrailing) { Button { Directions.open(place, walk: false) } label: { Label(L("Путь сюда"), systemImage: "location.north.fill").font(.footnote.weight(.semibold)).foregroundStyle(DS.onSolid).padding(.horizontal, 14).frame(height: 36).background(DS.solid, in: .capsule).contentShape(Rectangle().inset(by: -5)) }.buttonStyle(Press()).padding(10) }
         .frame(height: height).clipShape(.rect(cornerRadius: 24, style: .continuous))

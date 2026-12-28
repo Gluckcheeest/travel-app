@@ -24,6 +24,29 @@ final class Outside: NSObject, WCSessionDelegate {
         return Glance(trip: t.title, day: live.map { L("День \($0 + 1)") } ?? "", tz: t.timeZoneID, stops: stops, money: money, sos: t.sos ?? Emergency.info(t.code)?.main, firstDay: t.date(ofDay: 0), lang: Lang.current)
     }
 
+    private var brief: Brief?
+    /// Штампы, остаток дней и ближайшая поездка. Считается при записи и раз в сутки.
+    @MainActor static func brief(_ s: Store) -> Brief {
+        let w = s.world, all = w.all(s.trips, today: s.today), been = all.filter { $0.value == .been }.keys
+        var seen: [String: String] = [:]
+        for j in s.journeys() { if let c = j.code { seen[c] = max(seen[c] ?? "", j.from) } }
+        let seals = been.sorted { (seen[$0] ?? "", $1) > (seen[$1] ?? "", $0) }.prefix(3).map { c in Brief.Seal(code: c, name: Atlas.name(c), date: seen[c].map { let p = DayText.parts($0); return String(format: "%02d.%02d.%04d", p.2, p.1, p.0) }) }
+        let limits = w.limits.map { r -> Brief.Limit in
+            let stays = s.stays(r), now = Limits.check(r, stays, today: s.today)
+            let next = (0..<14).map { i in now.inside ? max(0, now.left - i) : Limits.check(r, stays, today: DayText.text(DayText.date(s.today, tz: .current, plus: i), tz: .current)).left }
+            return .init(flag: r.flag, title: r.title, total: r.days, left: next, last: now.last.map(DocDate.text), inside: now.inside)
+        }.sorted { ($0.inside ? 0 : 1, $0.left.first ?? 0) < ($1.inside ? 0 : 1, $1.left.first ?? 0) }
+        let t = s.trips.filter { !$0.undated && $0.dateText(ofDay: $0.days.count - 1) >= s.today }.min { ($0.isSample ? 1 : 0, $0.start) < ($1.isSample ? 1 : 0, $1.start) }
+        return Brief(day: Calendar.current.startOfDay(for: s.now), seals: Array(seals), countries: World.count(all), limits: Array(limits.prefix(3)), next: t.map { .init(title: $0.title, flag: $0.code.map(Atlas.flag) ?? "", start: DayText.date($0.start, tz: .current), dates: RuDate.range($0), length: $0.days.count) }, lang: Lang.current)
+    }
+    @MainActor func share(_ s: Store, saved: Bool) {
+        guard saved || brief?.day != Calendar.current.startOfDay(for: s.now) else { return }
+        let b = Self.brief(s)
+        guard b != brief else { return }
+        brief = b; Brief.store(b)
+        for k in ["seals", "limits", "wait"] { WidgetCenter.shared.reloadTimelines(ofKind: k) }
+    }
+
     func push(_ x: Trip?, now: Date) {
         // Без дат показывать на экране блокировки нечего.
         let t = x.flatMap { $0.undated ? nil : $0 }
@@ -31,7 +54,7 @@ final class Outside: NSObject, WCSessionDelegate {
         if g != last {
             last = g
             Glance.store(g)
-            WidgetCenter.shared.reloadAllTimelines()
+            WidgetCenter.shared.reloadTimelines(ofKind: "now")
             if WCSession.isSupported() {
                 let s = WCSession.default
                 if s.delegate == nil { s.delegate = self; s.activate() }

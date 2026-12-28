@@ -3,7 +3,7 @@ import SwiftUI
 import WidgetKit
 
 @main
-struct TravelWidgets: WidgetBundle { var body: some Widget { NowWidget(); TripLive() } }
+struct TravelWidgets: WidgetBundle { var body: some Widget { NowWidget(); WaitWidget(); LimitsWidget(); SealsWidget(); TripLive() } }
 
 struct Entry: TimelineEntry { var date: Date; var glance: Glance? }
 

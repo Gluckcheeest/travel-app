@@ -8,6 +8,12 @@ enum MapsApp: String, CaseIterable, Identifiable {
     var title: String { switch self { case .apple: L("Apple Карты"); case .google: L("Google Карты"); case .waze: "Waze" } }
 }
 
+enum MapLook: String, CaseIterable, Identifiable {
+    case calm, bright, relief, space
+    var id: String { rawValue }
+    var title: String { switch self { case .calm: L("Спокойная"); case .bright: L("Яркая"); case .relief: L("Рельеф"); case .space: L("Спутник") } }
+}
+
 enum Theme: String, CaseIterable, Identifiable {
     case system, light, dark
     var id: String { rawValue }
@@ -23,6 +29,11 @@ final class Prefs {
     var miles: Bool { didSet { UserDefaults.standard.set(miles, forKey: "miles") } }
     var fahrenheit: Bool { didSet { UserDefaults.standard.set(fahrenheit, forKey: "fahrenheit") } }
     var lang: String { didSet { Lang.current = lang } }
+    /// Замечать новую страну, пока приложение открыто, и отдельно в фоне.
+    var borders: Bool { didSet { UserDefaults.standard.set(borders, forKey: "borders") } }
+    var patrol: Bool { didSet { UserDefaults.standard.set(patrol, forKey: "patrol") } }
+    /// Вид всех карт приложения.
+    var map: MapLook { didSet { UserDefaults.standard.set(map.rawValue, forKey: "mapLook") } }
     var theme: Theme { didSet { UserDefaults.standard.set(theme.rawValue, forKey: "theme") } }
     /// Тема самого iPhone. Обновляется, когда приложение становится активным.
     private(set) var phoneDark = false
@@ -38,6 +49,9 @@ final class Prefs {
         miles = d.bool(forKey: "miles")
         fahrenheit = d.bool(forKey: "fahrenheit")
         lang = Lang.current
+        borders = d.object(forKey: "borders") as? Bool ?? true
+        patrol = d.bool(forKey: "patrol")
+        map = d.string(forKey: "mapLook").flatMap(MapLook.init) ?? .calm
         theme = d.string(forKey: "theme").flatMap(Theme.init) ?? .system
         phoneDark = UIScreen.main.traitCollection.userInterfaceStyle == .dark
         icon = d.string(forKey: "icon") ?? "day"
