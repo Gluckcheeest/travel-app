@@ -444,7 +444,7 @@ final class FlowTests: XCTestCase {
         let title = app.textFields["Заголовок"].firstMatch
         title.tap(); title.typeText("Hotel code\n")
         app.buttons["Ссылка"].firstMatch.tap()
-let f = app.textFields["https://"].firstMatch; XCTAssertTrue(f.waitForExistence(timeout: 6)); f.tap(); f.typeText("booking.com/trip"); app.buttons["Добавить"].firstMatch.tap(); sleep(4)
+let f = app.textFields["https://"].firstMatch; XCTAssertTrue(f.waitForExistence(timeout: 6)); f.tap(); f.typeText("booking.com/trip"); app.buttons.matching(identifier: "Добавить").allElementsBoundByIndex.last { $0.isHittable }?.tap(); sleep(4); snap(app, "memo0")
         XCTAssertFalse(f.exists, "строка ссылки не закрылась")
         snap(app, "memo1")
         app.buttons["Сохранить"].firstMatch.tap()

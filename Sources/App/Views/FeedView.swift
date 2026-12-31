@@ -281,9 +281,15 @@ struct ClipPage: View {
         ZStack {
             Color.black
             ClipCover(clip: clip, fill: clip.tall)
-            if active { if let e = clip.embed { if clip.remote { Reel(url: e, remote: remote) } else { WebPlayer(url: e) } } else { OwnPlayer(file: clip.ref) } }
+            if active { if let e = clip.embed { if clip.remote { small(w, h) { Reel(url: e, remote: remote) } } else { WebPlayer(url: e) } } else { OwnPlayer(file: clip.ref) } }
         }
         .frame(width: w, height: h).clipShape(.rect(cornerRadius: 22, style: .continuous))
+    }
+
+    /// Плеер TikTok не умещается в рамку уже 325 точек и съезжает. Рисуем его крупнее и уменьшаем целиком.
+    private func small<V: View>(_ w: CGFloat, _ h: CGFloat, @ViewBuilder _ v: () -> V) -> some View {
+        let k = max(1, 336 / w, 598 / h)
+        return v().frame(width: w * k, height: h * k).scaleEffect(1 / k).frame(width: w, height: h)
     }
 
     @ViewBuilder private var actions: some View {
