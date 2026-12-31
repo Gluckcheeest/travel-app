@@ -180,9 +180,9 @@ enum Shots {
         case _ where s.hasPrefix("year"): seed(store); ui.page = .year(2025)
         case "cities", "whole2", "moveday": seed(store); route(store); ui.tab = .plan; ui.detent = .full; if s == "cities" { ui.page = .cities } else if s == "whole2" { ui.whole = true } else { ui.day = 5 }
         case "memo", "memos":
-            route(store); let m = Memo(title: L("Билеты на поезд"), text: L("Вагон 7, места 12 и 14. Приехать за 30 минут."), items: [Attachment(kind: .link, ref: "https://www.renfe.com", title: "Renfe")], day: 5)
+            later { ui.day = 5 }; route(store); let m = Memo(title: L("Билеты на поезд"), text: L("Вагон 7, места 12 и 14. Приехать за 30 минут."), items: [Attachment(kind: .link, ref: "https://www.renfe.com", title: "Renfe")], day: 5)
             store.saveMemo(m); store.toast = nil; ui.tab = .plan; ui.detent = .full; ui.day = 5; if s == "memo" { ui.page = .memo(m.id, day: nil, place: nil) }
-        case "memonew": route(store); ui.tab = .plan; ui.detent = .full; ui.day = 5; ui.page = .memo(nil, day: 5, place: nil)
+        case "memonew": later { ui.day = 5 }; route(store); ui.tab = .plan; ui.detent = .full; ui.day = 5; ui.page = .memo(nil, day: 5, place: nil)
         case "find": shelf(store, t); ui.page = .find
         case "covers": seed(store); store.changeWorld(nil) { $0.skin = "wine"; $0.emblem = "airplane" }; ui.page = .passport
         case "compare": seed(store); ui.page = .compare(MapCard(name: "Макс", been: ["ES", "IT", "FR", "HU", "PT"], dream: ["JP", "IS"]).link)
@@ -233,6 +233,8 @@ enum Shots {
         }
         store.toast = s == "late" ? store.toast : nil
     }
+    /// После запуска день ставится на сегодняшний, нужный показываем следом.
+    private static func later(_ f: @escaping @MainActor () -> Void) { Task { @MainActor in try? await Task.sleep(for: .milliseconds(900)); f() } }
     /// Барселона и дальше: Валенсия и Мадрид.
     private static func route(_ store: Store) {
         store.change(nil) { t in

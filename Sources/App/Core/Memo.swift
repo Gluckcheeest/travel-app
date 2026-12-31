@@ -48,5 +48,12 @@ extension Trip {
     func memos(place: UUID) -> [Memo] { memos.filter { $0.placeID == place } }
     var general: [Memo] { memos.filter { $0.day == nil && $0.placeID == nil } }
     /// Все файлы поездки в Media: по этому списку при запуске чистится папка.
-    var files: [String] { entries.flatMap { $0.photos + $0.items.flatMap(\.files) } + memos.flatMap { $0.items.flatMap(\.files) } + places.compactMap(\.photo) + (cover.map { [$0] } ?? []) }
+    var files: [String] {
+        var r: [String] = []
+        for e in entries { r += e.photos; for a in e.items { r += a.files } }
+        for m in memos { for a in m.items { r += a.files } }
+        r += places.compactMap(\.photo)
+        if let cover { r.append(cover) }
+        return r
+    }
 }
