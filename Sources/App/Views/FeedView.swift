@@ -230,7 +230,10 @@ struct ClipCover: View {
                 if let c = try? await g.image(at: CMTime(seconds: 0.5, preferredTimescale: 600)).image { withAnimation { image = UIImage(cgImage: c) } }
                 return
             }
-            var d = await Self.load(clip.thumb)
+            var d: Data?
+            // У обычной обложки YouTube чёрные полосы сверху и снизу, у этих их нет.
+            if clip.source == .youtube { for n in ["maxresdefault", "hq720", "mqdefault"] where d == nil { d = await Self.load("https://i.ytimg.com/vi/\(clip.ref)/\(n).jpg") } }
+            if d == nil { d = await Self.load(clip.thumb) }
             if d == nil, let p = clip.page { d = await Self.load(await ClipLoader.load(p)?.thumb) }
             guard let d, let i = await Heavy.decode({ Media.shrink(d, to: 700) }), !Task.isCancelled else { return }
             withAnimation(.easeOut(duration: 0.2)) { image = i }
@@ -284,7 +287,7 @@ struct ClipPage: View {
         ZStack {
             Color.black
             ClipCover(clip: clip, fill: clip.tall)
-            if active { if let e = clip.embed { WebPlayer(url: e) } else { OwnPlayer(file: clip.ref) } }
+            if active { if let e = clip.embed { if clip.remote { Reel(url: e) } else { WebPlayer(url: e) } } else { OwnPlayer(file: clip.ref) } }
         }
         .frame(width: w, height: h).clipShape(.rect(cornerRadius: 22, style: .continuous))
     }
@@ -337,26 +340,79 @@ struct ClipPage: View {
     }
 }
 
+/// Пауза, звук и время вертикального ролика. Команды площадок описаны в их справке для встроенного плеера.
+@MainActor @Observable final class Remote: NSObject, WKScriptMessageHandler {
+    /// Звук включён или выключен сразу для всей ленты.
+    private static var quiet = false
+    private(set) var paused = false
+    private(set) var muted = Remote.quiet
+    private(set) var part = 0.0
+    @ObservationIgnored weak var web: WKWebView?
+    func toggle() { paused.toggle(); run("go('\(paused ? "pause" : "play")')") }
+    func sound() { muted.toggle(); Self.quiet = muted; run("go('\(muted ? "mute" : "unMute")')") }
+    private func run(_ s: String) { web?.evaluateJavaScript(s) }
+    func userContentController(_ c: WKUserContentController, didReceive m: WKScriptMessage) {
+        if let p = m.body as? Double { part = min(1, max(0, p)) } else if m.body as? String == "ready" { run("go('\(muted ? "mute" : "unMute")')") }
+    }
+    static let script = """
+    var f=document.querySelector('iframe'),yt=f.src.indexOf('youtube')>0;
+    function go(t){var y={play:'playVideo',pause:'pauseVideo',mute:'mute',unMute:'unMute'};
+      yt?f.contentWindow.postMessage(JSON.stringify({event:'command',func:y[t],args:[]}),'*'):f.contentWindow.postMessage({type:t,value:null,'x-tiktok-player':true},'*')}
+    function say(x){try{webkit.messageHandlers.clip.postMessage(x)}catch(e){}}
+    f.addEventListener('load',function(){if(yt)f.contentWindow.postMessage(JSON.stringify({event:'listening',id:1}),'*')});
+    addEventListener('message',function(e){var d=e.data;if(typeof d=='string'){try{d=JSON.parse(d)}catch(x){return}}if(!d)return;
+      if(d.type=='onPlayerReady'||d.event=='onReady'||d.event=='initialDelivery')say('ready');
+      if(d.type=='onCurrentTime'&&d.value&&d.value.duration)say(d.value.currentTime/d.value.duration);
+      if(d.event=='infoDelivery'&&d.info&&d.info.currentTime!=null){if(d.info.duration)window.long=d.info.duration;if(window.long)say(d.info.currentTime/window.long)}});
+    """
+}
+
 struct WebPlayer: UIViewRepresentable {
     var url: String
+    var remote: Remote?
     func makeUIView(context: Context) -> WKWebView {
         let c = WKWebViewConfiguration()
         c.allowsInlineMediaPlayback = true
         c.mediaTypesRequiringUserActionForPlayback = []
+        if let remote { c.userContentController.add(remote, name: "clip") }
         let w = WKWebView(frame: .zero, configuration: c)
         w.isOpaque = false; w.backgroundColor = .black
         w.scrollView.isScrollEnabled = false
         w.scrollView.contentInsetAdjustmentBehavior = .never
+        // Касания берёт лента: взмах листает, нажатие ставит на паузу.
+        w.isUserInteractionEnabled = remote == nil
+        remote?.web = w
         // Площадки проверяют, какое приложение встроило плеер: передаём свой адрес.
         w.loadHTMLString("""
         <!doctype html><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="referrer" content="strict-origin-when-cross-origin">
         <style>html,body{margin:0;height:100%;background:#000}iframe{border:0;width:100%;height:100%}</style>
         <iframe src="\(url)" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>
+        \(remote == nil ? "" : "<script>\(Remote.script)</script>")
         """, baseURL: URL(string: "https://com.stanislav.travelapp"))
         return w
     }
     func updateUIView(_ w: WKWebView, context: Context) {}
-    static func dismantleUIView(_ w: WKWebView, coordinator: ()) { w.stopLoading(); w.loadHTMLString("", baseURL: nil) }
+    static func dismantleUIView(_ w: WKWebView, coordinator: ()) { w.configuration.userContentController.removeAllScriptMessageHandlers(); w.stopLoading(); w.loadHTMLString("", baseURL: nil) }
+}
+
+/// Вертикальный ролик площадки с нашими паузой, звуком и полоской времени.
+private struct Reel: View {
+    var url: String
+    @State private var remote = Remote()
+    var body: some View {
+        WebPlayer(url: url, remote: remote)
+            .overlay {
+                Color.clear.contentShape(.rect).onTapGesture { remote.toggle() }
+                    .accessibilityElement().accessibilityLabel(remote.paused ? L("Играть") : L("Пауза")).accessibilityAddTraits(.isButton)
+            }
+            .overlay { if remote.paused { Image(systemName: "play.fill").font(.title).frame(width: 66, height: 66).background(.black.opacity(0.45), in: .circle).allowsHitTesting(false).transition(.scale(scale: 0.7).combined(with: .opacity)) } }
+            .overlay(alignment: .bottomLeading) {
+                Button { remote.sound() } label: { Image(systemName: remote.muted ? "speaker.slash.fill" : "speaker.wave.2.fill").font(.footnote.weight(.semibold)).contentTransition(.symbolEffect(.replace)).frame(width: 36, height: 36).background(.black.opacity(0.45), in: .circle).contentShape(Rectangle().inset(by: -6)) }
+                    .buttonStyle(Press()).accessibilityLabel(remote.muted ? L("Включить звук") : L("Выключить звук")).padding(12)
+            }
+            .overlay(alignment: .bottom) { GeometryReader { g in Capsule().fill(.white).frame(width: g.size.width * remote.part) }.frame(height: 3).background(.white.opacity(0.25)).allowsHitTesting(false).animation(.linear(duration: 0.25), value: remote.part) }
+            .animation(DS.quick, value: remote.paused)
+    }
 }
 
 private struct OwnPlayer: View {

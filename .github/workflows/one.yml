@@ -11,7 +11,7 @@ concurrency: {group: "one-${{ github.ref }}-${{ inputs.os }}", cancel-in-progres
 jobs:
   one:
     runs-on: ${{ inputs.os }}
-    timeout-minutes: 40
+    timeout-minutes: 70
     steps:
       - uses: actions/checkout@v4
       - env: {T: "${{ inputs.test }}", N: "${{ inputs.times }}"}

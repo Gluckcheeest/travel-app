@@ -187,7 +187,7 @@ struct WhyPage: View {
                                 VStack(alignment: .leading, spacing: 5) {
                                     PlacePicture(place: e.place).frame(width: 128, height: 88).clipShape(.rect(cornerRadius: 17, style: .continuous))
                                         .overlay(alignment: .topLeading) { Text("\(i + 1)").font(.caption2.bold()).foregroundStyle(.white).frame(width: 22, height: 22).background(DS.day(d), in: .circle).overlay { Circle().strokeBorder(.white, lineWidth: 1.5) }.padding(6) }
-                                    Text(e.place.name).font(.caption.weight(.semibold)).lineLimit(2, reservesSpace: true).multilineTextAlignment(.leading)
+                                    Text(e.place.name).font(.caption.weight(.semibold)).lineLimit(1)
                                     Text(Fmt.time(e.stop.start)).font(.caption2).monospacedDigit().foregroundStyle(DS.mut)
                                 }
                                 .frame(width: 128, alignment: .leading).contentShape(.rect)

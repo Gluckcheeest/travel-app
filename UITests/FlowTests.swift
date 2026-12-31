@@ -444,7 +444,7 @@ final class FlowTests: XCTestCase {
         let title = app.textFields["Заголовок"].firstMatch
         title.tap(); title.typeText("Hotel code\n")
         app.buttons["Ссылка"].firstMatch.tap()
-        let f = app.alerts.textFields.firstMatch; XCTAssertTrue(f.waitForExistence(timeout: 6)); f.typeText("booking.com/trip"); app.alerts.buttons["Добавить"].tap(); sleep(3)
+        let f = app.alerts.textFields.firstMatch; XCTAssertTrue(f.waitForExistence(timeout: 6)); f.typeText("booking.com/trip"); sleep(1); app.alerts.buttons["Добавить"].tap(); sleep(3)
         snap(app, "memo1")
         app.buttons["Сохранить"].firstMatch.tap()
         let card = app.buttons.containing(NSPredicate(format: "label CONTAINS %@", "Hotel code")).firstMatch
@@ -497,7 +497,7 @@ final class FlowTests: XCTestCase {
         app.launchArguments = ["-AppleLanguages", "(ru)", "-shot", "why"]
         app.launch()
         XCTAssertTrue(app.staticTexts["Почему план такой"].waitForExistence(timeout: 25)); sleep(3); snap(app, "why1")
-        app.buttons.containing(NSPredicate(format: "label BEGINSWITH %@", "2")).firstMatch.tap(); sleep(2); snap(app, "why2")
+        (app.buttons.containing(NSPredicate(format: "label BEGINSWITH %@", "2")).allElementsBoundByIndex.first { $0.isHittable })?.tap(); sleep(2); snap(app, "why2")
         XCTAssertFalse(app.staticTexts["Почему план такой"].exists, "место не открылось")
         app.buttons["Назад"].firstMatch.tap()
         XCTAssertTrue(app.staticTexts["Почему план такой"].waitForExistence(timeout: 8))
@@ -514,7 +514,8 @@ final class FlowTests: XCTestCase {
         let c = app.buttons.containing(NSPredicate(format: "label CONTAINS %@", "Барселона за три дня")).firstMatch
         XCTAssertTrue(c.waitForExistence(timeout: 25)); sleep(5); snap(app, "feed1")
         c.tap(); XCTAssertTrue(app.buttons["Показать сеткой"].waitForExistence(timeout: 8)); sleep(9); snap(app, "feed2")
-        app.swipeUp(velocity: .fast); sleep(7); snap(app, "feed3")
+        app.swipeDown(velocity: .fast); sleep(7); snap(app, "feed3")
+        XCTAssertFalse(app.staticTexts["Барселона за три дня"].isHittable, "лента не листается пальцем по видео")
         app.buttons["Искать видео"].tap(); sleep(9); snap(app, "feed4")
     }
 
