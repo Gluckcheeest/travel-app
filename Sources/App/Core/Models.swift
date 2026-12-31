@@ -130,6 +130,9 @@ struct Trip: Codable, Identifiable, Hashable {
     var note = ""
     /// Пункты готовности, закрытые руками.
     var checked: Set<String> = []
+    /// Города по порядку. Пусто: поездка в один город.
+    var cities: [TripCity] = []
+    var memos: [Memo] = []
 
     var timeZone: TimeZone { TimeZone(identifier: timeZoneID) ?? .current }
     func place(_ id: UUID) -> Place? { places.first { $0.id == id } }
@@ -179,6 +182,11 @@ extension Trip {
         wishes = try c.decodeIfPresent(Set<Wish>.self, forKey: .wishes) ?? []
         note = try c.decodeIfPresent(String.self, forKey: .note) ?? ""
         checked = try c.decodeIfPresent(Set<String>.self, forKey: .checked) ?? []
+        cities = try c.decodeIfPresent([TripCity].self, forKey: .cities) ?? []
+        memos = try c.decodeIfPresent([Memo].self, forKey: .memos) ?? []
+        // Прежняя заметка поездки становится обычной: её можно открыть и дополнить.
+        if !note.isEmpty { memos.insert(Memo(text: note), at: 0); note = "" }
+        level()
     }
 
     /// Номер дня поездки для даты ГГГГ-ММ-ДД, если она внутри поездки.

@@ -34,7 +34,7 @@ targets:
         CFBundleDisplayName: Daleko
         CFBundleDevelopmentRegion: ru
         CFBundleLocalizations: [ru, en]
-        CFBundleShortVersionString: "0.16.0"
+        CFBundleShortVersionString: "0.17.0"
         CFBundleVersion: "1"
         UILaunchScreen: {}
         UIAppFonts: [Onest-Regular.ttf, Onest-Medium.ttf, Onest-SemiBold.ttf, Onest-Bold.ttf]
@@ -94,7 +94,7 @@ targets:
         CFBundleDisplayName: Daleko
         CFBundleDevelopmentRegion: ru
         CFBundleLocalizations: [ru, en]
-        CFBundleShortVersionString: "0.16.0"
+        CFBundleShortVersionString: "0.17.0"
         CFBundleVersion: "1"
         UIAppFonts: [Onest-Regular.ttf, Onest-Medium.ttf, Onest-SemiBold.ttf, Onest-Bold.ttf]
         NSExtension:
@@ -114,7 +114,7 @@ targets:
       path: Sources/ShareExt/Info.plist
       properties:
         CFBundleDisplayName: Daleko
-        CFBundleShortVersionString: "0.16.0"
+        CFBundleShortVersionString: "0.17.0"
         CFBundleVersion: "1"
         NSExtension:
           NSExtensionPointIdentifier: com.apple.share-services
@@ -143,7 +143,7 @@ targets:
         CFBundleDisplayName: Daleko
         CFBundleDevelopmentRegion: ru
         CFBundleLocalizations: [ru, en]
-        CFBundleShortVersionString: "0.16.0"
+        CFBundleShortVersionString: "0.17.0"
         CFBundleVersion: "1"
         UIAppFonts: [Onest-Regular.ttf, Onest-Medium.ttf, Onest-SemiBold.ttf, Onest-Bold.ttf]
         WKApplication: true

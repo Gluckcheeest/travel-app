@@ -540,4 +540,67 @@ final class IdeaTests: XCTestCase {
         XCTAssertEqual(y.months[0], 3); XCTAssertEqual(y.months[4], 4); XCTAssertEqual(y.longest?.value, 4); XCTAssertEqual(y.furthest?.name, "=Мадрид; весна")
         XCTAssertEqual(YearSum.years(map, home: "RO"), [2026, 2025, 2024])
     }
+
+    // MARK: города поездки и заметки
+
+    private func route() -> Trip {
+        func p(_ n: String, _ a: Double, _ o: Double) -> Place { Place(name: n, kind: .sight, coord: Coord(lat: a, lon: o)) }
+        let l = [p("Гуэль", 41.41, 2.15), p("Рынок", 41.38, 2.17), p("Океанариум", 39.45, -0.35), p("Прадо", 40.41, -3.69)]
+        var t = Trip(title: "Барселона", center: Coord(lat: 41.39, lon: 2.17), timeZoneID: "Europe/Madrid", start: "2027-05-01", days: l.prefix(2).map { TripBuilder.day([$0]) }, places: l, code: "ES")
+        let h = p("Отель", 41.39, 2.16); t.places.append(h)
+        t.hotels = [Hotel(placeID: h.id, from: "2027-05-01", to: "2027-05-02")]
+        return t
+    }
+    func testCities() {
+        var t = route()
+        t.addCity(TripCity(name: "Валенсия", code: "ES", coord: Coord(lat: 39.47, lon: -0.38), tz: "Europe/Madrid", days: 2))
+        t.addCity(TripCity(name: "Лиссабон", code: "PT", coord: Coord(lat: 38.72, lon: -9.14), tz: "Europe/Lisbon", days: 1))
+        XCTAssertEqual(t.days.count, 5); XCTAssertEqual(t.cities.map(\.days), [2, 2, 1]); XCTAssertEqual(t.title, "Барселона, Валенсия, Лиссабон")
+        XCTAssertEqual(t.town(1), "Барселона"); XCTAssertEqual(t.town(2), "Валенсия"); XCTAssertEqual(t.move(2)?.from.name, "Барселона"); XCTAssertNil(t.move(3)); XCTAssertNil(t.move(0))
+        XCTAssertEqual(t.zone(4).identifier, "Europe/Lisbon"); XCTAssertEqual(t.cities[1].way(from: t.cities[0]), .train); XCTAssertEqual(t.cities[2].way(from: t.cities[1]), .plane)
+        XCTAssertEqual(t.lands, [Land(code: "ES", from: "2027-05-01", to: "2027-05-05", coord: t.cities[0].coord), Land(code: "PT", from: "2027-05-05", to: "2027-05-05", coord: t.cities[2].coord)])
+        // Барселона уезжает в конец вместе с днями, жильём и заметкой.
+        t.memos = [Memo(text: "Рынок", day: 1), Memo(text: "Общее")]; t.cities[1].ride = .car
+        let first = t.days[0].stops
+        t.moveCity(IndexSet(integer: 0), 3)
+        XCTAssertEqual(t.cities.map(\.name), ["Валенсия", "Лиссабон", "Барселона"]); XCTAssertEqual(t.days[3].stops, first); XCTAssertEqual(t.memos[0].day, 4); XCTAssertNil(t.memos[1].day)
+        XCTAssertEqual(t.hotels[0].from, "2027-05-04"); XCTAssertEqual(t.hotels[0].to, "2027-05-05"); XCTAssertEqual(t.center.lat, 39.47); XCTAssertNil(t.cities[0].ride)
+        XCTAssertEqual(t.start, "2027-05-01"); XCTAssertEqual(t.title, "Валенсия, Лиссабон, Барселона")
+        // Лишний день уходит пустым, а не с местами.
+        t.setDays(0, 1); XCTAssertEqual(t.days.count, 4); XCTAssertEqual(t.days[2].stops, first)
+        t.setDays(2, 4); XCTAssertEqual(t.days.count, 6); XCTAssertEqual(t.cities.map(\.days), [1, 1, 4])
+        t.title = "Отпуск"; t.removeCity(1); XCTAssertEqual(t.title, "Отпуск"); XCTAssertEqual(t.days.count, 5); XCTAssertEqual(t.lands.map(\.code), ["ES"])
+        t.removeCity(0); t.removeCity(0); XCTAssertEqual(t.cities.count, 1); XCTAssertFalse(t.many)
+        // Даты укоротили снаружи: города подстроились.
+        t.addCity(TripCity(name: "Рим", code: "IT", coord: Coord(lat: 41.9, lon: 12.5), days: 2)); t.days.removeLast(3); t.level()
+        XCTAssertEqual(t.cities.reduce(0) { $0 + $1.days }, t.days.count)
+    }
+    func testCityGuess() {
+        var t = route(); t.days = [TripBuilder.day([t.places[0]]), TripBuilder.day([t.places[1]]), TripDay(), TripBuilder.day([t.places[2]]), TripBuilder.day([t.places[3]])]
+        let g = t.guess { c in Cities.shared.at(c).map { TripCity(name: $0.town.ru, code: $0.town.code, coord: $0.town.coord, tz: $0.town.zone) } }
+        XCTAssertEqual(g?.map(\.name), ["Барселона", "Валенсия", "Мадрид"]); XCTAssertEqual(g?.map(\.days), [3, 1, 1])
+        t.days.removeLast(2); XCTAssertNil(t.guess { _ in nil })
+        t.addCity(TripCity(name: "Мадрид", code: "ES", coord: Coord(lat: 40.42, lon: -3.7), days: 2))
+        XCTAssertEqual(TripBuilder.best(t.places[3], in: t), 3)
+    }
+    func testLandsAndDays() {
+        var t = route(); t.addCity(TripCity(name: "Андорра", code: "AD", coord: Coord(lat: 42.5, lon: 1.52), days: 2)); t.addCity(TripCity(name: "Барселона", code: "ES", coord: Coord(lat: 41.39, lon: 2.17), days: 1))
+        let j = Journey.all([t], World(), today: "2027-05-04") { _ in nil }
+        XCTAssertEqual(j.map(\.code), ["ES", "AD"]); XCTAssertEqual(Set(j.map(\.id)).count, 2); XCTAssertEqual(j[1].to, "2027-05-04")
+        XCTAssertEqual(Stats.make([t], World(), today: "2027-06-01", center: { _ in nil }, continent: { _ in nil }).trips, 1)
+        XCTAssertEqual(World().all([t], today: "2027-05-02")["AD"], .plan)
+    }
+    func testMemos() throws {
+        var t = route(); t.memos = [Memo(title: "Билеты", items: [Attachment(kind: .pdf, ref: "a.pdf", thumb: "a.jpg"), Attachment(kind: .link, ref: "https://www.renfe.com/x")], placeID: t.places[0].id)]
+        t.entries = [Entry(date: "2027-05-01", photos: ["p.jpg"], items: [Attachment(kind: .video, ref: "v.mov")])]
+        XCTAssertEqual(Set(t.files), ["a.pdf", "a.jpg", "p.jpg", "v.mov"]); XCTAssertEqual(t.memos[0].items[1].label, "renfe.com")
+        XCTAssertEqual(try JSONDecoder().decode(Trip.self, from: JSONEncoder().encode(t)), t)
+        // Файл прошлой версии: заметка поездки переезжает, запись дневника без вложений открывается.
+        var j = try XCTUnwrap(JSONSerialization.jsonObject(with: JSONEncoder().encode(t)) as? [String: Any]); j["memos"] = nil; j["cities"] = nil; j["note"] = "Бронь 42"
+        var e = try XCTUnwrap(j["entries"] as? [[String: Any]]); e[0]["items"] = nil; j["entries"] = e
+        let o = try JSONDecoder().decode(Trip.self, from: JSONSerialization.data(withJSONObject: j))
+        XCTAssertEqual(o.memos.map(\.text), ["Бронь 42"]); XCTAssertEqual(o.note, ""); XCTAssertEqual(o.entries[0].photos, ["p.jpg"])
+        XCTAssertTrue(Merger.outgoing(t, name: "С").memos.isEmpty)
+        XCTAssertEqual(Attachment.url("смотри https://a.com/b тут")?.absoluteString, "https://a.com/b"); XCTAssertEqual(Attachment.url("renfe.com/es")?.absoluteString, "https://renfe.com/es"); XCTAssertNil(Attachment.url("просто слова")); XCTAssertNil(Attachment.url("a@b.com"))
+    }
 }

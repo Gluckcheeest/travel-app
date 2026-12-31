@@ -13,8 +13,8 @@ enum GuideBrain {
         let l = q.lowercased()
         func has(_ w: String...) -> Bool { w.contains(where: l.contains) }
         let live: Int? = if case .during(let d) = t.phase(at: now) { d } else { nil }
-        let day = live ?? 0, items = t.items(day), minute = live == nil ? 0 : DayText.minute(now, tz: t.timeZone)
-        let m = Moment(items, minute: minute), sun = Sun(t.center, day: t.date(ofDay: day), tz: t.timeZone)
+        let day = live ?? 0, items = t.items(day), minute = live == nil ? 0 : t.minute(now)
+        let m = Moment(items, minute: minute), sun = Sun(t.center(day), day: t.date(ofDay: day), tz: t.zone(day))
         if has("112", "emergency", "doctor", "police", "stolen", "скорая", "полици", "sos", "врач", "украли", "потерял") { return Answer(text: L("Открой SOS: там номер экстренной службы, адрес отеля для таксиста и посольство."), button: L("Открыть SOS"), action: .sos) }
         if has("дожд", "rain", "weather", "umbrella", "cold", "warm", "погод", "зонт", "холодно", "тепло") {
             if t.undated { return Answer(text: L("Сначала выбери даты, тогда появится и прогноз.")) }

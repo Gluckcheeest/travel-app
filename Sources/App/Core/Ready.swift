@@ -62,6 +62,7 @@ extension Trip {
         t.start = from
         t.people = [Person(name: people.first { $0.id == myID }?.name ?? (Lang.en ? "Me" : "Я"))]
         t.expenses = []; t.transfers = []; t.entries = []; t.polls = []; t.pack = Packing(); t.checked = []
+        t.memos = []
         for i in t.shots.indices { t.shots[i].done = false }
         return t
     }

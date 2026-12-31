@@ -11,6 +11,17 @@ struct Entry: Codable, Identifiable, Hashable {
     var photos: [String] = []
     /// Рисунок для записей из примера.
     var art: String?
+    /// Видео, PDF и ссылки.
+    var items: [Attachment] = []
+}
+extension Entry {
+    init(from d: Decoder) throws {
+        let c = try d.container(keyedBy: CodingKeys.self)
+        self.init(id: try c.decode(UUID.self, forKey: .id), date: try c.decode(String.self, forKey: .date), minute: try c.decodeIfPresent(Int.self, forKey: .minute),
+                  title: try c.decodeIfPresent(String.self, forKey: .title) ?? "", text: try c.decodeIfPresent(String.self, forKey: .text) ?? "",
+                  placeID: try c.decodeIfPresent(UUID.self, forKey: .placeID), photos: try c.decodeIfPresent([String].self, forKey: .photos) ?? [],
+                  art: try c.decodeIfPresent(String.self, forKey: .art), items: try c.decodeIfPresent([Attachment].self, forKey: .items) ?? [])
+    }
 }
 
 /// Что известно о снимке из его метаданных. Время местное, как его записала камера.

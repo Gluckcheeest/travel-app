@@ -335,7 +335,9 @@ extension TripBuilder {
         t.days.indices.compactMap { d -> (Int, Double)? in
             let items = t.items(d)
             guard items.count < perDay + 1, Planner.slot(items, for: p, duration: p.kind.usualStay, after: t.days[d].begins ?? 540) != nil else { return nil }
-            let near = items.map { Planner.distance($0.place.coord, p.coord) }.min() ?? 4
+            let near = items.map { Planner.distance($0.place.coord, p.coord) }.min() ?? (t.many ? Planner.distance(t.center(d), p.coord) : 4)
+            // Место из Мадрида не встаёт в день Валенсии.
+            if t.many, Planner.distance(t.center(d), p.coord) > max(100, t.reach(p.coord) + 1) { return nil }
             return (d, near + Double(items.count) * 0.4)
         }.min { $0.1 < $1.1 }?.0
     }
