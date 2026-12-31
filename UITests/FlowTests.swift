@@ -505,6 +505,19 @@ final class FlowTests: XCTestCase {
         XCTAssertTrue(app.buttons["Даты"].firstMatch.isHittable, "план открылся не с начала")
     }
 
+    /// Лента: сетка открывает ролик, место из ролика открывает свою страницу.
+    func testFeed() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["-AppleLanguages", "(ru)", "-shot", "feedgrid"]
+        app.launch()
+        let c = app.buttons.containing(NSPredicate(format: "label CONTAINS %@", "Барселона за три дня")).firstMatch
+        XCTAssertTrue(c.waitForExistence(timeout: 25)); sleep(5); snap(app, "feed1")
+        c.tap(); XCTAssertTrue(app.buttons["Показать сеткой"].waitForExistence(timeout: 8)); sleep(9); snap(app, "feed2")
+        app.swipeUp(velocity: .fast); sleep(7); snap(app, "feed3")
+        app.buttons["Искать видео"].tap(); sleep(9); snap(app, "feed4")
+    }
+
     func testMainFlow() {
         continueAfterFailure = false
         let app = XCUIApplication()

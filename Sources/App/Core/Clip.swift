@@ -30,7 +30,7 @@ struct Clip: Codable, Identifiable, Hashable {
     var embed: String? {
         switch source {
         case .youtube: "https://www.youtube.com/embed/\(ref)?autoplay=1&playsinline=1&loop=1&playlist=\(ref)&rel=0"
-        case .tiktok: "https://www.tiktok.com/player/v1/\(ref)?autoplay=1&loop=1&rel=0"
+        case .tiktok: "https://www.tiktok.com/player/v1/\(ref)?autoplay=1&loop=1&rel=0&music_info=0&description=0"
         case .instagram: "https://www.instagram.com/reel/\(ref)/embed/"
         case .own: nil
         }

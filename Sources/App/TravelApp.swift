@@ -89,6 +89,10 @@ enum Shots {
         case "feed": ui.tab = .feed
         case "feedtiktok": ui.tab = .feed
             Task { @MainActor in _ = await store.addClips([URL(string: "https://www.tiktok.com/@scout2015/video/6718335390845095173")!], trip: t) }
+        case "feedgrid", "feedreel":
+            store.change(nil) { _ in }; let some = t.places.filter { $0.kind != .stay && $0.kind != .move }
+            for (i, r) in ["6718335390845095173", "aqz-KE-bpKQ", "M7lc1UVf-VE", "ysz5S6PUM-U"].enumerated() { store.addClip(Clip(source: i == 0 ? .tiktok : .youtube, ref: r, title: [L("Барселона за три дня"), L("Где завтракают местные"), L("Виды сверху"), L("Бесплатно")][i], author: "Daleko", thumb: i == 0 ? nil : "https://i.ytimg.com/vi/\(r)/hqdefault.jpg", tall: i == 0, places: Array(some.dropFirst(i).prefix(4 - i)), code: "ES")) }
+            store.toast = nil; UserDefaults.standard.set(s == "feedgrid", forKey: "feedGrid"); ui.tab = .feed; if s == "feedreel" { ui.clip = store.clips.first { $0.source == .tiktok }?.id }
         case "feedyoutube": ui.tab = .feed
             Task { @MainActor in _ = await store.addClips([URL(string: "https://www.youtube.com/watch?v=M7lc1UVf-VE")!], trip: t) }
         case "world": ui.tab = .world
@@ -206,7 +210,12 @@ enum Shots {
         case "shelfplaces", "shelffilter", "shelfsources": shelf(store, t); ui.tab = .places; ui.shown = .shelf; ui.detent = .full; UserDefaults.standard.set(s, forKey: "shelfDemo")
         case "source": shelf(store, t); ui.tab = .places; ui.shown = .shelf; ui.page = .source(store.world.shelf.origins[0].id)
         case "source77":
-            let l = (0..<77).map { i in Place(name: "Bar \(i + 1)", kind: [.food, .cafe, .shop][i % 3], coord: Coord(lat: 41.38 + Double(i % 9) * 0.004, lon: 2.15 + Double(i / 9) * 0.004), url: i % 6 == 0 ? "https://github.com" : nil) }
+            var l: [Place] = []
+            for i in 0..<77 {
+                var p = Place(name: "Bar \(i + 1)", kind: i % 2 == 0 ? .food : .cafe, coord: Coord(lat: 41.38 + Double(i % 9) * 0.004, lon: 2.15 + Double(i / 9) * 0.004))
+                if i % 6 == 0 { p.url = "https://github.com" }
+                l.append(p)
+            }
             store.keep(l, origin: Origin(kind: .google, title: "Рио / кафе", link: "https://maps.app.goo.gl", date: "2027-01-14")); store.toast = nil
             ui.tab = .places; ui.shown = .shelf; ui.page = .source(store.world.shelf.origins[0].id)
         case "loose", "pick": store.resize(start: t.start, count: 2); ui.tab = .plan; ui.whole = true; ui.detent = .full
