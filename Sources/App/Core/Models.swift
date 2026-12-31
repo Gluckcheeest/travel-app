@@ -119,6 +119,8 @@ struct Trip: Codable, Identifiable, Hashable {
     var me: UUID?
     /// Номер экстренной службы, который владелец проверил сам.
     var sos: String?
+    /// Для какой страны этот номер. nil: для основной.
+    var sosCode: String?
     var visa: VisaCheck?
     var hotels: [Hotel] = []
     /// Своя обложка: файл в Media.
@@ -130,6 +132,9 @@ struct Trip: Codable, Identifiable, Hashable {
     var note = ""
     /// Пункты готовности, закрытые руками.
     var checked: Set<String> = []
+    /// Города по порядку. Пусто: поездка в один город.
+    var cities: [TripCity] = []
+    var memos: [Memo] = []
 
     var timeZone: TimeZone { TimeZone(identifier: timeZoneID) ?? .current }
     func place(_ id: UUID) -> Place? { places.first { $0.id == id } }
@@ -172,6 +177,7 @@ extension Trip {
         shots = try c.decodeIfPresent([Shot].self, forKey: .shots) ?? []
         me = try c.decodeIfPresent(UUID.self, forKey: .me)
         sos = try c.decodeIfPresent(String.self, forKey: .sos)
+        sosCode = try c.decodeIfPresent(String.self, forKey: .sosCode)
         visa = try c.decodeIfPresent(VisaCheck.self, forKey: .visa)
         hotels = try c.decodeIfPresent([Hotel].self, forKey: .hotels) ?? []
         cover = try c.decodeIfPresent(String.self, forKey: .cover)
@@ -179,6 +185,11 @@ extension Trip {
         wishes = try c.decodeIfPresent(Set<Wish>.self, forKey: .wishes) ?? []
         note = try c.decodeIfPresent(String.self, forKey: .note) ?? ""
         checked = try c.decodeIfPresent(Set<String>.self, forKey: .checked) ?? []
+        cities = try c.decodeIfPresent([TripCity].self, forKey: .cities) ?? []
+        memos = try c.decodeIfPresent([Memo].self, forKey: .memos) ?? []
+        // Прежняя заметка поездки становится обычной: её можно открыть и дополнить.
+        if !note.isEmpty { memos.insert(Memo(text: note), at: 0); note = "" }
+        level()
     }
 
     /// Номер дня поездки для даты ГГГГ-ММ-ДД, если она внутри поездки.

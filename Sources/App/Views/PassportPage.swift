@@ -69,7 +69,7 @@ struct PassportPage: View {
         var r: [String: String] = [:]
         for p in store.world.past { r[p.code] = max(r[p.code] ?? "", p.to) }
         for v in store.world.visits { r[v.code] = max(r[v.code] ?? "", v.to) }
-        for t in store.trips where !t.isSample && t.start <= store.today { if let c = t.code { r[c] = max(r[c] ?? "", t.start) } }
+        for t in store.trips where !t.isSample && t.start <= store.today { for l in t.lands where l.from <= store.today { if let c = l.code { r[c] = max(r[c] ?? "", l.from) } } }
         return r
     }
 }

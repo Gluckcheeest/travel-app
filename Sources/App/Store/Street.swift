@@ -34,7 +34,7 @@ final class Street {
             o.region = MKCoordinateRegion(center: p.coord.cl, latitudinalMeters: m, longitudinalMeters: m)
             i = try? await MKMapSnapshotter(options: o).start().image
             // Облака и тёмные пятна вместо крыши: лучше значок, чем такой снимок.
-            if let x = i, let v = Library.score(x), v < 0.55 { i = nil }
+            if let x = i, let v = await Heavy.decode({ Library.score(x) }), v < 0.55 { i = nil }
         }
         if let i { cache.setObject(i, forKey: k as NSString) } else { none.insert(k) }
         return i

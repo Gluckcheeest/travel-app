@@ -26,11 +26,13 @@ struct Clip: Codable, Identifiable, Hashable {
         case .own: nil
         }
     }
+    /// Вертикальным роликом управляем сами: палец на видео листает ленту, а не попадает в чужой плеер.
+    var remote: Bool { tall && (source == .tiktok || source == .youtube) }
     /// Официальный встроенный плеер площадки.
     var embed: String? {
         switch source {
-        case .youtube: "https://www.youtube.com/embed/\(ref)?autoplay=1&playsinline=1&loop=1&playlist=\(ref)&rel=0"
-        case .tiktok: "https://www.tiktok.com/player/v1/\(ref)?autoplay=1&loop=1&rel=0"
+        case .youtube: "https://www.youtube.com/embed/\(ref)?autoplay=1&playsinline=1&loop=1&playlist=\(ref)&rel=0&enablejsapi=1\(tall ? "&controls=0" : "")"
+        case .tiktok: "https://www.tiktok.com/player/v1/\(ref)?autoplay=1&loop=1&rel=0&music_info=0&description=0&controls=0"
         case .instagram: "https://www.instagram.com/reel/\(ref)/embed/"
         case .own: nil
         }

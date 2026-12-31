@@ -25,7 +25,7 @@ struct WeatherCard: View {
                     SkyIcon(sky: s).font(.title3).frame(width: 36, height: 36).background(DS.fill, in: .rect(cornerRadius: 10))
                     VStack(alignment: .leading, spacing: 1) {
                         HStack(spacing: 6) { Text(s.range).font(.subheadline.bold()).monospacedDigit(); if let r = s.drops { Label(r, systemImage: "drop.fill").labelStyle(.titleAndIcon).font(.caption.weight(.semibold)).foregroundStyle(Color.tint(0x1669C0)).monospacedDigit().accessibilityLabel(L("Осадки: \(r)")) } }
-                        Text(s.text).font(.caption).foregroundStyle(DS.mut)
+                        Text(trip.many ? "\(trip.town(day)): \(s.text.lowercased())" : s.text).font(.caption).foregroundStyle(DS.mut)
                     }
                     Spacer(minLength: 0)
                     source
@@ -50,7 +50,7 @@ struct WeatherCard: View {
     }
     /// Чей прогноз: так просят оба источника.
     @ViewBuilder private var source: some View {
-        if weather.met(trip) {
+        if weather.met(trip, day: day) {
             Link(destination: URL(string: "https://www.met.no/en/free-meteorological-data")!) {
                 VStack(alignment: .trailing, spacing: 1) { Text("MET Norway"); Text("CC BY 4.0").underline() }.font(.caption2).foregroundStyle(DS.mut).contentShape(Rectangle().inset(by: -8))
             }

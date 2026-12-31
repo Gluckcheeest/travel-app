@@ -160,12 +160,12 @@ struct YearSum: Equatable {
         }
         r.countries = count.sorted { ($1.value, $0.key) < ($0.value, $1.key) }.map(\.key)
         r.fresh = r.countries.filter { first[$0]?.hasPrefix(y) == true }
-        r.trips = mine.count
+        r.trips = Set(mine.map(\.kind)).count
         r.longest = mine.map { Best(name: $0.name, value: Double(DayText.days(from: max($0.from, a), to: min($0.to, b)) + 1)) }.max { $0.value < $1.value }
         if let h = home {
             // Километры относим к году, в котором поездка началась.
             let far = mine.compactMap { x in x.coord.map { (x, Planner.distance(h.coord, $0)) } }
-            r.km = far.filter { $0.0.from >= a }.reduce(0) { $0 + $1.1 * 2 }
+            r.km = Stats.km(far.map(\.0).filter { $0.from >= a }, h)
             r.furthest = far.max { $0.1 < $1.1 }.map { Best(name: $0.0.name, value: $0.1) }
         }
         return r

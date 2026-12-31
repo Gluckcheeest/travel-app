@@ -389,6 +389,141 @@ final class FlowTests: XCTestCase {
         for k in ["Коллаж", "Плёнка", "Талон"] { app.buttons[k].tap(); sleep(1); snap(app, "card_" + k.applyingTransform(.toLatin, reverse: false)!.filter(\.isLetter)) }
     }
 
+    /// Города: дни, порядок за полоски, новая поездка на два города.
+    func testCities() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["-AppleLanguages", "(ru)", "-shot", "cities"]
+        app.launch()
+        let days = app.otherElements["Дней в городе Валенсия"].firstMatch
+        XCTAssertTrue(days.waitForExistence(timeout: 25)); snap(app, "cities1")
+        XCTAssertEqual(days.value as? String, "2")
+        days.coordinate(withNormalizedOffset: .init(dx: 0.9, dy: 0.5)).tap(); sleep(1)
+        XCTAssertEqual(days.value as? String, "3", "дни не прибавились")
+        let grip = app.buttons.matching(NSPredicate(format: "label CONTAINS %@ AND (label BEGINSWITH %@ OR label BEGINSWITH %@)", "Мадрид", "Reorder", "Изменить порядок"))
+        for _ in 0..<3 where !(grip.firstMatch.exists && grip.firstMatch.isHittable) { app.swipeUp() }
+        snap(app, "cities2")
+        XCTAssertTrue(grip.firstMatch.exists, "нет полосок. Кнопки: \(app.buttons.allElementsBoundByIndex.map(\.label).joined(separator: " / "))")
+        let a = grip.firstMatch.coordinate(withNormalizedOffset: .init(dx: 0.5, dy: 0.5))
+        a.press(forDuration: 0.6, thenDragTo: a.withOffset(.init(dx: 0, dy: -230)), withVelocity: .slow, thenHoldForDuration: 0.5); sleep(2)
+        snap(app, "cities3")
+        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Переезд Барселона")).matching(NSPredicate(format: "label CONTAINS %@", "Мадрид")).firstMatch.exists, "порядок не сменился")
+    }
+
+    func testTwoCities() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["-AppleLanguages", "(ru)", "-shot", "newempty"]
+        app.launch()
+        let city = app.buttons.containing(NSPredicate(format: "label CONTAINS %@", "Рим")).firstMatch
+        XCTAssertTrue(city.waitForExistence(timeout: 20)); city.tap()
+        XCTAssertTrue(app.staticTexts["Когда?"].waitForExistence(timeout: 8))
+        let more = app.buttons["Ещё город"].firstMatch
+        for _ in 0..<4 where !(more.exists && more.isHittable) { app.swipeUp() }
+        more.tap()
+        XCTAssertTrue(app.staticTexts["Какой город?"].waitForExistence(timeout: 8)); snap(app, "more1")
+        app.buttons.containing(NSPredicate(format: "label CONTAINS %@", "Париж")).firstMatch.tap(); sleep(1); snap(app, "more2")
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Добавить")).firstMatch.tap()
+        XCTAssertTrue(app.otherElements["Дней в городе Париж"].firstMatch.waitForExistence(timeout: 8)); sleep(1); snap(app, "more3")
+        for q in ["Что любишь?", "Где ночуем?", "Что берём с собой?", "Есть пожелания?"] { (app.buttons["Дальше"].exists ? app.buttons["Дальше"] : app.buttons["Пропустить"]).tap(); XCTAssertTrue(app.staticTexts[q].waitForExistence(timeout: 8), q) }
+        app.buttons["Собрать план за меня"].tap()
+        XCTAssertTrue(app.staticTexts["Почему план такой"].waitForExistence(timeout: 120), "план не собрался"); snap(app, "more4")
+        for _ in 0..<8 where !(app.buttons["К плану"].exists && app.buttons["К плану"].isHittable) { app.swipeUp() }
+        app.buttons["К плану"].tap(); sleep(2); snap(app, "more5")
+        app.buttons["Обзор"].tap(); sleep(1); snap(app, "more6")
+        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Города: ")).firstMatch.waitForExistence(timeout: 8), "в обзоре нет городов")
+    }
+
+    /// Заметка со ссылкой сохраняется и открывается снова.
+    func testMemo() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["-AppleLanguages", "(ru)", "-shot", "memonew"]
+        app.launch()
+        XCTAssertTrue(app.staticTexts["Новая заметка"].waitForExistence(timeout: 25))
+        let title = app.textFields["Заголовок"].firstMatch
+        title.tap(); title.typeText("Hotel code\n")
+        app.buttons["Ссылка"].firstMatch.tap()
+let f = app.textFields["https://"].firstMatch; XCTAssertTrue(f.waitForExistence(timeout: 6)); f.tap(); f.typeText("booking.com/trip"); app.buttons.matching(identifier: "Добавить").allElementsBoundByIndex.last { $0.isHittable }?.tap(); sleep(4); snap(app, "memo0")
+        XCTAssertFalse(f.exists, "строка ссылки не закрылась")
+        snap(app, "memo1")
+        app.buttons["Сохранить"].firstMatch.tap()
+        let card = app.buttons.containing(NSPredicate(format: "label CONTAINS %@", "Hotel code")).firstMatch
+        for _ in 0..<8 where !(card.exists && card.isHittable) { app.swipeUp() }
+        snap(app, "memo2")
+        XCTAssertTrue(card.exists, "заметки нет в дне"); card.tap()
+        XCTAssertTrue(app.staticTexts["Заметка"].waitForExistence(timeout: 8)); snap(app, "memo3")
+        XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS[c] %@", "booking")).firstMatch.exists, "ссылка не сохранилась")
+    }
+
+    /// Список на 77 мест листается и открывает место, пока ищутся фото.
+    func testBigList() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["-AppleLanguages", "(ru)", "-shot", "source77"]
+        app.launch()
+        let row = app.buttons.containing(NSPredicate(format: "label CONTAINS %@", "Bar 3")).firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 25)); sleep(4)
+        let from = Date()
+        for _ in 0..<6 { app.swipeUp(velocity: .fast) }
+        for _ in 0..<6 { app.swipeDown(velocity: .fast) }
+        let took = Date().timeIntervalSince(from); print("СПИСОК", took)
+        XCTAssertLessThan(took, 75, "список тормозит"); XCTAssertEqual(app.state, .runningForeground); snap(app, "big1")
+        if !row.exists { app.launch(); _ = row.waitForExistence(timeout: 25) }
+        row.tap(); sleep(3); snap(app, "big2")
+        XCTAssertEqual(app.state, .runningForeground)
+    }
+
+    /// «Вставить»: системное разрешение, и сразу поиск. Шаги Google Карт открываются листом.
+    func testPaste() {
+        continueAfterFailure = false
+        UIPasteboard.general.string = "Casa Batllo, Barcelona\nPark Guell, Barcelona"
+        let app = XCUIApplication()
+        app.launchArguments = ["-AppleLanguages", "(ru)", "-shot", "importer"]
+        app.launch()
+        let teach = app.buttons.containing(NSPredicate(format: "label CONTAINS %@", "Список Google")).firstMatch
+        XCTAssertTrue(teach.waitForExistence(timeout: 20)); teach.tap()
+        XCTAssertTrue(app.links["Google Карты"].waitForExistence(timeout: 8) || app.buttons["Google Карты"].exists); sleep(1); snap(app, "teach")
+        app.swipeDown(velocity: .fast); app.terminate(); app.launch()
+        let key = app.buttons["Вставить"].firstMatch
+        XCTAssertTrue(key.waitForExistence(timeout: 20)); snap(app, "paste1"); key.tap()
+        let board = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        for _ in 0..<6 { for a in [board, app] { for t in ["Allow Paste", "Разрешить вставку", "Разрешить"] where a.buttons[t].exists { a.buttons[t].tap() } }; usleep(500_000) }
+        XCTAssertTrue(app.staticTexts["Нашлось!"].waitForExistence(timeout: 90), "вставка не сработала"); snap(app, "paste2")
+    }
+
+    /// «Почему план такой»: место и день открываются.
+    func testWhy() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["-AppleLanguages", "(ru)", "-shot", "why"]
+        app.launch()
+        XCTAssertTrue(app.staticTexts["Почему план такой"].waitForExistence(timeout: 25)); sleep(3); snap(app, "why1")
+        app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Отель, 14:50")).firstMatch.tap(); sleep(2); snap(app, "why2")
+        XCTAssertFalse(app.staticTexts["Почему план такой"].exists, "место не открылось")
+        app.buttons["Назад"].firstMatch.tap()
+        XCTAssertTrue(app.staticTexts["Почему план такой"].waitForExistence(timeout: 8))
+        app.buttons["К плану"].tap(); sleep(2); snap(app, "why3")
+        XCTAssertTrue(app.buttons["Даты"].firstMatch.isHittable, "план открылся не с начала")
+    }
+
+    /// Лента: сетка открывает ролик, место из ролика открывает свою страницу.
+    func testFeed() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["-AppleLanguages", "(ru)", "-shot", "feedgrid"]
+        app.launch()
+        let c = app.buttons.containing(NSPredicate(format: "label CONTAINS %@", "Барселона за три дня")).firstMatch
+        XCTAssertTrue(c.waitForExistence(timeout: 25)); sleep(5); snap(app, "feed1")
+        c.tap(); XCTAssertTrue(app.buttons["Показать сеткой"].waitForExistence(timeout: 8)); sleep(9); snap(app, "feed2")
+        let low = app.coordinate(withNormalizedOffset: .init(dx: 0.3, dy: 0.62)), high = app.coordinate(withNormalizedOffset: .init(dx: 0.3, dy: 0.25))
+        high.press(forDuration: 0.05, thenDragTo: low, withVelocity: .fast, thenHoldForDuration: 0); sleep(3); snap(app, "feed3")
+        print("ЛИСТ", ["Барселона за три дня", "Где завтракают местные", "Виды сверху", "Бесплатно"].map { app.staticTexts[$0].exists && app.staticTexts[$0].isHittable })
+        app.swipeDown(velocity: .slow); sleep(3); snap(app, "feed5")
+        XCTAssertFalse(app.staticTexts["Барселона за три дня"].isHittable, "лента не листается пальцем по видео")
+        app.buttons["Искать видео"].tap(); sleep(9); snap(app, "feed4")
+    }
+
     func testMainFlow() {
         continueAfterFailure = false
         let app = XCUIApplication()

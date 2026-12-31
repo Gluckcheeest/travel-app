@@ -78,6 +78,7 @@ final class Store {
         guard let i = trips.firstIndex(where: { $0.id == trip?.id }) else { return }
         previous = (trips, currentID, world)
         body(&trips[i])
+        trips[i].level()
         toast = message.map { Toast(text: $0, undo: true) }
         save()
     }
@@ -151,6 +152,8 @@ final class Store {
         change(L("Место удалено")) { t in
             t.places.removeAll { $0.id == id }
             t.hotels.removeAll { $0.placeID == id }
+            // Заметка с файлами дороже места: остаётся у поездки.
+            for i in t.memos.indices where t.memos[i].placeID == id { t.memos[i].placeID = nil }
             for d in t.days.indices { t.days[d].stops.removeAll { $0.placeID == id } }
         }
     }
@@ -164,7 +167,7 @@ final class Store {
             return true
         }
         var after = t.days[day].begins ?? 540
-        if case .during(let d) = t.phase(at: now), d == day { after = max(after, DayText.minute(now, tz: t.timeZone) + 10) }
+        if case .during(let d) = t.phase(at: now), d == day { after = max(after, t.minute(now) + 10) }
         let start = Planner.slot(t.items(day), for: place, duration: place.kind.usualStay, after: after)
             ?? Planner.slot(t.items(day), for: place, duration: 30, after: after)
         guard let start else {
@@ -212,6 +215,7 @@ final class Store {
             t.start = start
             if t.days.count > count { t.days.removeLast(t.days.count - count) }
             while t.days.count < count { t.days.append(TripDay()) }
+            for i in t.memos.indices { if let d = t.memos[i].day, d >= count { t.memos[i].day = nil } }
         }
     }
 
@@ -252,9 +256,7 @@ final class Store {
     private var mediaNames: [String] {
         var r: [String] = world.files
         for t in trips {
-            for e in t.entries { r += e.photos }
-            for p in t.places { if let f = p.photo { r.append(f) } }
-            if let c = t.cover { r.append(c) }
+            r += t.files
         }
         for c in clips where c.source == .own { r.append(c.ref) }
         return r
@@ -385,6 +387,11 @@ final class Store {
 
     func addEntries(_ list: [Entry], message: String) { change(message) { $0.entries.append(contentsOf: list) } }
     func deleteEntry(_ id: UUID) { change(L("Запись удалена")) { $0.entries.removeAll { $0.id == id } } }
+
+    func saveMemo(_ m: Memo) {
+        change(L("Заметка сохранена")) { t in if let i = t.memos.firstIndex(where: { $0.id == m.id }) { t.memos[i] = m } else { t.memos.append(m) } }
+    }
+    func deleteMemo(_ id: UUID) { change(L("Заметка удалена")) { $0.memos.removeAll { $0.id == id } } }
 
     func setReminders(_ on: Bool) { change(nil) { $0.reminders = on } }
 }

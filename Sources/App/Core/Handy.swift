@@ -153,6 +153,7 @@ enum Merger {
         x.reminders = false
         x.cover = nil
         x.note = ""
+        x.memos = []
         x.checked = []
         return x
     }
@@ -177,6 +178,7 @@ enum Merger {
                 r.days[d].stops = (own + (file.days.indices.contains(d) ? file.days[d].stops : [])).sorted { $0.start < $1.start }
             }
         }
+        if file.start == mine.start, !file.cities.isEmpty { r.cities = file.cities; r.level() }
         for p in file.polls {
             guard let i = r.polls.firstIndex(where: { $0.id == p.id }) else { r.polls.append(p); continue }
             for o in p.options {

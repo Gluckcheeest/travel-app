@@ -126,7 +126,8 @@ struct AddPlaceView: View {
 
     private var suggestions: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Tiles(count: 4) { ForEach(ideas, id: \.0) { t, icon, k in Tile(icon: icon, title: t == L("Смотровая площадка") ? L("Вид") : t, hex: k.hex) { typing = false; text = t } } }.padding(.top, 4)
+            Tiles(count: 4) { ForEach(ideas, id: \.0) { t, icon, k in PhotoTile(icon: icon, title: t == L("Смотровая площадка") ? L("Вид") : t, place: Scenes.pick(icon, store, ui)) { typing = false; text = t } } }.padding(.top, 4)
+            PhotoCredits().padding(.top, 8)
             known.padding(.top, 14)
         }
         .padding(.bottom, 60)
@@ -135,8 +136,8 @@ struct AddPlaceView: View {
     /// Чего ещё нет в поездке: места готового маршрута и наследие рядом.
     @ViewBuilder private var known: some View {
         if let t = store.trip {
-            let guide = CityGuide.all.first { Planner.distance($0.coord, t.center) < 40 }.map { g in g.days.flatMap { $0 }.map(g.place) } ?? []
-            let all = guide.isEmpty ? Heritage.near(t.center, km: 40).prefix(12).map { $0.1.place($0.0) } : guide
+            let guide = CityGuide.all.first { Planner.distance($0.coord, t.center(ui.day)) < 40 }.map { g in g.days.flatMap { $0 }.map(g.place) } ?? []
+            let all = guide.isEmpty ? Heritage.near(t.center(ui.day), km: 40).prefix(12).map { $0.1.place($0.0) } : guide
             let list = all.filter { p in !t.places.contains { Planner.distance($0.coord, p.coord) < 0.12 } }
             if !list.isEmpty {
                 Head(L("Известное рядом"))
@@ -148,7 +149,7 @@ struct AddPlaceView: View {
                                     Button { withAnimation(DS.move) { _ = store.plan(p, day: loose ? nil : ui.day) } } label: { RoundFace(icon: "plus", size: 34) }.buttonStyle(Press()).glass(.circle).padding(8).accessibilityLabel(L("Добавить «\(p.name)»"))
                                 }
                             Text(p.name).font(.subheadline.weight(.semibold)).lineLimit(1)
-                            Text("\(p.kind.title), \(Fmt.km(Planner.distance(t.center, p.coord)))").font(.caption).foregroundStyle(DS.mut).lineLimit(1)
+                            Text("\(p.kind.title), \(Fmt.km(Planner.distance(t.center(ui.day), p.coord)))").font(.caption).foregroundStyle(DS.mut).lineLimit(1)
                         }
                     }
                 }
@@ -162,7 +163,7 @@ struct AddPlaceView: View {
     }
 
     private var results: some View {
-        let from = here ? Whereabouts.shared.coord ?? store.trip?.center : store.trip?.center
+        let from = here ? Whereabouts.shared.coord ?? ui.spot(store) : ui.spot(store)
         return LazyVStack(spacing: 0) {
             ForEach(found) { p in
                 let saved = store.trip?.places.contains { $0.name == p.name && Planner.distance($0.coord, p.coord) < 0.05 } ?? false
@@ -194,7 +195,7 @@ struct AddPlaceView: View {
         state = .loading
         try? await Task.sleep(for: .milliseconds(350))
         guard !Task.isCancelled else { return }
-        let c = here ? Whereabouts.shared.coord ?? t.center : t.center
+        let c = here ? Whereabouts.shared.coord ?? t.center(ui.day) : t.center(ui.day)
         do {
             let r = try await PlaceSearch.smart(q, near: c) { w in if !Task.isCancelled { local = w } }
             guard !Task.isCancelled else { return }

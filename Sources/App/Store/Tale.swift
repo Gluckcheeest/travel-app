@@ -4,8 +4,10 @@ import SwiftUI
 struct Tale: Equatable {
     enum Shot: Hashable {
         case media(String), snap(String), art(String)
-        func image(_ size: Int) async -> UIImage? {
-            switch self {
+        /// fast: то, что уже в телефоне. Черновик не ждёт iCloud.
+        func image(_ size: Int, fast: Bool = false) async -> UIImage? {
+            if fast, case .snap(let id) = self, let i = await Library.quick(id, CGFloat(size)) { return i }
+            return switch self {
             case .media(let n): await Media.image(n, size: size)
             case .snap(let id): await Library.picture(id, CGFloat(size))
             case .art(let n): UIImage(named: "art-" + n)
@@ -20,7 +22,10 @@ struct Tale: Equatable {
         /// Дорога к каждой остановке, начиная со второй.
         var roads: [[Coord]] = []
         var frames: [Frame] = []
+        /// Новый город в этот день: откуда и куда.
+        var hop: Hop?
     }
+    struct Hop: Equatable { var from: Coord; var to: Coord; var name: String }
     var key: String
     var title: String
     var from: String?
@@ -53,7 +58,7 @@ extension Store {
     }
 
     @MainActor private func tale(_ t: Trip) -> Tale {
-        let snaps = t.undated || t.isSample ? [] : Library.shared.snaps.filter { $0.code == t.code && !$0.screen && !$0.video && !$0.air }
+        let snaps = t.undated || t.isSample ? [] : Library.shared.snaps.filter { x in t.lands.contains { $0.code == x.code } && !x.screen && !x.video && !x.air }
         let byDay = Dictionary(grouping: snaps, by: \.d)
         let days = t.days.indices.map { d -> Tale.Day in
             let items = t.items(d), date = t.undated ? nil : t.dateText(ofDay: d)
@@ -66,7 +71,7 @@ extension Store {
                 let a = items[i - 1].place.coord, b = items[i].place.coord, m = Planner.leg(items[i - 1].place, items[i].place, by: items[i].stop.by).mode
                 return Roads.shared.line(a, b, m)?.map { Coord(lat: $0.latitude, lon: $0.longitude) } ?? [a, b]
             }
-            return Tale.Day(date: date, stops: stops, roads: Array(roads), frames: frames)
+            return Tale.Day(date: date, stops: stops, roads: Array(roads), frames: frames, hop: t.move(d).map { .init(from: $0.from.coord, to: $0.to.coord, name: $0.to.name) })
         }
         return Tale(key: "trip/\(t.id)", title: t.title, from: t.undated ? nil : t.start, to: t.undated ? nil : t.dateText(ofDay: t.days.count - 1), code: t.code, center: t.center, days: days)
     }

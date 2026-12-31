@@ -90,7 +90,7 @@ struct BuildPage: View {
                 .padding(.horizontal, 16).card()
                 if far(use) { Note(text: L("Места далеко друг от друга. Выбери одну страну или убери лишние."), icon: "exclamationmark.triangle.fill", bad: true) }
                 RouteMini(days: plan)
-                if let t = store.trip, let f = use.first, Planner.distance(t.center, f.coord) < 150 { Button(L("Разложить по дням в «\(t.title)»")) { spread(plan, t) }.buttonStyle(Pill(wide: true)).disabled(use.isEmpty) }
+                if let t = store.trip, let f = use.first, t.reach(f.coord) < 150 { Button(L("Разложить по дням в «\(t.title)»")) { spread(plan, t) }.buttonStyle(Pill(wide: true)).disabled(use.isEmpty) }
                 ForEach(plan.indices, id: \.self) { d in
                     let day = TripBuilder.day(plan[d])
                     DayCard(day: d, note: Fmt.plural(plan[d].count, L("место"), L("места"), L("мест")), rows: plan[d].enumerated().map { ($1, Fmt.time(day.stops[$0].start), $1.kind.title) }) { p in

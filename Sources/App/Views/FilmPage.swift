@@ -8,7 +8,7 @@ struct TalePick: View {
     var body: some View {
         let now = names.first { $0.id == key }
         Menu {
-            Picker(L("Поездка"), selection: $key) { ForEach(names.prefix(40)) { n in Label { Text(n.title); Text(n.line) } icon: { Text(n.code.map(Atlas.flag) ?? "") }.tag(String?.some(n.id)) } }
+            Picker(L("Поездка"), selection: $key) { ForEach(names.prefix(40)) { n in Text("\(n.code.map(Atlas.flag) ?? "🌍")  \(n.title)").tag(String?.some(n.id)) } }
         } label: {
             HStack(spacing: 11) {
                 Text(now?.code.map(Atlas.flag) ?? "🌍").font(.title3)
@@ -26,6 +26,7 @@ struct FilmPage: View {
     @State var key: String?
     @Environment(Store.self) private var store
     @State private var names: [Store.TaleName] = []
+    @State private var loaded = false
     @State private var options = Film.Options()
     @State private var film: Film?
     /// Черновик по новым настройкам ещё собирается.
@@ -47,7 +48,8 @@ struct FilmPage: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
                 Text(L("Фильм поездки")).title()
-                if names.isEmpty {
+                // Пока список поездок не прочитан, держим место: иначе лист успевал встать низким.
+                if !loaded { Color.clear.frame(height: 640) } else if names.isEmpty {
                     Blank(icons: [("film.stack", 0xC02860), ("airplane", 0x1669C0), ("photo.fill", 0x9A2C8F)], hex: 0xC02860, title: L("Пока нечего показывать"), text: L("Создай поездку или собери прошлые из фото."))
                 } else {
                     TalePick(names: names, key: $key)
@@ -66,7 +68,8 @@ struct FilmPage: View {
             .foregroundStyle(DS.ink).padding(.horizontal, 16).page()
         }
         .safeAreaInset(edge: .bottom, spacing: 0) { if !names.isEmpty { action.dock() } }
-        .onAppear { names = store.taleNames(); if key == nil || !names.contains(where: { $0.id == key }) { key = names.first?.id } }
+        
+        .onAppear { names = store.taleNames(); loaded = true; if key == nil || !names.contains(where: { $0.id == key }) { key = names.first?.id } }
         .onChange(of: Library.shared.outings.count) { names = store.taleNames() }
         .task(id: Want(key: key, options: options, loaded: round)) { await prepare() }
         // Дороги догрузились: черновик по ним точнее. Готовое видео и запись не трогаем.
@@ -79,10 +82,11 @@ struct FilmPage: View {
         let z = options.format.size
         return ZStack {
             Color(hex: 0x0E0E11)
-            if let film, film.size == z, !busy {
+            if let film, film.size == z {
                 TimelineView(.animation(minimumInterval: 1 / 30, paused: held != nil)) { c in
                     Canvas { g, box in
-                        let t = held ?? c.date.timeIntervalSince(began).truncatingRemainder(dividingBy: film.seconds)
+                        // Пока сняты не все карты, фильм доходит до конца готового и ждёт там продолжения.
+                        let run = c.date.timeIntervalSince(began), t = held ?? (busy ? min(run, film.seconds - 0.01) : run.truncatingRemainder(dividingBy: film.seconds))
                         g.withCGContext { x in
                             x.scaleBy(x: box.width / z.width, y: box.height / z.height)
                             UIGraphicsPushContext(x); film.draw(x, at: max(0, t)); UIGraphicsPopContext()
@@ -90,8 +94,7 @@ struct FilmPage: View {
                     }
                 }
                 if held != nil { Image(systemName: "play.fill").font(.title).foregroundStyle(.white).frame(width: 66, height: 66).background(.black.opacity(0.45), in: .circle).allowsHitTesting(false) }
-            } else {
-                VStack(spacing: 10) { ProgressView().tint(.white); Text(L("Собираю карту")).font(.footnote).foregroundStyle(.white.opacity(0.7)) }
+                if busy { HStack(spacing: 7) { ProgressView().controlSize(.small).tint(.white); Text(L("Собираю карту")).font(.caption.weight(.medium)).foregroundStyle(.white) }.padding(.horizontal, 12).frame(height: 32).background(.black.opacity(0.5), in: .capsule).frame(maxHeight: .infinity, alignment: .bottom).padding(.bottom, 14).allowsHitTesting(false).transition(.opacity) }
             }
         }
         .frame(width: options.format == .wide ? nil : 440 * z.width / z.height, height: options.format == .wide ? nil : 440).aspectRatio(options.format == .wide ? z.width / z.height : nil, contentMode: .fit).clipShape(.rect(cornerRadius: 24, style: .continuous))
@@ -126,20 +129,24 @@ struct FilmPage: View {
         job?.cancel(); saving = nil; file = nil; kept = false; problem = nil
         // Из-за дорог черновик меняется на ходу, без экрана ожидания.
         let now = Want(key: key, options: options, loaded: 0)
-        if shown != now { busy = true; shown = now }
+        let anew = shown != now
+        if anew { busy = true; shown = now }
         guard let key, let t = store.tale(key) else { return }
         // Формат меняется сразу, а старый черновик в новой рамке не показываем.
-        try? await Task.sleep(for: .milliseconds(150))
+        let f = await Film.make(t, home: store.world.home?.coord, marks: store.world.all(store.trips, today: store.today), options, draft: true, part: !anew ? nil : { f in
+            guard !Task.isCancelled, shown == now else { return }
+            if f.scenes.count == 1 { began = Date(); held = nil } else { catchUp() }
+            film = f
+        })
         guard !Task.isCancelled else { return }
-        let f = await Film.make(t, home: store.world.home?.coord, marks: store.world.all(store.trips, today: store.today), options, draft: true)
-        guard !Task.isCancelled else { return }
-        let fresh = busy
+        catchUp()
         withAnimation(.easeOut(duration: 0.25)) { film = f; busy = false }
-        if fresh { began = Date(); held = nil }
         #if DEBUG
         if let s = UserDefaults.standard.string(forKey: "shot"), s.hasPrefix("film"), let n = Double(s.dropFirst(4)) { held = n }
         #endif
     }
+    /// Продолжение идёт с того места, где черновик остановился ждать.
+    private func catchUp() { if busy, held == nil, let n = film?.seconds, Date().timeIntervalSince(began) > n { began = Date().addingTimeInterval(-n) } }
     private func save() {
         guard let key, let t = store.tale(key) else { return }
         held = held ?? 0; saving = 0; problem = nil

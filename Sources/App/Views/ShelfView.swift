@@ -351,7 +351,7 @@ struct SpotRow: View {
     var body: some View {
         Button { ui.page = .spot(spot.id) } label: {
             HStack(spacing: 12) {
-                PlacePicture(place: spot.place).frame(width: 50, height: 50).clipShape(.rect(cornerRadius: 13.5, style: .continuous))
+                PlacePicture(place: spot.place).frame(width: 58, height: 58).clipShape(.rect(cornerRadius: 16, style: .continuous)).kindBadge(spot.place)
                 VStack(alignment: .leading, spacing: 3) {
                     HStack(spacing: 6) {
                         Text(spot.place.name).font(.subheadline.weight(.semibold)).foregroundStyle(DS.ink).multilineTextAlignment(.leading)
@@ -360,7 +360,7 @@ struct SpotRow: View {
                     Text(hint ?? [spot.place.address.isEmpty ? spot.place.kind.title : spot.place.address, spot.code.map(Atlas.name) ?? ""].filter { !$0.isEmpty }.joined(separator: ", ")).font(.caption).foregroundStyle(DS.mut).lineLimit(1)
                 }
                 Spacer(minLength: 0)
-                Image(systemName: spot.place.kind.icon).font(.caption).foregroundStyle(spot.place.kind.tint).frame(width: 32, height: 32).background(spot.place.kind.soft, in: .circle)
+                Image(systemName: "chevron.right").font(.caption2.bold()).foregroundStyle(DS.mut)
             }
             .padding(.vertical, 8).contentShape(.rect)
         }
@@ -410,8 +410,8 @@ struct ListPage: View {
                         Round(icon: "plus", label: L("Найти место"), size: 48) { ui.page = .find }
                     }
                     // Места другой страны в поездку не зовём.
-                    if let t = store.trip, spots.contains(where: { Planner.distance($0.place.coord, t.center) < 150 }) {
-                        let here = spots.map(\.place).filter { Planner.distance($0.coord, t.center) < 150 }
+                    if let t = store.trip, spots.contains(where: { t.reach($0.place.coord) < 150 }) {
+                        let here = spots.map(\.place).filter { t.reach($0.coord) < 150 }
                         Button { store.savePlaces(here); dismiss() } label: { Label(L("Взять в «\(t.title)»: \(here.count)"), systemImage: "suitcase.rolling.fill") }.buttonStyle(Pill(wide: true))
                     }
                 } else {
@@ -521,7 +521,7 @@ struct SpotPage: View {
                     if !line.isEmpty { Button { UIPasteboard.general.string = line; copied += 1 } label: { HStack(alignment: .firstTextBaseline, spacing: 6) { Image(systemName: "mappin.and.ellipse"); Text(line).multilineTextAlignment(.leading); Image(systemName: copied > 0 ? "checkmark" : "doc.on.doc").contentTransition(.symbolEffect(.replace)) }.font(.footnote).foregroundStyle(DS.mut).frame(minHeight: 36).contentShape(.rect) }.buttonStyle(Press()).sensoryFeedback(.success, trigger: copied).accessibilityHint(L("Скопировать адрес")) }
                     HStack(spacing: 8) {
                         // В поездку зовём, только если место рядом с ней.
-                        let near = store.trip.map { Planner.distance($0.center, p.coord) < 150 } ?? false
+                        let near = store.trip.map { $0.reach(p.coord) < 150 } ?? false
                         if near { act(L("В поездку"), "plus", main: true) { store.savePlaces([p]); dismiss() } }
                         act(L("Маршрут"), "location.north.fill", main: !near) { Directions.open(p, walk: false) }
                         Menu { MapsList(place: p) } label: { face(L("Другие карты"), "arrow.up.forward.app", false) }.menuOrder(.fixed)
@@ -654,6 +654,7 @@ struct SorterPage: View {
 struct FindPage: View {
     var start = ""
     @Environment(Store.self) private var store
+    @Environment(UIState.self) private var ui
     @State private var text = ""
     @State private var found: [Place] = []
     @State private var state = 0
@@ -705,7 +706,8 @@ struct FindPage: View {
         let city = store.trip?.title ?? store.world.home?.name ?? L("Рим")
         let kinds: [(String, String, UInt32)] = [(L("Кофейни"), "cup.and.saucer.fill", 0x8A4F1D), (L("Рестораны"), "fork.knife", 0xA34A06), (L("Музеи"), "building.columns.fill", 0x4338B8), (L("Парки"), "tree.fill", 0x187A3B), (L("Виды"), "binoculars.fill", 0x1463B5), (L("Пляжи"), "beach.umbrella.fill", 0x0F6170), (L("Рынки"), "basket.fill", 0x9A2C8F), (L("Отели"), "bed.double.fill", 0x5B35B8)]
         return VStack(alignment: .leading, spacing: 10) {
-            Tiles(count: 4) { ForEach(kinds, id: \.0) { t, i, h in Tile(icon: i, title: t, hex: h) { typing = false; text = "\(t) \(city)" } } }.padding(.top, 2)
+            Tiles(count: 4) { ForEach(kinds, id: \.0) { t, i, h in PhotoTile(icon: i, title: t, place: Scenes.pick(i, store, ui)) { typing = false; text = "\(t) \(city)" } } }.padding(.top, 2)
+            PhotoCredits()
             Head(L("Куда заглянуть"))
             LazyVGrid(columns: [GridItem(.flexible(), spacing: 10, alignment: .top), GridItem(.flexible(), alignment: .top)], spacing: 12) {
                 ForEach(CityGuide.all.shuffledByDay(store.today).prefix(12)) { g in

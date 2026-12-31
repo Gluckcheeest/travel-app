@@ -19,9 +19,9 @@ struct NowView: View {
 
     @ViewBuilder private func today(_ d: Int) -> some View {
         let items = trip.items(d)
-        let real = DayText.minute(store.now, tz: trip.timeZone)
+        let real = trip.minute(store.now)
         let minute = ui.preview ?? real
-        let sun = Sun(trip.center, day: trip.date(ofDay: d), tz: trip.timeZone)
+        let sun = Sun(trip.center(d), day: trip.date(ofDay: d), tz: trip.zone(d))
         if let sun { SunRibbon(sun: sun, stops: items.map(\.stop.start), real: real) }
         NowCard(day: d, items: items, minute: minute, sun: sun)
         ToolsGrid()

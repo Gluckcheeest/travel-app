@@ -138,7 +138,7 @@ struct WhyPage: View {
         ScrollView {
             if let t = store.trip {
                 let loose = t.places.filter { p in p.kind != .stay && p.kind != .move && t.dayIndex(of: p.id) == nil }
-                VStack(alignment: .leading, spacing: 14) {
+                LazyVStack(alignment: .leading, spacing: 14) {
                     Text(L("Почему план такой")).title(L("\(Fmt.plural(t.days.count, L("день"), L("дня"), L("дней"))), \(Fmt.km(t.days.indices.reduce(0) { $0 + Planner.totalKm(t.items($1)) })) пути"))
                     if !t.wishes.isEmpty { Wrap(gap: 6, line: 6) { ForEach(Wish.allCases.filter(t.wishes.contains)) { w in Label(w.title, systemImage: w.icon).font(.footnote.weight(.semibold)).padding(.horizontal, 12).frame(height: 34).background(DS.card, in: .capsule) } } }
                     ForEach(t.days.indices, id: \.self) { d in day(t, d) }
@@ -154,23 +154,52 @@ struct WhyPage: View {
                         }
                         .padding(.horizontal, 12).padding(.vertical, 4).card(24)
                     }
-                    Button { ui.landed() } label: { Text(L("К плану")) }.buttonStyle(Pill(look: .dark, wide: true))
                 }
                 .foregroundStyle(DS.ink).padding(.horizontal, 16).page()
             }
         }
+        .safeAreaInset(edge: .bottom, spacing: 0) { Button { ui.landed() } label: { Text(L("К плану")) }.buttonStyle(Pill(look: .dark, wide: true)).dock() }
     }
     private func line(_ l: Why.Line) -> some View { Label { Text(l.text).multilineTextAlignment(.leading) } icon: { Image(systemName: l.icon).frame(width: 20) }.font(.footnote).foregroundStyle(l.bad ? DS.bad : DS.mut) }
+    /// Шапка открывает день в плане, каждая карточка открывает своё место.
     private func day(_ t: Trip, _ d: Int) -> some View {
-        let items = t.items(d), sun = t.undated ? nil : Sun(t.center, day: t.date(ofDay: d), tz: t.timeZone), l = Why.day(t, d, sunset: sun?.set)
-        return VStack(alignment: .leading, spacing: 10) {
-            HStack(spacing: 8) {
-                Text(L("День \(d + 1)")).font(.caption.bold()).foregroundStyle(.white).padding(.horizontal, 11).padding(.vertical, 5).background(DS.day(d), in: .capsule)
-                Text(Cluster.make(items.map(\.place)).map(\.name).prefix(2).joined(separator: ", ")).font(.subheadline.weight(.semibold)).lineLimit(1)
-                Spacer(minLength: 4)
-                HStack(spacing: -10) { ForEach(items.prefix(4)) { PlacePicture(place: $0.place).frame(width: 32, height: 32).clipShape(.circle).overlay { Circle().strokeBorder(DS.card, lineWidth: 2) } } }
+        let items = t.items(d), sun = t.undated ? nil : Sun(t.center(d), day: t.date(ofDay: d), tz: t.zone(d)), l = Why.day(t, d, sunset: sun?.set)
+        return VStack(alignment: .leading, spacing: 11) {
+            Button { ui.landed(); ui.whole = false; ui.day = d } label: {
+                HStack(spacing: 8) {
+                    Text(L("День \(d + 1)")).font(.caption.bold()).foregroundStyle(.white).padding(.horizontal, 11).padding(.vertical, 5).background(DS.day(d), in: .capsule)
+                    VStack(alignment: .leading, spacing: 0) {
+                        Text(Cluster.make(items.map(\.place)).map(\.name).prefix(2).joined(separator: ", ")).font(.subheadline.weight(.semibold)).lineLimit(1)
+                        if !t.undated { Text(RuDate.short(t.date(ofDay: d), t.timeZone)).font(.caption).foregroundStyle(DS.mut) }
+                    }
+                    Spacer(minLength: 4)
+                    if items.count > 1 { Text(Fmt.km(Planner.totalKm(items))).font(.caption).monospacedDigit().foregroundStyle(DS.mut) }
+                    Image(systemName: "chevron.right").font(.caption2.bold()).foregroundStyle(DS.mut)
+                }
+                .frame(minHeight: 36).contentShape(.rect)
             }
-            ForEach(l) { line($0) }
+            .buttonStyle(Press()).accessibilityHint(L("Открыть день в плане"))
+            if !items.isEmpty {
+                ScrollView(.horizontal) {
+                    LazyHStack(alignment: .top, spacing: 9) {
+                        ForEach(Array(items.enumerated()), id: \.element.stop.id) { i, e in
+                            Button { ui.page = .place(e.place.id, day: d, stop: e.stop.id) } label: {
+                                VStack(alignment: .leading, spacing: 5) {
+                                    PlacePicture(place: e.place).frame(width: 128, height: 88).clipShape(.rect(cornerRadius: 17, style: .continuous))
+                                        .overlay(alignment: .topLeading) { Text("\(i + 1)").font(.caption2.bold()).foregroundStyle(.white).frame(width: 22, height: 22).background(DS.day(d), in: .circle).overlay { Circle().strokeBorder(.white, lineWidth: 1.5) }.padding(6) }
+                                    Text(e.place.name).font(.caption.weight(.semibold)).lineLimit(1)
+                                    Text(Fmt.time(e.stop.start)).font(.caption2).monospacedDigit().foregroundStyle(DS.mut)
+                                }
+                                .frame(width: 128, alignment: .leading).contentShape(.rect)
+                            }
+                            .buttonStyle(Press())
+                        }
+                    }
+                    .padding(.horizontal, 13)
+                }
+                .scrollIndicators(.hidden).padding(.horizontal, -13)
+            }
+            VStack(alignment: .leading, spacing: 6) { ForEach(l) { line($0) } }
             if l.contains(where: { $0.icon == "arrow.triangle.swap" }) { Button { withAnimation(DS.move) { store.straighten(d) } } label: { Label(L("Выпрямить маршрут"), systemImage: "arrow.triangle.swap") }.buttonStyle(Pill(wide: true)) }
         }
         .padding(13).frame(maxWidth: .infinity, alignment: .leading).card(24)

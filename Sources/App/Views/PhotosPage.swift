@@ -10,7 +10,11 @@ struct Thumb: View {
     var body: some View {
         DS.fill.overlay { if let image { Image(uiImage: image).resizable().scaledToFill().allowsHitTesting(false).transition(.opacity) } }.clipped().contentShape(.rect)
             .overlay(alignment: .bottomTrailing) { if video { Image(systemName: "play.fill").font(.system(size: 10)).foregroundStyle(.white).shadow(radius: 2).padding(6) } }
-            .task(id: id) { let i = await Library.picture(id, size); withAnimation(.easeOut(duration: 0.18)) { image = i } }
+            .task(id: id) {
+                // Копия с телефона сразу, чёткая из iCloud следом.
+                if image == nil, let i = await Library.quick(id, size), !Task.isCancelled { withAnimation(.easeOut(duration: 0.18)) { image = i } }
+                if let i = await Library.picture(id, size), !Task.isCancelled { withAnimation(.easeOut(duration: 0.18)) { image = i } }
+            }
             .accessibilityLabel(video ? L("Видео") : L("Фото"))
     }
 }
@@ -22,7 +26,8 @@ struct Cover: View {
     @State private var best: String?
     var body: some View {
         Group { if let best { Thumb(id: best, size: size) } else { DS.fill } }
-            .task(id: ids.first) { best = await Library.shared.cover(ids) }
+            // Первый кадр виден сразу, лучший сменит его, когда найдётся.
+            .task(id: ids.first) { if best == nil { best = ids.first }; best = await Library.shared.cover(ids) }
     }
 }
 

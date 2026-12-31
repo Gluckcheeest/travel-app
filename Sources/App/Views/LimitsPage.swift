@@ -7,8 +7,10 @@ extension Store {
     /// Будущие поездки туда, где дни считаются: сколько из них лишние.
     func tight(_ r: StayRule) -> [(Trip, Int)] {
         let s = stays(r)
-        return trips.filter { !$0.isSample && !$0.undated && r.covers($0.code) && $0.start > today }.sorted { $0.start < $1.start }
-            .map { ($0, Limits.over(r, s, from: $0.start, to: $0.dateText(ofDay: $0.days.count - 1))) }
+        return trips.filter { !$0.isSample && !$0.undated }.sorted { $0.start < $1.start }.compactMap { t in
+            let l = t.lands.filter { r.covers($0.code) && $0.from > today }
+            return l.isEmpty ? nil : (t, l.map { Limits.over(r, s, from: $0.from, to: $0.to) }.max() ?? 0)
+        }
     }
     /// О чём напомнить: последний разрешённый день там, где ты сейчас.
     var warnings: [Reminders.Limit] {
@@ -30,7 +32,7 @@ extension Store {
         if let ask { Reminders.arrived(ask) }
     }
     /// Нужен ли визит: поездка из плана уже знает эти дни.
-    func planned(_ x: Crossing) -> Trip? { trips.first { !$0.isSample && !$0.undated && $0.code == x.code && $0.start <= x.to && $0.dateText(ofDay: $0.days.count - 1) >= x.from } }
+    func planned(_ x: Crossing) -> Trip? { trips.first { !$0.isSample && !$0.undated && $0.lands.contains { $0.code == x.code && $0.from <= x.to && $0.to >= x.from } } }
     @MainActor func stamp(_ x: Crossing) {
         let known = planned(x) != nil || world.visits.contains { $0.code == x.code && $0.from <= x.to && x.from <= $0.to }
         changeWorld(nil) { w in

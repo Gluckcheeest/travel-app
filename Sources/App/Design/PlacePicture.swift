@@ -57,6 +57,7 @@ struct PlacePicture: View {
             // Обрезка меняет только вид. Без этих границ невидимые края фото забирали бы нажатия у кнопок рядом.
             .clipped().contentShape(.rect)
             .accessibilityHidden(true)
+            .preference(key: HasPicture.self, value: image != nil)
             .onAppear { if place.photo == nil { PhotoStore.shared.want(place, light: !fetch) } }
             .task(id: "\(PhotoStore.key(place))|\(place.photo ?? "")|\(rec?.file ?? "")") {
                 let url: URL? = place.photo.map { Media.dir.appending(path: $0) } ?? rec?.file.map { PhotoStore.dir.appending(path: $0) }

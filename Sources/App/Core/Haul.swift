@@ -66,6 +66,26 @@ struct Cluster: Identifiable, Hashable {
     }
 }
 
+/// Адрес картинки, которой страница представляет себя в превью ссылок.
+enum PagePicture {
+    static func find(_ html: String) -> String? {
+        var r: String?, at = html.startIndex
+        while let a = html.range(of: "<meta", options: .caseInsensitive, range: at..<html.endIndex) {
+            guard let e = html[a.upperBound...].firstIndex(of: ">") else { break }
+            at = e
+            let tag = String(html[a.upperBound..<e]), low = tag.lowercased()
+            guard low.contains("og:image") || low.contains("twitter:image"), !low.contains(":width"), !low.contains(":height"), !low.contains(":alt"), !low.contains(":type"), let c = low.range(of: "content=") else { continue }
+            let rest = tag[tag.index(tag.startIndex, offsetBy: low.distance(from: low.startIndex, to: c.upperBound))...]
+            guard let q = rest.first, q == "\"" || q == "'", let z = rest.dropFirst().firstIndex(of: q) else { continue }
+            let v = rest[rest.index(after: rest.startIndex)..<z].replacingOccurrences(of: "&amp;", with: "&").trimmingCharacters(in: .whitespaces)
+            if v.isEmpty || v.hasPrefix("data:") || v.lowercased().contains("logo") || v.lowercased().hasSuffix(".svg") { continue }
+            if low.contains("og:image") { return v }
+            r = r ?? v
+        }
+        return r
+    }
+}
+
 /// Статья или блог: заголовок, картинка и названия мест из подзаголовков.
 enum Article {
     struct Read: Equatable { var title = ""; var image: String?; var names: [String] = []; var maps: [Importer.Found] = [] }
@@ -335,7 +355,9 @@ extension TripBuilder {
         t.days.indices.compactMap { d -> (Int, Double)? in
             let items = t.items(d)
             guard items.count < perDay + 1, Planner.slot(items, for: p, duration: p.kind.usualStay, after: t.days[d].begins ?? 540) != nil else { return nil }
-            let near = items.map { Planner.distance($0.place.coord, p.coord) }.min() ?? 4
+            let near = items.map { Planner.distance($0.place.coord, p.coord) }.min() ?? (t.many ? Planner.distance(t.center(d), p.coord) : 4)
+            // Место из Мадрида не встаёт в день Валенсии.
+            if t.many, Planner.distance(t.center(d), p.coord) > max(100, t.reach(p.coord) + 1) { return nil }
             return (d, near + Double(items.count) * 0.4)
         }.min { $0.1 < $1.1 }?.0
     }

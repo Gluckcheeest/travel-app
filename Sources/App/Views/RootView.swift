@@ -18,7 +18,7 @@ struct RootView: View {
             ZStack(alignment: .bottom) {
                 // Google отдаёт список только странице в открытом окне: она работает под картой.
                 if let r = Importing.shared.reader { Color.clear.overlay { GoogleWeb(reader: r).frame(width: 390, height: 640) }.allowsHitTesting(false).accessibilityHidden(true) }
-                MapLayer(bottom: g.size.height * 0.6)
+                MapLayer(bottom: ui.detent == .low ? 200 : g.size.height * 0.6)
                 if ui.tab == .world { GlobeScreen(trip: store.trip, bottom: heights[ui.detent == .full ? .mid : ui.detent] ?? 300).transition(.opacity) }
                 LinearGradient(colors: [(ui.night ? Color(hex: 0x101012) : .white).opacity(0.75), .clear], startPoint: .top, endPoint: .bottom)
                     .frame(height: g.safeAreaInsets.top + 26).frame(maxHeight: .infinity, alignment: .top)
@@ -150,7 +150,7 @@ struct RootView: View {
     /// Всё, чем поделились с приложением, идёт в один импорт: ролик, статья, список или заметка.
     private func received(_ s: String) {
         store.inbox = nil
-        Importing.shared.start(text: s, near: store.trip?.center)
+        Importing.shared.start(text: s, near: ui.spot(store))
         ui.page = .tool(.importer)
     }
 
@@ -210,6 +210,8 @@ struct BottomSheet<Header: View, Pinned: View, Content: View>: View {
     @ViewBuilder var content: Content
     @State private var pull: CGFloat = 0
     @Environment(\.accessibilityReduceMotion) private var calm
+    @Environment(UIState.self) private var ui
+    @Environment(Store.self) private var store
 
     private var shape: UnevenRoundedRectangle { UnevenRoundedRectangle(topLeadingRadius: 36, topTrailingRadius: 36, style: .continuous) }
     private var height: CGFloat {
@@ -236,9 +238,16 @@ struct BottomSheet<Header: View, Pinned: View, Content: View>: View {
             .accessibilityAction(named: L("Развернуть панель")) { detent = .full }
             .accessibilityAction(named: L("Свернуть панель")) { detent = .low }
             pinned
-            ScrollView { content.font(.subheadline).controlSize(.small).foregroundStyle(DS.ink).padding(.horizontal, 16).padding(.bottom, 98) }
-                .scrollIndicators(.hidden)
-                .scrollDismissesKeyboard(.interactively)
+            ScrollViewReader { r in
+                ScrollView { content.font(.subheadline).controlSize(.small).foregroundStyle(DS.ink).padding(.horizontal, 16).padding(.bottom, 98).id("start") }
+                    .scrollIndicators(.hidden)
+                    .scrollDismissesKeyboard(.interactively)
+                    // Другой раздел, день или поездка начинаются сверху, а не там, где остановился прошлый список.
+                    .onChange(of: "\(ui.tab)|\(ui.segment)|\(ui.whole)|\(ui.day)|\(ui.landing)|\(store.trip?.id.uuidString ?? "")") {
+                        r.scrollTo("start", anchor: .top)
+                        Task { @MainActor in try? await Task.sleep(for: .milliseconds(80)); r.scrollTo("start", anchor: .top) }
+                    }
+            }
         }
         .frame(height: height, alignment: .top)
         .frame(maxWidth: .infinity)

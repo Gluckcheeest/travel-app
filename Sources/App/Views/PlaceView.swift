@@ -132,12 +132,13 @@ struct PlaceView: View {
                 }
                 .scrollIndicators(.hidden).scrollClipDisabled().padding(.horizontal, -16)
             }
-            PrepCard(place: p, prep: Binding(get: { place?.prep ?? Prep() }, set: { place?.prep = $0.empty ? nil : $0 }), sunset: stop == nil || trip.undated ? nil : Sun(trip.center, day: trip.date(ofDay: toDay), tz: trip.timeZone)?.set, by: buyBy(trip))
+            PrepCard(place: p, prep: Binding(get: { place?.prep ?? Prep() }, set: { place?.prep = $0.empty ? nil : $0 }), sunset: stop == nil || trip.undated ? nil : Sun(trip.center(toDay), day: trip.date(ofDay: toDay), tz: trip.zone(toDay))?.set, by: buyBy(trip))
             MetIn(place: p)
             ClipStrip(place: p)
             hours
             contacts(p)
             notes(trip)
+            MemoList(trip: trip, memos: trip.memos(place: p.id), place: p.id)
             PlaceMap(place: p)
             HStack(spacing: 8) {
                 if let day, let stopID { Button { store.removeStop(stopID, day: day); dismiss() } label: { Label(L("Убрать из плана"), systemImage: "calendar.badge.minus") }.buttonStyle(Pill(wide: true)) }

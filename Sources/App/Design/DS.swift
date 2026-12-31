@@ -100,10 +100,10 @@ struct Pill: ButtonStyle {
     var wide = false
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font((look == .dark ? Font.callout : .subheadline).weight(.semibold))
+            .font((wide ? Font.callout : .subheadline).weight(.semibold))
             .lineLimit(1).minimumScaleFactor(0.8)
             .padding(.horizontal, 16)
-            .frame(maxWidth: wide ? .infinity : nil, minHeight: look == .dark ? 48 : 44)
+            .frame(maxWidth: wide ? .infinity : nil, minHeight: wide ? 48 : 44)
             .modifier(PillBack(look: look))
             .contentShape(.capsule)
             .scaleEffect(configuration.isPressed ? 0.97 : 1)

@@ -7,6 +7,7 @@ struct MapLayer: View {
     @Environment(UIState.self) private var ui
     /// Сколько километров в одной точке экрана: от этого зависит, какие номера не налезут друг на друга.
     @State private var scale = 0.02
+    @State private var floor: CGFloat?
     @State private var seen: MKCoordinateRegion?
     /// Булавки «Мест»: близкие собраны в одну со счётчиком. Считаем после движения карты, а не на каждый кадр.
     @State private var hive: [Swarm] = []
@@ -51,7 +52,7 @@ struct MapLayer: View {
                 } else {
                     ForEach(hive) { s in
                         Annotation(s.places[0].name, coordinate: s.coord.cl) {
-                            if s.places.count > 1 { SwarmPin(place: s.places[0], count: s.places.count, name: s.name) { if spread(s.places) < 0.03 { open(s.places[0]) } else { ui.zoom(s.places) } } } else {
+                            if s.places.count > 1 { SwarmPin(place: s.places.first { PhotoStore.shared.shown($0) } ?? s.places[0], count: s.places.count, name: s.name) { if spread(s.places) < 0.03 { open(s.places[0]) } else { ui.zoom(s.places) } } } else {
                                 Pin(place: s.places[0], number: nil, color: DS.ink, big: ui.focus == s.places[0].id) { open(s.places[0]) }
                             }
                         }
@@ -65,7 +66,9 @@ struct MapLayer: View {
         .onMapCameraChange(frequency: .onEnd) { seen = $0.region; measure(proxy, $0.region); group() }
         .onChange(of: pool) { group() }
         // Отступ не зависит от положения панели: если его анимировать, карта на миг сжимается и под ней видна чернота.
-        .safeAreaPadding(EdgeInsets(top: 116, leading: 14, bottom: bottom, trailing: 14))
+        .safeAreaPadding(EdgeInsets(top: 116, leading: 14, bottom: floor ?? bottom, trailing: 14))
+        // Логотип карт стоит над панелью. Меняем, когда панель уже приехала, и без анимации.
+        .task(id: bottom) { if floor != nil { try? await Task.sleep(for: .milliseconds(420)) }; if !Task.isCancelled { var t = Transaction(); t.disablesAnimations = true; withTransaction(t) { floor = bottom } } }
         .environment(\.colorScheme, ui.night ? .dark : .light)
         .ignoresSafeArea()
         .onChange(of: isDark || Prefs.shared.dark, initial: true) { _, d in withAnimation { ui.night = d } }
@@ -136,8 +139,8 @@ struct MapLayer: View {
     private var isDark: Bool {
         if ui.tab == .world || ui.tab == .feed, store.trip != nil { return true }
         guard ui.tab == .now, let t = store.trip, case .during(let d) = t.phase(at: store.now), d == ui.day,
-              let sun = Sun(t.center, day: t.date(ofDay: d), tz: t.timeZone) else { return false }
-        return sun.isDark(ui.preview ?? DayText.minute(store.now, tz: t.timeZone))
+              let sun = Sun(t.center(d), day: t.date(ofDay: d), tz: t.zone(d)) else { return false }
+        return sun.isDark(ui.preview ?? t.minute(store.now))
     }
 
     private func fit() {

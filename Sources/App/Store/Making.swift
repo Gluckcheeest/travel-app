@@ -3,7 +3,7 @@ import SwiftUI
 extension Store {
     /// Новая поездка из разложенных мест. Город, пояс и валюту узнаём по середине маршрута, если их ещё не выбрали.
     @MainActor
-    func make(title: String, days: [[Place]], left: [Place] = [], start: String? = nil, city: City? = nil, wishes: Set<Wish> = [], note: String = "", hotels: [(Place, Int, Int)] = [], origin: Origin? = nil) async {
+    func make(title: String, days: [[Place]], left: [Place] = [], start: String? = nil, city: City? = nil, wishes: Set<Wish> = [], note: String = "", hotels: [(Place, Int, Int)] = [], origin: Origin? = nil, cities: [TripCity] = []) async {
         // Свои номера: то же место может лежать в коллекции и в других поездках.
         func fresh(_ l: [Place]) -> [Place] { l.map { var p = $0; p.id = UUID(); p.list = nil; return p } }
         let days = days.map(fresh), extra = fresh(left), all = days.flatMap { $0 } + extra
@@ -16,7 +16,11 @@ extension Store {
         t.places = all
         t.currency = about?.currency ?? "EUR"
         t.code = about?.code ?? Atlas.country(at: c)
-        t.wishes = wishes; t.note = note
+        t.wishes = wishes
+        if !note.isEmpty { t.memos = [Memo(text: note, made: today)] }
+        t.cities = cities
+        for i in t.cities.indices where t.cities[i].tz.isEmpty { t.cities[i].tz = Cities.shared.at(t.cities[i].coord)?.town.zone ?? "" }
+        t.level()
         if let origin { t.links = [origin] }
         for (p, a, b) in hotels where t.days.indices.contains(a) && b > a {
             let x = fresh([p])[0]
@@ -66,5 +70,5 @@ extension Store {
 
 extension UIState {
     /// После создания поездки: сразу весь маршрут на карте.
-    func landed() { page = nil; segment = .plan; tab = .plan; day = 0; whole = true; detent = .mid }
+    func landed() { page = nil; segment = .plan; tab = .plan; day = 0; whole = true; detent = .mid; landing += 1 }
 }

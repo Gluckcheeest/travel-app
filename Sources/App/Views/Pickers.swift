@@ -31,7 +31,7 @@ enum TextReader {
     /// Распознаёт текст на телефоне и склеивает куски одной строки чека.
     static func rows(_ image: UIImage) async -> [String] {
         guard let cg = image.cgImage else { return [] }
-        return await Task.detached(priority: .userInitiated) {
+        return await Heavy.see {
             let r = VNRecognizeTextRequest()
             r.recognitionLevel = .accurate
             r.usesLanguageCorrection = false
@@ -44,7 +44,7 @@ enum TextReader {
                 if let l = rows.last, abs(l.y - b.midY) < max(l.h, b.height) * 0.5 { rows[rows.count - 1].parts.append((b.minX, t)) } else { rows.append((b.midY, b.height, [(b.minX, t)])) }
             }
             return rows.map { $0.parts.sorted { $0.0 < $1.0 }.map(\.1).joined(separator: " ") }
-        }.value
+        }
     }
 }
 

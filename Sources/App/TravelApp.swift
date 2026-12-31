@@ -89,6 +89,10 @@ enum Shots {
         case "feed": ui.tab = .feed
         case "feedtiktok": ui.tab = .feed
             Task { @MainActor in _ = await store.addClips([URL(string: "https://www.tiktok.com/@scout2015/video/6718335390845095173")!], trip: t) }
+        case "feedgrid", "feedreel":
+            store.change(nil) { _ in }; let some = t.places.filter { $0.kind != .stay && $0.kind != .move }
+            for (i, r) in ["6718335390845095173", "aqz-KE-bpKQ", "M7lc1UVf-VE", "ysz5S6PUM-U"].enumerated() { store.addClip(Clip(source: i == 0 ? .tiktok : .youtube, ref: r, title: [L("Барселона за три дня"), L("Где завтракают местные"), L("Виды сверху"), L("Бесплатно")][i], author: "Daleko", thumb: i == 0 ? nil : "https://i.ytimg.com/vi/\(r)/hqdefault.jpg", tall: i == 0, places: Array(some.dropFirst(i).prefix(4 - i)), code: "ES")) }
+            store.toast = nil; UserDefaults.standard.set(s == "feedgrid", forKey: "feedGrid"); ui.tab = .feed; if s == "feedreel" { ui.clip = store.clips.first { $0.source == .tiktok }?.id }
         case "feedyoutube": ui.tab = .feed
             Task { @MainActor in _ = await store.addClips([URL(string: "https://www.youtube.com/watch?v=M7lc1UVf-VE")!], trip: t) }
         case "world": ui.tab = .world
@@ -174,6 +178,12 @@ enum Shots {
         case _ where s.hasPrefix("film"): seed(store); ui.page = .film("trip/\(t.id)")
         case "card", "cardmosaic", "cardfilm", "cardticket": seed(store); ui.page = .card("trip/\(t.id)")
         case _ where s.hasPrefix("year"): seed(store); ui.page = .year(2025)
+        case "cities", "whole2", "moveday": seed(store); route(store); ui.tab = .plan; ui.detent = .full; if s == "cities" { ui.page = .cities } else if s == "whole2" { ui.whole = true } else { ui.day = 5 }
+        case "memo", "memos":
+            later { ui.day = 5 }; route(store); let m = Memo(title: L("Билеты на поезд"), text: L("Вагон 7, места 12 и 14. Приехать за 30 минут."), items: [Attachment(kind: .link, ref: "https://www.renfe.com", title: "Renfe")], day: 5)
+            store.saveMemo(m); store.toast = nil; ui.tab = .plan; ui.detent = .full; ui.day = 5; if s == "memo" { ui.page = .memo(m.id, day: nil, place: nil) }
+        case "memonew": later { ui.day = 5 }; route(store); ui.tab = .plan; ui.detent = .full; ui.day = 5; ui.page = .memo(nil, day: 5, place: nil)
+        case "find": shelf(store, t); ui.page = .find
         case "covers": seed(store); store.changeWorld(nil) { $0.skin = "wine"; $0.emblem = "airplane" }; ui.page = .passport
         case "compare": seed(store); ui.page = .compare(MapCard(name: "Макс", been: ["ES", "IT", "FR", "HU", "PT"], dream: ["JP", "IS"]).link)
         case "qr": seed(store); ui.page = .compare(nil)
@@ -199,6 +209,15 @@ enum Shots {
         case "pill": Importing.shared.demo(CityGuide.all[0].days[0].map(CityGuide.all[0].place), stage: .finding); ui.tab = .places
         case "shelfplaces", "shelffilter", "shelfsources": shelf(store, t); ui.tab = .places; ui.shown = .shelf; ui.detent = .full; UserDefaults.standard.set(s, forKey: "shelfDemo")
         case "source": shelf(store, t); ui.tab = .places; ui.shown = .shelf; ui.page = .source(store.world.shelf.origins[0].id)
+        case "source77":
+            var l: [Place] = []
+            for i in 0..<77 {
+                var p = Place(name: "Bar \(i + 1)", kind: i % 2 == 0 ? .food : .cafe, coord: Coord(lat: 41.38 + Double(i % 9) * 0.004, lon: 2.15 + Double(i / 9) * 0.004))
+                if i % 6 == 0 { p.url = "https://github.com" }
+                l.append(p)
+            }
+            store.keep(l, origin: Origin(kind: .google, title: "Рио / кафе", link: "https://maps.app.goo.gl", date: "2027-01-14")); store.toast = nil
+            ui.tab = .places; ui.shown = .shelf; ui.page = .source(store.world.shelf.origins[0].id)
         case "loose", "pick": store.resize(start: t.start, count: 2); ui.tab = .plan; ui.whole = true; ui.detent = .full
             store.change(nil) { x in x.days[0].stops = Array(x.days[0].stops.prefix(2)); x.days[1].stops = Array(x.days[1].stops.prefix(3)); x.links = [Origin(kind: .tiktok, title: L("Барселона за три дня"), link: "https://www.tiktok.com"), Origin(kind: .article, title: L("Где завтракают местные"), link: "https://example.com")] }
         case "ready", "why": store.change(nil) { x in x.start = "2027-02-10"; x.wishes = [.calm, .late]; if let i = x.places.firstIndex(where: { $0.kind == .museum }) { x.places[i].prep = Prep(moment: .opening, ticket: .ahead, lead: 21, bring: [L("Наушники")]) } }; ui.tab = .plan; ui.page = s == "why" ? .why : .ready
@@ -213,6 +232,15 @@ enum Shots {
         default: break
         }
         store.toast = s == "late" ? store.toast : nil
+    }
+    /// После запуска день ставится на сегодняшний, нужный показываем следом.
+    private static func later(_ f: @escaping @MainActor () -> Void) { Task { @MainActor in try? await Task.sleep(for: .milliseconds(900)); f() } }
+    /// Барселона и дальше: Валенсия и Мадрид.
+    private static func route(_ store: Store) {
+        store.change(nil) { t in
+            t.addCity(TripCity(name: L("Валенсия"), code: "ES", coord: Coord(lat: 39.4699, lon: -0.3763), tz: "Europe/Madrid", days: 2)); t.addCity(TripCity(name: L("Мадрид"), code: "ES", coord: Coord(lat: 40.4168, lon: -3.7038), tz: "Europe/Madrid", days: 2))
+        }
+        store.toast = nil
     }
     private static func seed(_ store: Store) {
         store.changeWorld(nil) { w in

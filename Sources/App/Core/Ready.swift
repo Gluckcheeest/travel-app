@@ -52,7 +52,7 @@ extension Trip {
     /// Та же поездка с чистого листа: маршрут и жильё остаются, а траты, дневник, отметки и покупки нет.
     func again(title: String? = nil) -> Trip {
         var t = self, map: [UUID: UUID] = [:]
-        t.id = UUID(); t.isSample = false; t.reminders = false; t.me = nil; t.sos = nil; t.visa = nil
+        t.id = UUID(); t.isSample = false; t.reminders = false; t.me = nil; t.sos = nil; t.sosCode = nil; t.visa = nil
         if let title { t.title = title }
         for i in t.places.indices { let n = UUID(); map[t.places[i].id] = n; t.places[i].id = n; t.places[i].prep?.bought = false }
         for d in t.days.indices { t.days[d].stops = t.days[d].stops.compactMap { s in map[s.placeID].map { var x = s; x.id = UUID(); x.placeID = $0; return x } } }
@@ -62,6 +62,7 @@ extension Trip {
         t.start = from
         t.people = [Person(name: people.first { $0.id == myID }?.name ?? (Lang.en ? "Me" : "Я"))]
         t.expenses = []; t.transfers = []; t.entries = []; t.polls = []; t.pack = Packing(); t.checked = []
+        t.memos = []
         for i in t.shots.indices { t.shots[i].done = false }
         return t
     }

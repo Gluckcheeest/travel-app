@@ -4,6 +4,7 @@ import UniformTypeIdentifiers
 /// Импорт мест: одно поле для всего, живой поиск на карте и проверка перед сохранением.
 struct ImportPage: View {
     @Environment(Store.self) private var store
+    @Environment(UIState.self) private var ui
     private let imp = Importing.shared
     var body: some View {
         Group {
@@ -16,7 +17,7 @@ struct ImportPage: View {
         }
         .transition(.opacity)
         .sensoryFeedback(.success, trigger: imp.stage) { $1 == .ready }
-        .onAppear { if let t = store.inbox { store.inbox = nil; imp.start(text: t, near: store.trip?.center) } }
+        .onAppear { if let t = store.inbox { store.inbox = nil; imp.start(text: t, near: ui.spot(store)) } }
     }
 }
 
@@ -40,22 +41,34 @@ private struct ImportStart: View {
                 box.rise()
                 LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible())], spacing: 10) {
                     way("play.rectangle.fill", L("Из видео"), L("Найти ролик и забрать места")) { browsing = true }.rise(1)
-                    way("list.star", L("Список Google"), L("Весь список одной ссылкой")) { withAnimation(DS.move) { teach.toggle() } }.rise(2)
-                    ScreenshotPicker(tile: true) { imp.start(images: $0, near: store.trip?.center) }.rise(3)
+                    way("list.star", L("Список Google"), L("Весь список одной ссылкой")) { typing = false; teach = true }.rise(2)
+                    ScreenshotPicker(tile: true) { imp.start(images: $0, near: ui.spot(store)) }.rise(3)
                     way("map.fill", L("Файл карты"), L("KML, GPX, GeoJSON или CSV")) { filing = true }.rise(4)
                     way("photo.stack.fill", L("Мои фото"), L("Поездки по геометкам снимков")) { ui.page = .tool(.photos) }.rise(5)
                     way("magnifyingglass", L("Найти самому"), L("По названию, в любой стране")) { ui.page = .find }.rise(6)
                 }
                 if ScanCode.works { Button { scanning = true } label: { Row(icon: "qrcode.viewfinder", title: L("Код друга"), sub: L("Снять камерой его список или маршрут")) { Image(systemName: "chevron.right").font(.caption.bold()).foregroundStyle(DS.mut) }.padding(.horizontal, 13).padding(.vertical, 5).card() }.buttonStyle(Press()).fullScreenCover(isPresented: $scanning) { ScanCode() } }
-                if teach { PhoneDemo().padding(16).card(28).transition(.scale(scale: 0.95, anchor: .top).combined(with: .opacity)) }
                 recent
                 Label(L("Ещё быстрее: в любом приложении нажми «Поделиться» и выбери Daleko."), systemImage: "square.and.arrow.up").font(.footnote).foregroundStyle(DS.mut)
             }
             .foregroundStyle(DS.ink).padding(.horizontal, 16).padding(.top, 24).padding(.bottom, 30)
         }
         .scrollDismissesKeyboard(.interactively)
-        .fullScreenCover(isPresented: $browsing) { VideoBrowser(city: store.trip?.title ?? "", saved: Set(store.clips.map(\.ref))) { c in store.addClip(c); store.toast = nil; browsing = false; if let u = c.page { imp.start(text: u.absoluteString, near: store.trip?.center) } } }
-        .fileImporter(isPresented: $filing, allowedContentTypes: Self.types) { if case .success(let u) = $0 { imp.start(file: u, near: store.trip?.center) } }
+        .fullScreenCover(isPresented: $browsing) { VideoBrowser(city: store.trip?.title ?? "", saved: Set(store.clips.map(\.ref))) { c in store.addClip(c); store.toast = nil; browsing = false; if let u = c.page { imp.start(text: u.absoluteString, near: ui.spot(store)) } } }
+        // Как взять список: отдельным листом и сразу с нужными кнопками.
+        .sheet(isPresented: $teach) {
+            LowSheet {
+                VStack(alignment: .leading, spacing: 16) {
+                    Text(L("Список Google")).title()
+                    PhoneDemo()
+                    HStack(spacing: 8) {
+                        if let u = URL(string: "https://www.google.com/maps") { Link(destination: u) { Label(L("Google Карты"), systemImage: "arrow.up.forward") }.buttonStyle(Pill(wide: true)) }
+                        PasteKey(wide: true) { teach = false; imp.start(text: $0, near: ui.spot(store)) }
+                    }
+                }
+            }
+        }
+        .fileImporter(isPresented: $filing, allowedContentTypes: Self.types) { if case .success(let u) = $0 { imp.start(file: u, near: ui.spot(store)) } }
     }
     private static let types: [UTType] = ["kml", "gpx", "geojson", "csv"].compactMap { UTType(filenameExtension: $0) } + [.json, .xml, .commaSeparatedText, .plainText]
 
@@ -67,11 +80,11 @@ private struct ImportStart: View {
                 if text.isEmpty {
                     Hints()
                     Spacer(minLength: 4)
-                    PasteButton(payloadType: String.self) { s in Task { @MainActor in imp.start(text: s.joined(separator: "\n"), near: store.trip?.center) } }.buttonBorderShape(.capsule).tint(DS.solid)
+                    PasteKey(pictures: { typing = false; imp.start(images: $0, near: ui.spot(store)) }) { typing = false; imp.start(text: $0, near: ui.spot(store)) }
                 } else {
                     Button { withAnimation(DS.quick) { text = "" } } label: { Text(L("Очистить")) }.buttonStyle(Pill())
                     Spacer(minLength: 4)
-                    Button { typing = false; imp.start(text: text, near: store.trip?.center) } label: { Label(L("Найти места"), systemImage: "sparkle.magnifyingglass") }.buttonStyle(Pill(look: .dark))
+                    Button { typing = false; imp.start(text: text, near: ui.spot(store)) } label: { Label(L("Найти места"), systemImage: "sparkle.magnifyingglass") }.buttonStyle(Pill(look: .dark))
                 }
             }
         }
@@ -108,7 +121,7 @@ struct OriginFace: View {
     var places: [Place]
     var body: some View {
         ZStack {
-            if let p = places.first { PlacePicture(place: p) } else { DS.knob }
+            if let p = places.first(where: { PhotoStore.shared.shown($0) }) ?? places.first { PlacePicture(place: p) } else { DS.knob }
             if let u = origin.thumb.flatMap(URL.init) { Color.clear.overlay { AsyncImage(url: u) { $0.resizable().scaledToFill() } placeholder: { Color.clear }.allowsHitTesting(false) }.clipped() }
         }
         .clipped().contentShape(.rect)
@@ -248,6 +261,7 @@ struct ImportPill: View {
 
 private struct ImportEmpty: View {
     @Environment(Store.self) private var store
+    @Environment(UIState.self) private var ui
     @State private var text = ""
     private let imp = Importing.shared
     var body: some View {
@@ -258,8 +272,8 @@ private struct ImportEmpty: View {
                 Note(text: imp.why, icon: "text.magnifyingglass")
                 TextField(L("Каждое место с новой строки"), text: $text, axis: .vertical).lineLimit(3...9).autocorrectionDisabled().field()
                 HStack(spacing: 8) {
-                    PasteButton(payloadType: String.self) { s in Task { @MainActor in text = s.joined(separator: "\n") } }.buttonBorderShape(.capsule).tint(DS.solid)
-                    Button { imp.start(text: text, near: store.trip?.center) } label: { Label(L("Найти места"), systemImage: "sparkle.magnifyingglass") }.buttonStyle(Pill(look: .dark, wide: true)).disabled(text.isEmpty)
+                    PasteKey(look: .soft, wide: true) { text = $0 }
+                    Button { imp.start(text: text, near: ui.spot(store)) } label: { Label(L("Найти места"), systemImage: "sparkle.magnifyingglass") }.buttonStyle(Pill(look: .dark, wide: true)).disabled(text.isEmpty)
                 }
                 if !imp.missing.isEmpty { Lost(names: imp.missing) }
                 AddByHand()
@@ -404,7 +418,7 @@ struct ImportResult: View {
             #if DEBUG
             if UserDefaults.standard.string(forKey: "shot") == "foundroute" { route = true }
             #endif
-            days = TripBuilder.usual(use.count); if let t = store.trip, !use.isEmpty { toTrip = use.filter { Planner.distance($0.coord, t.center) < 150 }.count * 2 > use.count }
+            days = TripBuilder.usual(use.count); if let t = store.trip, !use.isEmpty { toTrip = use.filter { t.reach($0.coord) < 150 }.count * 2 > use.count }
         }
         .onChange(of: use.count) { days = min(max(days, TripBuilder.least(use.count)), max(1, use.count)) }
         .sensoryFeedback(.selection, trigger: imp.off)

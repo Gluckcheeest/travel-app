@@ -57,11 +57,15 @@ struct Journey: Identifiable, Hashable {
     var from: String
     var to: String
     var coord: Coord?
-    var id: Kind { kind }
+    /// Номер страны внутри одной поездки.
+    var part = 0
+    struct Key: Hashable { var kind: Kind; var part: Int }
+    var id: Key { Key(kind: kind, part: part) }
 
     static func all(_ trips: [Trip], _ w: World, today: String, center: (String) -> Coord?) -> [Journey] {
-        var j: [Journey] = trips.filter { !$0.isSample && $0.start <= today }.map { t in
-            Journey(kind: .trip(t.id), name: t.title, code: t.code, from: t.start, to: min(today, t.dateText(ofDay: t.days.count - 1)), coord: t.center)
+        var j: [Journey] = trips.filter { !$0.isSample && $0.start <= today }.flatMap { t in
+            // У поездки через несколько стран каждая считается отдельно: дни, визы и штампы у них свои.
+            t.lands.enumerated().filter { $0.element.from <= today }.map { i, l in Journey(kind: .trip(t.id), name: t.title, code: l.code, from: l.from, to: min(today, l.to), coord: l.coord, part: i) }
         }
         // Одна поездка могла попасть и из фото, и вручную: пересечение по датам в той же стране считаем один раз.
         func add(_ x: Journey) { if !j.contains(where: { $0.code == x.code && $0.from <= x.to && x.from <= $0.to }) { j.append(x) } }
