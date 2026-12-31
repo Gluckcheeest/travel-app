@@ -444,7 +444,8 @@ final class FlowTests: XCTestCase {
         let title = app.textFields["Заголовок"].firstMatch
         title.tap(); title.typeText("Hotel code\n")
         app.buttons["Ссылка"].firstMatch.tap()
-        let f = app.alerts.textFields.firstMatch; XCTAssertTrue(f.waitForExistence(timeout: 6)); f.typeText("booking.com/trip"); sleep(1); app.alerts.buttons["Добавить"].tap(); sleep(3)
+let f = app.textFields["https://"].firstMatch; XCTAssertTrue(f.waitForExistence(timeout: 6)); f.tap(); f.typeText("booking.com/trip"); app.buttons["Добавить"].firstMatch.tap(); sleep(4)
+        XCTAssertFalse(f.exists, "строка ссылки не закрылась")
         snap(app, "memo1")
         app.buttons["Сохранить"].firstMatch.tap()
         let card = app.buttons.containing(NSPredicate(format: "label CONTAINS %@", "Hotel code")).firstMatch
@@ -452,6 +453,7 @@ final class FlowTests: XCTestCase {
         snap(app, "memo2")
         XCTAssertTrue(card.exists, "заметки нет в дне"); card.tap()
         XCTAssertTrue(app.staticTexts["Заметка"].waitForExistence(timeout: 8)); snap(app, "memo3")
+        XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS[c] %@", "booking")).firstMatch.exists, "ссылка не сохранилась")
     }
 
     /// Список на 77 мест листается и открывает место, пока ищутся фото.

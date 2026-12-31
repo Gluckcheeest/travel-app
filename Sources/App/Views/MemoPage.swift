@@ -96,18 +96,14 @@ struct AttachBox: View {
             HStack(spacing: 8) {
                 PhotosPicker(selection: $picked, maxSelectionCount: 20, matching: photos ? .any(of: [.images, .videos]) : .videos) { way(photos ? L("Фото, видео") : L("Видео"), photos ? "photo.on.rectangle.angled" : "video.fill") }.buttonStyle(Press())
                 Button { filing = true } label: { way(L("Файл PDF"), "doc.badge.plus") }.buttonStyle(Press())
-                Button { link = ""; linking = true } label: { way(L("Ссылка"), "link") }.buttonStyle(Press())
+                Button { withAnimation(DS.move) { link = ""; problem = nil; linking.toggle() } } label: { way(L("Ссылка"), "link") }.buttonStyle(Press())
             }
+            if linking { LinkField(text: $link) { add($0) }.transition(.scale(scale: 0.96, anchor: .top).combined(with: .opacity)) }
             if busy { HStack(spacing: 8) { ProgressView().controlSize(.small); Text(L("Копирую в приложение")).font(.caption).foregroundStyle(DS.mut) } }
             if let problem { Text(problem).font(.caption).foregroundStyle(DS.bad) }
         }
         .onChange(of: picked) { if !picked.isEmpty { take() } }
         .fileImporter(isPresented: $filing, allowedContentTypes: [.pdf, .image, .movie], allowsMultipleSelection: true) { r in if case .success(let l) = r { files(l) } }
-        .alert(L("Ссылка"), isPresented: $linking) {
-            TextField("https://", text: $link).textInputAutocapitalization(.never).autocorrectionDisabled().keyboardType(.URL)
-            Button(L("Добавить")) { add(link) }
-            Button(L("Отмена"), role: .cancel) {}
-        }
         .quickLookPreview($viewing, in: items.filter { $0.kind != .link }.map(Attach.named))
         .sensoryFeedback(.success, trigger: items.count)
     }
@@ -140,9 +136,23 @@ struct AttachBox: View {
     }
     private func add(_ s: String) {
         guard let u = Attachment.url(s) else { problem = L("Это не похоже на ссылку"); return }
-        problem = nil
+        problem = nil; withAnimation(DS.move) { linking = false }
         let a = Attachment(kind: .link, ref: u.absoluteString); put(a)
         Task { @MainActor in if let x = await Attach.about(a), let i = items.firstIndex(where: { $0.id == a.id }) { withAnimation(DS.quick) { items[i] = x } } }
+    }
+}
+
+/// Строка для ссылки: пусто, значит «Вставить», начали писать, значит «Добавить».
+struct LinkField: View {
+    @Binding var text: String
+    var done: (String) -> Void
+    @FocusState private var typing: Bool
+    var body: some View {
+        HStack(spacing: 8) {
+            TextField("https://", text: $text).textInputAutocapitalization(.never).autocorrectionDisabled().keyboardType(.URL).submitLabel(.done).focused($typing).onSubmit { if !text.isEmpty { done(text) } }.field("link")
+            if text.isEmpty { PasteKey { done($0) } } else { Button(L("Добавить")) { done(text) }.buttonStyle(Pill(look: .dark)) }
+        }
+        .onAppear { typing = true }.animation(DS.quick, value: text.isEmpty)
     }
 }
 

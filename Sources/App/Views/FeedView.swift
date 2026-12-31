@@ -15,6 +15,7 @@ struct FeedView: View {
     @State private var browsing = false
     @State private var topic = 0
     @State private var pasting = false
+    @State private var link = ""
     @State private var picked: PhotosPickerItem?
     @State private var busy = false
     @State private var gallery = false
@@ -49,7 +50,9 @@ struct FeedView: View {
         .overlay { if busy { ProgressView().tint(.white).controlSize(.large).padding(30).background(.black.opacity(0.7), in: .rect(cornerRadius: 18)) } }
         .sheet(item: $places) { ClipPlaces(clipID: $0.id, trip: trip).presentationDetents([.medium, .large]).sheetLook() }
         .fullScreenCover(isPresented: $browsing) { VideoBrowser(city: trip.title, saved: Set(store.clips.map(\.ref)), topic: topic) { c in keep(c) } }
-        .alert(L("Ссылка на видео"), isPresented: $pasting) { PasteAlert { add(ClipLink.links(in: $0)) } } message: { Text(L("YouTube, TikTok или Instagram")) }
+        .sheet(isPresented: $pasting) {
+            LowSheet { VStack(alignment: .leading, spacing: 14) { Text(L("Ссылка на видео")).title(L("YouTube, TikTok или Instagram")); LinkField(text: $link) { pasting = false; link = ""; add(ClipLink.links(in: $0)) } } }
+        }
         .onChange(of: picked) {
             guard let p = picked else { return }
             picked = nil; busy = true
@@ -198,16 +201,6 @@ struct FeedView: View {
             } else { Text(L("Таких видео нет")).font(.title3.bold()); Button(L("Показать все")) { country = nil; source = nil; kind = nil }.buttonStyle(Pill(look: .clear)) }
         }
         .padding(.horizontal, 20).padding(.top, 60).padding(.bottom, 60).frame(maxHeight: .infinity)
-    }
-}
-
-private struct PasteAlert: View {
-    var done: (String) -> Void
-    @State private var text = ""
-    var body: some View {
-        TextField("https://", text: $text).textInputAutocapitalization(.never).autocorrectionDisabled()
-        Button(L("Добавить")) { done(text) }
-        Button(L("Отмена"), role: .cancel) {}
     }
 }
 
@@ -471,7 +464,7 @@ struct VideoBrowser: View {
             ScrollView(.horizontal) { HStack(spacing: 7) { ForEach(Self.topics.indices, id: \.self) { i in Chip(title: LocalWord.upper(Self.topics[i]), on: topic == i) { topic = i; text = "\(city) \(Self.topics[i])"; go() } } }.padding(.horizontal, 14) }.scrollIndicators(.hidden)
             if VideoSearch.on { grid } else { Browser(start: address, load: load, back: back, url: $url).ignoresSafeArea(edges: .bottom) }
         }
-        .foregroundStyle(DS.ink).padding(.top, 8).background(DS.page)
+        .foregroundStyle(DS.ink).padding(.top, 8).background(DS.page).preferredColorScheme(Prefs.shared.dark ? .dark : .light)
         .onAppear { if text.isEmpty { text = "\(city) \(Self.topics[max(0, topic)])"; go() } }
         .onChange(of: url) {
             // Открыли ролик на странице: показываем его своим плеером, а страницу возвращаем к списку.
