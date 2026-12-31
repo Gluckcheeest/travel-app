@@ -262,6 +262,7 @@ struct ClipPage: View {
     @Environment(UIState.self) private var ui
     @Environment(\.openURL) private var openURL
     @State private var full = false
+    @State private var remote = Remote()
 
     var body: some View {
         GeometryReader { g in
@@ -287,12 +288,13 @@ struct ClipPage: View {
         ZStack {
             Color.black
             ClipCover(clip: clip, fill: clip.tall)
-            if active { if let e = clip.embed { if clip.remote { Reel(url: e) } else { WebPlayer(url: e) } } else { OwnPlayer(file: clip.ref) } }
+            if active { if let e = clip.embed { if clip.remote { Reel(url: e, remote: remote) } else { WebPlayer(url: e) } } else { OwnPlayer(file: clip.ref) } }
         }
         .frame(width: w, height: h).clipShape(.rect(cornerRadius: 22, style: .continuous))
     }
 
     @ViewBuilder private var actions: some View {
+        if clip.remote { act(remote.muted ? "speaker.slash.fill" : "speaker.wave.2.fill", L("Звук")) { remote.sound() }.accessibilityLabel(remote.muted ? L("Включить звук") : L("Выключить звук")) }
         act("mappin.and.ellipse", clip.places.isEmpty ? L("Места") : "\(clip.places.count)", on: true, show).accessibilityLabel(clip.places.isEmpty ? L("Достать места") : Fmt.plural(clip.places.count, L("место"), L("места"), L("мест")))
         if clip.source != .own || !saved { act(saved ? "bookmark.fill" : "bookmark", saved ? L("В ленте") : L("Сохранить"), tint: saved ? DS.sun : .white, keep).disabled(saved) }
         if let p = clip.page { ShareLink(item: p) { face("paperplane.fill", L("Отдать")) }.buttonStyle(Press()) }
@@ -348,6 +350,8 @@ struct ClipPage: View {
     private(set) var muted = Remote.quiet
     private(set) var part = 0.0
     @ObservationIgnored weak var web: WKWebView?
+    /// Новый показ ролика начинается с игры и с нуля.
+    func fresh(_ w: WKWebView) { web = w; paused = false; part = 0; muted = Self.quiet }
     func toggle() { paused.toggle(); run("go('\(paused ? "pause" : "play")')") }
     func sound() { muted.toggle(); Self.quiet = muted; run("go('\(muted ? "mute" : "unMute")')") }
     private func run(_ s: String) { web?.evaluateJavaScript(s) }
@@ -381,7 +385,7 @@ struct WebPlayer: UIViewRepresentable {
         w.scrollView.contentInsetAdjustmentBehavior = .never
         // Касания берёт лента: взмах листает, нажатие ставит на паузу.
         w.isUserInteractionEnabled = remote == nil
-        remote?.web = w
+        if let remote { Task { @MainActor in remote.fresh(w) } }
         // Площадки проверяют, какое приложение встроило плеер: передаём свой адрес.
         w.loadHTMLString("""
         <!doctype html><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="referrer" content="strict-origin-when-cross-origin">
@@ -395,10 +399,10 @@ struct WebPlayer: UIViewRepresentable {
     static func dismantleUIView(_ w: WKWebView, coordinator: ()) { w.configuration.userContentController.removeAllScriptMessageHandlers(); w.stopLoading(); w.loadHTMLString("", baseURL: nil) }
 }
 
-/// Вертикальный ролик площадки с нашими паузой, звуком и полоской времени.
+/// Вертикальный ролик площадки с нашими паузой и полоской времени.
 private struct Reel: View {
     var url: String
-    @State private var remote = Remote()
+    var remote: Remote
     var body: some View {
         WebPlayer(url: url, remote: remote)
             .overlay {
@@ -406,10 +410,6 @@ private struct Reel: View {
                     .accessibilityElement().accessibilityLabel(remote.paused ? L("Играть") : L("Пауза")).accessibilityAddTraits(.isButton)
             }
             .overlay { if remote.paused { Image(systemName: "play.fill").font(.title).frame(width: 66, height: 66).background(.black.opacity(0.45), in: .circle).allowsHitTesting(false).transition(.scale(scale: 0.7).combined(with: .opacity)) } }
-            .overlay(alignment: .bottomLeading) {
-                Button { remote.sound() } label: { Image(systemName: remote.muted ? "speaker.slash.fill" : "speaker.wave.2.fill").font(.footnote.weight(.semibold)).contentTransition(.symbolEffect(.replace)).frame(width: 36, height: 36).background(.black.opacity(0.45), in: .circle).contentShape(Rectangle().inset(by: -6)) }
-                    .buttonStyle(Press()).accessibilityLabel(remote.muted ? L("Включить звук") : L("Выключить звук")).padding(12)
-            }
             .overlay(alignment: .bottom) { GeometryReader { g in Capsule().fill(.white).frame(width: g.size.width * remote.part) }.frame(height: 3).background(.white.opacity(0.25)).allowsHitTesting(false).animation(.linear(duration: 0.25), value: remote.part) }
             .animation(DS.quick, value: remote.paused)
     }
