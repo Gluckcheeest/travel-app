@@ -52,7 +52,7 @@ struct NearbyView: View {
         (L("Поесть"), "fork.knife", [.restaurant]), (L("Кофе"), "cup.and.saucer.fill", [.cafe, .bakery]), (L("Вечером"), "wineglass.fill", [.nightlife, .brewery, .winery, .theater, .movieTheater]),
         (L("Парки"), "tree.fill", [.park, .nationalPark, .beach]), (L("Магазины"), "bag.fill", [.store, .foodMarket]), (L("Аптека"), "cross.fill", [.pharmacy]), (L("Банкомат"), "banknote.fill", [.atm, .bank]), (L("Транспорт"), "tram.fill", [.publicTransport])] }
 
-    private var center: Coord? { city ? trip.center : me.coord }
+    private var center: Coord? { city ? trip.center(ui.whole ? trip.live(store.now) : ui.day) : me.coord }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 11) {
@@ -201,7 +201,7 @@ struct GuideCityPage: View {
                     }
                     DatePicker(selection: $start, displayedComponents: .date) { Row(icon: "calendar", title: L("Первый день"), hex: 0xE8501F) }.padding(.horizontal, 12).padding(.vertical, 4).card()
                     HStack(spacing: 8) {
-                        if let x = store.trip, Planner.distance(x.center, g.coord) < 40 { Button { store.savePlaces(t.places); dismiss() } label: { Text(L("В «\(x.title)»")) }.buttonStyle(Pill(wide: true)) }
+                        if let x = store.trip, x.reach(g.coord) < 40 { Button { store.savePlaces(t.places); dismiss() } label: { Text(L("В «\(x.title)»")) }.buttonStyle(Pill(wide: true)) }
                         Button { store.keep(t.places); dismiss() } label: { Label(L("В коллекцию"), systemImage: "bookmark") }.buttonStyle(Pill(wide: true))
                     }
                     RouteMini(days: t.days.indices.map { t.items($0).map(\.place) }, height: 190)

@@ -21,14 +21,14 @@ struct ToolPage: View {
                     if let t = store.trip {
                         switch tool {
                         case .guide: EmptyView()
-                        case .sos: SOSPage(trip: t)
-                        case .entry: EntryRulesPage(trip: t)
+                        case .sos: SOSPage(trip: t.here(t.live(store.now)))
+                        case .entry: EntryRoute(trip: t)
                         case .pack: PackingPage(trip: t)
-                        case .menu: MenuPage(trip: t)
+                        case .menu: MenuPage(trip: t.here(t.live(store.now)))
                         case .planB: PlanBPage(trip: t)
                         case .polls: PollsPage(trip: t)
                         case .blog: BlogPage(trip: t)
-                        case .pet: PetPage(trip: t)
+                        case .pet: PetPage(trip: t.here(t.live(store.now)))
                         case .importer: EmptyView()
                         case .share: SharePage(trip: t)
                         case .photos: PhotosPage()
@@ -132,7 +132,7 @@ struct SOSPage: View {
             if let info, trip.sos == nil { SourceLink(title: L("\(info.source), проверено \(Emergency.checked)"), url: info.url) }
             HStack {
                 TextField(main == nil ? L("Номер экстренной службы") : L("Свой номер, если нужен другой"), text: $number).keyboardType(.phonePad)
-                if number != (trip.sos ?? "") { Button(L("Сохранить")) { let n = number.filter { "+0123456789".contains($0) }; store.change(L("Номер сохранён")) { $0.sos = n.isEmpty ? nil : n } }.fontWeight(.semibold).transition(.opacity) }
+                if number != (trip.sos ?? "") { Button(L("Сохранить")) { let n = number.filter { "+0123456789".contains($0) }; store.change(L("Номер сохранён")) { $0.sos = n.isEmpty ? nil : n; $0.sosCode = n.isEmpty ? nil : trip.code } }.fontWeight(.semibold).transition(.opacity) }
             }
             .field("phone.badge.plus").animation(DS.quick, value: number)
             Head(L("Показать таксисту"))

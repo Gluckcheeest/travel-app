@@ -79,6 +79,7 @@ struct EntryCard: View {
                 .font(.caption.weight(.semibold)).foregroundStyle(DS.mut)
                 if !entry.title.isEmpty, entry.title != place?.name { Text(entry.title).font(.headline).tracking(-0.3) }
                 if !entry.text.isEmpty { Text(entry.text).lineLimit(5) }
+                if !entry.items.isEmpty { HStack(spacing: 6) { ForEach(entry.items.prefix(4)) { AttachTile(item: $0).frame(maxWidth: 110).frame(height: 72) } }.padding(.top, 4) }
             }
             .foregroundStyle(DS.ink).multilineTextAlignment(.leading).padding(.horizontal, 14).padding(.bottom, 14).padding(.top, entry.photos.isEmpty && place == nil ? 14 : 0)
         }
@@ -128,7 +129,7 @@ struct EntryView: View {
             .onAppear {
                 guard draft == nil, let t = store.trip else { return }
                 if let e = t.entries.first(where: { $0.id == id }) { draft = e; return }
-                let now = DayText.text(store.now, tz: t.timeZone), minute = DayText.minute(store.now, tz: t.timeZone)
+                let now = DayText.text(store.now, tz: t.timeZone), minute = t.minute(store.now)
                 let live = t.dayIndex(ofDate: now)
                 // Подставляем место, где ты сейчас по плану.
                 draft = Entry(date: live == nil ? t.dateText(ofDay: min(ui.day, t.days.count - 1)) : now, minute: live == nil ? nil : minute,
@@ -142,7 +143,7 @@ struct EntryView: View {
 
     private var empty: Bool {
         guard let d = draft else { return true }
-        return d.photos.isEmpty && d.art == nil && (d.title + d.text).trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        return d.photos.isEmpty && d.items.isEmpty && d.art == nil && (d.title + d.text).trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 
     private func load() {
@@ -186,6 +187,7 @@ struct EntryView: View {
                         .foregroundStyle(DS.ink).frame(maxWidth: .infinity, maxHeight: .infinity).aspectRatio(1, contentMode: .fit).background(DS.fill, in: .rect(cornerRadius: 13))
                 }
             }
+            AttachBox(items: Binding(get: { draft?.items ?? [] }, set: { draft?.items = $0 }), photos: false, busy: $loading)
             VStack(spacing: 0) {
                 DatePicker(L("День"), selection: Binding(get: { DayText.date(d.date, tz: t.timeZone) }, set: { draft?.date = DayText.text($0, tz: t.timeZone) }), displayedComponents: .date).environment(\.timeZone, t.timeZone).frame(minHeight: 44)
                 Divider()

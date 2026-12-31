@@ -67,6 +67,15 @@ extension Trip {
         return r
     }
 
+    /// Та же поездка глазами одного дня: страна, пояс и точка города, где ты в этот день.
+    func here(_ day: Int) -> Trip {
+        var x = self
+        x.center = center(day); x.code = code(day); x.timeZoneID = zone(day).identifier; x.title = many ? town(day) : title
+        // Проверенный номер экстренной службы годится только для своей страны.
+        if x.code != (sosCode ?? code) { x.sos = nil }
+        return x
+    }
+
     // MARK: правка
 
     /// Сумма дней городов всегда равна дням поездки, а середина карты стоит в первом городе.

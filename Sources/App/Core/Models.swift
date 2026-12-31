@@ -119,6 +119,8 @@ struct Trip: Codable, Identifiable, Hashable {
     var me: UUID?
     /// Номер экстренной службы, который владелец проверил сам.
     var sos: String?
+    /// Для какой страны этот номер. nil: для основной.
+    var sosCode: String?
     var visa: VisaCheck?
     var hotels: [Hotel] = []
     /// Своя обложка: файл в Media.
@@ -175,6 +177,7 @@ extension Trip {
         shots = try c.decodeIfPresent([Shot].self, forKey: .shots) ?? []
         me = try c.decodeIfPresent(UUID.self, forKey: .me)
         sos = try c.decodeIfPresent(String.self, forKey: .sos)
+        sosCode = try c.decodeIfPresent(String.self, forKey: .sosCode)
         visa = try c.decodeIfPresent(VisaCheck.self, forKey: .visa)
         hotels = try c.decodeIfPresent([Hotel].self, forKey: .hotels) ?? []
         cover = try c.decodeIfPresent(String.self, forKey: .cover)

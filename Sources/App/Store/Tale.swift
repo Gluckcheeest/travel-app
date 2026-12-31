@@ -53,7 +53,7 @@ extension Store {
     }
 
     @MainActor private func tale(_ t: Trip) -> Tale {
-        let snaps = t.undated || t.isSample ? [] : Library.shared.snaps.filter { $0.code == t.code && !$0.screen && !$0.video && !$0.air }
+        let snaps = t.undated || t.isSample ? [] : Library.shared.snaps.filter { x in t.lands.contains { $0.code == x.code } && !x.screen && !x.video && !x.air }
         let byDay = Dictionary(grouping: snaps, by: \.d)
         let days = t.days.indices.map { d -> Tale.Day in
             let items = t.items(d), date = t.undated ? nil : t.dateText(ofDay: d)

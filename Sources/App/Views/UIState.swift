@@ -20,6 +20,7 @@ enum Page: Identifiable, Equatable {
     case photos, photoCountry(String, String?), outing(String), memories, albums, strange, screens
     case milestones, milestone(String), goals, temper, calendar, lit, compare(String?), source(UUID), when, ready, why, send(Sending), parcel(String)
     case kits, kit(Kit), chip, stamps, agenda, welcome, widgets
+    case cities, memo(UUID?, day: Int?, place: UUID?)
     case limits, borders, export, film(String?), card(String?), year(Int?)
     var id: String { "\(self)" }
 }
@@ -159,4 +160,9 @@ final class UIState {
             camera = .region(MKCoordinateRegion(center: c.cl, latitudinalMeters: meters, longitudinalMeters: meters))
         }
     }
+}
+
+extension UIState {
+    /// Точка, рядом с которой искать: город открытого дня, а в обзоре тот, где ты сейчас.
+    func spot(_ s: Store) -> Coord? { s.trip.map { t in t.center(whole ? t.live(s.now) : min(day, max(0, t.days.count - 1))) } }
 }

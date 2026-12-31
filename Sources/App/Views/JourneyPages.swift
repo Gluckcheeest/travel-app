@@ -28,6 +28,8 @@ struct WorldPages: View {
         case .stamps: StampsPage()
         case .agenda: AgendaPage()
         case .welcome: WelcomePage()
+        case .cities: CitiesPage()
+        case .memo(let id, let d, let p): MemoPage(id: id, day: d, place: p)
         case .limits: LimitsPage()
         case .borders: BordersPage()
         case .export: ExportPage()

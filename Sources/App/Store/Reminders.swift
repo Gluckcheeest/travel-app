@@ -65,7 +65,7 @@ enum Reminders {
             let items = trip.items(d)
             for (i, e) in items.enumerated() {
                 let leg = i > 0 ? Planner.leg(items[i - 1].place, e.place, by: e.stop.by) : nil
-                let leave = DayText.date(trip.start, tz: trip.timeZone, plus: d, minute: e.stop.start - (leg?.minutes ?? 0))
+                let leave = DayText.date(trip.start, tz: trip.zone(d), plus: d, minute: e.stop.start - (leg?.minutes ?? 0))
                 let at = leave.addingTimeInterval(-600)
                 if at > now { list.append((at, e, leg)) }
             }

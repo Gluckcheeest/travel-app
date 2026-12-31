@@ -22,7 +22,7 @@ struct Overview: View {
                 Button { ui.page = .tool(.share) } label: { Label(L("Позвать"), systemImage: "person.badge.plus") }.buttonStyle(Pill())
             }
             if case .before = trip.phase(at: store.now) { ReadyCard(trip: trip) }
-            if !trip.note.isEmpty { Note(text: trip.note, icon: "note.text") }
+            CityStrip(trip: trip)
             ForEach(trip.hotels.sorted { $0.from < $1.from }) { h in HotelRow(hotel: h, trip: trip, day: nil) }
             if trip.undated { Button { ui.page = .when } label: { Label(L("Выбрать даты"), systemImage: "calendar") }.buttonStyle(Pill(look: .dark, wide: true)) }
             // Отель уже стоит в плане: не спрашиваем заново, а предлагаем его.
@@ -32,7 +32,7 @@ struct Overview: View {
                     Plate(icon: "bed.double.fill", hex: 0x5B35B8, size: 40)
                     VStack(alignment: .leading, spacing: 1) { Text(L("Ночуем здесь: \(known.name)?")).font(.subheadline.weight(.semibold)).lineLimit(2); Text(L("Все ночи поездки, дорога дня начнётся отсюда")).font(.caption).foregroundStyle(DS.mut).lineLimit(2) }
                     Spacer(minLength: 4)
-                    Button(L("Да")) { withAnimation(DS.move) { store.saveHotel(Hotel(placeID: known.id, from: trip.start, to: trip.dateText(ofDay: trip.days.count - 1)), place: known) } }.buttonStyle(Pill(look: .dark)).disabled(trip.days.count < 2)
+                    Button(L("Да")) { withAnimation(DS.move) { store.saveHotel(Hotel(placeID: known.id, from: nights(known).0, to: nights(known).1), place: known) } }.buttonStyle(Pill(look: .dark)).disabled(trip.days.count < 2)
                 }
                 .foregroundStyle(DS.ink).padding(12).card(22)
             }
@@ -45,13 +45,24 @@ struct Overview: View {
                 .foregroundStyle(DS.ink).padding(.horizontal, 13).padding(.vertical, 10).overlay { RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(DS.grab, style: StrokeStyle(lineWidth: 1.5, dash: [5, 5])) }.contentShape(.rect)
             }
             .buttonStyle(Press()) }
-            ForEach(trip.days.indices, id: \.self) { d in day(d) }
+            ForEach(trip.days.indices, id: \.self) { d in
+                if trip.many, let i = trip.cityIndex(d), trip.span(i).lowerBound == d { CityHead(trip: trip, index: i) }
+                day(d)
+            }
             if trip.days.contains(where: { $0.stops.count > 1 }) { Button { ui.page = .why } label: { Label(L("Почему план такой"), systemImage: "questionmark.bubble") }.buttonStyle(Pill(wide: true)) }
             Button { withAnimation(DS.move) { store.addDay() } } label: { Label(L("Добавить день"), systemImage: "plus") }.buttonStyle(Pill(wide: true)).disabled(trip.days.count >= 60)
+            MemoList(trip: trip, memos: trip.memos.sorted { ($0.day ?? -1) < ($1.day ?? -1) }, owners: true)
             if !loose.isEmpty { unplanned(loose) }
             if !trip.links.isEmpty { links }
         }
         .sheet(isPresented: Binding(get: { moving != nil }, set: { if !$0 { moving = nil } })) { DayPick(trip: trip, ids: moving ?? []) { moving = nil } }
+    }
+
+    /// Ночи города, в котором стоит это жильё. Город один: вся поездка.
+    private func nights(_ p: Place) -> (String, String) {
+        let end = trip.days.count - 1
+        guard trip.many, let i = trip.cities.indices.min(by: { Planner.distance(trip.cities[$0].coord, p.coord) < Planner.distance(trip.cities[$1].coord, p.coord) }) else { return (trip.start, trip.dateText(ofDay: end)) }
+        let s = trip.span(i); return (trip.dateText(ofDay: s.lowerBound), trip.dateText(ofDay: min(end, s.upperBound)))
     }
 
     /// Места без дня: каждое в свой день или все сразу туда, где они ближе.
@@ -232,6 +243,8 @@ struct HotelPage: View {
         let end = t.dateText(ofDay: t.days.count - 1)
         h.from = min(t.hotels.map(\.to).max() ?? t.start, end)
         h.to = end
+        // Городов несколько: жильё до конца этого города.
+        if t.many, let d = t.dayIndex(ofDate: h.from), let i = t.cityIndex(d) { h.to = t.dateText(ofDay: min(t.days.count - 1, t.span(i).upperBound)) }
     }
 
     @ViewBuilder private func search(_ t: Trip) -> some View {
@@ -248,7 +261,7 @@ struct HotelPage: View {
         if asked, found.isEmpty, !busy, !text.isEmpty { Text(L("Ничего не нашлось. Попробуй точный адрес.")).foregroundStyle(DS.mut) }
     }
     private func list(_ l: [Place], _ t: Trip) -> some View {
-        let c = TripBuilder.center(t.places.filter { $0.kind != .stay && $0.kind != .move })
+        let c = t.many ? t.center(base(t)) : TripBuilder.center(t.places.filter { $0.kind != .stay && $0.kind != .move })
         return VStack(spacing: 0) {
             ForEach(Array(l.enumerated()), id: \.element.id) { i, p in
                 if i > 0 { Divider().padding(.leading, 62) }
@@ -263,10 +276,13 @@ struct HotelPage: View {
     /// Ближайшие к середине маршрута отели: чтобы экран сразу предлагал, а не ждал ввода.
     private func around(_ t: Trip) async {
         guard near.isEmpty, id == nil else { return }
-        let pool = t.places.filter { $0.kind != .stay && $0.kind != .move }, c = pool.isEmpty ? t.center : TripBuilder.center(pool)
+        let pool = t.places.filter { $0.kind != .stay && $0.kind != .move }, c = t.many ? t.center(base(t)) : pool.isEmpty ? t.center : TripBuilder.center(pool)
         let r = ((try? await PlaceSearch.places("отель", near: c)) ?? []).sorted { Planner.distance($0.coord, c) < Planner.distance($1.coord, c) }
         withAnimation(DS.move) { near = Array(r.prefix(6)) }
     }
+
+    /// День заезда: по нему понятно, в каком городе искать.
+    private func base(_ t: Trip) -> Int { t.dayIndex(ofDate: h.from) ?? 0 }
 
     private func find(_ t: Trip) async {
         let q = text.trimmingCharacters(in: .whitespaces)
@@ -275,7 +291,7 @@ struct HotelPage: View {
         try? await Task.sleep(for: .milliseconds(350))
         guard !Task.isCancelled else { return }
         busy = true
-        let r = (try? await PlaceSearch.places(q, near: t.center)) ?? []
+        let r = (try? await PlaceSearch.places(q, near: t.center(base(t)))) ?? []
         guard !Task.isCancelled else { return }
         found = r; busy = false; asked = true
     }

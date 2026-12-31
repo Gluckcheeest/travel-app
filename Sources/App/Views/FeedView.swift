@@ -428,7 +428,7 @@ struct ClipPlaces: View {
             guard c.places.isEmpty else { return }
             guard !ClipLink.names(in: c.title).isEmpty else { note = c.source == .own ? L("Отметь, где снято.") : L("В подписи названий не видно. Впиши место, которое показали в ролике."); return }
             busy = true
-            let r = await ClipLoader.places(c.title, near: trip.center)
+            let r = await ClipLoader.places(c.title, near: ui.spot(store) ?? trip.center)
             busy = false
             if r.isEmpty { note = L("Названия из подписи на карте не нашлись. Впиши место сам.") } else { store.changeClip(clipID) { $0.places = r }; chosen = Set(r.map(\.id)) }
         }
@@ -440,7 +440,7 @@ struct ClipPlaces: View {
         busy = true; note = nil
         store.changeClip(clipID) { if $0.title.isEmpty { $0.title = t.trimmingCharacters(in: .whitespacesAndNewlines) } }
         Task { @MainActor in
-            let r = await ClipLoader.places(t, near: trip.center)
+            let r = await ClipLoader.places(t, near: ui.spot(store) ?? trip.center)
             busy = false
             if r.isEmpty { note = L("Названия из подписи на карте не нашлись. Впиши место сам.") } else { store.changeClip(clipID) { $0.places = r }; chosen = Set(r.map(\.id)) }
         }
@@ -451,7 +451,7 @@ struct ClipPlaces: View {
         guard q.count > 1 else { return }
         busy = true; note = nil
         Task { @MainActor in
-            var p = (try? await PlaceSearch.places(q, near: trip.center))?.first
+            var p = (try? await PlaceSearch.places(q, near: ui.spot(store) ?? trip.center))?.first
             if p == nil { p = (try? await PlaceSearch.anywhere(q))?.first }
             busy = false
             if let p { store.changeClip(clipID) { $0.places.append(p) }; chosen.insert(p.id); text = "" } else { note = L("Ничего не нашлось. Попробуй название на местном языке.") }

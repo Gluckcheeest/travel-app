@@ -410,8 +410,8 @@ struct ListPage: View {
                         Round(icon: "plus", label: L("Найти место"), size: 48) { ui.page = .find }
                     }
                     // Места другой страны в поездку не зовём.
-                    if let t = store.trip, spots.contains(where: { Planner.distance($0.place.coord, t.center) < 150 }) {
-                        let here = spots.map(\.place).filter { Planner.distance($0.coord, t.center) < 150 }
+                    if let t = store.trip, spots.contains(where: { t.reach($0.place.coord) < 150 }) {
+                        let here = spots.map(\.place).filter { t.reach($0.coord) < 150 }
                         Button { store.savePlaces(here); dismiss() } label: { Label(L("Взять в «\(t.title)»: \(here.count)"), systemImage: "suitcase.rolling.fill") }.buttonStyle(Pill(wide: true))
                     }
                 } else {
@@ -521,7 +521,7 @@ struct SpotPage: View {
                     if !line.isEmpty { Button { UIPasteboard.general.string = line; copied += 1 } label: { HStack(alignment: .firstTextBaseline, spacing: 6) { Image(systemName: "mappin.and.ellipse"); Text(line).multilineTextAlignment(.leading); Image(systemName: copied > 0 ? "checkmark" : "doc.on.doc").contentTransition(.symbolEffect(.replace)) }.font(.footnote).foregroundStyle(DS.mut).frame(minHeight: 36).contentShape(.rect) }.buttonStyle(Press()).sensoryFeedback(.success, trigger: copied).accessibilityHint(L("Скопировать адрес")) }
                     HStack(spacing: 8) {
                         // В поездку зовём, только если место рядом с ней.
-                        let near = store.trip.map { Planner.distance($0.center, p.coord) < 150 } ?? false
+                        let near = store.trip.map { $0.reach(p.coord) < 150 } ?? false
                         if near { act(L("В поездку"), "plus", main: true) { store.savePlaces([p]); dismiss() } }
                         act(L("Маршрут"), "location.north.fill", main: !near) { Directions.open(p, walk: false) }
                         Menu { MapsList(place: p) } label: { face(L("Другие карты"), "arrow.up.forward.app", false) }.menuOrder(.fixed)

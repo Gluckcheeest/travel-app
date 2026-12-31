@@ -150,7 +150,7 @@ struct RootView: View {
     /// Всё, чем поделились с приложением, идёт в один импорт: ролик, статья, список или заметка.
     private func received(_ s: String) {
         store.inbox = nil
-        Importing.shared.start(text: s, near: store.trip?.center)
+        Importing.shared.start(text: s, near: ui.spot(store))
         ui.page = .tool(.importer)
     }
 

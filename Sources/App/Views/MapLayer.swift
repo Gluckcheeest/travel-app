@@ -136,8 +136,8 @@ struct MapLayer: View {
     private var isDark: Bool {
         if ui.tab == .world || ui.tab == .feed, store.trip != nil { return true }
         guard ui.tab == .now, let t = store.trip, case .during(let d) = t.phase(at: store.now), d == ui.day,
-              let sun = Sun(t.center, day: t.date(ofDay: d), tz: t.timeZone) else { return false }
-        return sun.isDark(ui.preview ?? DayText.minute(store.now, tz: t.timeZone))
+              let sun = Sun(t.center(d), day: t.date(ofDay: d), tz: t.zone(d)) else { return false }
+        return sun.isDark(ui.preview ?? t.minute(store.now))
     }
 
     private func fit() {

@@ -162,7 +162,7 @@ struct WhyPage: View {
     }
     private func line(_ l: Why.Line) -> some View { Label { Text(l.text).multilineTextAlignment(.leading) } icon: { Image(systemName: l.icon).frame(width: 20) }.font(.footnote).foregroundStyle(l.bad ? DS.bad : DS.mut) }
     private func day(_ t: Trip, _ d: Int) -> some View {
-        let items = t.items(d), sun = t.undated ? nil : Sun(t.center, day: t.date(ofDay: d), tz: t.timeZone), l = Why.day(t, d, sunset: sun?.set)
+        let items = t.items(d), sun = t.undated ? nil : Sun(t.center(d), day: t.date(ofDay: d), tz: t.zone(d)), l = Why.day(t, d, sunset: sun?.set)
         return VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 8) {
                 Text(L("День \(d + 1)")).font(.caption.bold()).foregroundStyle(.white).padding(.horizontal, 11).padding(.vertical, 5).background(DS.day(d), in: .capsule)

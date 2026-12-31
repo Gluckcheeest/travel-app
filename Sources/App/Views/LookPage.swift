@@ -24,7 +24,7 @@ struct LookPage: View {
                         Text(p.name).font(.title.bold()).tracking(-0.7).shadow(color: .black.opacity(0.35), radius: 6)
                         HStack(spacing: 8) {
                             if p.kind != .other { chip(p.kind.title, p.kind.icon) }
-                            if let t = trip { chip(Fmt.km(Planner.distance(t.center, p.coord)), "arrow.left.and.right") }
+                            if let t = trip { chip(Fmt.km(t.reach(p.coord)), "arrow.left.and.right") }
                             if scene != nil { Button { looking = true } label: { chip(L("Осмотреться"), "binoculars.fill") }.buttonStyle(Press()) }
                         }
                     }

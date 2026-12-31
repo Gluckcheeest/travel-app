@@ -31,7 +31,8 @@ enum Directions {
             if let k = i.firstIndex(where: { $0.place.id == p.id }), k > 0, i[k - 1].place.id != p.id { return (i[k - 1].place.coord, i[k - 1].place.name) }
         }
         if let h = t.hotels.first.flatMap({ t.place($0.placeID) }) ?? t.places.first(where: { $0.kind == .stay }), h.id != p.id, Planner.distance(h.coord, p.coord) < 100 { return (h.coord, h.name) }
-        return Planner.distance(t.center, p.coord) < 100 ? (t.center, t.title) : (Coord(lat: p.coord.lat + 0.008, lon: p.coord.lon), L("Рядом с местом"))
+        let n = t.cities.min { Planner.distance($0.coord, p.coord) < Planner.distance($1.coord, p.coord) }
+        return t.reach(p.coord) < 100 ? (n?.coord ?? t.center, n?.name ?? t.title) : (Coord(lat: p.coord.lat + 0.008, lon: p.coord.lon), L("Рядом с местом"))
     }
 
     static var top: UIViewController? {
@@ -272,7 +273,7 @@ struct RoutePage: View {
     private var origin: some View {
         Menu {
             if let c = Whereabouts.shared.coord { Button { start(c, nil) } label: { Label(L("От меня"), systemImage: "location.fill") } } else { Button { picked = false; Whereabouts.shared.ask() } label: { Label(L("От меня"), systemImage: "location") } }
-            if let t = Directions.store?.trip, Planner.distance(t.center, nav.place.coord) < 150 {
+            if let t = Directions.store?.trip, t.reach(nav.place.coord) < 150 {
                 Section(L("От места поездки")) {
                     ForEach(t.places.filter { $0.id != nav.place.id }.sorted { ($0.kind == .stay ? 0 : 1, Planner.distance($0.coord, nav.place.coord)) < ($1.kind == .stay ? 0 : 1, Planner.distance($1.coord, nav.place.coord)) }.prefix(14)) { p in Button { start(p.coord, p.name) } label: { Label(p.name, systemImage: p.kind.icon) } }
                     Button { start(t.center, t.title) } label: { Label(L("Центр: \(t.title)"), systemImage: "building.2") }

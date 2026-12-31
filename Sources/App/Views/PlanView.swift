@@ -42,9 +42,11 @@ struct PlanView: View {
         let items = trip.items(ui.day)
         VStack(alignment: .leading, spacing: 11) {
             if ui.whole { Overview(trip: trip) } else {
+                if let m = trip.move(ui.day) { MoveCard(from: m.from, to: m.to) }
                 WeatherCard(trip: trip, day: ui.day)
                 if let h = trip.hotel(ui.day) { HotelRow(hotel: h, trip: trip, day: ui.day) }
                 if items.isEmpty { empty } else { timeline(items) }
+                MemoList(trip: trip, memos: trip.memos(day: ui.day), day: ui.day)
             }
         }
     }
@@ -83,7 +85,7 @@ struct PlanView: View {
             }
             .foregroundStyle(DS.bad).padding(.horizontal, 16).padding(.vertical, 6).background(DS.badBG, in: .rect(cornerRadius: 18, style: .continuous))
         }
-        let now: Int? = if case .during(let d) = trip.phase(at: store.now), d == ui.day { DayText.minute(store.now, tz: trip.timeZone) } else { nil }
+        let now: Int? = if case .during(let d) = trip.phase(at: store.now), d == ui.day { trip.minute(store.now) } else { nil }
         VStack(alignment: .leading, spacing: 0) {
             ForEach(Array(items.enumerated()), id: \.element.id) { i, e in
                 if i > 0 { LegRow(leg: Planner.leg(items[i - 1].place, e.place, by: e.stop.by), by: e.stop.by, from: items[i - 1].place, to: e.place) { store.travel(e.id, day: ui.day, by: $0) } }
