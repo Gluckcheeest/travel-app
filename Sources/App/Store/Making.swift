@@ -70,5 +70,5 @@ extension Store {
 
 extension UIState {
     /// После создания поездки: сразу весь маршрут на карте.
-    func landed() { page = nil; segment = .plan; tab = .plan; day = 0; whole = true; detent = .mid }
+    func landed() { page = nil; segment = .plan; tab = .plan; day = 0; whole = true; detent = .mid; landing += 1 }
 }

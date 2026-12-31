@@ -603,4 +603,10 @@ final class IdeaTests: XCTestCase {
         XCTAssertTrue(Merger.outgoing(t, name: "С").memos.isEmpty)
         XCTAssertEqual(Attachment.url("смотри https://a.com/b тут")?.absoluteString, "https://a.com/b"); XCTAssertEqual(Attachment.url("renfe.com/es")?.absoluteString, "https://renfe.com/es"); XCTAssertNil(Attachment.url("просто слова")); XCTAssertNil(Attachment.url("a@b.com"))
     }
+
+    func testPagePicture() {
+        XCTAssertEqual(PagePicture.find("<META property='og:image:width' content='1'><meta content=\"/a.jpg?x=1&amp;y=2\" property=\"og:image\"/>"), "/a.jpg?x=1&y=2")
+        XCTAssertEqual(PagePicture.find("<meta name=\"twitter:image\" content=\"https://t/x.png\"><meta property=\"og:image\" content=\"https://t/logo.png\">"), "https://t/x.png")
+        XCTAssertNil(PagePicture.find("<meta charset=utf-8><meta property=\"og:image\" content"))
+    }
 }

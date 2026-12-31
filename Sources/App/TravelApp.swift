@@ -205,6 +205,10 @@ enum Shots {
         case "pill": Importing.shared.demo(CityGuide.all[0].days[0].map(CityGuide.all[0].place), stage: .finding); ui.tab = .places
         case "shelfplaces", "shelffilter", "shelfsources": shelf(store, t); ui.tab = .places; ui.shown = .shelf; ui.detent = .full; UserDefaults.standard.set(s, forKey: "shelfDemo")
         case "source": shelf(store, t); ui.tab = .places; ui.shown = .shelf; ui.page = .source(store.world.shelf.origins[0].id)
+        case "source77":
+            let l = (0..<77).map { i in Place(name: "Bar \(i + 1)", kind: [.food, .cafe, .shop][i % 3], coord: Coord(lat: 41.38 + Double(i % 9) * 0.004, lon: 2.15 + Double(i / 9) * 0.004), url: i % 6 == 0 ? "https://github.com" : nil) }
+            store.keep(l, origin: Origin(kind: .google, title: "Рио / кафе", link: "https://maps.app.goo.gl", date: "2027-01-14")); store.toast = nil
+            ui.tab = .places; ui.shown = .shelf; ui.page = .source(store.world.shelf.origins[0].id)
         case "loose", "pick": store.resize(start: t.start, count: 2); ui.tab = .plan; ui.whole = true; ui.detent = .full
             store.change(nil) { x in x.days[0].stops = Array(x.days[0].stops.prefix(2)); x.days[1].stops = Array(x.days[1].stops.prefix(3)); x.links = [Origin(kind: .tiktok, title: L("Барселона за три дня"), link: "https://www.tiktok.com"), Origin(kind: .article, title: L("Где завтракают местные"), link: "https://example.com")] }
         case "ready", "why": store.change(nil) { x in x.start = "2027-02-10"; x.wishes = [.calm, .late]; if let i = x.places.firstIndex(where: { $0.kind == .museum }) { x.places[i].prep = Prep(moment: .opening, ticket: .ahead, lead: 21, bring: [L("Наушники")]) } }; ui.tab = .plan; ui.page = s == "why" ? .why : .ready

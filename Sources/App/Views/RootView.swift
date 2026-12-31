@@ -210,6 +210,8 @@ struct BottomSheet<Header: View, Pinned: View, Content: View>: View {
     @ViewBuilder var content: Content
     @State private var pull: CGFloat = 0
     @Environment(\.accessibilityReduceMotion) private var calm
+    @Environment(UIState.self) private var ui
+    @Environment(Store.self) private var store
 
     private var shape: UnevenRoundedRectangle { UnevenRoundedRectangle(topLeadingRadius: 36, topTrailingRadius: 36, style: .continuous) }
     private var height: CGFloat {
@@ -236,9 +238,16 @@ struct BottomSheet<Header: View, Pinned: View, Content: View>: View {
             .accessibilityAction(named: L("Развернуть панель")) { detent = .full }
             .accessibilityAction(named: L("Свернуть панель")) { detent = .low }
             pinned
-            ScrollView { content.font(.subheadline).controlSize(.small).foregroundStyle(DS.ink).padding(.horizontal, 16).padding(.bottom, 98) }
-                .scrollIndicators(.hidden)
-                .scrollDismissesKeyboard(.interactively)
+            ScrollViewReader { r in
+                ScrollView { content.font(.subheadline).controlSize(.small).foregroundStyle(DS.ink).padding(.horizontal, 16).padding(.bottom, 98).id("start") }
+                    .scrollIndicators(.hidden)
+                    .scrollDismissesKeyboard(.interactively)
+                    // Другой раздел, день или поездка начинаются сверху, а не там, где остановился прошлый список.
+                    .onChange(of: "\(ui.tab)|\(ui.segment)|\(ui.whole)|\(ui.day)|\(ui.landing)|\(store.trip?.id.uuidString ?? "")") {
+                        r.scrollTo("start", anchor: .top)
+                        Task { @MainActor in try? await Task.sleep(for: .milliseconds(80)); r.scrollTo("start", anchor: .top) }
+                    }
+            }
         }
         .frame(height: height, alignment: .top)
         .frame(maxWidth: .infinity)

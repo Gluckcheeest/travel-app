@@ -220,7 +220,7 @@ extension View { func rise(_ i: Int = 0) -> some View { modifier(Rise(i: i)) } }
 /// Поле ввода: одно на всё приложение.
 extension View {
     func field(_ icon: String? = nil) -> some View {
-        HStack(spacing: 10) { if let icon { Image(systemName: icon).font(.subheadline.weight(.semibold)).foregroundStyle(DS.mut) }; self }
+        HStack(alignment: .firstTextBaseline, spacing: 10) { if let icon { Image(systemName: icon).font(.subheadline.weight(.semibold)).foregroundStyle(DS.mut) }; self }
             .padding(.horizontal, 15).padding(.vertical, 11).frame(minHeight: 46).background(DS.card, in: .rect(cornerRadius: 16, style: .continuous))
     }
 }

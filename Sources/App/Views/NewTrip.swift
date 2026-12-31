@@ -183,7 +183,7 @@ struct NewTripPage: View {
             ScrollViewReader { r in
                 ScrollView {
                     VStack(alignment: .leading, spacing: 14) {
-                        Text(L("Новая поездка")).title().id("top")
+                        Text(L("Новая поездка")).title()
                         track
                         if step != .place { Wrap(gap: 6, line: 6) { ForEach(Step.allCases.filter { $0.rawValue < step.rawValue }, id: \.self) { past($0) } } }
                         VStack(alignment: .leading, spacing: 12) {
@@ -192,7 +192,7 @@ struct NewTripPage: View {
                         }
                         .id(step).transition(.asymmetric(insertion: .move(edge: .trailing).combined(with: .opacity), removal: .opacity))
                     }
-                    .foregroundStyle(DS.ink).padding(.horizontal, 16).padding(.top, 24).padding(.bottom, 24)
+                    .foregroundStyle(DS.ink).padding(.horizontal, 16).padding(.top, 24).padding(.bottom, 24).id("top")
                 }
                 .scrollDismissesKeyboard(.interactively)
                 .safeAreaInset(edge: .bottom) { if step != .place { dock.dock() } }
@@ -404,7 +404,7 @@ struct NewTripPage: View {
             }
         }
         .padding(.horizontal, 13).padding(.vertical, 3).card(24).sensoryFeedback(.selection, trigger: wishes)
-        TextField(L("Заметка для себя: бронь, просьбы попутчиков"), text: $note, axis: .vertical).lineLimit(2...6).field("note.text")
+        TextField(L("Заметка для себя: бронь, просьбы попутчиков"), text: $note, axis: .vertical).lineLimit(1...6).field("note.text")
     }
 
     // MARK: кнопки

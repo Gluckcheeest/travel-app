@@ -346,6 +346,8 @@ struct VideoBrowser: View {
         func makeUIView(context: Context) -> WKWebView {
             let c = WKWebViewConfiguration(); c.allowsInlineMediaPlayback = true
             let w = WKWebView(frame: .zero, configuration: c)
+            // Пока сайт грузится, фон страницы, а не белая вспышка.
+            w.isOpaque = false; w.backgroundColor = UIColor(DS.page); w.scrollView.backgroundColor = UIColor(DS.page)
             w.allowsBackForwardNavigationGestures = true
             w.navigationDelegate = context.coordinator
             // Эти сайты меняют адрес без загрузки страницы, поэтому следим за самим адресом.
@@ -408,7 +410,7 @@ struct ClipPlaces: View {
                 if (clip?.places ?? []).isEmpty, !busy {
                     HStack(spacing: 12) {
                         Text(L("Скопируй подпись ролика, места найдутся сами.")).font(.caption).foregroundStyle(DS.mut).frame(maxWidth: .infinity, alignment: .leading)
-                        PasteButton(payloadType: String.self) { s in Task { @MainActor in if let t = s.first { read(t) } } }.buttonBorderShape(.capsule).tint(DS.ink)
+                        PasteKey(look: .soft) { read($0) }
                     }
                 }
                 if !chosen.isEmpty, let c = clip {

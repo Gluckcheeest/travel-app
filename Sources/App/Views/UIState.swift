@@ -94,6 +94,8 @@ final class UIState {
     var tab: Tab = .now
     var segment: Segment = .plan
     var day = 0
+    /// Растёт, когда план открыт заново: панель показывает его с начала.
+    var landing = 0
     /// Вся поездка на карте сразу.
     var whole = false
     var shown: Shown = .trip

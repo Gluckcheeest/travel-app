@@ -4,8 +4,10 @@ import SwiftUI
 struct Tale: Equatable {
     enum Shot: Hashable {
         case media(String), snap(String), art(String)
-        func image(_ size: Int) async -> UIImage? {
-            switch self {
+        /// fast: то, что уже в телефоне. Черновик не ждёт iCloud.
+        func image(_ size: Int, fast: Bool = false) async -> UIImage? {
+            if fast, case .snap(let id) = self, let i = await Library.quick(id, CGFloat(size)) { return i }
+            return switch self {
             case .media(let n): await Media.image(n, size: size)
             case .snap(let id): await Library.picture(id, CGFloat(size))
             case .art(let n): UIImage(named: "art-" + n)

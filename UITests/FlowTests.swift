@@ -454,6 +454,57 @@ final class FlowTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Заметка"].waitForExistence(timeout: 8)); snap(app, "memo3")
     }
 
+    /// Список на 77 мест листается и открывает место, пока ищутся фото.
+    func testBigList() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["-AppleLanguages", "(ru)", "-shot", "source77"]
+        app.launch()
+        let row = app.buttons.containing(NSPredicate(format: "label CONTAINS %@", "Bar 3")).firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 25)); sleep(4)
+        let from = Date()
+        for _ in 0..<6 { app.swipeUp(velocity: .fast) }
+        for _ in 0..<6 { app.swipeDown(velocity: .fast) }
+        let took = Date().timeIntervalSince(from); print("СПИСОК", took)
+        XCTAssertLessThan(took, 40, "список тормозит"); XCTAssertEqual(app.state, .runningForeground); snap(app, "big1")
+        if !row.exists { app.launch(); _ = row.waitForExistence(timeout: 25) }
+        row.tap(); sleep(3); snap(app, "big2")
+        XCTAssertEqual(app.state, .runningForeground)
+    }
+
+    /// «Вставить»: системное разрешение, и сразу поиск. Шаги Google Карт открываются листом.
+    func testPaste() {
+        continueAfterFailure = false
+        UIPasteboard.general.string = "Casa Batllo, Barcelona\nPark Guell, Barcelona"
+        let app = XCUIApplication()
+        app.launchArguments = ["-AppleLanguages", "(ru)", "-shot", "importer"]
+        app.launch()
+        let teach = app.buttons.containing(NSPredicate(format: "label CONTAINS %@", "Список Google")).firstMatch
+        XCTAssertTrue(teach.waitForExistence(timeout: 20)); teach.tap()
+        XCTAssertTrue(app.links["Google Карты"].waitForExistence(timeout: 8) || app.buttons["Google Карты"].exists); sleep(1); snap(app, "teach")
+        app.swipeDown(velocity: .fast); app.terminate(); app.launch()
+        let key = app.buttons["Вставить"].firstMatch
+        XCTAssertTrue(key.waitForExistence(timeout: 20)); snap(app, "paste1"); key.tap()
+        let board = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        for _ in 0..<6 { for a in [board, app] { for t in ["Allow Paste", "Разрешить вставку", "Разрешить"] where a.buttons[t].exists { a.buttons[t].tap() } }; usleep(500_000) }
+        XCTAssertTrue(app.staticTexts["Нашлось!"].waitForExistence(timeout: 90), "вставка не сработала"); snap(app, "paste2")
+    }
+
+    /// «Почему план такой»: место и день открываются.
+    func testWhy() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["-AppleLanguages", "(ru)", "-shot", "why"]
+        app.launch()
+        XCTAssertTrue(app.staticTexts["Почему план такой"].waitForExistence(timeout: 25)); sleep(3); snap(app, "why1")
+        app.buttons.containing(NSPredicate(format: "label BEGINSWITH %@", "2")).firstMatch.tap(); sleep(2); snap(app, "why2")
+        XCTAssertFalse(app.staticTexts["Почему план такой"].exists, "место не открылось")
+        app.buttons["Назад"].firstMatch.tap()
+        XCTAssertTrue(app.staticTexts["Почему план такой"].waitForExistence(timeout: 8))
+        app.buttons["К плану"].tap(); sleep(2); snap(app, "why3")
+        XCTAssertTrue(app.buttons["Даты"].firstMatch.isHittable, "план открылся не с начала")
+    }
+
     func testMainFlow() {
         continueAfterFailure = false
         let app = XCUIApplication()

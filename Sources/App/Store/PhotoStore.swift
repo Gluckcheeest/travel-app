@@ -1,4 +1,3 @@
-import LinkPresentation
 import MapKit
 import Network
 import Observation
@@ -31,14 +30,14 @@ final class PhotoStore {
     @ObservationIgnored private var late: [String: (Place, Bool)] = [:]
     @ObservationIgnored private let net = NWPathMonitor()
 
-    static var dir: URL {
+    static let dir: URL = {
         var d = URL.applicationSupportDirectory.appending(path: "PlacePhotos")
         try? FileManager.default.createDirectory(at: d, withIntermediateDirectories: true)
         // Фото можно скачать снова, в копию iCloud их не кладём.
         var v = URLResourceValues(); v.isExcludedFromBackup = true
         try? d.setResourceValues(v)
         return d
-    }
+    }()
     private static var index: URL { dir.appending(path: "index.json") }
 
     init() {
@@ -63,7 +62,9 @@ final class PhotoStore {
     func want(_ p: Place, light: Bool = false) {
         let k = Self.key(p)
         if let r = recs[k] {
-            if r.file != nil, light || r.small != true { return }
+            // Картинки сайтов прошлых версий проверяем ещё раз: среди них были логотипы.
+            let old = r.file != nil && r.license.isEmpty && (r.tried ?? 0) < Self.version
+            if r.file != nil, light || r.small != true, !old || light { return }
             if r.file == nil, r.tried == Self.version, Date().timeIntervalSince(r.date) < 14 * 86400 { return }
         }
         guard asked.insert(k + (light ? "|s" : "")).inserted else { return }
@@ -81,7 +82,7 @@ final class PhotoStore {
                     let r = try await Self.find(p, hint: hint, id: id, light: light)
                     if let r { if let old = recs[k]?.file, old != r.file { try? FileManager.default.removeItem(at: Self.dir.appending(path: old)) }; recs[k] = r }
                     // В поиске сайт заведения не спрашивали, поэтому неудачу не запоминаем.
-                    else if !light, recs[k]?.file == nil { recs[k] = Rec(date: Date(), tried: Self.version) }
+                    else if !light, recs[k]?.file == nil || recs[k]?.license.isEmpty == true { if let old = recs[k]?.file { try? FileManager.default.removeItem(at: Self.dir.appending(path: old)) }; recs[k] = Rec(date: Date(), tried: Self.version) }
                     misses = 0
                     save()
                 } catch {
@@ -95,7 +96,17 @@ final class PhotoStore {
             }
         }
     }
-    private func save() { if let d = try? JSONEncoder().encode(recs) { try? d.write(to: Self.index, options: .atomic) } }
+    /// Пишем раз в две секунды и не на главном потоке: список из сотни мест иначе дёргался бы на каждом фото.
+    @ObservationIgnored private var saving = false
+    @MainActor private func save() {
+        guard !saving else { return }
+        saving = true
+        Task { @MainActor in
+            try? await Task.sleep(for: .seconds(2)); saving = false
+            let r = recs
+            Task.detached(priority: .utility) { if let d = try? JSONEncoder().encode(r) { try? d.write(to: Self.index, options: .atomic) } }
+        }
+    }
 
     @MainActor
     func clear() {
@@ -182,19 +193,32 @@ final class PhotoStore {
         return Rec(file: f, credit: author.isEmpty ? L("Автор указан на странице") : String(author.prefix(80)), license: license, page: page, date: Date(), small: light ? true : nil)
     }
 
-    /// Картинка, которую сайт сам отдаёт для превью ссылок.
-    @MainActor
+    /// Картинка, которую сайт сам отдаёт для превью ссылок. Берём её из текста страницы: скрытый браузер на каждое место вешал длинные списки.
     private static func site(_ u: URL) async -> Rec? {
-        let m = LPMetadataProvider()
-        m.timeout = 12
-        guard let meta = try? await m.startFetchingMetadata(for: u), let p = meta.imageProvider else { return nil }
-        // Сервер иногда не отвечает на картинку вовсе: ждём недолго, чтобы не держать очередь.
-        let image: UIImage? = await withCheckedContinuation { c in
-            let once = Once(c), w = p.loadObject(ofClass: UIImage.self) { o, _ in once.give(o as? UIImage) }
-            DispatchQueue.global().asyncAfter(deadline: .now() + 12) { w.cancel(); once.give(nil) }
+        guard let page = u.scheme == "http" ? URL(string: "https" + u.absoluteString.dropFirst(4)) : u else { return nil }
+        var q = URLRequest(url: page, timeoutInterval: 10)
+        q.setValue("Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1", forHTTPHeaderField: "User-Agent")
+        guard let (h, a) = try? await URLSession.shared.data(for: q), (a as? HTTPURLResponse)?.statusCode == 200, let s = PagePicture.find(String(decoding: h.prefix(400_000), as: UTF8.self)),
+              let i = URL(string: s, relativeTo: a.url ?? page)?.absoluteURL, i.scheme == "https", let (d, b) = try? await URLSession.shared.data(for: URLRequest(url: i, timeoutInterval: 12)), (b as? HTTPURLResponse)?.statusCode == 200, d.count < 15_000_000 else { return nil }
+        return await Heavy.decode {
+            guard let x = Media.shrink(d, to: 1000), let cg = x.cgImage, cg.width >= 380, (0.5...2.6).contains(Double(cg.width) / Double(max(1, cg.height))), !flat(cg), let f = save(d) else { return nil }
+            return Rec(file: f, credit: u.host()?.replacingOccurrences(of: "www.", with: "") ?? L("сайт места"), license: "", page: u.absoluteString, date: Date(), tried: version)
         }
-        guard let image, image.size.width * image.scale >= 380, (0.5...2.6).contains(image.size.width / max(1, image.size.height)), let d = image.jpegData(compressionQuality: 0.9), let f = save(d) else { return nil }
-        return Rec(file: f, credit: u.host()?.replacingOccurrences(of: "www.", with: "") ?? L("сайт места"), license: "", page: u.absoluteString, date: Date())
+    }
+
+    /// Логотип или заставка: углы одного цвета или треть картинки залита одним тоном.
+    static func flat(_ cg: CGImage) -> Bool {
+        let n = 40
+        var px = [UInt8](repeating: 255, count: n * n * 4)
+        guard let c = CGContext(data: &px, width: n, height: n, bitsPerComponent: 8, bytesPerRow: n * 4, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return false }
+        c.setFillColor(CGColor(gray: 1, alpha: 1)); c.fill(CGRect(x: 0, y: 0, width: n, height: n)); c.interpolationQuality = .medium
+        c.draw(cg, in: CGRect(x: 0, y: 0, width: n, height: n))
+        func at(_ x: Int, _ y: Int) -> [Int] { let i = (y * n + x) * 4; return [Int(px[i]), Int(px[i + 1]), Int(px[i + 2])] }
+        let k = [at(1, 1), at(n - 2, 1), at(1, n - 2), at(n - 2, n - 2)]
+        if k.dropFirst().allSatisfy({ q in zip(q, k[0]).allSatisfy { abs($0 - $1) < 8 } }) { return true }
+        var most: [Int: Int] = [:]
+        for y in 0..<n { for x in 0..<n { let q = at(x, y); most[(q[0] >> 3) << 10 | (q[1] >> 3) << 5 | q[2] >> 3, default: 0] += 1 } }
+        return Double(most.values.max() ?? 0) > Double(n * n) * 0.4
     }
 
     private static func save(_ d: Data) -> String? {
@@ -202,12 +226,4 @@ final class PhotoStore {
         let n = UUID().uuidString + ".jpg"
         return (try? j.write(to: dir.appending(path: n), options: .atomic)).map { n }
     }
-}
-
-/// Ответ принимается один раз, даже если пришли и картинка, и отбой по времени.
-private final class Once: @unchecked Sendable {
-    private var c: CheckedContinuation<UIImage?, Never>?
-    private let lock = NSLock()
-    init(_ c: CheckedContinuation<UIImage?, Never>) { self.c = c }
-    func give(_ i: UIImage?) { lock.lock(); let x = c; c = nil; lock.unlock(); x?.resume(returning: i) }
 }

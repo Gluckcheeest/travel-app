@@ -25,7 +25,7 @@ struct Film: @unchecked Sendable {
 
     // MARK: сборка
 
-    @MainActor static func make(_ t: Tale, home: Coord?, marks: [String: Mark], _ o: Options, draft: Bool, step: ((Double) -> Void)? = nil) async -> Film {
+    @MainActor static func make(_ t: Tale, home: Coord?, marks: [String: Mark], _ o: Options, draft: Bool, part: ((Film) -> Void)? = nil, step: ((Double) -> Void)? = nil) async -> Film {
         let k = o.short ? 0.6 : 1.0, size = o.format.size
         var s: [(Scene, Double)] = []
         let arc = home.flatMap { h in Planner.distance(h, t.center) > 80 ? Geo.arc(h, t.center, steps: 90) : nil } ?? []
@@ -33,12 +33,19 @@ struct Film: @unchecked Sendable {
         let use = t.days.enumerated().filter { $0.element.stops.count > 1 || !$0.element.frames.isEmpty }.prefix(o.short ? 5 : 10)
         // Не больше двадцати снимков на фильм: в памяти они лежат раскрытыми.
         let each = o.short ? 1 : max(1, min(3, 20 / max(1, use.count)))
+        // Перелёт готов сразу, его и показываем, пока снимаются карты.
+        func film(_ s: [(Scene, Double)]) -> Film { Film(title: t.title, dates: t.dates, totals: [], center: t.center, marks: marks, size: size, scenes: s) }
+        part?(film(s))
+        // Черновик снимает все карты разом, для файла по одной: большие картинки не лежат в памяти вместе.
+        let jobs: [Task<Map?, Never>] = draft ? use.map { d, day in Task { @MainActor in day.stops.count > 1 ? try? await map(day, d, size, o, true) : nil } } : []
+        defer { jobs.forEach { $0.cancel() } }
         for (n, (d, day)) in use.enumerated() {
             if Task.isCancelled { break }
             // Дальний переезд виден с высоты: точка летит из города в город.
             if let h = day.hop, Planner.distance(h.from, h.to) > 80 { s.append((.fly(Geo.arc(h.from, h.to, steps: 60), h.to, h.name), 2.6 * k)) }
-            if day.stops.count > 1, let m = try? await map(day, d, size, o, draft) { s.append((.day(m), min(6.5, 2.4 + Double(day.stops.count) * 0.55) * k)) }
-            if o.photos { for f in day.frames.prefix(each) { if let i = await f.shot.image(draft ? 700 : 1700) { s.append((.photo(i, f.title), 1.9 * k)) } } }
+            if day.stops.count > 1, let m = draft ? await jobs[n].value : try? await map(day, d, size, o, false) { s.append((.day(m), min(6.5, 2.4 + Double(day.stops.count) * 0.55) * k)) }
+            if o.photos { for f in day.frames.prefix(each) { if let i = await f.shot.image(draft ? 700 : 1700, fast: draft) { s.append((.photo(i, f.title), 1.9 * k)) } } }
+            if n + 1 < use.count { part?(film(s)) }
             step?(Double(n + 1) / Double(use.count))
         }
         s.append((.end, 3))
@@ -66,7 +73,7 @@ struct Film: @unchecked Sendable {
         var path: [CGPoint] = [at(d.stops[0].coord)], length = 0.0, stops: [(Double, CGPoint, String, UIImage?)] = []
         for (i, x) in d.stops.enumerated() {
             if i > 0 { for c in (d.roads.indices.contains(i - 1) ? d.roads[i - 1] : []) + [x.coord] { let p = at(c), l = path[path.count - 1]; length += hypot(p.x - l.x, p.y - l.y); path.append(p) } }
-            stops.append((length, at(x.coord), x.name, o.photos ? await x.shot?.image(300) : nil))
+            stops.append((length, at(x.coord), x.name, o.photos ? await x.shot?.image(300, fast: draft) : nil))
         }
         return Map(image: s.image, size: big, path: path, stops: stops.map { (at: $0.0, p: $0.1, name: $0.2, face: $0.3) }, length: length, title: L("День \(n + 1)"), date: d.date.map(DocDate.text) ?? "", color: UIColor(DS.day(n)))
     }
