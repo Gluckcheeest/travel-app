@@ -174,6 +174,12 @@ enum Shots {
         case _ where s.hasPrefix("film"): seed(store); ui.page = .film("trip/\(t.id)")
         case "card", "cardmosaic", "cardfilm", "cardticket": seed(store); ui.page = .card("trip/\(t.id)")
         case _ where s.hasPrefix("year"): seed(store); ui.page = .year(2025)
+        case "cities", "whole2", "moveday": seed(store); route(store); ui.tab = .plan; ui.detent = .full; if s == "cities" { ui.page = .cities } else if s == "whole2" { ui.whole = true } else { ui.day = 5 }
+        case "memo", "memos":
+            route(store); let m = Memo(title: L("Билеты на поезд"), text: L("Вагон 7, места 12 и 14. Приехать за 30 минут."), items: [Attachment(kind: .link, ref: "https://www.renfe.com", title: "Renfe")], day: 5)
+            store.saveMemo(m); store.toast = nil; ui.tab = .plan; ui.detent = .full; ui.day = 5; if s == "memo" { ui.page = .memo(m.id, day: nil, place: nil) }
+        case "memonew": route(store); ui.tab = .plan; ui.detent = .full; ui.day = 5; ui.page = .memo(nil, day: 5, place: nil)
+        case "find": shelf(store, t); ui.page = .find
         case "covers": seed(store); store.changeWorld(nil) { $0.skin = "wine"; $0.emblem = "airplane" }; ui.page = .passport
         case "compare": seed(store); ui.page = .compare(MapCard(name: "Макс", been: ["ES", "IT", "FR", "HU", "PT"], dream: ["JP", "IS"]).link)
         case "qr": seed(store); ui.page = .compare(nil)
@@ -213,6 +219,13 @@ enum Shots {
         default: break
         }
         store.toast = s == "late" ? store.toast : nil
+    }
+    /// Барселона и дальше: Валенсия и Мадрид.
+    private static func route(_ store: Store) {
+        store.change(nil) { t in
+            t.addCity(TripCity(name: L("Валенсия"), code: "ES", coord: Coord(lat: 39.4699, lon: -0.3763), tz: "Europe/Madrid", days: 2)); t.addCity(TripCity(name: L("Мадрид"), code: "ES", coord: Coord(lat: 40.4168, lon: -3.7038), tz: "Europe/Madrid", days: 2))
+        }
+        store.toast = nil
     }
     private static func seed(_ store: Store) {
         store.changeWorld(nil) { w in

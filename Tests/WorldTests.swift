@@ -1,8 +1,18 @@
+import UIKit
 import XCTest
 @testable import Travel
 
 final class WorldTests: XCTestCase {
     private func p(_ n: String, _ lat: Double, _ lon: Double) -> Place { Place(name: n, kind: .sight, coord: Coord(lat: lat, lon: lon)) }
+
+    /// Сорок оценок снимков сразу не должны останавливать остальное: раньше из-за этого пропадали фото и карта.
+    func testVisionLeavesRoom() async {
+        let pic = UIGraphicsImageRenderer(size: CGSize(width: 300, height: 300)).image { c in UIColor.orange.setFill(); c.fill(CGRect(x: 0, y: 0, width: 300, height: 300)); UIColor.blue.setFill(); c.cgContext.fillEllipse(in: CGRect(x: 60, y: 60, width: 160, height: 160)) }
+        let jobs = (0..<40).map { _ in Task.detached { await Heavy.see { Library.charm(pic) } } }
+        let from = Date(); await Task.detached { }.value; for _ in 0..<20 { await Task.detached(priority: .utility) { }.value }
+        XCTAssertLessThan(Date().timeIntervalSince(from), 1.5)
+        for j in jobs { j.cancel() }
+    }
 
     func testDataLoads() {
         XCTAssertGreaterThan(Heritage.all(.unesco).count, 1200)

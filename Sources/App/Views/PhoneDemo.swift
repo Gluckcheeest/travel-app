@@ -62,7 +62,8 @@ struct PhoneDemo: View {
         }
         .padding(14)
     }
-    private var map: some View { Voyage(icons: [("fork.knife", 0xA34A06), ("camera.fill", 0xB91C47), ("tree.fill", 0x187A3B)], hex: 0x1669C0, height: 204) }
+    private var map: some View { mapScene.environment(\.explained, false) }
+    private var mapScene: some View { Voyage(icons: [("fork.knife", 0xA34A06), ("camera.fill", 0xB91C47), ("tree.fill", 0x187A3B)], hex: 0x1669C0, height: 204) }
 
     /// Кольцо вокруг того, куда нажать.
     private struct Tap<V: View>: View {

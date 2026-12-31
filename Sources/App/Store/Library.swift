@@ -147,11 +147,8 @@ final class Library {
         for (i, part) in stride(from: 0, to: todo.count, by: 24).enumerated() {
             if stop { break }
             let ids = Array(todo[part..<min(todo.count, part + 24)])
-            let r = await Task.detached(priority: .utility) { () -> [String: [String]] in
-                var out: [String: [String]] = [:]
-                for id in ids { out[id] = await Self.classify(id) }
-                return out
-            }.value
+            var r: [String: [String]] = [:]
+            for id in ids { r[id] = await Self.classify(id) }
             labels.merge(r) { $1 }
             seeing = Double(part + ids.count) / all
             if i % 12 == 11 { let l = labels; Task.detached { Self.write(l, "labels.json") } }
@@ -164,9 +161,11 @@ final class Library {
 
     private static func classify(_ id: String) async -> [String] {
         guard let i = await picture(id, 300, net: false), let cg = i.cgImage else { return [] }
-        let r = VNClassifyImageRequest()
-        try? VNImageRequestHandler(cgImage: cg).perform([r])
-        return (r.results ?? []).filter { $0.hasMinimumRecall(0.01, forPrecision: 0.8) || $0.confidence > 0.6 }.prefix(14).map(\.identifier)
+        return await Heavy.see {
+            let r = VNClassifyImageRequest()
+            try? VNImageRequestHandler(cgImage: cg).perform([r])
+            return (r.results ?? []).filter { $0.hasMinimumRecall(0.01, forPrecision: 0.8) || $0.confidence > 0.6 }.prefix(14).map(\.identifier)
+        }
     }
 
     // MARK: картинки
@@ -187,6 +186,15 @@ final class Library {
         }
         if let i, size <= 900 { cache.setObject(i, forKey: key) }
         return i
+    }
+    /// То, что уже лежит в телефоне, без ожидания сети.
+    static func quick(_ id: String, _ size: CGFloat) async -> UIImage? {
+        if id.hasPrefix("demo-") { return nil }
+        if let i = cache.object(forKey: "\(id)-\(Int(size))" as NSString) { return i }
+        guard let a = PHAsset.fetchAssets(withLocalIdentifiers: [id], options: nil).firstObject else { return nil }
+        let o = PHImageRequestOptions()
+        o.deliveryMode = .fastFormat; o.resizeMode = .fast; o.isNetworkAccessAllowed = false
+        return await withCheckedContinuation { k in PHImageManager.default().requestImage(for: a, targetSize: CGSize(width: size, height: size), contentMode: .aspectFill, options: o) { i, _ in k.resume(returning: i) } }
     }
     static func data(_ id: String) async -> Data? {
         #if DEBUG
@@ -210,12 +218,14 @@ final class Library {
         if ids.count == 1 || demo { return first }
         if let c = covers[first] { return c }
         // Смотрим кадры со всей поездки, а не первые подряд: первые часто сняты в машине или в номере.
-        let step = max(1, ids.count / 20), list = Array(stride(from: 0, to: ids.count, by: step).map { ids[$0] }.prefix(20))
-        let best = await Task.detached(priority: .userInitiated) { () -> String in
-            var top = (first, -1.0)
-            for id in list { if let i = await Self.picture(id, 300, net: false), let s = Self.score(i) { let v = s + Self.charm(i); if v > top.1 { top = (id, v) } } }
-            return top.0
-        }.value
+        let step = max(1, ids.count / 12), list = Array(stride(from: 0, to: ids.count, by: step).map { ids[$0] }.prefix(12))
+        var top = (first, -9.0)
+        for id in list {
+            if Task.isCancelled { return first }
+            guard let i = await Self.picture(id, 300, net: false), let v = await Heavy.see({ Self.score(i).map { $0 + Self.charm(i) } }) else { continue }
+            if v > top.1 { top = (id, v) }
+        }
+        let best = top.0
         covers[first] = best
         let c = covers
         Task.detached { Self.write(c, "covers2.json") }

@@ -1,4 +1,6 @@
 import LinkPresentation
+import MapKit
+import Network
 import Observation
 import UIKit
 
@@ -16,7 +18,7 @@ final class PhotoStore {
         /// Версия поиска, которая ничего не нашла: новая ищет заново.
         var tried: Int?
     }
-    private static let version = 4
+    private static let version = 5
     static let shared = PhotoStore()
     private(set) var recs: [String: Rec] = [:]
     @ObservationIgnored private var asked = Set<String>()
@@ -25,6 +27,9 @@ final class PhotoStore {
     /// Файл Wikimedia, который уже назвал поиск мест.
     @ObservationIgnored private var hints: [String: String] = [:]
     @ObservationIgnored private var misses = 0
+    /// Не скачалось из-за сети. Вернётся связь, спросим ещё раз сами.
+    @ObservationIgnored private var late: [String: (Place, Bool)] = [:]
+    @ObservationIgnored private let net = NWPathMonitor()
 
     static var dir: URL {
         var d = URL.applicationSupportDirectory.appending(path: "PlacePhotos")
@@ -36,9 +41,16 @@ final class PhotoStore {
     }
     private static var index: URL { dir.appending(path: "index.json") }
 
-    init() { if let d = try? Data(contentsOf: Self.index), let r = try? JSONDecoder().decode([String: Rec].self, from: d) { recs = r } }
+    init() {
+        net.pathUpdateHandler = { p in if p.status == .satisfied { Task { @MainActor in PhotoStore.shared.retry() } } }
+        net.start(queue: .global(qos: .utility))
+        if let d = try? Data(contentsOf: Self.index), let r = try? JSONDecoder().decode([String: Rec].self, from: d) { recs = r }
+    }
+    @MainActor func retry() { misses = 0; let l = late.values; late = [:]; for (p, s) in l { want(p, light: s) } }
 
     static func key(_ p: Place) -> String { String(format: "%@|%.4f|%.4f", p.name, p.coord.lat, p.coord.lon) }
+    /// Фото уже есть: своё или скачанное.
+    func shown(_ p: Place) -> Bool { p.photo != nil || rec(p)?.file != nil }
     func rec(_ p: Place) -> Rec? { recs[Self.key(p)] }
 
     /// Номер места в Викиданных, когда он известен: фото берём прямо оттуда.
@@ -76,7 +88,7 @@ final class PhotoStore {
                     // Нет сети или сервер просит подождать: пауза и ещё раз, но не бесконечно.
                     asked.remove(k + (light ? "|s" : ""))
                     misses += 1
-                    if misses < 12 { try? await Task.sleep(for: .seconds(min(20, 2 * misses))); want(p, light: light) }
+                    if misses < 12 { try? await Task.sleep(for: .seconds(min(20, 2 * misses))); want(p, light: light) } else { late[k + (light ? "|s" : "")] = (p, light) }
                 }
                 running -= 1
                 next()
@@ -108,8 +120,20 @@ final class PhotoStore {
             for l in langs { if let f = try await article(p, l), let r = try await commons(f, light) { return r } }
             if let f = try await search(p), let r = try await commons(f, light) { return r }
         }
-        if !light, let s = p.url, let u = URL(string: s), p.kind != .move { return await site(u) }
+        guard !light, p.kind != .move else { return nil }
+        if let s = p.url, let u = URL(string: s) { return await site(u) }
+        // У мест из списка Google сайта нет. Он бывает в Apple Картах, а на сайте есть фото заведения.
+        if [.food, .cafe, .shop, .stay, .other].contains(p.kind), let u = await home(p) { return await site(u) }
         return nil
+    }
+
+    @MainActor private static func home(_ p: Place) async -> URL? {
+        let r = MKLocalSearch.Request()
+        r.naturalLanguageQuery = p.name
+        r.region = MKCoordinateRegion(center: p.coord.cl, latitudinalMeters: 1500, longitudinalMeters: 1500)
+        r.resultTypes = .pointOfInterest
+        guard let l = try? await MKLocalSearch(request: r).start().mapItems else { return nil }
+        return l.first { m in let c = m.placemark.coordinate; return Planner.distance(Coord(lat: c.latitude, lon: c.longitude), p.coord) < 0.4 && GoogleReader.alike(m.name ?? "", p.name) }?.url
     }
 
     static func json(_ host: String, _ q: [String: String]) async throws -> [String: Any] {
@@ -164,7 +188,11 @@ final class PhotoStore {
         let m = LPMetadataProvider()
         m.timeout = 12
         guard let meta = try? await m.startFetchingMetadata(for: u), let p = meta.imageProvider else { return nil }
-        let image: UIImage? = await withCheckedContinuation { c in _ = p.loadObject(ofClass: UIImage.self) { o, _ in c.resume(returning: o as? UIImage) } }
+        // Сервер иногда не отвечает на картинку вовсе: ждём недолго, чтобы не держать очередь.
+        let image: UIImage? = await withCheckedContinuation { c in
+            let once = Once(c), w = p.loadObject(ofClass: UIImage.self) { o, _ in once.give(o as? UIImage) }
+            DispatchQueue.global().asyncAfter(deadline: .now() + 12) { w.cancel(); once.give(nil) }
+        }
         guard let image, image.size.width * image.scale >= 380, (0.5...2.6).contains(image.size.width / max(1, image.size.height)), let d = image.jpegData(compressionQuality: 0.9), let f = save(d) else { return nil }
         return Rec(file: f, credit: u.host()?.replacingOccurrences(of: "www.", with: "") ?? L("сайт места"), license: "", page: u.absoluteString, date: Date())
     }
@@ -174,4 +202,12 @@ final class PhotoStore {
         let n = UUID().uuidString + ".jpg"
         return (try? j.write(to: dir.appending(path: n), options: .atomic)).map { n }
     }
+}
+
+/// Ответ принимается один раз, даже если пришли и картинка, и отбой по времени.
+private final class Once: @unchecked Sendable {
+    private var c: CheckedContinuation<UIImage?, Never>?
+    private let lock = NSLock()
+    init(_ c: CheckedContinuation<UIImage?, Never>) { self.c = c }
+    func give(_ i: UIImage?) { lock.lock(); let x = c; c = nil; lock.unlock(); x?.resume(returning: i) }
 }

@@ -101,6 +101,12 @@ struct Steps: View {
 // MARK: рисунок «Дорога»
 
 /// Фирменная картинка приложения: по карте рисуется пунктир маршрута, на нём вырастают остановки, в конце летит самолёт.
+private struct ExplainedKey: EnvironmentKey { static let defaultValue = false }
+extension EnvironmentValues {
+    /// На странице есть «?» с объяснением и картинкой.
+    var explained: Bool { get { self[ExplainedKey.self] } set { self[ExplainedKey.self] = newValue } }
+}
+
 struct Voyage: View {
     var icons: [(String, UInt32)]
     var hex: UInt32 = 0x1669C0
@@ -109,7 +115,11 @@ struct Voyage: View {
     @State private var up = false
     @Environment(\.accessibilityReduceMotion) private var calm
 
-    var body: some View {
+    @Environment(\.explained) private var explained
+
+    /// Где есть «?», картинка живёт в нём, а не повторяется на самой странице.
+    var body: some View { if !explained { scene } }
+    private var scene: some View {
         GeometryReader { g in
             let s = g.size, road = Road(), path = road.path(in: CGRect(origin: .zero, size: s))
             ZStack {
@@ -176,10 +186,11 @@ struct Blank<Actions: View>: View {
     var title: String
     var text: String
     var art: CGFloat = 132
+    @Environment(\.explained) private var explained
     @ViewBuilder var actions: Actions
     var body: some View {
         VStack(spacing: 12) {
-            Voyage(icons: icons, hex: hex, height: art)
+            if explained { Image(systemName: icons.first?.0 ?? "sparkles").font(.system(size: 24, weight: .semibold)).frame(width: 60, height: 60).background(DS.fill, in: .rect(cornerRadius: 20, style: .continuous)).padding(.top, 6) } else { Voyage(icons: icons, hex: hex, height: art) }
             VStack(spacing: 4) {
                 Text(title).font(.title3.weight(.bold)).tracking(-0.3).multilineTextAlignment(.center)
                 Text(text).font(.subheadline).foregroundStyle(DS.mut).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
@@ -334,7 +345,7 @@ struct PlaceLine<T: View>: View {
     @ViewBuilder var tail: T
     var body: some View {
         HStack(spacing: 12) {
-            PlacePicture(place: place, fetch: fetch).frame(width: size, height: size).clipShape(.rect(cornerRadius: size * 0.27, style: .continuous))
+            PlacePicture(place: place, fetch: fetch).frame(width: size, height: size).clipShape(.rect(cornerRadius: size * 0.27, style: .continuous)).kindBadge(place, size: size)
             VStack(alignment: .leading, spacing: 2) {
                 Text(place.name).font(.subheadline.weight(.semibold)).lineLimit(2).multilineTextAlignment(.leading)
                 if let sub, !sub.isEmpty { Text(sub).font(.caption).foregroundStyle(DS.mut).lineLimit(1) }
@@ -357,7 +368,7 @@ struct SheetLook: ViewModifier {
             .modifier(ScrollWatch(moved: $moved)).mask { EdgeFade(on: moved) }
             .environment(\.hasBack, back != nil)
             .overlay(alignment: .topLeading) { if let back { Round(icon: "chevron.left", label: L("Назад"), action: back).padding(.top, 27).padding(.leading, 16) } }
-            .environment(\.lesson, lesson).environment(\.inSheet, true)
+            .environment(\.lesson, lesson).environment(\.inSheet, true).environment(\.explained, close && !(lesson?.steps.isEmpty ?? true))
             .font(.subheadline).controlSize(.small).toggleStyle(Switch()).tint(DS.ink).scrollIndicators(.hidden)
             .overlay(alignment: .topTrailing) { if close { SheetTools(lesson: lesson).padding(.top, 27).padding(.trailing, 14) } }
             .presentationCornerRadius(36).presentationDragIndicator(.visible)
@@ -401,14 +412,15 @@ struct LessonSheet: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
+                Voyage(icons: lesson.steps.map { ($0.icon, lesson.hex) }, hex: lesson.hex, height: 140).environment(\.explained, false).padding(.top, 6)
                 Text(L("Как это работает")).font(.title2.weight(.semibold)).tracking(-0.4)
                 VStack(alignment: .leading, spacing: 14) {
                     ForEach(Array(lesson.steps.enumerated()), id: \.offset) { i, s in
                         HStack(alignment: .top, spacing: 12) {
-                            Image(systemName: s.icon).font(.body.weight(.semibold)).foregroundStyle(DS.ink).frame(width: 44, height: 44).background(DS.card, in: .rect(cornerRadius: 14, style: .continuous))
+                            Text("\(i + 1)").font(.subheadline.bold()).foregroundStyle(DS.onSolid).frame(width: 28, height: 28).background(DS.solid, in: .circle)
                             VStack(alignment: .leading, spacing: 2) { Text(s.title).font(.headline); Text(s.text).font(.subheadline).foregroundStyle(DS.mut).fixedSize(horizontal: false, vertical: true) }
                         }
-                        .rise(i)
+                        .rise(i + 3)
                     }
                 }
                 Button(L("Понятно")) { dismiss() }.buttonStyle(Pill(look: .dark, wide: true))

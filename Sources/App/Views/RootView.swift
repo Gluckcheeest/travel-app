@@ -18,7 +18,7 @@ struct RootView: View {
             ZStack(alignment: .bottom) {
                 // Google отдаёт список только странице в открытом окне: она работает под картой.
                 if let r = Importing.shared.reader { Color.clear.overlay { GoogleWeb(reader: r).frame(width: 390, height: 640) }.allowsHitTesting(false).accessibilityHidden(true) }
-                MapLayer(bottom: g.size.height * 0.6)
+                MapLayer(bottom: ui.detent == .low ? 200 : g.size.height * 0.6)
                 if ui.tab == .world { GlobeScreen(trip: store.trip, bottom: heights[ui.detent == .full ? .mid : ui.detent] ?? 300).transition(.opacity) }
                 LinearGradient(colors: [(ui.night ? Color(hex: 0x101012) : .white).opacity(0.75), .clear], startPoint: .top, endPoint: .bottom)
                     .frame(height: g.safeAreaInsets.top + 26).frame(maxHeight: .infinity, alignment: .top)

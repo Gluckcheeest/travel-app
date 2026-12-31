@@ -126,7 +126,8 @@ struct AddPlaceView: View {
 
     private var suggestions: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Tiles(count: 4) { ForEach(ideas, id: \.0) { t, icon, k in Tile(icon: icon, title: t == L("Смотровая площадка") ? L("Вид") : t, hex: k.hex) { typing = false; text = t } } }.padding(.top, 4)
+            Tiles(count: 4) { ForEach(ideas, id: \.0) { t, icon, k in PhotoTile(icon: icon, title: t == L("Смотровая площадка") ? L("Вид") : t, place: Scenes.pick(icon, store, ui)) { typing = false; text = t } } }.padding(.top, 4)
+            PhotoCredits().padding(.top, 8)
             known.padding(.top, 14)
         }
         .padding(.bottom, 60)

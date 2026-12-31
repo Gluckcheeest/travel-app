@@ -351,7 +351,7 @@ struct SpotRow: View {
     var body: some View {
         Button { ui.page = .spot(spot.id) } label: {
             HStack(spacing: 12) {
-                PlacePicture(place: spot.place).frame(width: 50, height: 50).clipShape(.rect(cornerRadius: 13.5, style: .continuous))
+                PlacePicture(place: spot.place).frame(width: 58, height: 58).clipShape(.rect(cornerRadius: 16, style: .continuous)).kindBadge(spot.place)
                 VStack(alignment: .leading, spacing: 3) {
                     HStack(spacing: 6) {
                         Text(spot.place.name).font(.subheadline.weight(.semibold)).foregroundStyle(DS.ink).multilineTextAlignment(.leading)
@@ -360,7 +360,7 @@ struct SpotRow: View {
                     Text(hint ?? [spot.place.address.isEmpty ? spot.place.kind.title : spot.place.address, spot.code.map(Atlas.name) ?? ""].filter { !$0.isEmpty }.joined(separator: ", ")).font(.caption).foregroundStyle(DS.mut).lineLimit(1)
                 }
                 Spacer(minLength: 0)
-                Image(systemName: spot.place.kind.icon).font(.caption).foregroundStyle(spot.place.kind.tint).frame(width: 32, height: 32).background(spot.place.kind.soft, in: .circle)
+                Image(systemName: "chevron.right").font(.caption2.bold()).foregroundStyle(DS.mut)
             }
             .padding(.vertical, 8).contentShape(.rect)
         }
@@ -654,6 +654,7 @@ struct SorterPage: View {
 struct FindPage: View {
     var start = ""
     @Environment(Store.self) private var store
+    @Environment(UIState.self) private var ui
     @State private var text = ""
     @State private var found: [Place] = []
     @State private var state = 0
@@ -705,7 +706,8 @@ struct FindPage: View {
         let city = store.trip?.title ?? store.world.home?.name ?? L("Рим")
         let kinds: [(String, String, UInt32)] = [(L("Кофейни"), "cup.and.saucer.fill", 0x8A4F1D), (L("Рестораны"), "fork.knife", 0xA34A06), (L("Музеи"), "building.columns.fill", 0x4338B8), (L("Парки"), "tree.fill", 0x187A3B), (L("Виды"), "binoculars.fill", 0x1463B5), (L("Пляжи"), "beach.umbrella.fill", 0x0F6170), (L("Рынки"), "basket.fill", 0x9A2C8F), (L("Отели"), "bed.double.fill", 0x5B35B8)]
         return VStack(alignment: .leading, spacing: 10) {
-            Tiles(count: 4) { ForEach(kinds, id: \.0) { t, i, h in Tile(icon: i, title: t, hex: h) { typing = false; text = "\(t) \(city)" } } }.padding(.top, 2)
+            Tiles(count: 4) { ForEach(kinds, id: \.0) { t, i, h in PhotoTile(icon: i, title: t, place: Scenes.pick(i, store, ui)) { typing = false; text = "\(t) \(city)" } } }.padding(.top, 2)
+            PhotoCredits()
             Head(L("Куда заглянуть"))
             LazyVGrid(columns: [GridItem(.flexible(), spacing: 10, alignment: .top), GridItem(.flexible(), alignment: .top)], spacing: 12) {
                 ForEach(CityGuide.all.shuffledByDay(store.today).prefix(12)) { g in

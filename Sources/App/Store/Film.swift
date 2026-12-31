@@ -12,7 +12,7 @@ struct Film: @unchecked Sendable {
     struct Options: Equatable { var format = Format.story; var look = Look.night; var photos = true; var short = false }
 
     struct Map { var image: UIImage; var size: CGSize; var path: [CGPoint]; var stops: [(at: Double, p: CGPoint, name: String, face: UIImage?)]; var length: Double; var title: String; var date: String; var color: UIColor }
-    enum Scene { case fly([Coord], Coord), day(Map), photo(UIImage, String), end }
+    enum Scene { case fly([Coord], Coord, String?), day(Map), photo(UIImage, String), end }
 
     var title: String
     var dates: String
@@ -29,12 +29,14 @@ struct Film: @unchecked Sendable {
         let k = o.short ? 0.6 : 1.0, size = o.format.size
         var s: [(Scene, Double)] = []
         let arc = home.flatMap { h in Planner.distance(h, t.center) > 80 ? Geo.arc(h, t.center, steps: 90) : nil } ?? []
-        s.append((.fly(arc, t.center), arc.isEmpty ? 3.2 * k : 4.6 * k))
+        s.append((.fly(arc, t.center, nil), arc.isEmpty ? 3.2 * k : 4.6 * k))
         let use = t.days.enumerated().filter { $0.element.stops.count > 1 || !$0.element.frames.isEmpty }.prefix(o.short ? 5 : 10)
         // Не больше двадцати снимков на фильм: в памяти они лежат раскрытыми.
         let each = o.short ? 1 : max(1, min(3, 20 / max(1, use.count)))
         for (n, (d, day)) in use.enumerated() {
             if Task.isCancelled { break }
+            // Дальний переезд виден с высоты: точка летит из города в город.
+            if let h = day.hop, Planner.distance(h.from, h.to) > 80 { s.append((.fly(Geo.arc(h.from, h.to, steps: 60), h.to, h.name), 2.6 * k)) }
             if day.stops.count > 1, let m = try? await map(day, d, size, o, draft) { s.append((.day(m), min(6.5, 2.4 + Double(day.stops.count) * 0.55) * k)) }
             if o.photos { for f in day.frames.prefix(each) { if let i = await f.shot.image(draft ? 700 : 1700) { s.append((.photo(i, f.title), 1.9 * k)) } } }
             step?(Double(n + 1) / Double(use.count))
@@ -116,9 +118,11 @@ struct Film: @unchecked Sendable {
         let W = size.width, H = size.height, tall = H > W * 1.5, low = H - (tall ? 250 : 90)
         g.setFillColor(UIColor(red: 0.055, green: 0.055, blue: 0.065, alpha: 1).cgColor); g.fill(CGRect(origin: .zero, size: size))
         switch s {
-        case .fly(let arc, let to):
+        case .fly(let arc, let to, let name):
             let mid = CGPoint(x: W / 2, y: H * (tall ? 0.54 : 0.58)), e = Self.ease(k / 0.82), near = pow(max(0, (k - 0.5) / 0.5), 2)
-            let r = min(W, H) * 0.41 * (1 + near * 1.5)
+            // Соседние города с высоты планеты слились бы: чем ближе они, тем крупнее глобус.
+            let gap = arc.count > 1 ? Planner.distance(arc[0], to) : 4000, base = name == nil ? 1 : min(3.4, max(1.4, 2600 / max(200, gap)))
+            let r = min(W, H) * 0.41 * (name == nil ? 1 + near * 1.5 : base)
             let i = Double(max(0, arc.count - 1)) * e, head = arc.isEmpty ? to : arc[Int(i)]
             let look = arc.isEmpty ? Globe.Look(lat: 15 + (to.lat * 0.85 - 15) * e, lon: to.lon - 100 * (1 - e)) : Globe.Look(lat: head.lat * 0.85, lon: head.lon)
             Globe.draw(g, center: mid, r: r, look: look, marks: marks, pin: k > 0.8 ? to : nil)
@@ -133,8 +137,8 @@ struct Film: @unchecked Sendable {
                 if let last, k < 0.86 { plane(g, last, prev.map { atan2(last.y - $0.y, last.x - $0.x) } ?? 0) }
             }
             shade(g, top: true, 0.42)
-            let a = min(1, k * 4), h = text(title, y: tall ? 210 : 70, 118, .heavy, alpha: a)
-            text(dates, y: (tall ? 210 : 70) + h + 14, 46, .medium, alpha: a * 0.85, lines: 1)
+            let a = min(1, k * 4), h = text(name ?? title, y: tall ? 210 : 70, 118, .heavy, alpha: a)
+            if name == nil { text(dates, y: (tall ? 210 : 70) + h + 14, 46, .medium, alpha: a * 0.85, lines: 1) }
         case .day(let m):
             let gone = Self.ease(k / 0.86) * m.length
             var head = m.path[0], left = gone, done: [CGPoint] = [m.path[0]], turn = 0.0

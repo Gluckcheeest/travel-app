@@ -20,7 +20,10 @@ struct Tale: Equatable {
         /// Дорога к каждой остановке, начиная со второй.
         var roads: [[Coord]] = []
         var frames: [Frame] = []
+        /// Новый город в этот день: откуда и куда.
+        var hop: Hop?
     }
+    struct Hop: Equatable { var from: Coord; var to: Coord; var name: String }
     var key: String
     var title: String
     var from: String?
@@ -66,7 +69,7 @@ extension Store {
                 let a = items[i - 1].place.coord, b = items[i].place.coord, m = Planner.leg(items[i - 1].place, items[i].place, by: items[i].stop.by).mode
                 return Roads.shared.line(a, b, m)?.map { Coord(lat: $0.latitude, lon: $0.longitude) } ?? [a, b]
             }
-            return Tale.Day(date: date, stops: stops, roads: Array(roads), frames: frames)
+            return Tale.Day(date: date, stops: stops, roads: Array(roads), frames: frames, hop: t.move(d).map { .init(from: $0.from.coord, to: $0.to.coord, name: $0.to.name) })
         }
         return Tale(key: "trip/\(t.id)", title: t.title, from: t.undated ? nil : t.start, to: t.undated ? nil : t.dateText(ofDay: t.days.count - 1), code: t.code, center: t.center, days: days)
     }
