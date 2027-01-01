@@ -116,7 +116,7 @@ struct LandmarkPage: View {
                 Text([item.g.map(Lang.word), Atlas.name(item.c), item.h.map { L("\($0) м") }, item.n == item.e || Lang.en ? nil : item.e].compactMap { $0 }.joined(separator: ", ")).foregroundStyle(DS.mut)
                 Button { store.changeWorld(nil) { if $0.seen.remove(item.q) == nil { $0.seen.insert(item.q) } } } label: { Label(on ? L("Был здесь") : L("Отметить: был"), systemImage: on ? "checkmark.circle.fill" : "checkmark.circle") }.buttonStyle(Pill(look: on ? .soft : .dark, wide: true))
                 HStack(spacing: 8) {
-                    Button { store.keep([p]) } label: { Label(store.world.shelf.has(p) ? L("В коллекции") : L("Хочу сюда"), systemImage: store.world.shelf.has(p) ? "bookmark.fill" : "bookmark") }.buttonStyle(Pill(wide: true)).disabled(store.world.shelf.has(p))
+                    Button { store.bookmark(p) } label: { Label(store.world.shelf.has(p) ? L("В коллекции") : L("Хочу сюда"), systemImage: store.world.shelf.has(p) ? "bookmark.fill" : "bookmark") }.buttonStyle(Pill(wide: true))
                     if let t = store.trip, t.reach(p.coord) < 150 { Button { store.savePlaces([p]); dismiss() } label: { Text(L("В «\(t.title)»")) }.buttonStyle(Pill(wide: true)) }
                 }
                 PlaceMap(place: p)

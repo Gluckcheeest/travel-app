@@ -141,7 +141,11 @@ struct WhyPage: View {
                 LazyVStack(alignment: .leading, spacing: 14) {
                     Text(L("Почему план такой")).title(L("\(Fmt.plural(t.days.count, L("день"), L("дня"), L("дней"))), \(Fmt.km(t.days.indices.reduce(0) { $0 + Planner.totalKm(t.items($1)) })) пути"))
                     if !t.wishes.isEmpty { Wrap(gap: 6, line: 6) { ForEach(Wish.allCases.filter(t.wishes.contains)) { w in Label(w.title, systemImage: w.icon).font(.footnote.weight(.semibold)).padding(.horizontal, 12).frame(height: 34).background(DS.card, in: .capsule) } } }
-                    ForEach(t.days.indices, id: \.self) { d in day(t, d) }
+                    let days = t.days.indices.map { t.items($0).map(\.place) }, empty = t.days.indices.filter { days[$0].isEmpty }, free = t.wishes.contains(.free) ? 1 : 0
+                    if empty.count > free { few(t, empty) }
+                    if days.flatMap({ $0 }).count > 1 { RouteMini(days: days, height: 168, trip: t) }
+                    ForEach(t.days.indices.filter { !days[$0].isEmpty }, id: \.self) { d in day(t, d) }
+                    if !empty.isEmpty { blank(t, empty) }
                     if !loose.isEmpty {
                         Head(L("Остались без дня: \(loose.count)"))
                         VStack(spacing: 0) {
@@ -161,13 +165,46 @@ struct WhyPage: View {
         .safeAreaInset(edge: .bottom, spacing: 0) { Button { ui.landed() } label: { Text(L("К плану")) }.buttonStyle(Pill(look: .dark, wide: true)).dock() }
     }
     private func line(_ l: Why.Line) -> some View { Label { Text(l.text).multilineTextAlignment(.leading) } icon: { Image(systemName: l.icon).frame(width: 20) }.font(.footnote).foregroundStyle(l.bad ? DS.bad : DS.mut) }
+    /// Мест не хватило: говорим прямо и даём, чем заполнить.
+    private func few(_ t: Trip, _ empty: [Int]) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(alignment: .top, spacing: 12) {
+                Plate(icon: "magnifyingglass", hex: 0xC76A00, size: 40)
+                VStack(alignment: .leading, spacing: 2) { Text(L("Мест хватило не на все дни")).font(.headline); Text(L("Пустых дней: \(empty.count). Найди ещё места или добавь город, дни заполнятся.")).font(.footnote).foregroundStyle(DS.mut).fixedSize(horizontal: false, vertical: true) }
+            }
+            HStack(spacing: 8) {
+                Button { ui.day = empty[0]; ui.page = .add } label: { Label(L("Найти места"), systemImage: "magnifyingglass") }.buttonStyle(Pill(look: .dark, wide: true))
+                Button { ui.page = .cities } label: { Label(L("Города"), systemImage: "building.2.fill") }.buttonStyle(Pill(wide: true))
+            }
+        }
+        .padding(14).card(26)
+    }
+    /// Пустые дни строками одной карточки, а не отдельными пустыми карточками.
+    private func blank(_ t: Trip, _ l: [Int]) -> some View {
+        VStack(spacing: 0) {
+            ForEach(l, id: \.self) { d in
+                if d != l.first { Divider().padding(.leading, 13) }
+                Button { ui.day = d; ui.page = .add } label: {
+                    HStack(spacing: 10) {
+                        Text(L("День \(d + 1)")).font(.caption.bold()).foregroundStyle(.white).padding(.horizontal, 11).padding(.vertical, 5).background(DS.day(d), in: .capsule)
+                        Text(t.undated ? L("Свободный день") : RuDate.short(t.date(ofDay: d), t.timeZone) + ", " + L("свободный день")).font(.subheadline).foregroundStyle(DS.mut).lineLimit(1).minimumScaleFactor(0.8)
+                        Spacer(minLength: 4)
+                        Label(L("Место"), systemImage: "plus").font(.footnote.weight(.semibold)).padding(.horizontal, 12).frame(height: 32).track(.capsule)
+                    }
+                    .foregroundStyle(DS.ink).frame(minHeight: 52).contentShape(.rect)
+                }
+                .buttonStyle(Press()).accessibilityLabel(L("Добавить место в день \(d + 1)"))
+            }
+        }
+        .padding(.horizontal, 13).card(24)
+    }
     /// Шапка открывает день в плане, каждая карточка открывает своё место.
     private func day(_ t: Trip, _ d: Int) -> some View {
         let items = t.items(d), sun = t.undated ? nil : Sun(t.center(d), day: t.date(ofDay: d), tz: t.zone(d)), l = Why.day(t, d, sunset: sun?.set)
         return VStack(alignment: .leading, spacing: 11) {
             Button { ui.landed(); ui.whole = false; ui.day = d } label: {
                 HStack(spacing: 8) {
-                    Text(L("День \(d + 1)")).font(.caption.bold()).foregroundStyle(.white).padding(.horizontal, 11).padding(.vertical, 5).background(DS.day(d), in: .capsule)
+                    Text(L("День \(d + 1)")).font(.caption.bold()).foregroundStyle(.white).fixedSize().padding(.horizontal, 11).padding(.vertical, 5).background(DS.day(d), in: .capsule)
                     VStack(alignment: .leading, spacing: 0) {
                         Text(Cluster.make(items.map(\.place)).map(\.name).prefix(2).joined(separator: ", ")).font(.subheadline.weight(.semibold)).lineLimit(1)
                         if !t.undated { Text(RuDate.short(t.date(ofDay: d), t.timeZone)).font(.caption).foregroundStyle(DS.mut) }
@@ -209,56 +246,71 @@ struct WhyPage: View {
 // MARK: подготовка места
 
 /// Когда идти, билет и что взять: у места в поездке и в коллекции одна и та же карточка.
-struct PrepCard: View {
+struct PrepCard<Extra: View>: View {
     var place: Place
     @Binding var prep: Prep
     /// Минуты заката в день визита.
     var sunset: Int?
     /// До какого дня купить билет.
     var by: String?
+    /// Ещё строки той же карточки.
+    @ViewBuilder var extra: Extra
     @State private var text = ""
     var body: some View {
         let h = Prep.hints(place)
-        VStack(alignment: .leading, spacing: 13) {
-            HStack(spacing: 11) { Plate(icon: "checklist", hex: 0x1669C0, size: 34); Text(L("Подготовка")).font(.subheadline.weight(.semibold)); Spacer() }
-            VStack(alignment: .leading, spacing: 7) {
-                Text(L("Когда идти")).font(.footnote).foregroundStyle(DS.mut)
-                ScrollView(.horizontal) { HStack(spacing: 7) { ForEach(Prep.Moment.allCases) { m in
-                    let at = Prep.minute(m, place, sunset: sunset), on = prep.moment == m
-                    Chip(title: m.title + (at.map { ", \(Fmt.time($0))" } ?? ""), icon: on ? "checkmark" : m == h.moment && prep.moment == nil ? "sparkles" : m.icon, on: on) { withAnimation(DS.quick) { prep.moment = on ? nil : m } }
-                } }.padding(.horizontal, 13) }.scrollIndicators(.hidden).padding(.horizontal, -13)
-            }
-            VStack(alignment: .leading, spacing: 7) {
-                Text(L("Билет")).font(.footnote).foregroundStyle(DS.mut)
-                HStack(spacing: 7) { ForEach(Prep.Ticket.allCases) { k in Chip(title: k.title, on: prep.ticket == k) { withAnimation(DS.move) { prep.ticket = prep.ticket == k ? nil : k }; if prep.ticket == .ahead { Task { _ = await Reminders.ask() } } } } }
-                if prep.ticket == .ahead {
-                    VStack(spacing: 0) {
-                        if !prep.bought {
-                            HStack { VStack(alignment: .leading, spacing: 1) { Text(L("Купить до визита за")).font(.subheadline); if let by { Text(L("Напомню \(Ready.day(by))")).font(.caption).foregroundStyle(DS.mut) } }; Spacer(minLength: 4); Steps(title: L("За сколько дней"), value: $prep.lead, range: 1...120) { Fmt.plural($0, L("день"), L("дня"), L("дней")) } }.frame(minHeight: 50)
-                            Divider()
-                        }
-                        Toggle(L("Билет куплен"), isOn: $prep.bought.animation(DS.move)).font(.subheadline).toggleStyle(Switch()).frame(minHeight: 46)
-                    }
-                    .transition(.opacity)
+        VStack(alignment: .leading, spacing: 0) {
+            Menu {
+                ForEach(Prep.Moment.allCases) { m in Button { withAnimation(DS.quick) { prep.moment = prep.moment == m ? nil : m } } label: { Label(name(m), systemImage: prep.moment == m ? "checkmark" : m.icon) } }
+            } label: { line("sun.horizon.fill", L("Когда идти"), prep.moment.map(name), h.moment.map(name)) }
+            divider
+            Menu {
+                ForEach(Prep.Ticket.allCases) { k in Button { withAnimation(DS.move) { prep.ticket = prep.ticket == k ? nil : k }; if prep.ticket == .ahead { Task { _ = await Reminders.ask() } } } label: { if prep.ticket == k { Label(k.title, systemImage: "checkmark") } else { Text(k.title) } } }
+            } label: { line("ticket.fill", L("Билет"), prep.ticket?.title, nil) }
+            if prep.ticket == .ahead {
+                VStack(spacing: 0) {
+                    if !prep.bought { HStack { VStack(alignment: .leading, spacing: 1) { Text(L("Купить до визита за")).font(.subheadline); if let by { Text(L("Напомню \(Ready.day(by))")).font(.caption).foregroundStyle(DS.mut) } }; Spacer(minLength: 4); Steps(title: L("За сколько дней"), value: $prep.lead, range: 1...120) { Fmt.plural($0, L("день"), L("дня"), L("дней")) } }.frame(minHeight: 50) }
+                    Toggle(L("Билет куплен"), isOn: $prep.bought.animation(DS.move)).font(.subheadline).toggleStyle(Switch()).frame(minHeight: 46)
                 }
+                .padding(.leading, 45).transition(.opacity)
             }
-            VStack(alignment: .leading, spacing: 7) {
-                Text(L("Что взять")).font(.footnote).foregroundStyle(DS.mut)
-                let more = h.bring.filter { !prep.bring.contains($0) }
-                if !prep.bring.isEmpty || !more.isEmpty {
-                    Wrap(gap: 7, line: 8) {
-                        ForEach(prep.bring, id: \.self) { x in Chip(title: x, icon: "xmark", on: true) { withAnimation(DS.quick) { prep.bring.removeAll { $0 == x } } }.accessibilityHint(L("Убрать")) }
-                        ForEach(more, id: \.self) { x in Chip(title: x, icon: "plus", on: false) { withAnimation(DS.quick) { prep.bring.append(x) } } }
-                    }
+            divider
+            extra
+            if Extra.self != EmptyView.self { divider }
+            line("bag.fill", L("Взять с собой"), nil, nil, plain: true)
+            let more = h.bring.filter { !prep.bring.contains($0) }
+            if !prep.bring.isEmpty || !more.isEmpty {
+                Wrap(gap: 7, line: 8) {
+                    ForEach(prep.bring, id: \.self) { x in Chip(title: x, icon: "xmark", on: true) { withAnimation(DS.quick) { prep.bring.removeAll { $0 == x } } }.accessibilityHint(L("Убрать")) }
+                    ForEach(more, id: \.self) { x in Chip(title: x, icon: "plus", on: false) { withAnimation(DS.quick) { prep.bring.append(x) } } }
                 }
-                HStack { TextField(L("Добавить своё"), text: $text).font(.subheadline).submitLabel(.done).onSubmit(add); if !text.isEmpty { Button(action: add) { Image(systemName: "arrow.up.circle.fill").font(.title3).frame(width: 40, height: 36) }.accessibilityLabel(L("Добавить")) } }.frame(minHeight: 38)
+                .padding(.leading, 45).padding(.bottom, 4)
             }
-            if h.moment != nil && prep.moment == nil || !h.bring.isEmpty && prep.bring.isEmpty { Text(L("Подсказки со звёздочкой и плюсом это догадки по виду места. Часы и билеты сверь на его сайте.")).font(.caption).foregroundStyle(DS.mut) }
+            HStack { TextField(L("Добавить своё"), text: $text).font(.subheadline).submitLabel(.done).onSubmit(add); if !text.isEmpty { Button(action: add) { Image(systemName: "arrow.up.circle.fill").font(.title3).frame(width: 40, height: 36) }.accessibilityLabel(L("Добавить")) } }.frame(minHeight: 38)
+            .padding(.leading, 45)
         }
-        .foregroundStyle(DS.ink).padding(13).card().sensoryFeedback(.selection, trigger: prep)
+        .foregroundStyle(DS.ink).padding(.horizontal, 13).padding(.vertical, 5).card(24).sensoryFeedback(.selection, trigger: prep)
+    }
+    private var divider: some View { Divider().padding(.leading, 45) }
+    private func name(_ m: Prep.Moment) -> String { m.title + (Prep.minute(m, place, sunset: sunset).map { ", \(Fmt.time($0))" } ?? "") }
+    /// Строка с выбором справа. Догадка по виду места бледная и со звёздочкой, пока её не подтвердили.
+    private func line(_ icon: String, _ t: String, _ value: String?, _ hint: String?, plain: Bool = false) -> some View {
+        HStack(spacing: 11) {
+            Plate(icon: icon, hex: 0x1669C0, size: 34); Text(t).font(.subheadline.weight(.semibold)); Spacer(minLength: 6)
+            if !plain {
+                HStack(spacing: 5) {
+                    if value == nil, hint != nil { Image(systemName: "sparkles").font(.caption2) }
+                    Text(value ?? hint ?? L("Выбрать")).font(.footnote.weight(value == nil ? .medium : .semibold)).lineLimit(1).minimumScaleFactor(0.8)
+                    Image(systemName: "chevron.up.chevron.down").font(.system(size: 9, weight: .bold))
+                }
+                .foregroundStyle(value == nil ? DS.mut : DS.ink)
+            }
+        }
+        .foregroundStyle(DS.ink).frame(minHeight: 48).contentShape(.rect).accessibilityElement(children: .combine)
     }
     private func add() { let s = text.trimmingCharacters(in: .whitespaces); text = ""; if !s.isEmpty, !prep.bring.contains(s) { withAnimation(DS.quick) { prep.bring.append(String(s.prefix(40))) } } }
 }
+
+extension PrepCard where Extra == EmptyView { init(place: Place, prep: Binding<Prep>, sunset: Int? = nil, by: String? = nil) { self.init(place: place, prep: prep, sunset: sunset, by: by) { EmptyView() } } }
 
 /// Где ещё встретилось это место: ролики, статьи и списки, которые его советуют.
 struct MetIn: View {

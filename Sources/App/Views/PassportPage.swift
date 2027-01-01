@@ -25,7 +25,7 @@ struct PassportPage: View {
                     ShareLink(item: Image(uiImage: card), preview: SharePreview(L("Мой паспорт путешественника"), image: Image(uiImage: card))) { RoundFace(icon: "square.and.arrow.up").environment(\.colorScheme, glow ? .dark : scheme) }.buttonStyle(Press()).glass(.circle).accessibilityLabel(L("Поделиться паспортом"))
                 }
             }.headRow()
-            .foregroundStyle(glow ? .white : DS.ink).padding(.horizontal, 16).padding(.top, 24)
+            .foregroundStyle(glow ? .white : DS.ink).padding(.horizontal, 16).padding(.top, 16)
             Spacer(minLength: 0)
             ScrollView(.horizontal) {
                 LazyHStack(spacing: 0) {

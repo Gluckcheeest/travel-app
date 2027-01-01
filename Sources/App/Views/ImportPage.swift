@@ -51,7 +51,7 @@ private struct ImportStart: View {
                 recent
                 Label(L("Ещё быстрее: в любом приложении нажми «Поделиться» и выбери Daleko."), systemImage: "square.and.arrow.up").font(.footnote).foregroundStyle(DS.mut)
             }
-            .foregroundStyle(DS.ink).padding(.horizontal, 16).padding(.top, 24).padding(.bottom, 30)
+            .foregroundStyle(DS.ink).padding(.horizontal, 16).padding(.top, 16).padding(.bottom, 30)
         }
         .scrollDismissesKeyboard(.interactively)
         .fullScreenCover(isPresented: $browsing) { VideoBrowser(city: store.trip?.title ?? "", saved: Set(store.clips.map(\.ref))) { c in store.addClip(c); store.toast = nil; browsing = false; if let u = c.page { imp.start(text: u.absoluteString, near: ui.spot(store)) } } }
@@ -225,7 +225,7 @@ private struct ImportScan: View {
                     Button { ui.page = nil } label: { Text(L("Свернуть")) }.buttonStyle(Pill(look: .dark, wide: true))
                 }
             }
-            .foregroundStyle(DS.ink).padding(.horizontal, 16).padding(.top, 24).padding(.bottom, 30)
+            .foregroundStyle(DS.ink).padding(.horizontal, 16).padding(.top, 16).padding(.bottom, 30)
         }
     }
     private func line(_ done: Bool, _ t: String, _ now: Bool) -> some View {
@@ -245,14 +245,14 @@ struct ImportPill: View {
             Button { ui.page = .tool(.importer) } label: {
                 HStack(spacing: 10) {
                     ZStack {
-                        Circle().stroke(.white.opacity(0.22), lineWidth: 3)
+                        Circle().stroke(DS.ink.opacity(0.12), lineWidth: 3)
                         Circle().trim(from: 0, to: imp.part).stroke(DS.accent, style: StrokeStyle(lineWidth: 3, lineCap: .round)).rotationEffect(.degrees(-90))
                         Image(systemName: imp.busy ? "sparkle.magnifyingglass" : imp.stage == .ready ? "checkmark" : "exclamationmark").font(.caption2.bold()).contentTransition(.symbolEffect(.replace))
                     }
                     .frame(width: 26, height: 26)
                     Text(imp.busy ? L("Ищу места: \(imp.places.count)") : imp.stage == .ready ? L("Готово, проверь: \(imp.places.count)") : L("Мест не нашлось")).font(.footnote.weight(.semibold)).contentTransition(.numericText())
                 }
-                .foregroundStyle(.white).padding(.leading, 9).padding(.trailing, 15).frame(height: 44).background(Color(hex: 0x26262A), in: .capsule).contentShape(.capsule)
+                .foregroundStyle(DS.ink).padding(.leading, 9).padding(.trailing, 15).frame(height: 44).background(DS.card, in: .capsule).shadow(color: .black.opacity(0.14), radius: 12, y: 4).contentShape(.capsule)
             }
             .buttonStyle(Press()).padding(.top, 58).transition(.move(edge: .top).combined(with: .opacity))
         }
@@ -279,7 +279,7 @@ private struct ImportEmpty: View {
                 AddByHand()
                 Button { withAnimation(DS.move) { imp.reset() } } label: { Label(L("Другой способ"), systemImage: "arrow.uturn.backward") }.buttonStyle(Pill(wide: true))
             }
-            .foregroundStyle(DS.ink).padding(.horizontal, 16).padding(.top, 24).padding(.bottom, 30)
+            .foregroundStyle(DS.ink).padding(.horizontal, 16).padding(.top, 16).padding(.bottom, 30)
         }
         .scrollDismissesKeyboard(.interactively)
     }
@@ -332,7 +332,7 @@ struct PickPlace: View {
                 if !found.isEmpty { VStack(spacing: 0) { ForEach(found) { p in Button { pick(p) } label: { PlaceLine(place: p, sub: p.address.isEmpty ? p.kind.title : p.address) { Image(systemName: "plus").font(.footnote.bold()).foregroundStyle(DS.mut) } }.buttonStyle(Press()) } }.padding(.horizontal, 12).padding(.vertical, 4).card(24) }
                 if asked, found.isEmpty, !busy { Text(L("Ничего не нашлось. Попробуй название на местном языке.")).foregroundStyle(DS.mut) }
             }
-            .foregroundStyle(DS.ink).padding(.horizontal, 16).padding(.top, 24).padding(.bottom, 30)
+            .foregroundStyle(DS.ink).padding(.horizontal, 16).padding(.top, 16).padding(.bottom, 30)
         }
         .onAppear { if text.isEmpty { text = start }; if start.isEmpty { typing = true } }
         .task(id: text) {
@@ -411,7 +411,7 @@ struct ImportResult: View {
                 if !route { AddByHand() }
                 Button { withAnimation(DS.move) { imp.reset() } } label: { Label(L("Начать заново"), systemImage: "arrow.counterclockwise") }.buttonStyle(Pill(wide: true))
             }
-            .foregroundStyle(DS.ink).padding(.horizontal, 16).padding(.top, 24).padding(.bottom, 24)
+            .foregroundStyle(DS.ink).padding(.horizontal, 16).padding(.top, 16).padding(.bottom, 24)
         }
         .safeAreaInset(edge: .bottom) { dock(use, plan) }
         .onAppear {

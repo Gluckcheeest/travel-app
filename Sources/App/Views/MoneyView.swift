@@ -255,7 +255,7 @@ struct ExpenseView: View {
     @State private var rate = ""
     @State private var reading = false
     @State private var hint: String?
-    @State private var choosing = false
+    @State private var dating = false
     @State private var scanning = false
     @State private var picking = false
     @State private var photo: PhotosPickerItem?
@@ -270,10 +270,8 @@ struct ExpenseView: View {
             }
             .onAppear(perform: start)
             .task { await Rates.refresh(); if rate.isEmpty { fillRate() } }
-            .confirmationDialog(L("Чек"), isPresented: $choosing) {
-                if Scanner.available { Button(L("Снять чек")) { scanning = true } }
-                Button(L("Выбрать фото")) { picking = true }
-            }
+            // Пришли за чеком: камера сразу, как лист встал.
+            .task { if scan { try? await Task.sleep(for: .milliseconds(450)); if Scanner.available { scanning = true } else { picking = true } } }
             .fullScreenCover(isPresented: $scanning) { Scanner { if let i = $0.first { read(i) } }.ignoresSafeArea() }
             .photosPicker(isPresented: $picking, selection: $photo, matching: .images)
             .onChange(of: photo) {
@@ -300,7 +298,7 @@ struct ExpenseView: View {
             let today = DayText.text(store.now, tz: t.timeZone)
             draft = Expense(title: "", amount: 0, currency: t.expenses.last?.currency ?? t.currency, kind: .food, date: today, payer: t.expenses.last?.payer ?? t.myID, split: t.people.map(\.id))
             fillRate()
-            if scan { choosing = true } else { typing = true }
+            if !scan { typing = true }
         }
     }
 
@@ -333,73 +331,58 @@ struct ExpenseView: View {
 
     @ViewBuilder private func form(_ t: Trip) -> some View {
         let d = draft!
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: 10) {
             HStack {
                 Text(id == nil ? L("Новая трата") : L("Трата")).title()
                 Spacer()
-                Button { choosing = true } label: { Label(L("Чек"), systemImage: "doc.text.viewfinder").font(.footnote.weight(.semibold)).padding(.horizontal, 14).frame(height: 38).track(.capsule) }.buttonStyle(Press()).foregroundStyle(DS.ink)
+                // Меню растёт из самой кнопки, а не снизу экрана.
+                Menu {
+                    if Scanner.available { Button { scanning = true } label: { Label(L("Снять чек"), systemImage: "camera.fill") } }
+                    Button { picking = true } label: { Label(L("Выбрать фото"), systemImage: "photo") }
+                } label: { Label(L("Чек"), systemImage: "doc.text.viewfinder").font(.footnote.weight(.semibold)).padding(.horizontal, 14).frame(height: 38).track(.capsule).contentShape(.capsule) }.foregroundStyle(DS.ink)
             }.headRow()
-            VStack(spacing: 6) {
-                // Число и валюта стоят по центру вместе, а не по разным краям.
-                HStack(alignment: .firstTextBaseline, spacing: 6) {
-                    TextField("0", text: $amount).keyboardType(.decimalPad).focused($typing).font(.face(56, .bold)).monospacedDigit().fixedSize().frame(minWidth: 40).accessibilityLabel(L("Сумма"))
-                    Menu {
-                        ForEach(codes(t), id: \.self) { c in Button(Money.sign(c) == c ? c : "\(c)  \(Money.sign(c))") { draft?.currency = c; fillRate() } }
-                    } label: { HStack(spacing: 4) { Text(Money.sign(d.currency)); Image(systemName: "chevron.down").font(.caption.bold()) }.font(.title2.bold()).foregroundStyle(DS.mut).frame(minHeight: 44).contentShape(Rectangle().inset(by: -6)) }
-                        .accessibilityLabel(L("Валюта \(d.currency)"))
-                }
-                .minimumScaleFactor(0.4).frame(maxWidth: .infinity).contentShape(.rect).onTapGesture { typing = true }
-                if let line = effect(t, d) { Text(line).font(.footnote).foregroundStyle(DS.mut).contentTransition(.numericText()) }
-                if reading { ProgressView(L("Читаю чек")) }
-                if let hint { Text(hint).font(.caption).foregroundStyle(DS.mut) }
-                if d.currency != t.currency {
-                    HStack {
-                        Text("1 \(d.currency) =")
-                        TextField(L("курс"), text: $rate).keyboardType(.decimalPad).multilineTextAlignment(.center).frame(width: 90, height: 40).background(DS.card, in: .rect(cornerRadius: 12))
-                        Text(t.currency)
-                        Spacer()
-                        if let value { Text("≈ \(Money.text(value, t.currency))").fontWeight(.semibold) }
-                    }
-                    .font(.footnote).monospacedDigit()
-                    if rate.isEmpty { Text(L("Курса нет в телефоне. Подключись к интернету или впиши его сам.")).font(.caption).foregroundStyle(DS.bad) } else {
-                        Link("Rates By Exchange Rate API", destination: URL(string: "https://www.exchangerate-api.com")!).font(.caption2).foregroundStyle(DS.mut)
-                    }
+            VStack(spacing: 0) {
+                sum(t, d).padding(.horizontal, 14).padding(.top, 16).padding(.bottom, 14)
+                Divider().padding(.horizontal, 14)
+                HStack(spacing: 10) { Image(systemName: "pencil").font(.footnote.weight(.semibold)).foregroundStyle(DS.mut); TextField(L("На что"), text: bind(\.title, "")).submitLabel(.done) }.padding(.horizontal, 16).frame(minHeight: 50)
+                let names = usual(t, d)
+                if d.title.isEmpty, !names.isEmpty {
+                    ScrollView(.horizontal) { HStack(spacing: 7) { ForEach(names, id: \.self) { n in Chip(title: n, on: false) { withAnimation(DS.quick) { draft?.title = n } } } }.padding(.horizontal, 14) }.scrollIndicators(.hidden).padding(.bottom, 12)
                 }
             }
-            .padding(.horizontal, 14).padding(.vertical, 18).frame(maxWidth: .infinity).card(28)
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: 7), spacing: 6) {
+            .frame(maxWidth: .infinity).card(28)
+            HStack(spacing: 0) {
                 ForEach(Spend.allCases) { k in
                     let on = d.kind == k
                     Button { withAnimation(DS.quick) { draft?.kind = k; if id == nil { draft?.oneOff = k == .stay } } } label: {
                         VStack(spacing: 5) {
-                            Plate(icon: k.icon, hex: k.hex, size: 40, vivid: on).scaleEffect(on ? 1.08 : 1)
+                            Image(systemName: k.icon).font(.system(size: 16, weight: .semibold)).foregroundStyle(on ? DS.onSolid : DS.ink).symbolEffect(.bounce, value: on)
+                                .frame(width: 42, height: 42).background { Circle().fill(DS.fill); if on { Circle().fill(DS.solid).matchedGeometryEffect(id: "k", in: ns) } }
                             Text(k.title).font(.face(10, on ? .bold : .medium)).foregroundStyle(on ? DS.ink : DS.mut).lineLimit(1).minimumScaleFactor(0.7)
                         }
-                        .frame(maxWidth: .infinity).contentShape(Rectangle().inset(by: -3))
+                        .frame(maxWidth: .infinity).contentShape(.rect)
                     }
                     .buttonStyle(Press()).accessibilityLabel(k.title).accessibilityAddTraits(on ? .isSelected : [])
                 }
             }
-            .sensoryFeedback(.selection, trigger: d.kind)
-            let names = usual(t, d)
-            if d.title.isEmpty, !names.isEmpty {
-                ScrollView(.horizontal) { HStack(spacing: 8) { ForEach(names, id: \.self) { n in Chip(title: n, on: false) { draft?.title = n } } }.padding(.horizontal, 16) }.scrollIndicators(.hidden).scrollClipDisabled().padding(.horizontal, -16)
-            }
-            VStack(spacing: 0) {
-                HStack(spacing: 10) { Image(systemName: "pencil").font(.footnote.weight(.semibold)).foregroundStyle(DS.mut); TextField(L("На что"), text: bind(\.title, "")) }.frame(minHeight: 48)
-                Divider()
-                DatePicker(L("День"), selection: Binding(get: { DayText.date(d.date, tz: t.timeZone) }, set: { draft?.date = DayText.text($0, tz: t.timeZone) }), displayedComponents: .date).environment(\.timeZone, t.timeZone).frame(minHeight: 44)
+            .padding(.horizontal, 6).padding(.vertical, 12).card(24).sensoryFeedback(.selection, trigger: d.kind)
+            Wrap(gap: 7, line: 7) {
+                Chip(title: day(t, d), icon: "calendar", on: dating) { typing = false; withAnimation(DS.move) { dating.toggle() } }
+                Chip(title: L("Разовая"), icon: d.oneOff ? "checkmark" : "1.circle", on: d.oneOff) { withAnimation(DS.quick) { draft?.oneOff.toggle() } }
                 if t.people.count > 1 {
-                    Divider()
-                    FormRow(title: L("Кто заплатил")) { Picker(L("Кто заплатил"), selection: bind(\.payer, t.people[0].id)) { ForEach(t.people) { Text($0.name).tag($0.id) } }.labelsHidden() }
+                    Menu { Picker(L("Кто заплатил"), selection: bind(\.payer, t.people[0].id)) { ForEach(t.people) { Text($0.name).tag($0.id) } } } label: {
+                        let who = t.people.first { $0.id == d.payer }?.name ?? ""
+                        HStack(spacing: 6) { Image(systemName: "creditcard.fill").font(.caption); Text(L("Платит \(who)")).lineLimit(1); Image(systemName: "chevron.down").font(.system(size: 8, weight: .heavy)).foregroundStyle(DS.mut) }.font(.footnote.weight(.semibold)).foregroundStyle(DS.ink).padding(.horizontal, 13).frame(height: 36).track(.capsule)
+                    }
                 }
-                Divider()
-                Toggle(isOn: bind(\.oneOff, false)) { VStack(alignment: .leading, spacing: 1) { Text(L("Разовая трата")); Text(L("Не съедает лимит на день")).font(.caption).foregroundStyle(DS.mut) } }.tint(Color(hex: 0x16A35F)).frame(minHeight: 60)
             }
-            .padding(.horizontal, 16).card()
+            if dating {
+                DatePicker(L("День"), selection: Binding(get: { DayText.date(d.date, tz: t.timeZone) }, set: { draft?.date = DayText.text($0, tz: t.timeZone); withAnimation(DS.move) { dating = false } }), displayedComponents: .date).datePickerStyle(.graphical).environment(\.timeZone, t.timeZone).padding(.horizontal, 10).card(24).transition(.scale(scale: 0.96, anchor: .top).combined(with: .opacity))
+            }
+            if d.oneOff { Text(L("Разовая не съедает лимит на день: билет, отель, страховка.")).font(.caption).foregroundStyle(DS.mut).padding(.horizontal, 4).transition(.opacity) }
             if t.people.count > 1 {
                 Head(L("За кого"))
-                HStack(spacing: 8) {
+                Wrap(gap: 7, line: 7) {
                     ForEach(t.people) { p in
                         let on = d.split.contains(p.id)
                         Chip(title: p.name, icon: on ? "checkmark" : nil, on: on) {
@@ -410,7 +393,41 @@ struct ExpenseView: View {
             }
             if let id { Button { store.deleteExpense(id); dismiss() } label: { Text(L("Удалить трату")).font(.subheadline.weight(.semibold)).foregroundStyle(DS.bad).frame(maxWidth: .infinity, minHeight: 44) } }
         }
-        .padding(.horizontal, 16).padding(.top, 24).padding(.bottom, 20)
+        .foregroundStyle(DS.ink).padding(.horizontal, 16).page()
+    }
+    @Namespace private var ns
+    private func day(_ t: Trip, _ d: Expense) -> String {
+        let today = DayText.text(store.now, tz: t.timeZone)
+        return d.date == today ? L("Сегодня") : RuDate.short(DayText.date(d.date, tz: t.timeZone), t.timeZone)
+    }
+
+    /// Крупная сумма и валюта, под ними курс и остаток на день.
+    @ViewBuilder private func sum(_ t: Trip, _ d: Expense) -> some View {
+        VStack(spacing: 6) {
+            HStack(spacing: 10) {
+                TextField("0", text: $amount).keyboardType(.decimalPad).focused($typing).font(.face(54, .bold)).tracking(-1.5).monospacedDigit().fixedSize().frame(minWidth: 40).accessibilityLabel(L("Сумма"))
+                Menu {
+                    ForEach(codes(t), id: \.self) { c in Button(Money.sign(c) == c ? c : "\(c)  \(Money.sign(c))") { withAnimation(DS.move) { draft?.currency = c; fillRate() } } }
+                } label: { HStack(spacing: 4) { Text(Money.sign(d.currency)).contentTransition(.numericText()); Image(systemName: "chevron.down").font(.system(size: 9, weight: .heavy)).foregroundStyle(DS.mut) }.font(.headline).foregroundStyle(DS.ink).padding(.horizontal, 12).frame(height: 36).track(.capsule).contentShape(Rectangle().inset(by: -6)) }
+                    .accessibilityLabel(L("Валюта \(d.currency)"))
+            }
+            .minimumScaleFactor(0.4).frame(maxWidth: .infinity).contentShape(.rect).onTapGesture { typing = true }
+            if reading { ProgressView(L("Читаю чек")).controlSize(.small).font(.caption) }
+            if let hint { Text(hint).font(.caption).foregroundStyle(DS.mut).multilineTextAlignment(.center) }
+            if d.currency != t.currency {
+                HStack(spacing: 7) {
+                    Text("1 \(d.currency) =").foregroundStyle(DS.mut)
+                    TextField(L("курс"), text: $rate).keyboardType(.decimalPad).multilineTextAlignment(.center).frame(width: 82, height: 34).track(.capsule)
+                    Text(t.currency).foregroundStyle(DS.mut)
+                    if let value { Text("≈ \(Money.text(value, t.currency))").fontWeight(.semibold) }
+                }
+                .font(.footnote).monospacedDigit()
+                if rate.isEmpty { Text(L("Курса нет в телефоне. Подключись к интернету или впиши его сам.")).font(.caption).foregroundStyle(DS.bad).multilineTextAlignment(.center) } else {
+                    Link("Rates By Exchange Rate API", destination: URL(string: "https://www.exchangerate-api.com")!).font(.caption2).foregroundStyle(DS.mut)
+                }
+            }
+            if let line = effect(t, d) { Text(line).font(.footnote).foregroundStyle(DS.mut).contentTransition(.numericText()) }
+        }
     }
 
     /// Что останется на сегодня после этой траты.

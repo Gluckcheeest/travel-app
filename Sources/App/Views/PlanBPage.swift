@@ -37,7 +37,7 @@ struct PlanBPage: View {
                 if !swaps.isEmpty { Button(L("Перестроить день")) { apply(items) }.buttonStyle(Pill(look: .dark, wide: true)).transition(.scale.combined(with: .opacity)) }
             }
         }
-        .animation(DS.move, value: swaps).animation(DS.move, value: open).animation(DS.move, value: options)
+        .animation(DS.move, value: swaps).animation(DS.move, value: open)
         .sensoryFeedback(.selection, trigger: open).sensoryFeedback(.impact, trigger: swaps.count)
         .onDisappear { task?.cancel() }
     }
@@ -78,16 +78,17 @@ struct PlanBPage: View {
                 .contentShape(.rect)
             }
             .buttonStyle(Press()).accessibilityHint(e.stop.locked ? L("Время закреплено") : L("Подобрать замену"))
-            if on { choices(e, items).transition(.opacity.combined(with: .move(edge: .top))) }
+            if on { choices(e, items).id(e.id).transition(.opacity) }
         }
-        .padding(.vertical, 8)
+        .padding(.vertical, 8).clipped()
     }
 
     private func choices(_ e: Item, _ items: [Item]) -> some View {
         ScrollView(.horizontal) {
-            HStack(spacing: 8) {
-                if options.isEmpty, busy { ForEach(0..<3, id: \.self) { _ in RoundedRectangle(cornerRadius: 14).fill(DS.fill).frame(width: 128, height: 132) } }
-                if options.isEmpty, !busy { Text(L("Замены рядом не нашлось.")).font(.footnote).foregroundStyle(DS.mut) }
+            HStack(alignment: .top, spacing: 8) {
+                // Пока ищем, места под карточки уже стоят. Потом все замены приходят разом.
+                if busy { ForEach(0..<3, id: \.self) { _ in VStack(alignment: .leading, spacing: 7) { RoundedRectangle(cornerRadius: 12, style: .continuous).fill(DS.fill).frame(width: 128, height: 82); Capsule().fill(DS.fill).frame(width: 96, height: 9); Capsule().fill(DS.fill).frame(width: 44, height: 8) } }.phaseAnimator([1, 0.5]) { v, o in v.opacity(o) } animation: { _ in .easeInOut(duration: 0.7) } } else {
+                if options.isEmpty { Text(L("Замены рядом не нашлось.")).font(.footnote).foregroundStyle(DS.mut).frame(height: 118) }
                 ForEach(options) { p in
                     Button { replace(e, p, items) } label: {
                         VStack(alignment: .leading, spacing: 3) {
@@ -97,10 +98,11 @@ struct PlanBPage: View {
                         }
                         .frame(width: 128, alignment: .leading)
                     }
-                    .buttonStyle(Press())
+                    .buttonStyle(Press()).transition(.opacity)
+                }
                 }
             }
-            .padding(.horizontal, 12)
+            .frame(height: 118, alignment: .top).padding(.horizontal, 12)
         }
         .scrollIndicators(.hidden).padding(.horizontal, -12)
     }
@@ -112,11 +114,11 @@ struct PlanBPage: View {
         task?.cancel(); rain = false; swaps = []; options = []; open = e.id; busy = true
         task = Task { @MainActor in
             let own = trip.places.filter { $0.kind == e.place.kind }
-            options = PlanB.options(e, in: items, pool: own)
             let word = switch e.place.kind { case .food: "ресторан"; case .cafe: "кафе"; case .nature: "парк"; case .view: "смотровая площадка"; case .shop: "рынок"; default: "музей" }
             let more = (try? await PlaceSearch.smart(word, near: e.place.coord) { _ in }) ?? []
             guard !Task.isCancelled, open == e.id else { return }
-            options = PlanB.options(e, in: items, pool: own + more, limit: 8); busy = false
+            let found = PlanB.options(e, in: items, pool: own + more, limit: 8)
+            withAnimation(.easeOut(duration: 0.22)) { options = found; busy = false }
         }
     }
     private func replace(_ e: Item, _ p: Place, _ items: [Item]) {

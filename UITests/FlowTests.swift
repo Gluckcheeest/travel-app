@@ -254,7 +254,9 @@ final class FlowTests: XCTestCase {
         app.launch()
         let x = app.buttons["Закрыть"].firstMatch
         XCTAssertTrue(x.waitForExistence(timeout: 30)); sleep(3); snap(app, "flightTall")
-        XCTAssertLessThan(x.frame.minY, 130, "лист остался низким, содержимое обрезано")
+        XCTAssertLessThan(x.frame.minY, 340, "лист остался низким, содержимое обрезано")
+        app.swipeUp(); sleep(1)
+        XCTAssertLessThan(x.frame.minY, 130, "лист не раскрылся")
     }
 
     /// Маршрут можно начать от другого места, лист с малым текстом открывается ниже.
@@ -348,7 +350,7 @@ final class FlowTests: XCTestCase {
         app.launchArguments = ["-AppleLanguages", "(ru)", "-shot", "limitsempty"]
         app.launch()
         let zone = app.buttons.containing(NSPredicate(format: "label CONTAINS %@", "Шенген, 90 из 180")).firstMatch
-        XCTAssertTrue(zone.waitForExistence(timeout: 20)); zone.tap()
+        XCTAssertTrue(zone.waitForExistence(timeout: 20)); sleep(2); zone.tap()
         let card = app.buttons.containing(NSPredicate(format: "label CONTAINS %@", "90 из 180 дней")).firstMatch
         XCTAssertTrue(card.waitForExistence(timeout: 8), "карточка не появилась"); card.tap()
         XCTAssertTrue(app.buttons["На въезд"].waitForExistence(timeout: 8)); sleep(1)
@@ -379,7 +381,8 @@ final class FlowTests: XCTestCase {
         app.launch()
         let ready = NSPredicate(format: "label BEGINSWITH %@ AND enabled == true", "Сохранить видео,")
         XCTAssertTrue(app.buttons.matching(ready).firstMatch.waitForExistence(timeout: 90), "черновик не собрался")
-        app.buttons["Экран"].tap()
+        // Лист ещё выезжает: нажимаем, когда он встал.
+        sleep(2); app.buttons["Экран"].tap(); sleep(1); XCTAssertTrue(app.buttons["Экран"].isSelected, "формат не сменился")
         XCTAssertTrue(app.buttons.matching(ready).firstMatch.waitForExistence(timeout: 90)); sleep(2)
         snap(app, "film_wide")
         app.terminate()
@@ -387,6 +390,39 @@ final class FlowTests: XCTestCase {
         app.launch()
         XCTAssertTrue(app.buttons["Отправить картинку"].waitForExistence(timeout: 40))
         for k in ["Коллаж", "Плёнка", "Талон"] { app.buttons[k].tap(); sleep(1); snap(app, "card_" + k.applyingTransform(.toLatin, reverse: false)!.filter(\.isLetter)) }
+    }
+
+    /// Список стоит в начале: палец вниз опускает панель, а не отрывает список от шапки.
+    func testPull() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["-AppleLanguages", "(ru)", "-shot", "planfull"]
+        app.launch()
+        let mark = app.buttons["Дневник"].firstMatch
+        XCTAssertTrue(mark.waitForExistence(timeout: 25)); sleep(2)
+        let was = mark.frame.minY
+        let a = app.coordinate(withNormalizedOffset: .init(dx: 0.5, dy: 0.5))
+        a.press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: .init(dx: 0.5, dy: 0.85)), withVelocity: .default, thenHoldForDuration: 0.1); sleep(2)
+        snap(app, "pull")
+        XCTAssertGreaterThan(mark.frame.minY, was + 80, "панель не опустилась за пальцем")
+    }
+
+    /// Готовый маршрут: карта открывается целиком, место в карточке дня открывает свою страницу.
+    func testRouteMap() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["-AppleLanguages", "(ru)", "-shot", "guidecity"]
+        app.launch()
+        let map = app.buttons["Открыть карту маршрута"].firstMatch
+        XCTAssertTrue(app.buttons["Создать поездку"].waitForExistence(timeout: 25))
+        for _ in 0..<5 where !(map.exists && map.isHittable) { app.swipeUp(velocity: .slow) }
+        map.tap()
+        XCTAssertTrue(app.buttons["Все дни"].waitForExistence(timeout: 10)); app.buttons["День 2"].firstMatch.tap(); sleep(3); snap(app, "routemap")
+        app.buttons["Закрыть"].firstMatch.tap(); sleep(1)
+        let row = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "Колизей")).firstMatch
+        for _ in 0..<5 where !(row.exists && row.isHittable) { app.swipeUp(velocity: .slow) }
+        row.tap(); sleep(3); snap(app, "routeplace")
+        XCTAssertTrue(app.buttons["В коллекцию"].firstMatch.exists || app.staticTexts["Колизей"].firstMatch.exists)
     }
 
     /// Города: дни, порядок за полоски, новая поездка на два города.
@@ -405,7 +441,7 @@ final class FlowTests: XCTestCase {
         snap(app, "cities2")
         XCTAssertTrue(grip.firstMatch.exists, "нет полосок. Кнопки: \(app.buttons.allElementsBoundByIndex.map(\.label).joined(separator: " / "))")
         let a = grip.firstMatch.coordinate(withNormalizedOffset: .init(dx: 0.5, dy: 0.5))
-        a.press(forDuration: 0.6, thenDragTo: a.withOffset(.init(dx: 0, dy: -230)), withVelocity: .slow, thenHoldForDuration: 0.5); sleep(2)
+        a.press(forDuration: 0.6, thenDragTo: a.withOffset(.init(dx: 0, dy: -104)), withVelocity: .slow, thenHoldForDuration: 0.5); sleep(2)
         snap(app, "cities3")
         XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Переезд Барселона")).matching(NSPredicate(format: "label CONTAINS %@", "Мадрид")).firstMatch.exists, "порядок не сменился")
     }

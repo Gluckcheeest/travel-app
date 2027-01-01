@@ -167,7 +167,7 @@ struct HomePage: View {
     @State private var cities: [City] = []
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text(L("Где твой дом?")).title().padding(.top, 24)
+            Text(L("Где твой дом?")).title().padding(.top, 16)
             Text(L("От него считаются километры и дни за границей. Хранится только на телефоне.")).foregroundStyle(DS.mut)
             TextField(store.world.home?.name ?? L("Город"), text: $text).autocorrectionDisabled().field("magnifyingglass")
             if cities.isEmpty { Voyage(icons: [("house.fill", 0x16834F), ("airplane", 0x1669C0), ("flag.fill", 0xE8501F)], hex: 0x16834F) }

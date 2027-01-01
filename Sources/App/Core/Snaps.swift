@@ -100,13 +100,23 @@ enum Snaps {
         var days: Int { DayText.days(from: from, to: to) + 1 }
         /// «Вена, Будапешт и ещё 2»: сначала города, где пробыл дольше, порядок по маршруту.
         func title(_ name: (String) -> String?) -> String {
-            let stay = halts.filter { !$0.passing }, use = stay.isEmpty ? halts : stay
-            let top = Set(use.sorted { ($0.days, $0.count) > ($1.days, $1.count) }.prefix(3).map(\.town))
-            let n = use.filter { top.contains($0.town) }.compactMap { name($0.town) }
+            let n = named.compactMap { name($0.town) }
             if n.isEmpty { return codes.map(Atlas.name).joined(separator: ", ") }
-            let rest = use.count - n.count
+            let rest = stays.count - n.count
             return n.joined(separator: ", ") + (rest > 0 ? L(" и ещё \(rest)") : "")
         }
+        private var stays: [Halt] { let s = halts.filter { !$0.passing }; return s.isEmpty ? halts : s }
+        private var named: [Halt] {
+            let top = Set(stays.sorted { ($0.days, $0.count) > ($1.days, $1.count) }.prefix(3).map(\.town))
+            return stays.filter { top.contains($0.town) }
+        }
+        /// Страны городов из названия, в том же порядке. Страна, которую только проехали, сюда не попадает.
+        func lands(_ code: (String) -> String?) -> [String] {
+            let r = named.compactMap { code($0.town) }.reduce(into: [String]()) { if !$0.contains($1) { $0.append($1) } }
+            return r.isEmpty ? codes : r
+        }
+        /// Страна города, где пробыл дольше всего.
+        func main(_ code: (String) -> String?) -> String? { named.max { ($0.days, $0.count) < ($1.days, $1.count) }.flatMap { code($0.town) } ?? codes.first }
     }
 
     /// Поездки: подряд снятое дальше 60 км от дома. Домашний снимок или долгий перерыв заканчивает поездку.

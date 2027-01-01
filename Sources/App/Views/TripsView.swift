@@ -47,7 +47,10 @@ struct TripsView: View {
             }
             .foregroundStyle(DS.ink).padding(.horizontal, 16).page()
         }
-        .sheet(isPresented: $editing) { TripEdit().presentationDetents([.height(500), .large]).sheetLook(Lesson(id: "tripedit", icon: "slider.horizontal.3", hex: 0x1669C0, line: store.trip?.title)) }
+        #if DEBUG
+        .task { if UserDefaults.standard.string(forKey: "shot") == "tripedit" { try? await Task.sleep(for: .seconds(1)); editing = true } }
+        #endif
+        .sheet(isPresented: $editing) { TripEdit().fitted("tripedit").sheetLook(Lesson(id: "tripedit", icon: "slider.horizontal.3", hex: 0x1669C0, line: store.trip?.title)) }
         .confirmationDialog(L("Удалить «\(asking?.title ?? "")»?"), isPresented: Binding(get: { asking != nil }, set: { if !$0 { asking = nil } }), titleVisibility: .visible, presenting: asking) { t in
             Button(L("Удалить поездку"), role: .destructive) { withAnimation(DS.move) { store.deleteTrip(t.id) }; if store.trips.isEmpty { dismiss() } }
         } message: { _ in Text(L("План, места, траты и дневник этой поездки исчезнут с телефона. Документы останутся.")) }
@@ -142,7 +145,7 @@ struct TripEdit: View {
             if let t = store.trip {
                 VStack(alignment: .leading, spacing: 14) {
                     Text(L("Изменить")).title()
-                    TextField(L("Название"), text: $title).submitLabel(.done).field("pencil")
+                    NameField(text: $title, code: t.code)
                     WhenPicker(loose: $loose, count: $count, from: $from, to: $to).environment(\.timeZone, .current)
                     CoverRow(file: t.cover) { f in store.change(nil) { $0.cover = f } }
                     Button(L("Сохранить")) { apply(t); dismiss() }.buttonStyle(Pill(look: .dark, wide: true)).disabled(!loose && from == nil)

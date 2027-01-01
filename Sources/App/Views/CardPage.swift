@@ -15,6 +15,7 @@ struct CardPage: View {
     @State private var text = ""
     @State private var picked: [PhotosPickerItem] = []
     @State private var card: UIImage?
+    @State private var loaded = false
     struct Pic: Identifiable, Equatable { var id: String; var image: UIImage }
 
     var body: some View {
@@ -22,26 +23,26 @@ struct CardPage: View {
             VStack(alignment: .leading, spacing: 12) {
                 Text(L("Открытка")).title()
                 if names.count > 0 { TalePick(names: names, key: $key) }
-                art.frame(width: 300).clipShape(.rect(cornerRadius: 6)).shadow(color: .black.opacity(0.2), radius: 18, y: 10)
-                    .scaleEffect(tall ? 0.86 : 1).frame(height: tall ? 460 : 375).frame(maxWidth: .infinity).padding(.vertical, 6).id(kind).transition(.scale(scale: 0.94).combined(with: .opacity))
-                ScrollView(.horizontal) { HStack(spacing: 6) { ForEach(CardArt.Kind.allCases) { k in Chip(title: k.title, icon: k.icon, on: kind == k) { withAnimation(DS.move) { kind = k } } } }.padding(.horizontal, 16) }.scrollIndicators(.hidden).scrollClipDisabled().padding(.horizontal, -16)
+                deck
+                DialPick(items: CardArt.Kind.allCases.map { .init(value: $0, title: $0.title, face: .icon($0.icon)) }, value: $kind)
                 strip
-                TextField(L("Пара слов"), text: $text, axis: .vertical).lineLimit(1...3).field("pencil.line")
+                TextField(L("Пара слов"), text: $text, axis: .vertical).lineLimit(1...3).field("pencil.line", tall: true)
                     .onChange(of: text) { if text.count > 110 { text = String(text.prefix(110)) } }
-                HStack(spacing: 10) {
+                HStack(spacing: 0) {
                     ForEach(CardArt.tones.indices, id: \.self) { i in
-                        Button { withAnimation(DS.quick) { tone = i } } label: { Circle().fill(Color(hex: CardArt.tones[i].0)).frame(width: 34, height: 34).overlay { Circle().strokeBorder(DS.line, lineWidth: 1) }.padding(3).overlay { Circle().strokeBorder(tone == i ? DS.solid : .clear, lineWidth: 2) } }
+                        Button { withAnimation(DS.quick) { tone = i } } label: { Circle().fill(Color(hex: CardArt.tones[i].0)).overlay { Circle().strokeBorder(DS.line, lineWidth: 1) }.padding(4).overlay { Circle().strokeBorder(tone == i ? DS.solid : .clear, lineWidth: 2) }.frame(width: 38, height: 38).contentShape(.rect) }
                             .buttonStyle(Press()).accessibilityLabel(L("Бумага \(i + 1)")).accessibilityAddTraits(tone == i ? .isSelected : [])
                     }
-                    Spacer(minLength: 0)
+                    Spacer(minLength: 8)
+                    DialPick(items: [.init(value: false, title: L("Пост"), face: .frame(4 / 5)), .init(value: true, title: L("Истории"), face: .frame(9 / 16))], value: $tall.animation(DS.move), tight: true)
+                    Button(action: mix) { Image(systemName: "shuffle").font(.subheadline.weight(.semibold)).foregroundStyle(DS.ink).frame(width: 44, height: 44).track(.circle).symbolEffect(.bounce, value: mixed) }.buttonStyle(Press()).disabled(pics.count < 2).padding(.leading, 8).accessibilityLabel(L("Перемешать снимки"))
                 }
-                Segments([(false, L("Пост")), (true, L("Истории"))], $tall.animation(DS.move))
             }
             .foregroundStyle(DS.ink).padding(.horizontal, 16).page()
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
             Group {
-                if let card { ShareLink(item: Image(uiImage: card), preview: SharePreview(tale?.title ?? "Daleko", image: Image(uiImage: card))) { Label(L("Отправить картинку"), systemImage: "square.and.arrow.up") } } else { Button {} label: { Text(L("Выбери снимки")) }.disabled(true) }
+                if let card { ShareLink(item: Image(uiImage: card), preview: SharePreview(tale?.title ?? "Daleko", image: Image(uiImage: card))) { Label(L("Отправить картинку"), systemImage: "square.and.arrow.up") } } else if use.isEmpty { PhotosPicker(selection: $picked, maxSelectionCount: 6, matching: .images) { Label(L("Выбрать снимки"), systemImage: "photo.on.rectangle.angled") } } else { Button {} label: { ProgressView().tint(DS.onSolid) } }
             }
             .buttonStyle(Pill(look: .dark, wide: true)).dock()
         }
@@ -62,8 +63,32 @@ struct CardPage: View {
         .sensoryFeedback(.selection, trigger: chosen)
     }
 
+    @State private var mixed = 0
+    /// Другие снимки в другом порядке, но столько же.
+    private func mix() { mixed += 1; let n = max(4, chosen.count); withAnimation(DS.move) { chosen = Array(pics.map(\.id).shuffled().prefix(n)) } }
+
+    /// Все виды рядом: листаешь и сразу видишь свои снимки в каждом.
+    private var deck: some View {
+        let w: CGFloat = tall ? 196 : 252
+        return ScrollView(.horizontal) {
+            HStack(spacing: 16) {
+                ForEach(CardArt.Kind.allCases) { k in
+                    paper(k).frame(width: w).clipShape(.rect(cornerRadius: 7)).shadow(color: .black.opacity(0.18), radius: 14, y: 8)
+                        .scrollTransition(.interactive, axis: .horizontal) { v, p in v.scaleEffect(p.isIdentity ? 1 : 0.92).rotationEffect(.degrees(p.value * 2.5)) }
+                        .contentShape(.rect).onTapGesture { withAnimation(DS.move) { kind = k } }.id(k)
+                        .overlay { if use.isEmpty, k == kind, loaded { PhotosPicker(selection: $picked, maxSelectionCount: 6, matching: .images) { Color.clear.contentShape(.rect) }.accessibilityLabel(L("Выбрать снимки")) } }
+                }
+            }
+            .scrollTargetLayout().padding(.vertical, 12)
+        }
+        .scrollTargetBehavior(.viewAligned).scrollPosition(id: Binding(get: { kind }, set: { if let x = $0, x != kind { kind = x } }), anchor: .center)
+        .contentMargins(.horizontal, max(16, (UIScreen.main.bounds.width - w) / 2), for: .scrollContent)
+        .scrollIndicators(.hidden).scrollClipDisabled().frame(height: (tall ? w * 16 / 9 : w * 5 / 4) + 24).padding(.horizontal, -16).padding(.vertical, -6)
+        .sensoryFeedback(.selection, trigger: kind)
+    }
     private var use: [UIImage] { chosen.compactMap { c in pics.first { $0.id == c }?.image } }
-    private var art: CardArt { CardArt(kind: kind, photos: use, title: tale?.title ?? "", dates: tale?.dates ?? "", day: tale?.from, code: tale?.code, from: store.world.home, days: tale?.days.count ?? 0, text: text, tone: tone, tall: tall) }
+    private var art: CardArt { paper(kind) }
+    private func paper(_ kind: CardArt.Kind) -> CardArt { CardArt(kind: kind, photos: use, title: tale?.title ?? "", dates: tale?.dates ?? "", day: tale?.from, code: tale?.code, from: store.world.home, days: tale?.days.count ?? 0, text: text, tone: tone, tall: tall) }
 
     private var strip: some View {
         ScrollView(.horizontal) {
@@ -88,7 +113,8 @@ struct CardPage: View {
 
     private func load() async {
         guard let key, let t = store.tale(key) else { return }
-        withAnimation(DS.quick) { tale = t; pics.removeAll { !$0.id.hasPrefix("own") }; chosen = [] }
+        withAnimation(DS.quick) { tale = t; pics.removeAll { !$0.id.hasPrefix("own") }; chosen = []; loaded = false }
+        defer { if !Task.isCancelled { loaded = true } }
         let all = t.frames, step = max(1, all.count / 24)
         for i in stride(from: 0, to: all.count, by: step).prefix(24) {
             guard let p = await all[i].shot.image(1200), !Task.isCancelled else { if Task.isCancelled { return }; continue }

@@ -18,6 +18,7 @@ struct PlaceView: View {
     @State private var about: About.Text?
     @State private var more = false
     @State private var copied = 0
+    @State private var street = ""
     @State private var looking = false
     @State private var deleting = false
 
@@ -37,6 +38,7 @@ struct PlaceView: View {
             if let day, let stopID, t.days.indices.contains(day) { stop = t.days[day].stops.first { $0.id == stopID } }
             toDay = day ?? ui.day
         }
+        .task { if let p = store.trip?.place(placeID) { street = Streets.known(p); if let s = await Streets.of(p), s != street { withAnimation(DS.move) { street = s } } } }
         .task {
             if let p = store.trip?.place(placeID), let t = await About.of(p) { withAnimation(DS.move) { about = t } }
         }
@@ -71,7 +73,7 @@ struct PlaceView: View {
     @ViewBuilder private func content(_ p: Place, _ trip: Trip) -> some View {
         VStack(alignment: .leading, spacing: 14) {
             VStack(alignment: .leading, spacing: 6) {
-                Hero(height: 340) { PlacePicture(place: p, size: 1200) } over: {
+                Hero(height: 262) { PlacePicture(place: p, size: 1200) } over: {
                     VStack(alignment: .leading, spacing: 10) {
                         TextField(L("Название"), text: bind(\.name), axis: .vertical).font(.title.bold()).tracking(-0.7).foregroundStyle(.white).tint(.white).shadow(color: .black.opacity(0.35), radius: 6)
                         HStack(spacing: 8) {
@@ -95,9 +97,9 @@ struct PlaceView: View {
                     self.own = nil
                 }
             }
-            if !p.address.isEmpty {
-                Button { UIPasteboard.general.string = p.address; copied += 1 } label: {
-                    HStack(alignment: .firstTextBaseline, spacing: 6) { Image(systemName: "mappin.and.ellipse"); Text(p.address).multilineTextAlignment(.leading); Image(systemName: copied > 0 ? "checkmark" : "doc.on.doc").font(.caption2).contentTransition(.symbolEffect(.replace)) }.font(.footnote).foregroundStyle(DS.mut).frame(minHeight: 28).contentShape(Rectangle().inset(by: -6))
+            if !street.isEmpty {
+                Button { UIPasteboard.general.string = street; copied += 1 } label: {
+                    HStack(alignment: .firstTextBaseline, spacing: 6) { Image(systemName: "mappin.and.ellipse"); Text(street).multilineTextAlignment(.leading); Image(systemName: copied > 0 ? "checkmark" : "doc.on.doc").font(.caption2).contentTransition(.symbolEffect(.replace)) }.font(.footnote).foregroundStyle(DS.mut).frame(minHeight: 28).contentShape(Rectangle().inset(by: -6))
                 }
                 .buttonStyle(Press()).accessibilityHint(L("Скопировать адрес")).sensoryFeedback(.success, trigger: copied)
             }
@@ -106,7 +108,7 @@ struct PlaceView: View {
                 quick(L("Маршрут"), "location.north.fill", main: true) { Directions.open(p, walk: false) }
                 Menu { MapsList(place: p) } label: { quickLook(L("Другие карты"), "arrow.up.forward.app", main: false) }.menuOrder(.fixed).accessibilityLabel(L("Открыть в другом приложении"))
                 quick(L("На карте"), "map.fill") { dismiss(); ui.focus = p.id; ui.detent = .low; ui.show(p.coord) }
-                quick(kept ? L("В коллекции") : L("В коллекцию"), kept ? "bookmark.fill" : "bookmark") { store.keep([place ?? p]) }.disabled(kept)
+                quick(kept ? L("В коллекции") : L("В коллекцию"), kept ? "bookmark.fill" : "bookmark") { store.bookmark(place ?? p) }
             }
             if let about {
                 VStack(alignment: .leading, spacing: 8) {
@@ -132,21 +134,21 @@ struct PlaceView: View {
                 }
                 .scrollIndicators(.hidden).scrollClipDisabled().padding(.horizontal, -16)
             }
-            PrepCard(place: p, prep: Binding(get: { place?.prep ?? Prep() }, set: { place?.prep = $0.empty ? nil : $0 }), sunset: stop == nil || trip.undated ? nil : Sun(trip.center(toDay), day: trip.date(ofDay: toDay), tz: trip.zone(toDay))?.set, by: buyBy(trip))
+            Head(L("Подготовка"))
+            PrepCard(place: p, prep: Binding(get: { place?.prep ?? Prep() }, set: { place?.prep = $0.empty ? nil : $0 }), sunset: stop == nil || trip.undated ? nil : Sun(trip.center(toDay), day: trip.date(ofDay: toDay), tz: trip.zone(toDay))?.set, by: buyBy(trip)) { hours }
+            Head(L("Заметки"))
+            notes(trip)
             MetIn(place: p)
             ClipStrip(place: p)
-            hours
             contacts(p)
-            notes(trip)
-            MemoList(trip: trip, memos: trip.memos(place: p.id), place: p.id)
             PlaceMap(place: p)
             HStack(spacing: 8) {
                 if let day, let stopID { Button { store.removeStop(stopID, day: day); dismiss() } label: { Label(L("Убрать из плана"), systemImage: "calendar.badge.minus") }.buttonStyle(Pill(wide: true)) }
-                Button { deleting = true } label: { Label(stopID == nil ? L("Удалить место") : L("Удалить"), systemImage: "trash").foregroundStyle(DS.bad) }.buttonStyle(Pill(wide: stopID == nil)).accessibilityLabel(L("Удалить место"))
+                Button { deleting = true } label: { Label(stopID == nil ? L("Удалить место") : L("Удалить"), systemImage: "trash").foregroundStyle(DS.bad) }.buttonStyle(Pill(wide: true)).accessibilityLabel(L("Удалить место"))
             }
             .padding(.top, 4)
         }
-        .padding(.horizontal, 16).padding(.top, 24).padding(.bottom, 30)
+        .padding(.horizontal, 16).page()
     }
 
     private func buyBy(_ t: Trip) -> String? { guard let place else { return nil }; var x = t; if let i = x.places.firstIndex(where: { $0.id == place.id }) { x.places[i] = place }; return x.buyBy(place) }
@@ -168,22 +170,24 @@ struct PlaceView: View {
         Label(t, systemImage: icon).labelStyle(.titleAndIcon).font(.footnote.weight(.semibold)).foregroundStyle(.white).padding(.horizontal, 13).frame(height: 36).background(.ultraThinMaterial, in: .capsule).environment(\.colorScheme, .dark).contentShape(Rectangle().inset(by: -4))
     }
 
-    /// Заметка и список одной карточкой: список это подпись к месту, а не ещё одно пустое поле.
+    /// Короткая запись, метка и вложения одной карточкой.
     private func notes(_ trip: Trip) -> some View {
-        let lists = Set(trip.places.compactMap(\.list)).union([L("Не забыть"), L("Если успеем"), L("На вечер")]).sorted()
-        return VStack(alignment: .leading, spacing: 10) {
-            HStack(spacing: 11) {
-                Plate(icon: "note.text", hex: 0xC76A00, size: 34)
-                Text(L("Заметка")).font(.subheadline.weight(.semibold))
-                Spacer()
+        let lists = Set(trip.places.compactMap(\.list)).union([L("Не забыть"), L("Если успеем"), L("На вечер")]).sorted(), own = trip.memos(place: placeID)
+        return VStack(alignment: .leading, spacing: 12) {
+            TextField(L("Код двери, что заказать, где вход"), text: bind(\.note), axis: .vertical).lineLimit(2...8).padding(.horizontal, 3).padding(.top, 3)
+            ForEach(own) { m in Button { ui.page = .memo(m.id, day: nil, place: nil) } label: { Row(icon: "note.text", title: m.title.isEmpty ? String(m.text.prefix(60)) : m.title, sub: m.items.isEmpty ? nil : L("Вложений: \(m.items.count)"), hex: 0xC76A00) { Image(systemName: "chevron.right").font(.caption2.bold()).foregroundStyle(DS.mut) } }.buttonStyle(Press()) }
+            HStack(spacing: 8) {
+                Button { ui.page = .memo(nil, day: nil, place: placeID) } label: { pill(L("Фото, PDF, ссылка"), "paperclip") }.buttonStyle(Press()).accessibilityLabel(L("Добавить заметку"))
                 Menu {
                     ForEach(lists, id: \.self) { l in Button { place?.list = l } label: { Label(l, systemImage: place?.list == l ? "checkmark" : "tag") } }
                     if place?.list != nil { Button(role: .destructive) { place?.list = nil } label: { Label(L("Без метки"), systemImage: "xmark") } }
-                } label: { Label(place?.list ?? L("Метка"), systemImage: "tag.fill").labelStyle(.titleAndIcon).font(.caption.weight(.semibold)).foregroundStyle(place?.list == nil ? DS.mut : DS.ink).padding(.horizontal, 11).frame(height: 30).track(.capsule).contentShape(Rectangle().inset(by: -7)) }
+                } label: { pill(place?.list ?? L("Метка"), place?.list == nil ? "tag" : "tag.fill") }
             }
-            TextField(L("Код двери, что заказать, где вход"), text: bind(\.note), axis: .vertical).lineLimit(2...8).padding(.bottom, 2)
         }
-        .padding(13).card()
+        .padding(13).card(24)
+    }
+    private func pill(_ t: String, _ i: String) -> some View {
+        HStack(spacing: 7) { Image(systemName: i).font(.footnote.weight(.semibold)); Text(t).font(.footnote.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.75) }.foregroundStyle(DS.ink).padding(.horizontal, 10).frame(maxWidth: .infinity, minHeight: 40).track(.capsule).contentShape(.capsule)
     }
 
     private func quick(_ t: String, _ icon: String, main: Bool = false, _ go: @escaping () -> Void) -> some View {
@@ -195,31 +199,32 @@ struct PlaceView: View {
             .background { RoundedRectangle(cornerRadius: 20, style: .continuous).fill(main ? DS.solid : DS.card) }.contentShape(.rect)
     }
 
-    /// Когда и сколько. Число часов крупно: его меняют чаще всего.
+    /// Визит: во сколько, до скольки, какой день. Меняется в одном месте, без отдельных полей.
     private func timing(_ trip: Trip) -> some View {
         let long = Binding(get: { stop?.duration ?? 60 }, set: { v in withAnimation(DS.quick) { stop?.duration = v } })
-        return VStack(spacing: 14) {
-            VStack(spacing: 8) {
-                Text(L("Сколько пробудешь")).font(.footnote).foregroundStyle(DS.mut)
-                HStack {
-                    Round(icon: "minus", label: L("Меньше"), size: 42) { long.wrappedValue = max(15, long.wrappedValue - 15) }
-                    Text(Fmt.span(long.wrappedValue)).font(.face(32, .bold)).monospacedDigit().contentTransition(.numericText(value: Double(long.wrappedValue))).lineLimit(1).minimumScaleFactor(0.6).frame(maxWidth: .infinity)
-                    Round(icon: "plus", label: L("Больше"), size: 42) { long.wrappedValue = min(720, long.wrappedValue + 15) }
-                }
-                HStack(spacing: 6) { ForEach([30, 60, 120, 240], id: \.self) { m in Chip(title: m == 240 ? L("Полдня") : Fmt.span(m), on: long.wrappedValue == m) { long.wrappedValue = m } } }
-            }
-            .sensoryFeedback(.selection, trigger: stop?.duration)
-            Divider()
-            HStack(alignment: .top, spacing: 10) {
-                if let s = stop {
-                    VStack(alignment: .leading, spacing: 4) { Text(L("Начало")).font(.caption).foregroundStyle(DS.mut); MinutePicker(minute: Binding(get: { s.start }, set: { stop?.start = $0 })).frame(height: 34) }
-                    Image(systemName: "arrow.right").foregroundStyle(DS.mut).padding(.top, 28)
-                    VStack(alignment: .leading, spacing: 4) { Text(L("Уйдём в")).font(.caption).foregroundStyle(DS.mut); Text(Fmt.time(s.end)).font(.body.weight(.semibold)).monospacedDigit().contentTransition(.numericText()).frame(height: 34) }
-                    Spacer()
-                    VStack(alignment: .trailing, spacing: 4) {
-                        Text(L("День")).font(.caption).foregroundStyle(DS.mut)
-                        Picker(L("День"), selection: $toDay) { ForEach(trip.days.indices, id: \.self) { i in Text("\(RuDate.short(trip.date(ofDay: i), trip.timeZone))").tag(i) } }.labelsHidden()
+        return VStack(spacing: 13) {
+            if let s = stop {
+                HStack(spacing: 9) {
+                    MinutePicker(minute: Binding(get: { s.start }, set: { stop?.start = $0 })).fixedSize()
+                    Image(systemName: "arrow.right").font(.footnote.weight(.semibold)).foregroundStyle(DS.mut)
+                    Text(Fmt.time(s.end)).font(.headline).monospacedDigit().contentTransition(.numericText()).accessibilityLabel(L("Уйдём в \(Fmt.time(s.end))"))
+                    Spacer(minLength: 6)
+                    Menu { Picker(L("День"), selection: $toDay) { ForEach(trip.days.indices, id: \.self) { i in Text(trip.undated ? L("День \(i + 1)") : RuDate.short(trip.date(ofDay: i), trip.timeZone)).tag(i) } } } label: {
+                        HStack(spacing: 6) { Circle().fill(DS.day(toDay)).frame(width: 8, height: 8); Text(trip.undated ? L("День \(toDay + 1)") : RuDate.short(trip.date(ofDay: toDay), trip.timeZone)); Image(systemName: "chevron.down").font(.system(size: 8, weight: .heavy)).foregroundStyle(DS.mut) }.font(.footnote.weight(.semibold)).foregroundStyle(DS.ink).padding(.horizontal, 12).frame(height: 36).track(.capsule).contentShape(.capsule)
                     }
+                    .accessibilityLabel(L("День"))
+                }
+            }
+            HStack {
+                Round(icon: "minus", label: L("Меньше"), size: 38) { long.wrappedValue = max(15, long.wrappedValue - 15) }
+                Text(Fmt.span(long.wrappedValue)).font(.face(25, .bold)).monospacedDigit().contentTransition(.numericText(value: Double(long.wrappedValue))).lineLimit(1).minimumScaleFactor(0.6).frame(maxWidth: .infinity)
+                Round(icon: "plus", label: L("Больше"), size: 38) { long.wrappedValue = min(720, long.wrappedValue + 15) }
+            }
+            .padding(5).track(.capsule).accessibilityElement(children: .contain).accessibilityLabel(L("Сколько пробудешь"))
+            HStack(spacing: 6) {
+                ForEach([30, 60, 120, 240], id: \.self) { m in
+                    let on = long.wrappedValue == m
+                    Button { long.wrappedValue = m } label: { Text(m == 240 ? L("Полдня") : Fmt.span(m)).font(.footnote.weight(.semibold)).foregroundStyle(on ? DS.onSolid : DS.ink).lineLimit(1).minimumScaleFactor(0.8).frame(maxWidth: .infinity, minHeight: 34).chipBack(on).contentShape(.capsule) }.buttonStyle(Press()).accessibilityAddTraits(on ? .isSelected : [])
                 }
             }
             Divider()
@@ -227,31 +232,24 @@ struct PlaceView: View {
                 VStack(alignment: .leading, spacing: 1) { Text(L("Закрепить время")).font(.subheadline.weight(.semibold)); Text(stop?.locked == true ? L("План подстроится вокруг этого места") : L("Время сдвинется, если поменяется день")).font(.caption).foregroundStyle(DS.mut).contentTransition(.opacity) }
             }
         }
-        .padding(16).card(26)
+        .padding(13).card(26).sensoryFeedback(.selection, trigger: stop?.duration)
     }
 
-    private var hours: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            Toggle(isOn: Binding(get: { place?.opens != nil }, set: { on in
-                withAnimation(DS.quick) { place?.opens = on ? 600 : nil; place?.closes = on ? 1080 : nil }
-            })) { Row(icon: "clock.fill", title: L("Часы работы"), sub: place?.opens == nil ? L("Впиши, и план предупредит, если закрыто") : nil, hex: 0xC76A00) }.padding(.vertical, 4)
-            if place?.opens != nil {
-                Divider()
-                row(L("Открыто с")) {
-                    HStack(spacing: 6) {
-                        MinutePicker(minute: Binding(get: { place?.opens ?? 600 }, set: { place?.opens = $0 }))
-                        Text(L("до")).fixedSize()
-                        MinutePicker(minute: Binding(get: { place?.closes ?? 1080 }, set: { v in place?.closes = v <= (place?.opens ?? 0) ? v + 1440 : v }))
-                    }
-                }
+    @ViewBuilder private var hours: some View {
+        Toggle(isOn: Binding(get: { place?.opens != nil }, set: { on in
+            withAnimation(DS.quick) { place?.opens = on ? 600 : nil; place?.closes = on ? 1080 : nil }
+        })) { Row(icon: "clock.fill", title: L("Часы работы"), sub: place?.opens == nil ? L("План предупредит, если закрыто") : nil, hex: 0xC76A00) }
+        if place?.opens != nil {
+            HStack(spacing: 6) {
+                Spacer()
+                MinutePicker(minute: Binding(get: { place?.opens ?? 600 }, set: { place?.opens = $0 }))
+                Text("–")
+                MinutePicker(minute: Binding(get: { place?.closes ?? 1080 }, set: { v in place?.closes = v <= (place?.opens ?? 0) ? v + 1440 : v }))
             }
+            .padding(.bottom, 4)
         }
-        .padding(.horizontal, 13).padding(.vertical, 5).card()
     }
 
-    private func row(_ t: String, @ViewBuilder _ v: () -> some View) -> some View {
-        HStack { Text(t); Spacer(); v() }.frame(minHeight: 44)
-    }
     private func bind(_ k: WritableKeyPath<Place, String>) -> Binding<String> {
         Binding(get: { place?[keyPath: k] ?? "" }, set: { place?[keyPath: k] = $0 })
     }

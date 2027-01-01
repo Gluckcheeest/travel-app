@@ -1,24 +1,50 @@
 import Photos
 import SwiftUI
 
-/// Выбор поездки для фильма и открытки.
+/// Выбор поездки для фильма и открытки: список листом, по годам.
 struct TalePick: View {
     var names: [Store.TaleName]
     @Binding var key: String?
+    @State private var open = false
     var body: some View {
         let now = names.first { $0.id == key }
-        Menu {
-            Picker(L("Поездка"), selection: $key) { ForEach(names.prefix(40)) { n in Text("\(n.code.map(Atlas.flag) ?? "🌍")  \(n.title)").tag(String?.some(n.id)) } }
-        } label: {
-            HStack(spacing: 11) {
-                Text(now?.code.map(Atlas.flag) ?? "🌍").font(.title3)
-                VStack(alignment: .leading, spacing: 0) { Text(now?.title ?? L("Выбери поездку")).font(.subheadline.weight(.semibold)).lineLimit(1); if let l = now?.line, !l.isEmpty { Text(l).font(.caption).foregroundStyle(DS.mut).lineLimit(1) } }
-                Spacer(minLength: 0)
-                if names.count > 1 { Image(systemName: "chevron.up.chevron.down").font(.caption2.bold()).foregroundStyle(DS.mut) }
-            }
-            .padding(.horizontal, 14).frame(minHeight: 54).card(18).contentShape(.rect)
+        Button { open = true } label: {
+            line(now, title: now?.title ?? L("Выбери поездку")) { if names.count > 1 { Image(systemName: "chevron.up.chevron.down").font(.caption2.bold()).foregroundStyle(DS.mut) } }
+                .padding(.horizontal, 10).frame(minHeight: 58).card(20).contentShape(.rect)
         }
-        .buttonStyle(.plain).allowsHitTesting(names.count > 1)
+        .buttonStyle(Press()).allowsHitTesting(names.count > 1)
+        .sheet(isPresented: $open) { list }
+    }
+    private var list: some View {
+        let years = names.reduce(into: [(String, [Store.TaleName])]()) { r, n in
+            let y = n.from.count > 4 && !n.from.hasPrefix("2099") ? String(n.from.prefix(4)) : ""
+            if let i = r.firstIndex(where: { $0.0 == y }) { r[i].1.append(n) } else { r.append((y, [n])) }
+        }
+        return LowSheet {
+            VStack(alignment: .leading, spacing: 12) {
+                Text(L("Поездка")).title()
+                ForEach(years, id: \.0) { y, l in
+                    Head(y.isEmpty ? L("Без дат") : y)
+                    LazyVStack(spacing: 0) {
+                        ForEach(Array(l.enumerated()), id: \.element.id) { i, n in
+                            if i > 0 { Divider().padding(.leading, 64) }
+                            Button { key = n.id; open = false } label: { line(n, title: n.title) { if n.id == key { Image(systemName: "checkmark").font(.subheadline.bold()).foregroundStyle(DS.ink) } }.padding(.horizontal, 10).padding(.vertical, 8).contentShape(.rect) }
+                                .buttonStyle(Press()).accessibilityAddTraits(n.id == key ? .isSelected : [])
+                        }
+                    }
+                    .padding(.vertical, 3).card()
+                }
+            }
+        }
+    }
+    private func line<T: View>(_ n: Store.TaleName?, title: String, @ViewBuilder _ tail: () -> T) -> some View {
+        HStack(spacing: 11) {
+            Text(n?.flags ?? "🌍").font(.title2).lineLimit(1).minimumScaleFactor(0.4).padding(.horizontal, 4).frame(width: 42, height: 42).background(DS.fill, in: .rect(cornerRadius: 13, style: .continuous))
+            VStack(alignment: .leading, spacing: 1) { Text(title).font(.subheadline.weight(.semibold)).lineLimit(1); if let l = n?.line, !l.isEmpty { Text(l).font(.caption).foregroundStyle(DS.mut).lineLimit(1) } }
+            Spacer(minLength: 0)
+            tail()
+        }
+        .foregroundStyle(DS.ink)
     }
 }
 
@@ -49,19 +75,21 @@ struct FilmPage: View {
             VStack(alignment: .leading, spacing: 12) {
                 Text(L("Фильм поездки")).title()
                 // Пока список поездок не прочитан, держим место: иначе лист успевал встать низким.
-                if !loaded { Color.clear.frame(height: 640) } else if names.isEmpty {
+                if !loaded { Color.clear.frame(height: 760) } else if names.isEmpty {
                     Blank(icons: [("film.stack", 0xC02860), ("airplane", 0x1669C0), ("photo.fill", 0x9A2C8F)], hex: 0xC02860, title: L("Пока нечего показывать"), text: L("Создай поездку или собери прошлые из фото."))
                 } else {
                     TalePick(names: names, key: $key)
                     screen
-                    Segments([(Film.Format.story, L("Истории")), (.post, L("Пост")), (.wide, L("Экран"))], $options.format)
-                    Segments([(Film.Look.night, L("Ночь")), (.day, L("День")), (.space, L("Спутник"))], $options.look)
-                    VStack(spacing: 0) {
-                        Toggle(isOn: $options.photos) { Row(icon: "photo.fill", title: L("Снимки"), hex: 0x9A2C8F) }.padding(.vertical, 4)
-                        Divider().padding(.leading, 43)
-                        Toggle(isOn: $options.short) { Row(icon: "hare.fill", title: L("Короткий"), sub: L("Первые дни и быстрый темп")) }.padding(.vertical, 4)
+                    VStack(spacing: 8) {
+                        HStack(spacing: 8) {
+                            DialPick(items: [.init(value: Film.Format.story, title: L("Истории"), face: .frame(9 / 16)), .init(value: .post, title: L("Пост"), face: .frame(4 / 5)), .init(value: .wide, title: L("Экран"), face: .frame(16 / 9))], value: $options.format)
+                            DialPick(items: [.init(value: Film.Look.night, title: L("Ночь"), face: .icon("moon.fill")), .init(value: .day, title: L("День"), face: .icon("sun.max.fill")), .init(value: .space, title: L("Спутник"), face: .icon("globe.europe.africa.fill"))], value: $options.look)
+                        }
+                        HStack(spacing: 8) {
+                            switcher(L("Снимки"), "photo.fill", $options.photos)
+                            switcher(L("Короткий"), "hare.fill", $options.short)
+                        }
                     }
-                    .padding(.horizontal, 13).card()
                     if let problem { Note(text: problem, icon: "exclamationmark.triangle.fill", bad: true) }
                 }
             }
@@ -76,6 +104,17 @@ struct FilmPage: View {
         .onChange(of: Roads.shared.book.count / 20) { if saving == nil, file == nil { round += 1 } }
         .onDisappear { job?.cancel() }
         .sensoryFeedback(.success, trigger: file)
+    }
+
+    private func switcher(_ t: String, _ icon: String, _ on: Binding<Bool>) -> some View {
+        Button { withAnimation(DS.quick) { on.wrappedValue.toggle() } } label: {
+            HStack(spacing: 8) {
+                Image(systemName: icon).font(.footnote.weight(.semibold)); Text(t).font(.footnote.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.8); Spacer(minLength: 0)
+                Image(systemName: on.wrappedValue ? "checkmark.circle.fill" : "circle").font(.body).foregroundStyle(on.wrappedValue ? DS.ink : DS.mut.opacity(0.6)).contentTransition(.symbolEffect(.replace))
+            }
+            .foregroundStyle(DS.ink).padding(.leading, 15).padding(.trailing, 11).frame(maxWidth: .infinity).frame(height: 44).track(.capsule).contentShape(.capsule)
+        }
+        .buttonStyle(Press()).accessibilityAddTraits(on.wrappedValue ? .isSelected : []).sensoryFeedback(.selection, trigger: on.wrappedValue)
     }
 
     private var screen: some View {
@@ -99,6 +138,12 @@ struct FilmPage: View {
         }
         .frame(width: options.format == .wide ? nil : 440 * z.width / z.height, height: options.format == .wide ? nil : 440).aspectRatio(options.format == .wide ? z.width / z.height : nil, contentMode: .fit).clipShape(.rect(cornerRadius: 24, style: .continuous))
         .contentShape(.rect).onTapGesture(perform: toggle)
+        // Смахнуть по кадру: следующая карта.
+        .simultaneousGesture(DragGesture(minimumDistance: 30).onEnded { g in
+            guard abs(g.translation.width) > abs(g.translation.height) * 1.5, saving == nil else { return }
+            let l: [Film.Look] = [.night, .day, .space], i = l.firstIndex(of: options.look) ?? 0
+            withAnimation(DS.move) { options.look = l[(i + (g.translation.width < 0 ? 1 : 2)) % 3] }
+        })
         .frame(maxWidth: .infinity)
         .accessibilityElement().accessibilityLabel(L("Черновик фильма")).accessibilityAddTraits(.isButton).accessibilityAction { toggle() }
     }

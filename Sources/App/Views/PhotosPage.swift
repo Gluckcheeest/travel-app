@@ -165,7 +165,7 @@ struct PhotosPage: View {
                 LazyHStack(spacing: 8) {
                     ForEach(lib.outings) { o in
                         Button { ui.page = .outing(o.id) } label: {
-                            Cover(ids: o.covers).frame(width: 214, height: 140).overlay(alignment: .bottomLeading) { label("\(o.codes.map(Atlas.flag).joined()) \(o.title { townName($0) })", "\(span(o.from, o.to)), \(Fmt.plural(o.ids.count, L("снимок"), L("снимка"), L("снимков")))") }.clipShape(.rect(cornerRadius: 18))
+                            Cover(ids: o.covers).frame(width: 214, height: 140).overlay(alignment: .bottomLeading) { label("\(o.lands { Cities.shared.byKey($0)?.code }.prefix(3).map(Atlas.flag).joined()) \(o.title { townName($0) })", "\(span(o.from, o.to)), \(Fmt.plural(o.ids.count, L("снимок"), L("снимка"), L("снимков")))") }.clipShape(.rect(cornerRadius: 18))
                         }
                         .buttonStyle(Press())
                     }
@@ -183,12 +183,12 @@ struct PhotosPage: View {
                 }
                 .buttonStyle(Press())
                 let stay = g.towns.filter { !$0.passing }, pass = g.towns.filter(\.passing)
-                if !stay.isEmpty {
+                if !g.towns.isEmpty {
                     ScrollView(.horizontal) {
                         LazyHStack(spacing: 8) {
-                            ForEach(stay.prefix(30)) { t in
+                            ForEach((stay + pass).prefix(40)) { t in
                                 Button { ui.page = .photoCountry(g.code, t.id) } label: {
-                                    Cover(ids: t.covers, size: 300).frame(width: 104, height: 104).overlay(alignment: .bottomLeading) { label(townName(t.id) ?? "", Fmt.whole(Double(t.count))) }.clipShape(.rect(cornerRadius: 14))
+                                    Cover(ids: t.covers, size: 300).frame(width: 104, height: 104).overlay(alignment: .bottomLeading) { label(townName(t.id) ?? "", t.passing ? L("\(t.count), проездом") : Fmt.whole(Double(t.count))) }.clipShape(.rect(cornerRadius: 14))
                                 }
                                 .buttonStyle(Press())
                             }
@@ -197,11 +197,9 @@ struct PhotosPage: View {
                     }
                     .frame(height: 104).scrollIndicators(.hidden).padding(.horizontal, -12)
                 }
-                if !pass.isEmpty { Text(L("Проездом: \(pass.prefix(8).compactMap { townName($0.id) }.joined(separator: ", "))")).font(.caption).foregroundStyle(DS.mut).lineLimit(2) }
             }
             .padding(12).card()
         }
-        Button { ui.page = .screens } label: { Row(icon: "text.viewfinder", title: L("Билеты и брони со скриншотов"), sub: L("Найти и сохранить в документы"), hex: 0x4338B8) { Image(systemName: "chevron.right").font(.caption.bold()).foregroundStyle(DS.mut) }.padding(.horizontal, 12).card() }.buttonStyle(Press())
     }
 
     private func cell(_ a: String, _ b: String) -> some View { VStack(spacing: 1) { Text(a).font(.subheadline.bold()).monospacedDigit(); Text(b).font(.caption2).foregroundStyle(DS.mut) }.frame(maxWidth: .infinity) }
@@ -319,7 +317,7 @@ struct PhotoCountryPage: View {
                     Grid3(snaps: list.reversed(), picking: picking, chosen: $chosen)
                 }
             }
-            .foregroundStyle(DS.ink).padding(.horizontal, 16).padding(.top, 24).padding(.bottom, 100)
+            .foregroundStyle(DS.ink).padding(.horizontal, 16).padding(.top, 16).padding(.bottom, 100)
         }
         .safeAreaInset(edge: .bottom) { if !chosen.isEmpty { SendBar(ids: s.filter { chosen.contains($0.id) }, code: code) { chosen = []; picking = false } } }
     }

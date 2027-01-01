@@ -26,7 +26,7 @@ struct AddPlaceView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text(L("Найти место")).title().padding(.top, 24)
+            Text(L("Найти место")).title().padding(.top, 16)
             field
             if let t = store.trip { HStack(spacing: 8) { Text(L("Добавлять в")).font(.footnote).foregroundStyle(DS.mut); target(t); Spacer(minLength: 0); if !found.isEmpty { view } } }
             if mapped, !found.isEmpty { map } else {
@@ -46,7 +46,7 @@ struct AddPlaceView: View {
             }
         }
         .padding(.horizontal, 16)
-        .sheet(item: $peek) { LookPage(place: $0, day: loose ? nil : ui.day).sheetLook() }
+        .sheet(item: $peek) { LookPage(place: $0, day: loose ? nil : ui.day).fitted("look").sheetLook() }
         .onAppear {
             if ui.searchText.isEmpty { } else { text = ui.searchText; ui.searchText = "" }
             Whereabouts.shared.refresh()
@@ -125,35 +125,66 @@ struct AddPlaceView: View {
     private func day(_ t: Trip, _ i: Int) -> String { t.undated ? L("День \(i + 1)") : L("День \(i + 1), \(RuDate.short(t.date(ofDay: i), t.timeZone))") }
 
     private var suggestions: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            Tiles(count: 4) { ForEach(ideas, id: \.0) { t, icon, k in PhotoTile(icon: icon, title: t == L("Смотровая площадка") ? L("Вид") : t, place: Scenes.pick(icon, store, ui)) { typing = false; text = t } } }.padding(.top, 4)
-            PhotoCredits().padding(.top, 8)
-            known.padding(.top, 14)
-        }
-        .padding(.bottom, 60)
-    }
-
-    /// Чего ещё нет в поездке: места готового маршрута и наследие рядом.
-    @ViewBuilder private var known: some View {
-        if let t = store.trip {
-            let guide = CityGuide.all.first { Planner.distance($0.coord, t.center(ui.day)) < 40 }.map { g in g.days.flatMap { $0 }.map(g.place) } ?? []
-            let all = guide.isEmpty ? Heritage.near(t.center(ui.day), km: 40).prefix(12).map { $0.1.place($0.0) } : guide
-            let list = all.filter { p in !t.places.contains { Planner.distance($0.coord, p.coord) < 0.12 } }
-            if !list.isEmpty {
-                Head(L("Известное рядом"))
-                LazyVGrid(columns: [GridItem(.flexible(), spacing: 10, alignment: .top), GridItem(.flexible(), alignment: .top)], spacing: 12) {
-                    ForEach(list.prefix(10), id: \.name) { p in
-                        VStack(alignment: .leading, spacing: 5) {
-                            Button { typing = false; peek = p } label: { PlacePicture(place: p).frame(height: 118).clipShape(.rect(cornerRadius: 20, style: .continuous)).contentShape(.rect) }.buttonStyle(Press()).accessibilityLabel(p.name)
-                                .overlay(alignment: .topTrailing) {
-                                    Button { withAnimation(DS.move) { _ = store.plan(p, day: loose ? nil : ui.day) } } label: { RoundFace(icon: "plus", size: 34) }.buttonStyle(Press()).glass(.circle).padding(8).accessibilityLabel(L("Добавить «\(p.name)»"))
-                                }
-                            Text(p.name).font(.subheadline.weight(.semibold)).lineLimit(1)
-                            Text("\(p.kind.title), \(Fmt.km(Planner.distance(t.center(ui.day), p.coord)))").font(.caption).foregroundStyle(DS.mut).lineLimit(1)
-                        }
+        VStack(alignment: .leading, spacing: 14) {
+            // Виды мест: значок и слово. Фото сюда не ставим: чужой снимок сбивал с толку.
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 7), count: 4), spacing: 7) {
+                ForEach(ideas, id: \.0) { t, icon, _ in
+                    Button { typing = false; text = t } label: {
+                        VStack(spacing: 6) { Image(systemName: icon).font(.system(size: 18, weight: .semibold)).frame(height: 22); Text(t == L("Смотровая площадка") ? L("Вид") : t).font(.caption2.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.7) }
+                            .foregroundStyle(DS.ink).padding(.horizontal, 4).frame(maxWidth: .infinity, minHeight: 66).card(20).contentShape(.rect)
                     }
+                    .buttonStyle(Press()).accessibilityLabel(t == L("Смотровая площадка") ? L("Вид") : t)
                 }
             }
+            .padding(.top, 4)
+            shelf
+            known
+        }
+        .padding(.bottom, 60)
+        .task(id: ui.day) { await around() }
+    }
+
+    /// Из коллекции: сохранённое рядом с этим днём, чего ещё нет в поездке.
+    @ViewBuilder private var shelf: some View {
+        if let t = store.trip {
+            let c = t.center(ui.day), list = store.world.shelf.spots.map(\.place).filter { p in p.kind != .stay && Planner.distance(p.coord, c) < 60 && !t.places.contains { Shelf.same($0, p) } }.sorted { Planner.distance($0.coord, c) < Planner.distance($1.coord, c) }
+            if !list.isEmpty { Head(L("Из твоей коллекции")); strip(Array(list.prefix(12)), c) }
+        }
+    }
+    /// Чего ещё нет в поездке: готовый маршрут, наследие, а если всё уже взято, то музеи и виды рядом.
+    @ViewBuilder private var known: some View {
+        if let t = store.trip {
+            let c = t.center(ui.day)
+            let guide = CityGuide.all.first { Planner.distance($0.coord, c) < 40 }.map { g in g.days.flatMap { $0 }.map(g.place) } ?? []
+            let all = guide + Heritage.near(c, km: 40).prefix(12).map { $0.1.place($0.0) } + near
+            let list = all.reduce(into: [Place]()) { r, p in if !t.places.contains(where: { Planner.distance($0.coord, p.coord) < 0.12 || $0.name == p.name }), !r.contains(where: { Planner.distance($0.coord, p.coord) < 0.12 }) { r.append(p) } }
+            if !list.isEmpty {
+                Head(L("Известное рядом"))
+                LazyVGrid(columns: [GridItem(.flexible(), spacing: 10, alignment: .top), GridItem(.flexible(), alignment: .top)], spacing: 10) { ForEach(list.prefix(12), id: \.name) { card($0, c, nil) } }
+            }
+        }
+    }
+    @State private var near: [Place] = []
+    private func around() async {
+        guard let t = store.trip else { return }
+        let c = t.center(ui.day)
+        var r: [Place] = []
+        for q in ["музей", "смотровая площадка"] { r += ((try? await PlaceSearch.smart(q, near: c) { _ in }) ?? []).prefix(6) }
+        if !Task.isCancelled { withAnimation(.easeOut(duration: 0.25)) { near = r } }
+    }
+    private func strip(_ l: [Place], _ c: Coord) -> some View {
+        ScrollView(.horizontal) { LazyHStack(spacing: 9) { ForEach(l) { card($0, c, 168) } }.padding(.horizontal, 16) }.frame(height: 138).scrollIndicators(.hidden).scrollClipDisabled().padding(.horizontal, -16)
+    }
+    private func card(_ p: Place, _ c: Coord, _ w: CGFloat?) -> some View {
+        Button { typing = false; peek = p } label: {
+            PlacePicture(place: p, size: 500).frame(width: w, height: 138).frame(maxWidth: w == nil ? .infinity : nil)
+                .overlay { LinearGradient(colors: [.clear, .black.opacity(0.72)], startPoint: .center, endPoint: .bottom) }
+                .overlay(alignment: .bottomLeading) { VStack(alignment: .leading, spacing: 1) { Text(p.name).font(.footnote.weight(.semibold)).lineLimit(2).multilineTextAlignment(.leading); Text("\(p.kind.title), \(Fmt.km(Planner.distance(c, p.coord)))").font(.caption2).opacity(0.85).lineLimit(1) }.foregroundStyle(.white).padding(11) }
+                .clipShape(.rect(cornerRadius: 22, style: .continuous)).contentShape(.rect)
+        }
+        .buttonStyle(Press()).accessibilityLabel(p.name)
+        .overlay(alignment: .topTrailing) {
+            Button { withAnimation(DS.move) { _ = store.plan(p, day: loose ? nil : ui.day) } } label: { RoundFace(icon: "plus", size: 34) }.buttonStyle(Press()).glass(.circle).padding(8).accessibilityLabel(L("Добавить «\(p.name)»"))
         }
     }
 

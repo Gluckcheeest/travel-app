@@ -219,6 +219,8 @@ struct HotelPage: View {
     @State private var busy = false
     @State private var asked = false
     @State private var near: [Place] = []
+    /// Поиск рядом уже ответил.
+    @State private var looked = false
 
     var body: some View {
         ScrollView {
@@ -253,10 +255,16 @@ struct HotelPage: View {
         if busy { ProgressView().frame(maxWidth: .infinity) }
         let own = t.places.filter { $0.kind == .stay }
         if text.isEmpty {
-            if own.isEmpty { Blank(icons: [("magnifyingglass", 0x1669C0), ("bed.double.fill", 0x5B35B8), ("sunrise.fill", 0xE8501F)], hex: 0x5B35B8, title: L("Где твоя база?"), text: L("Найди отель или впиши адрес квартиры. В плане появятся заезд, выезд и дорога от двери."), art: 104) } else {
+            if own.isEmpty, near.isEmpty, looked { Blank(icons: [("magnifyingglass", 0x1669C0), ("bed.double.fill", 0x5B35B8), ("sunrise.fill", 0xE8501F)], hex: 0x5B35B8, title: L("Где твоя база?"), text: L("Найди отель или впиши адрес квартиры. В плане появятся заезд, выезд и дорога от двери."), art: 104) }
+            if !own.isEmpty {
                 Head(L("Из мест поездки")); list(own, t)
             }
-            if !near.isEmpty { Head(L("Отели ближе к местам плана")); list(near, t) }
+            if !near.isEmpty { Head(L("Отели ближе к местам плана")); list(near, t).transition(.opacity) } else if !looked {
+                // Место под отели занято сразу: лист не прыгает, когда они приходят.
+                Head(L("Отели ближе к местам плана"))
+                VStack(spacing: 0) { ForEach(0..<4, id: \.self) { _ in HStack(spacing: 12) { RoundedRectangle(cornerRadius: 15, style: .continuous).fill(DS.fill).frame(width: 50, height: 50); VStack(alignment: .leading, spacing: 7) { Capsule().fill(DS.fill).frame(width: 150, height: 10); Capsule().fill(DS.fill).frame(width: 96, height: 8) }; Spacer() }.padding(.vertical, 6) } }
+                    .padding(.horizontal, 12).padding(.vertical, 4).card().phaseAnimator([1, 0.55]) { v, o in v.opacity(o) } animation: { _ in .easeInOut(duration: 0.8) }.accessibilityHidden(true)
+            }
         } else { if !found.isEmpty { list(found, t) } }
         if asked, found.isEmpty, !busy, !text.isEmpty { Text(L("Ничего не нашлось. Попробуй точный адрес.")).foregroundStyle(DS.mut) }
     }
@@ -278,7 +286,7 @@ struct HotelPage: View {
         guard near.isEmpty, id == nil else { return }
         let pool = t.places.filter { $0.kind != .stay && $0.kind != .move }, c = t.many ? t.center(base(t)) : pool.isEmpty ? t.center : TripBuilder.center(pool)
         let r = ((try? await PlaceSearch.places("отель", near: c)) ?? []).sorted { Planner.distance($0.coord, c) < Planner.distance($1.coord, c) }
-        withAnimation(DS.move) { near = Array(r.prefix(6)) }
+        withAnimation(DS.move) { near = Array(r.prefix(4)); looked = true }
     }
 
     /// День заезда: по нему понятно, в каком городе искать.

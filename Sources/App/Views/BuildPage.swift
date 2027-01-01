@@ -9,6 +9,9 @@ struct Draft: Equatable { var title: String; var places: [Place] }
 struct RouteMini: View {
     var days: [[Place]]
     var height: CGFloat = 170
+    /// Поездка, если она уже собрана: для неё загружаются настоящие дороги.
+    var trip: Trip?
+    @State private var open = false
     var body: some View {
         let all = days.flatMap { $0 }
         if all.count > 1 {
@@ -22,7 +25,14 @@ struct RouteMini: View {
                 }
             }
             .mapStyle(.mine()).mapControlVisibility(.hidden)
-            .id(all.map(\.name)).frame(height: height).clipShape(.rect(cornerRadius: 24, style: .continuous)).allowsHitTesting(false).accessibilityHidden(true)
+            .id(all.map(\.name)).frame(height: height).allowsHitTesting(false).accessibilityHidden(true)
+            .overlay(alignment: .bottomTrailing) { Label(L("Открыть карту"), systemImage: "arrow.up.left.and.arrow.down.right").font(.caption.weight(.semibold)).foregroundStyle(DS.ink).padding(.horizontal, 12).frame(height: 32).glass(.capsule).padding(10) }
+            .clipShape(.rect(cornerRadius: 24, style: .continuous)).contentShape(.rect).onTapGesture { open = true }
+            .accessibilityElement(children: .ignore).accessibilityLabel(L("Открыть карту маршрута")).accessibilityAddTraits(.isButton).accessibilityAction { open = true }
+            .fullScreenCover(isPresented: $open) { RouteMap(days: days, trip: trip) }
+            #if DEBUG
+            .task { if UserDefaults.standard.string(forKey: "shot") == "routemap" { try? await Task.sleep(for: .seconds(1.5)); open = true } }
+            #endif
         }
     }
     static func rect(_ p: [Place]) -> MKMapRect {
@@ -39,6 +49,7 @@ struct DayCard<T: View>: View {
     var note: String
     var rows: [(place: Place, time: String?, sub: String)]
     @ViewBuilder var tail: (Place) -> T
+    @State private var look: Place?
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack {
@@ -51,9 +62,11 @@ struct DayCard<T: View>: View {
                     if let t = r.time { Text(t).font(.caption.bold()).monospacedDigit().foregroundStyle(DS.mut).frame(width: 40, alignment: .leading) }
                     PlaceLine(place: r.place, sub: r.sub, size: 46) { tail(r.place) }
                 }
+                .contentShape(.rect).onTapGesture { look = r.place }.accessibilityAddTraits(.isButton).accessibilityAction { look = r.place }
             }
         }
         .padding(13).card(24)
+        .sheet(item: $look) { LookPage(place: $0, day: nil).fitted("look").sheetLook() }
     }
 }
 
@@ -76,7 +89,7 @@ struct BuildPage: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 11) {
                 Text(L("Собрать план")).title()
-                TextField(L("Название"), text: $title).field()
+                NameField(text: $title, code: code)
                 let list = Dictionary(grouping: codes.values) { $0 }.mapValues(\.count).sorted { ($0.value, $1.key) > ($1.value, $0.key) }
                 if list.count > 1 {
                     ScrollView(.horizontal) { HStack(spacing: 8) { ForEach(list, id: \.key) { c, n in Chip(title: "\(Atlas.flag(c)) \(Atlas.name(c)) \(n)", on: code == c) { withAnimation(DS.quick) { code = code == c ? nil : c; fit(all) } } } }.padding(.horizontal, 16) }.scrollIndicators(.hidden).scrollClipDisabled().padding(.horizontal, -16)
@@ -174,7 +187,7 @@ struct ArrangePage: View {
     @AppStorage("shelfSort") private var sort = Shelf.Sort.recent.rawValue
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            HStack { Text(L("Порядок списков")).title(); Spacer() }.padding(.horizontal, 16).padding(.top, 24)
+            HStack { Text(L("Порядок списков")).title(); Spacer() }.padding(.horizontal, 16).padding(.top, 16)
             Text(L("Потяни список за полоски справа.")).font(.footnote).foregroundStyle(DS.mut).padding(.horizontal, 16)
             List {
                 ForEach(store.world.shelf.lists) { l in

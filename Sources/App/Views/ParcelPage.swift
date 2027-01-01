@@ -18,7 +18,8 @@ extension Parcel {
 struct SendPage: View {
     var what: Sending
     @Environment(Store.self) private var store
-    @State private var code: UIImage?
+    /// Один код или несколько, которые сменяют друг друга.
+    @State private var codes: [UIImage] = []
     @State private var link: String?
     @State private var file: URL?
     @State private var ready = false
@@ -28,10 +29,17 @@ struct SendPage: View {
             VStack(alignment: .leading, spacing: 14) {
                 Text(p.title).title(Fmt.plural(p.count, L("место"), L("места"), L("мест")) + (p.route ? ", " + Fmt.plural(p.days.count - (p.extra ? 1 : 0), L("день"), L("дня"), L("дней")) : "")).lineLimit(2)
                 VStack(spacing: 14) {
-                    if let code {
-                        Image(uiImage: code).interpolation(.none).resizable().scaledToFit().padding(16).frame(maxWidth: 270).background(.white, in: .rect(cornerRadius: 24, style: .continuous)).accessibilityLabel(L("Код со списком мест")).transition(.scale(scale: 0.9).combined(with: .opacity))
-                        VStack(spacing: 2) { Text(L("Друг рядом? Пусть наведёт камеру")).font(.headline); Text(L("Места откроются у него в Daleko")).font(.footnote).foregroundStyle(DS.mut) }.multilineTextAlignment(.center)
-                    } else if ready { Voyage(icons: [("mappin", 0xE8501F), ("doc.fill", 0x1669C0), ("person.2.fill", 0x16834F)]); Text(L("Мест много, в один код они не помещаются. Отправь файлом.")).font(.subheadline).foregroundStyle(DS.mut).multilineTextAlignment(.center) } else { ProgressView().frame(height: 240) }
+                    if !codes.isEmpty {
+                        TimelineView(.periodic(from: .now, by: 0.55)) { c in
+                            let i = Int(c.date.timeIntervalSinceReferenceDate / 0.55) % codes.count
+                            VStack(spacing: 10) {
+                                Image(uiImage: codes[i]).interpolation(.none).resizable().scaledToFit().padding(14).frame(maxWidth: codes.count > 1 ? 300 : 270).background(.white, in: .rect(cornerRadius: 24, style: .continuous))
+                                if codes.count > 1 { HStack(spacing: 4) { ForEach(codes.indices, id: \.self) { k in Capsule().fill(k == i ? DS.ink : DS.mut.opacity(0.3)).frame(height: 4) } }.frame(maxWidth: 200) }
+                            }
+                        }
+                        .accessibilityElement().accessibilityLabel(L("Код со списком мест")).transition(.scale(scale: 0.9).combined(with: .opacity))
+                        VStack(spacing: 2) { Text(L("Друг рядом? Пусть наведёт камеру")).font(.headline); Text(codes.count > 1 ? L("Код меняется сам. Держи телефон ровно, за несколько секунд он соберётся целиком") : L("Места откроются у него в Daleko")).font(.footnote).foregroundStyle(DS.mut) }.multilineTextAlignment(.center)
+                    } else if ready { Note(text: L("Код не собрался. Отправь места файлом."), icon: "qrcode") } else { ProgressView().frame(height: 240) }
                 }
                 .padding(18).frame(maxWidth: .infinity).card(28)
                 if let file { ShareLink(item: file) { Label(L("Отправить файлом"), systemImage: "square.and.arrow.up") }.buttonStyle(Pill(look: .dark, wide: true)) }
@@ -41,8 +49,12 @@ struct SendPage: View {
             .foregroundStyle(DS.ink).padding(.horizontal, 16).page()
         }
         .task {
-            let l = p.link
-            withAnimation(DS.move) { link = l; file = p.file; code = l.flatMap { $0.count <= Parcel.scannable ? ComparePage.qr($0) : nil }; ready = true }
+            let r = await Task.detached(priority: .userInitiated) { () -> (String?, URL?, [UIImage]) in
+                let l = p.link, parts = l.map { $0.count <= Parcel.scannable ? [$0] : ParcelParts.split($0) } ?? []
+                // Слишком много частей камера собирала бы минуту: тогда остаётся файл.
+                return (l, p.file, parts.count > 40 ? [] : parts.compactMap { ComparePage.qr($0, level: parts.count > 1 ? "L" : "M") })
+            }.value
+            withAnimation(DS.move) { link = r.0; file = r.1; codes = r.2; ready = true }
         }
     }
     private var parcel: Parcel {
@@ -58,6 +70,8 @@ struct SendPage: View {
 /// Места от друга: посмотреть, выбрать и взять к себе.
 struct ParcelPage: View {
     var code: String
+    /// Длинный маршрут собирается из нескольких кодов прямо тут.
+    @State private var parts = ParcelParts()
     @Environment(Store.self) private var store
     @Environment(UIState.self) private var ui
     @State private var days: [[Place]] = []
@@ -82,6 +96,10 @@ struct ParcelPage: View {
                         }
                         .padding(13).card(24)
                     }
+                } else if parts.total > 0 {
+                    Text(L("Собираю места")).title(L("Код у друга меняется, держи на нём камеру"))
+                    if ScanCode.works { CodeScanner(keep: true) { s in take(s) }.frame(height: 320).clipShape(.rect(cornerRadius: 28, style: .continuous)) } else { Note(text: L("Камера тут не умеет читать коды. Попроси друга прислать файл."), icon: "qrcode") }
+                    PartsBar(parts: parts).padding(.top, 4)
                 } else if bad {
                     Text(L("Код не читается")).title()
                     Note(text: L("Попроси друга показать его ещё раз или прислать файл. Возможно, у него более новая версия Daleko."), icon: "qrcode", bad: true)
@@ -98,8 +116,15 @@ struct ParcelPage: View {
                 .disabled(busy).dock()
             }
         }
-        .onAppear { guard info == nil else { return }; if let p = Parcel(link: code) ?? Parcel(text: code) { info = p; days = p.places } else { bad = true } }
+        .onAppear { guard info == nil else { return }; if ParcelParts.read(code) != nil { take(code) } else { open(code) } }
+        .sensoryFeedback(.selection, trigger: parts.count)
         .sensoryFeedback(.selection, trigger: off)
+    }
+    private func open(_ s: String) { if let p = Parcel(link: s) ?? Parcel(text: s) { withAnimation(DS.move) { info = p; days = p.places } } else { bad = true } }
+    private func take(_ s: String) {
+        guard info == nil else { return }
+        withAnimation(DS.move) { _ = parts.add(s) }
+        if let l = parts.link { open(l) }
     }
     private func origin(_ p: Parcel) -> Origin { Origin(kind: .friend, title: p.title, date: store.today) }
     private func keep(_ p: Parcel, _ use: [Place]) {
@@ -118,14 +143,37 @@ struct ScanCode: View {
     @Environment(UIState.self) private var ui
     @Environment(\.dismiss) private var dismiss
     @State private var bad = 0
+    @State private var parts = ParcelParts()
+    @State private var done = false
+    @State private var last = ""
     static var works: Bool { DataScannerViewController.isSupported }
     var body: some View {
-        CodeScanner { s in
+        CodeScanner(keep: true) { s in
+            guard !done else { return }
+            if ParcelParts.read(s) != nil {
+                withAnimation(DS.move) { _ = parts.add(s) }
+                if let l = parts.link { done = true; dismiss(); ui.page = .parcel(l) }
+                return
+            }
+            if parts.total == 0, s == last { return }
+            last = s; done = s.hasPrefix("daleko://list") || MapCard(s) != nil
             if s.hasPrefix("daleko://list") { dismiss(); ui.page = .parcel(s) } else if MapCard(s) != nil { dismiss(); ui.page = .compare(s) } else { bad += 1 }
         }
         .ignoresSafeArea()
         .overlay(alignment: .topTrailing) { Button { dismiss() } label: { Image(systemName: "xmark").font(.subheadline.bold()).foregroundStyle(.white).frame(width: 44, height: 44).background(.black.opacity(0.5), in: .circle) }.padding(16).accessibilityLabel(L("Закрыть")) }
-        .overlay(alignment: .bottom) { Text(bad > 0 ? L("Это не код Daleko") : L("Наведи на код в телефоне друга")).font(.subheadline.weight(.semibold)).foregroundStyle(.white).padding(.horizontal, 18).frame(height: 44).background(.black.opacity(0.55), in: .capsule).padding(.bottom, 40).contentTransition(.opacity) }
+        .overlay(alignment: .bottom) { if parts.total > 0 { PartsBar(parts: parts).padding(16).glass(.rect(cornerRadius: 24)).padding(.horizontal, 24).padding(.bottom, 40) } else { Text(bad > 0 ? L("Это не код Daleko") : L("Наведи на код в телефоне друга")).font(.subheadline.weight(.semibold)).foregroundStyle(.white).padding(.horizontal, 18).frame(height: 44).background(.black.opacity(0.55), in: .capsule).padding(.bottom, 40).contentTransition(.opacity) } }
         .sensoryFeedback(.error, trigger: bad)
+    }
+}
+
+/// Сколько кодов длинного маршрута уже поймано.
+struct PartsBar: View {
+    var parts: ParcelParts
+    var body: some View {
+        VStack(alignment: .leading, spacing: 9) {
+            HStack { Text(L("Собрано")).font(.subheadline.weight(.semibold)); Spacer(); Text(L("\(parts.count) из \(parts.total)")).font(.subheadline.weight(.semibold)).monospacedDigit().contentTransition(.numericText()) }
+            HStack(spacing: 4) { ForEach(0..<parts.total, id: \.self) { i in Capsule().fill(i < parts.count ? DS.ink : DS.mut.opacity(0.3)).frame(height: 6) } }
+        }
+        .foregroundStyle(DS.ink).accessibilityElement(children: .combine)
     }
 }

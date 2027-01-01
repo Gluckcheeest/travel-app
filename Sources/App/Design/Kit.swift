@@ -75,6 +75,48 @@ struct Segments<V: Hashable>: View {
     }
 }
 
+/// Переключатель значками: выбранный раскрывается и показывает имя. Можно нажать, можно вести пальцем.
+struct DialPick<V: Hashable>: View {
+    struct Item { var value: V; var title: String; var face: Face }
+    enum Face { case icon(String), frame(CGFloat) }
+    var items: [Item]
+    @Binding var value: V
+    /// Только значки, без имени.
+    var tight = false
+    @Namespace private var ns
+    @State private var wide: CGFloat = 1
+    var body: some View {
+        HStack(spacing: 2) {
+            ForEach(items, id: \.value) { x in
+                let on = x.value == value
+                Button { set(x.value) } label: {
+                    HStack(spacing: 6) {
+                        switch x.face {
+                        case .icon(let n): Image(systemName: n).font(.system(size: 15, weight: .semibold)).symbolEffect(.bounce, value: on)
+                        // Рамка тех же пропорций, что и кадр.
+                        case .frame(let r): RoundedRectangle(cornerRadius: 3, style: .continuous).strokeBorder(lineWidth: 2).frame(width: r < 1 ? 17 * r : 19, height: r < 1 ? 17 : 19 / r)
+                        }
+                        if on, !tight { Text(x.title).font(.footnote.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.75).transition(.opacity) }
+                    }
+                    .foregroundStyle(on ? DS.onSolid : DS.mut).padding(.horizontal, on && !tight ? 11 : 0)
+                    .frame(maxWidth: on && !tight ? .infinity : nil).frame(width: on && !tight ? nil : 38, height: 38)
+                    .background { if on { Capsule().fill(DS.solid).matchedGeometryEffect(id: "d", in: ns) } }
+                    .contentShape(.rect)
+                }
+                .buttonStyle(.plain).accessibilityLabel(x.title).accessibilityAddTraits(on ? .isSelected : [])
+            }
+        }
+        .padding(3).track(.capsule)
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { wide = $0 }
+        .simultaneousGesture(DragGesture(minimumDistance: 10).onChanged { g in
+            let i = Int((g.location.x / max(1, wide) * CGFloat(items.count)).rounded(.down))
+            set(items[min(items.count - 1, max(0, i))].value)
+        })
+        .sensoryFeedback(.selection, trigger: value)
+    }
+    private func set(_ v: V) { if v != value { withAnimation(.spring(duration: 0.34, bounce: 0.2)) { value = v } } }
+}
+
 /// Минус, число, плюс.
 struct Steps: View {
     var title: String
@@ -219,8 +261,9 @@ extension View { func rise(_ i: Int = 0) -> some View { modifier(Rise(i: i)) } }
 
 /// Поле ввода: одно на всё приложение.
 extension View {
-    func field(_ icon: String? = nil) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: 10) { if let icon { Image(systemName: icon).font(.subheadline.weight(.semibold)).foregroundStyle(DS.mut) }; self }
+    /// tall: поле в несколько строк, значок стоит у первой.
+    func field(_ icon: String? = nil, tall: Bool = false) -> some View {
+        HStack(alignment: tall ? .top : .center, spacing: 10) { if let icon { Image(systemName: icon).font(.subheadline.weight(.semibold)).foregroundStyle(DS.mut).frame(minWidth: 20, minHeight: 20) }; self }
             .padding(.horizontal, 15).padding(.vertical, 11).frame(minHeight: 46).background(DS.card, in: .rect(cornerRadius: 16, style: .continuous))
     }
 }
@@ -280,7 +323,7 @@ private struct EdgeFade: View {
     var on: Bool
     var body: some View {
         VStack(spacing: 0) {
-            LinearGradient(stops: [.init(color: .black.opacity(on ? 0 : 1), location: 0), .init(color: .black.opacity(on ? 0 : 1), location: 0.26), .init(color: .black, location: 1)], startPoint: .top, endPoint: .bottom).frame(height: 88)
+            LinearGradient(stops: [.init(color: .black.opacity(on ? 0 : 1), location: 0), .init(color: .black.opacity(on ? 0 : 1), location: 0.26), .init(color: .black, location: 1)], startPoint: .top, endPoint: .bottom).frame(height: 80)
             Color.black
         }
         .ignoresSafeArea()
@@ -304,20 +347,20 @@ struct Hero<P: View, O: View>: View {
         let h = height
         picture.frame(height: h).frame(maxWidth: .infinity)
             .overlay { LinearGradient(stops: [.init(color: .black.opacity(0.28), location: 0), .init(color: .clear, location: 0.28), .init(color: .clear, location: 0.45), .init(color: .black.opacity(0.72), location: 1)], startPoint: .top, endPoint: .bottom) }
-            .clipShape(UnevenRoundedRectangle(bottomLeadingRadius: 30, bottomTrailingRadius: 30, style: .continuous))
+            .clipped()
             .visualEffect { c, g in
                 let y = g.frame(in: .scrollView).minY
                 return c.scaleEffect(y > 0 ? 1 + y / h : 1, anchor: .bottom)
             }
             .overlay(alignment: .bottom) { over.foregroundStyle(.white).padding(16).frame(maxWidth: .infinity, alignment: .leading) }
-            .padding(.horizontal, -16).padding(.top, -24)
+            .padding(.horizontal, -16).padding(.top, -16)
     }
 }
 
 /// Кнопка, прижатая к низу листа: список под ней тает.
 extension View {
-    func dock() -> some View {
-        padding(.horizontal, 16).padding(.top, 22).padding(.bottom, 8)
+    @MainActor func dock() -> some View {
+        padding(.horizontal, 16).padding(.top, 18).modifier(DockFloor())
             .background { LinearGradient(stops: [.init(color: DS.page.opacity(0), location: 0), .init(color: DS.page, location: 0.3)], startPoint: .top, endPoint: .bottom).ignoresSafeArea(.container, edges: .bottom).allowsHitTesting(false) }
             .docked()
     }
@@ -367,10 +410,10 @@ struct SheetLook: ViewModifier {
         content
             .modifier(ScrollWatch(moved: $moved)).mask { EdgeFade(on: moved) }
             .environment(\.hasBack, back != nil)
-            .overlay(alignment: .topLeading) { if let back { Round(icon: "chevron.left", label: L("Назад"), action: back).padding(.top, 27).padding(.leading, 16) } }
-            .environment(\.lesson, lesson).environment(\.inSheet, true).environment(\.explained, close && !(lesson?.steps.isEmpty ?? true))
+            .overlay(alignment: .topLeading) { if let back { Round(icon: "chevron.left", label: L("Назад"), action: back).padding(.top, 19).padding(.leading, 16) } }
+            .environment(\.pageFit, nil).environment(\.lesson, lesson).environment(\.inSheet, true).environment(\.explained, close && !(lesson?.steps.isEmpty ?? true))
             .font(.subheadline).controlSize(.small).toggleStyle(Switch()).tint(DS.ink).scrollIndicators(.hidden)
-            .overlay(alignment: .topTrailing) { if close { SheetTools(lesson: lesson).padding(.top, 27).padding(.trailing, 14) } }
+            .overlay(alignment: .topTrailing) { if close { SheetTools(lesson: lesson).padding(.top, 19).padding(.trailing, 14) } }
             .presentationCornerRadius(36).presentationDragIndicator(.visible)
             .presentationBackground(DS.page)
             .preferredColorScheme(Prefs.shared.dark ? .dark : .light)
@@ -425,7 +468,7 @@ struct LessonSheet: View {
                 }
                 Button(L("Понятно")) { dismiss() }.buttonStyle(Pill(look: .dark, wide: true))
             }
-            .foregroundStyle(DS.ink).padding(.horizontal, 18).padding(.top, 28).padding(.bottom, 12)
+            .foregroundStyle(DS.ink).padding(.horizontal, 16).padding(.top, 28).padding(.bottom, Floor.dip)
             .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { high = $0 }
         }
         .scrollBounceBehavior(.basedOnSize).scrollIndicators(.hidden)
@@ -439,5 +482,15 @@ struct GlassSheet: ViewModifier {
     var hex: UInt32 = 0x1669C0
     func body(content: Content) -> some View {
         content.presentationCornerRadius(36).presentationBackground(DS.page)
+    }
+}
+
+/// Над клавиатурой места для полоски «домой» нет: кнопка поднимается на обычный отступ.
+private struct DockFloor: ViewModifier {
+    @State private var typing = false
+    func body(content: Content) -> some View {
+        content.padding(.bottom, typing ? 8 : Floor.dip)
+            .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in typing = true }
+            .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in typing = false }
     }
 }

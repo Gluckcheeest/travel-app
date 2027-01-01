@@ -7,6 +7,7 @@ enum Directions {
     static weak var store: Store?
     /// Для снимков экрана: сразу показать ведение.
     static var demo = false
+    static var manual = false
 
     static func open(_ p: Place, walk: Bool) {
         if let a = Prefs.shared.maps { return out(p, walk, a) }
@@ -125,7 +126,7 @@ struct RoutePage: View {
             // Телефон нашёл себя уже после открытия: строим от него.
             if let c = Whereabouts.shared.coord, !nav.live, !picked, nav.stage != .going, Planner.distance(c, nav.place.coord) < 100 { nav.relocate(c); Task { await nav.load(); fit() } }
         }
-        .task { if Whereabouts.shared.coord == nil { Whereabouts.shared.ask() }; await nav.load(); fit(); if Directions.demo { nav.preview() }; scene = try? await MKLookAroundSceneRequest(coordinate: nav.place.coord.cl).scene }
+        .task { if Whereabouts.shared.coord == nil { Whereabouts.shared.ask() }; await nav.load(); fit(); if Directions.manual { nav.go() } else if Directions.demo { nav.preview() }; scene = try? await MKLookAroundSceneRequest(coordinate: nav.place.coord.cl).scene }
         .onChange(of: nav.mode) { nav.chosen = 0; fit() }
         .onChange(of: nav.done) { if nav.stage == .going, follow { aim() } }
         .onChange(of: nav.spot) { if nav.stage == .going, follow { aim() } }
@@ -296,7 +297,8 @@ struct RoutePage: View {
         }
         if list { steps(w) }
         HStack(spacing: 8) {
-            Button { follow = true; list = false; nav.go() } label: { Label(nav.live ? L("Поехали") : L("Показать путь"), systemImage: nav.live ? "location.north.fill" : "play.fill") }.buttonStyle(Pill(look: .dark, wide: true))
+            Button { follow = true; list = false; nav.go() } label: { Label(nav.live ? L("Поехали") : L("Начать маршрут"), systemImage: "location.north.fill") }.buttonStyle(Pill(look: .dark, wide: true))
+            Button { follow = true; list = false; nav.preview() } label: { Image(systemName: "play.fill").font(.footnote.bold()).frame(width: 40, height: 40).background(DS.fill, in: .circle) }.buttonStyle(Press()).accessibilityLabel(L("Показать путь"))
             Button { withAnimation(DS.move) { list.toggle() } } label: { Image(systemName: "list.bullet").font(.footnote.bold()).frame(width: 40, height: 40).background(list ? DS.fill : DS.fill, in: .circle) }.buttonStyle(Press()).accessibilityLabel(L("Повороты"))
             OtherMaps(place: nav.place, walk: nav.mode == .walk)
         }
@@ -327,6 +329,13 @@ struct RoutePage: View {
 
     private var moving: some View {
         VStack(spacing: 12) {
+            if nav.manual {
+                HStack(spacing: 8) {
+                    Button { nav.step(false) } label: { Image(systemName: "chevron.left").font(.subheadline.bold()).frame(width: 48, height: 48).background(DS.fill, in: .circle) }.buttonStyle(Press()).disabled(nav.done < 5).opacity(nav.done < 5 ? 0.4 : 1).accessibilityLabel(L("Прошлый поворот"))
+                    Button { nav.step(true) } label: { Label(L("Следующий поворот"), systemImage: "chevron.right") }.buttonStyle(Pill(look: .dark, wide: true))
+                }
+                Label(nav.away.map { L("До маршрута \(Fmt.km($0)). Подойдёшь ближе, поведу по GPS") } ?? L("Рядом с маршрутом дальше поведу по GPS"), systemImage: "location").font(.caption).foregroundStyle(DS.mut).frame(maxWidth: .infinity, alignment: .leading)
+            }
             Bar(part: (nav.way?.track.length ?? 0) > 0 ? nav.done / (nav.way?.track.length ?? 1) : 0, color: Color(hex: 0x1B7FE6))
             HStack {
                 number(Fmt.span(nav.minutesLeft), L("осталось")); number(Fmt.km(nav.left / 1000), L("путь")); number(arrival(nav.minutesLeft), L("на месте"))

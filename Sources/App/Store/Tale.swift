@@ -38,14 +38,17 @@ struct Tale: Equatable {
 }
 
 extension Store {
-    struct TaleName: Identifiable, Equatable { var id: String; var title: String; var line: String; var code: String?; var from: String }
+    struct TaleName: Identifiable, Equatable {
+        var id: String; var title: String; var line: String; var codes: [String]; var from: String
+        var flags: String { codes.isEmpty ? "🌍" : codes.prefix(3).map(Atlas.flag).joined() }
+    }
 
     /// Что можно показать: поездки из плана и поездки, найденные в снимках.
     func taleNames() -> [TaleName] {
-        let plan = trips.map { TaleName(id: "trip/\($0.id)", title: $0.title, line: $0.undated ? L("Без дат") : RuDate.range($0), code: $0.code, from: $0.undated ? "0" : $0.start) }
+        let plan = trips.map { TaleName(id: "trip/\($0.id)", title: $0.title, line: $0.undated ? L("Без дат") : RuDate.range($0), codes: $0.lands.compactMap(\.code).reduce(into: [String]()) { if !$0.contains($1) { $0.append($1) } }, from: $0.undated ? "0" : $0.start) }
         let taken = trips.filter { !$0.undated && !$0.isSample }
         let shot = Library.shared.outings.filter { o in !taken.contains { $0.start <= o.to && o.from <= $0.dateText(ofDay: $0.days.count - 1) && o.codes.contains($0.code ?? "") } }
-            .map { o in TaleName(id: "photos/\(o.id)", title: o.title { Cities.shared.byKey($0)?.name }, line: o.from == o.to ? DocDate.text(o.from) : "\(DocDate.text(o.from)) – \(DocDate.text(o.to))", code: o.codes.first, from: o.from) }
+            .map { o in TaleName(id: "photos/\(o.id)", title: o.title { Cities.shared.byKey($0)?.name }, line: o.from == o.to ? DocDate.text(o.from) : "\(DocDate.text(o.from)) – \(DocDate.text(o.to))", codes: o.lands { Cities.shared.byKey($0)?.code }, from: o.from) }
         // Сначала то, что уже было, свежее выше. Будущее в конце.
         let was = (plan + shot).filter { $0.from <= today && $0.from != "0" }.sorted { $0.from > $1.from }
         return was + (plan + shot).filter { x in !was.contains { $0.id == x.id } }.sorted { $0.from < $1.from }
@@ -87,7 +90,7 @@ extension Store {
             return Tale.Day(date: d, stops: stops, roads: zip(stops, stops.dropFirst()).map { [$0.coord, $1.coord] }, frames: Self.pick(s, 6).map { Tale.Frame(shot: .snap($0.id), title: $0.town.flatMap { Cities.shared.byKey($0)?.name } ?? "") })
         }
         let c = list.compactMap(\.coord), mid = c.isEmpty ? o.codes.first.flatMap { Atlas.byCode[$0]?.coord } ?? Coord(lat: 0, lon: 0) : c[c.count / 2]
-        return Tale(key: "photos/\(o.id)", title: o.title { Cities.shared.byKey($0)?.name }, from: o.from, to: o.to, code: o.codes.first, center: mid, days: days)
+        return Tale(key: "photos/\(o.id)", title: o.title { Cities.shared.byKey($0)?.name }, from: o.from, to: o.to, code: o.main { Cities.shared.byKey($0)?.code }, center: mid, days: days)
     }
 
     /// Любимые снимки и равномерно остальные, без серий подряд.

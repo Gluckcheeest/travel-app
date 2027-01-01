@@ -220,6 +220,8 @@ struct NowCard: View {
     var sun: Sun?
     @Environment(Store.self) private var store
     @Environment(UIState.self) private var ui
+    /// Растёт только вместе с размером шрифта.
+    @ScaledMetric(relativeTo: .title) private var high: CGFloat = 196
 
     var body: some View {
         let m = Moment(items, minute: minute)
@@ -227,16 +229,20 @@ struct NowCard: View {
             HStack(alignment: .top, spacing: 12) {
                 VStack(alignment: .leading, spacing: 4) {
                     Text("\(ui.preview == nil ? L("Сейчас") : L("Будет")) \(Fmt.time(minute))").font(.caption.weight(.medium)).opacity(0.8).monospacedDigit()
-                    Text(headline(m)).font(.title.weight(.semibold)).tracking(-0.7).fixedSize(horizontal: false, vertical: true)
+                    Text(headline(m)).font(.title.weight(.semibold)).tracking(-0.7).lineLimit(1).minimumScaleFactor(0.6)
                         .contentTransition(.numericText())
-                    Text(detail(m)).font(.subheadline.weight(.medium))
+                    Text(detail(m)).font(.subheadline.weight(.medium)).lineLimit(1).minimumScaleFactor(0.8)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
-            if let l = m.leg, l.minutes > 0 {
-                Label(l.exact ? l.text : L("\(l.text), примерно"), systemImage: l.mode == .walk ? "figure.walk" : l.mode == .transit ? "tram.fill" : "car.fill")
-                    .font(.caption.weight(.medium)).padding(.top, 5)
+            // Место под дорогу занято всегда: карточка не меняет размер, пока ведёшь по шкале.
+            Group {
+                if let l = m.leg, l.minutes > 0 {
+                    Label(l.exact ? l.text : L("\(l.text), примерно"), systemImage: l.mode == .walk ? "figure.walk" : l.mode == .transit ? "tram.fill" : "car.fill").lineLimit(1)
+                }
             }
+            .font(.caption.weight(.medium)).frame(height: 18).padding(.top, 4)
+            Spacer(minLength: 8)
             if let n = m.next {
                 HStack(spacing: 8) {
                     Button { Directions.open(n.place, walk: m.leg?.mode == .walk) } label: { Label(L("Маршрут"), systemImage: "location.north.fill") }
@@ -247,7 +253,6 @@ struct NowCard: View {
                     } label: { Label(L("Опаздываю"), systemImage: "clock.arrow.circlepath") }
                         .menuStyle(.button).buttonStyle(Pill(look: .clear, wide: true))
                 }
-                .padding(.top, 10)
             } else {
                 Button(items.isEmpty ? L("Добавить место") : L("Посмотреть завтра")) {
                     if items.isEmpty { ui.page = .add } else {
@@ -255,10 +260,10 @@ struct NowCard: View {
                         withAnimation(DS.quick) { ui.segment = .plan; ui.tab = .plan }
                     }
                 }
-                .buttonStyle(Pill(look: .white, wide: true)).padding(.top, 14)
+                .buttonStyle(Pill(look: .white, wide: true))
             }
         }
-        .foregroundStyle(.white).padding(15).padding(.top, m.next == nil && m.current == nil ? 0 : 26)
+        .foregroundStyle(.white).padding(15).frame(height: high)
         .background { Backdrop(place: m.next?.place ?? m.current?.place, colors: colors) }
         .clipShape(.rect(cornerRadius: 28, style: .continuous))
         

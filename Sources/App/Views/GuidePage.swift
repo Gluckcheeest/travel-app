@@ -7,28 +7,25 @@ struct GuidePage: View {
     @Environment(WeatherStore.self) private var weather
     @State private var chat: [Line] = []
     @State private var text = ""
+    @Environment(\.pageFit) private var fit
+    @Environment(\.pageName) private var name
     private struct Line: Identifiable { let id = UUID(); var me: Bool; var text: String; var answer: Answer? }
     private let ideas: [(String, String, UInt32)] = [(L("Что дальше?"), "location.north.fill", 0x1669C0), (L("Где встретить закат?"), "sunset.fill", 0xE8501F), (L("Что поесть рядом?"), "fork.knife", 0xA34A06), (L("Сколько могу потратить?"), "creditcard.fill", 0x16834F), (L("Какая погода?"), "cloud.sun.fill", 0x2F6BD8), (L("Что завтра?"), "calendar", 0x6A45C8)]
 
     var body: some View {
-        VStack(spacing: 0) {
             ScrollViewReader { r in
                 ScrollView {
                     VStack(alignment: .leading, spacing: 10) {
                         HStack(spacing: 12) {
-                            Circle().fill(RadialGradient(colors: [Color(hex: 0xFFC2A3), Color(hex: 0xFF6B3D), Color(hex: 0xC43A10)], center: .init(x: 0.35, y: 0.3), startRadius: 2, endRadius: 62)).frame(width: 50, height: 50).shadow(color: Color(hex: 0xEB4E1F).opacity(0.3), radius: 12, y: 6).scaleEffect(chat.isEmpty ? 1 : 0.8)
-                            VStack(alignment: .leading, spacing: 1) {
-                                Text(L("Куда идём дальше?")).font(.title2.bold()).tracking(-0.5)
-                                Text(L("Отвечаю по твоему плану, погоде и бюджету. Без интернет-догадок.")).font(.footnote).foregroundStyle(DS.mut).fixedSize(horizontal: false, vertical: true)
-                            }
+                            Circle().fill(RadialGradient(colors: [Color(hex: 0xFFC2A3), Color(hex: 0xFF6B3D), Color(hex: 0xC43A10)], center: .init(x: 0.35, y: 0.3), startRadius: 2, endRadius: 54)).frame(width: 42, height: 42)
+                            Text(L("Куда идём дальше?")).title(L("По плану, погоде и бюджету"))
                         }
-                        .padding(.trailing, 44).padding(.top, 24).padding(.bottom, 8)
                         if chat.isEmpty {
-                            LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible())], spacing: 10) {
+                            LazyVGrid(columns: [GridItem(.flexible(), spacing: 8), GridItem(.flexible())], spacing: 8) {
                                 ForEach(ideas.indices, id: \.self) { i in
                                     Button { ask(ideas[i].0) } label: {
-                                        VStack(alignment: .leading, spacing: 14) { Plate(icon: ideas[i].1, hex: ideas[i].2, size: 40); Text(ideas[i].0).font(.headline).foregroundStyle(DS.ink).multilineTextAlignment(.leading).lineLimit(2, reservesSpace: true) }
-                                            .padding(14).frame(maxWidth: .infinity, alignment: .leading).card().contentShape(.rect)
+                                        HStack(spacing: 10) { Plate(icon: ideas[i].1, hex: ideas[i].2, size: 36); Text(ideas[i].0).font(.subheadline.weight(.semibold)).foregroundStyle(DS.ink).multilineTextAlignment(.leading).lineLimit(2).minimumScaleFactor(0.8); Spacer(minLength: 0) }
+                                            .padding(11).frame(maxWidth: .infinity, minHeight: 64).card().contentShape(.rect)
                                     }
                                     .buttonStyle(Press()).accessibilityLabel(ideas[i].0).rise(i)
                                 }
@@ -43,17 +40,23 @@ struct GuidePage: View {
                             .frame(maxWidth: .infinity, alignment: m.me ? .trailing : .leading).padding(m.me ? .leading : .trailing, 40).id(m.id)
                         }
                     }
-                    .padding(.horizontal, 16).padding(.bottom, 12)
+                    .padding(.horizontal, 16).page()
                 }
+                .scrollDismissesKeyboard(.interactively)
                 .onChange(of: chat.count) { if let l = chat.last { withAnimation { r.scrollTo(l.id, anchor: .bottom) } } }
             }
-            if !chat.isEmpty { ScrollView(.horizontal) { HStack(spacing: 8) { ForEach(ideas, id: \.0) { i in Chip(title: i.0, icon: i.1, on: false) { ask(i.0) } } }.padding(.horizontal, 16).padding(.vertical, 2) }.scrollIndicators(.hidden) }
-            HStack(spacing: 8) {
-                TextField(L("Спроси про поездку"), text: $text).submitLabel(.send).onSubmit { ask(text) }.padding(.horizontal, 18).frame(minHeight: 50).track(.capsule)
-                Button { ask(text) } label: { Image(systemName: "arrow.up").font(.subheadline.bold()).foregroundStyle(DS.onSolid).frame(width: 50, height: 50).background(DS.solid, in: .circle) }.buttonStyle(Press()).accessibilityLabel(L("Отправить"))
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                VStack(spacing: 8) {
+                    if !chat.isEmpty { ScrollView(.horizontal) { HStack(spacing: 8) { ForEach(ideas, id: \.0) { i in Chip(title: i.0, icon: i.1, on: false) { ask(i.0) } } }.padding(.horizontal, 16) }.scrollIndicators(.hidden).padding(.horizontal, -16) }
+                    HStack(spacing: 8) {
+                        TextField(L("Спроси про поездку"), text: $text).submitLabel(.send).onSubmit { ask(text) }.padding(.horizontal, 18).frame(minHeight: 48).background(DS.card, in: .capsule)
+                        Button { ask(text) } label: { Image(systemName: "arrow.up").font(.subheadline.bold()).foregroundStyle(DS.onSolid).frame(width: 48, height: 48).background(DS.solid, in: .circle) }.buttonStyle(Press()).accessibilityLabel(L("Отправить"))
+                    }
+                }
+                .dock()
             }
-            .padding(.horizontal, 16).padding(.vertical, 10)
-        }
+            // Пошёл разговор: лист раскрывается и больше не меняет высоту от каждого ответа.
+            .onChange(of: chat.isEmpty) { fit?.talk(name, !chat.isEmpty) }.onDisappear { fit?.talk(name, false) }
     }
 
     private func ask(_ q: String) {

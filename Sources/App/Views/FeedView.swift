@@ -597,7 +597,7 @@ struct ClipPlaces: View {
                     if list.count == 1 { Button(L("В план, день \(ui.day + 1)")) { store.plan(list[0], day: ui.day); dismiss() }.buttonStyle(Pill(wide: true)) }
                 }
             }
-            .foregroundStyle(DS.ink).padding(.horizontal, 16).padding(.top, 24).padding(.bottom, 24)
+            .foregroundStyle(DS.ink).padding(.horizontal, 16).padding(.top, 16).padding(.bottom, 24)
         }
         .scrollDismissesKeyboard(.interactively)
         .task {

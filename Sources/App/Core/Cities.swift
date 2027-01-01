@@ -126,6 +126,26 @@ final class Cities {
         return r
     }
 
+    /// Город с точно таким именем среди заметных: первый по порядку вариантов, потом по населению.
+    func exact(_ names: [String], least: Int32 = 0) -> Town? {
+        let want = Dictionary(names.enumerated().map { ($1, $0) }) { a, _ in a }
+        var best: (Int, Town)?
+        for i in 0..<min(rows.count, 32_000) {
+            if rows[i].pop < least { break }
+            let t = town(i)
+            for n in [t.ru, t.en] { if let k = want[n.lowercased().replacingOccurrences(of: "ё", with: "е")], k < best?.0 ?? .max { best = (k, t) } }
+            if best?.0 == 0 { break }
+        }
+        return best?.1
+    }
+
+    /// Самые большие города страны. Файл отсортирован по населению.
+    func of(_ code: String, _ n: Int) -> [Town] {
+        var r: [Town] = []
+        for i in 0..<min(rows.count, 32_000) { let t = town(i); if t.code == code { r.append(t); if r.count >= n { break } } }
+        return r
+    }
+
     /// Самые большие города.
     func top(_ n: Int) -> [Town] { (0..<min(n, rows.count)).map(town) }
 

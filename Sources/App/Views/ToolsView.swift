@@ -76,8 +76,16 @@ struct Note: View {
 
 @MainActor
 enum Speaker {
-    private static let s = AVSpeechSynthesizer()
+    private static let s: AVSpeechSynthesizer = { let x = AVSpeechSynthesizer(); x.delegate = end; return x }()
+    private static let end = End()
+    /// Договорили: музыка в других приложениях возвращается.
+    private final class End: NSObject, AVSpeechSynthesizerDelegate {
+        func speechSynthesizer(_ x: AVSpeechSynthesizer, didFinish u: AVSpeechUtterance) { if !x.isSpeaking { try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation) } }
+    }
     static func say(_ t: String, _ lang: String) {
+        // Без этого переключатель «Без звука» на iPhone глушит и голос.
+        try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .spokenAudio, options: [.duckOthers])
+        try? AVAudioSession.sharedInstance().setActive(true)
         let u = AVSpeechUtterance(string: t)
         u.voice = AVSpeechSynthesisVoice(language: Phrase.voice[lang] ?? "en-GB")
         u.rate = 0.45
@@ -165,7 +173,7 @@ struct SOSPage: View {
                 }
                 .foregroundStyle(Color(hex: 0x14161B)).contentShape(.rect).onTapGesture { big = false }.accessibilityAddTraits(.isButton).accessibilityHint(L("Закрыть"))
             }
-            TextField(L("Адрес отеля на местном языке"), text: $address, axis: .vertical).field("bed.double.fill")
+            TextField(L("Адрес отеля на местном языке"), text: $address, axis: .vertical).field("bed.double.fill", tall: true)
                 .submitLabel(.done)
                 .onChange(of: address) {
                     // Адрес одной строкой: ввод закрывает клавиатуру, а не переносит строку.
@@ -484,7 +492,7 @@ struct IncomingPage: View {
                         Text(L("Получится твоя отдельная поездка: места и дни те же, даты и всё остальное своё.")).font(.caption).foregroundStyle(DS.mut)
                     }
                 }
-                .padding(.horizontal, 16).padding(.top, 24)
+                .padding(.horizontal, 16).padding(.top, 16)
             }
         }
     }

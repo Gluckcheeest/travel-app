@@ -316,6 +316,11 @@ final class Store {
         let to = list.flatMap { l in world.shelf.lists.first { $0.id == l }?.title }
         changeWorld(fresh == 0 && list == nil ? L("Уже в коллекции") : L("В \(to.map { "«\($0)»" } ?? L("коллекции")): \(Fmt.plural(places.count, L("место"), L("места"), L("мест")))")) { $0.shelf.add(places, date: today, list: list, origin: origin) { Atlas.country(at: $0) } }
     }
+    /// Закладка: нет в коллекции, значит положить, есть, значит убрать.
+    func bookmark(_ p: Place) {
+        guard world.shelf.has(p) else { keep([p]); return }
+        changeWorld(L("«\(p.name)» убрано из коллекции")) { $0.shelf.spots.removeAll { Shelf.same($0.place, p) } }
+    }
     @discardableResult
     func newList(_ title: String, folder: String? = nil) -> UUID {
         let l = SpotList(title: title, folder: folder, created: today)

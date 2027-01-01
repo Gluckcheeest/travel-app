@@ -609,4 +609,31 @@ final class IdeaTests: XCTestCase {
         XCTAssertEqual(PagePicture.find("<meta name=\"twitter:image\" content=\"https://t/x.png\"><meta property=\"og:image\" content=\"https://t/logo.png\">"), "https://t/x.png")
         XCTAssertNil(PagePicture.find("<meta charset=utf-8><meta property=\"og:image\" content"))
     }
+
+    func testParts() {
+        let keep: (Data) -> Data? = { $0 }
+        let l = (0..<88).map { Place(name: "Место номер \($0)", kind: .sight, coord: Coord(lat: 7.8 + Double($0) * 0.01, lon: 98.3)) }
+        let link = Parcel(title: "Таиланд", places: l).link(keep)!, p = ParcelParts.split(link)
+        XCTAssertGreaterThan(p.count, 2); XCTAssertTrue(p.allSatisfy { $0.count < 620 && Parcel(link: $0, keep) == nil })
+        var x = ParcelParts()
+        for s in p.reversed() { XCTAssertNil(x.link); XCTAssertTrue(x.add(s)); XCTAssertFalse(x.add(s)) }
+        XCTAssertEqual(x.link, link); XCTAssertEqual(Parcel(link: x.link!, keep)?.count, 88)
+        x.add(ParcelParts.split(Parcel(title: "Другое", places: l).link(keep)!)[0]); XCTAssertEqual(x.count, 1)
+        XCTAssertEqual(ParcelParts.split("daleko://list?d=abc"), ["daleko://list?d=abc"]); XCTAssertNil(ParcelParts.read("daleko://list?p=5.4.x&d=a"))
+    }
+    func testFlagGuess() {
+        for (s, c) in [("Таиланд", "TH"), ("Отпуск в Таиланде", "TH"), ("Испания 2027", "ES"), ("по Италии с друзьями", "IT"), ("Рим на выходные", "IT"), ("Лондон", "GB"), ("London trip", "GB"), ("США", "US"), ("Новая Зеландия", "NZ"), ("Будапешт, Вена", "HU"), ("Дубровник", "HR"), ("Прага", "CZ"), ("Париж и Лондон", "FR")] { XCTAssertEqual(FlagGuess.code(s), c, s) }
+        for s in ["", "Отпуск", "Выходные", "Моя поездка", "Виды сверху", "Хочу в Азию", "Семейный отдых", "x"] { XCTAssertNil(FlagGuess.code(s), s) }
+    }
+    /// Флаг по городам из названия, а не по стране, через которую ехали.
+    func testOutingFlags() {
+        func h(_ t: String, _ d: Int, _ n: Int, _ p: Bool = false) -> Snaps.Halt { .init(town: t, days: d, count: n, passing: p) }
+        let o = Snaps.Outing(from: "2026-05-01", to: "2026-05-05", halts: [h("RO/a", 1, 2, true), h("HU/b", 2, 40), h("AT/c", 3, 20)], codes: ["RO", "HU", "AT"], ids: [], videos: 0, covers: [])
+        let code: (String) -> String? = { String($0.prefix(2)) }
+        XCTAssertEqual(o.lands(code), ["HU", "AT"]); XCTAssertEqual(o.main(code), "AT")
+    }
+    func testBigTowns() {
+        let l = Cities.shared.of("IN", 8)
+        XCTAssertEqual(l.count, 8); XCTAssertTrue(l.allSatisfy { $0.code == "IN" }); XCTAssertTrue(l.contains { $0.en.contains("Mumbai") || $0.en.contains("Delhi") })
+    }
 }

@@ -37,36 +37,53 @@ struct DocsView: View {
     @Environment(\.scenePhase) private var phase
     @State private var editing: Doc?
     @State private var attach: [Data] = []
+    @State private var settled = false
     @Environment(UIState.self) private var ui
 
     var body: some View {
         ScrollView {
             switch vault.state {
-            case .locked: locked
             case .unreadable: unreadable
-            case .open: list
+            default: list
             }
         }
-        .overlay { if vault.state == .open, phase != .active { Curtain() } }
+        // После Face ID система ещё полсекунды держит приложение неактивным: шторка ждёт, пока экран хоть раз побыл живым.
+        .overlay { if vault.state == .open, phase != .active, settled { Curtain() } }
         .task { if vault.state == .locked, UserDefaults.standard.string(forKey: "shot") == nil { await vault.unlock() } }
         .onChange(of: phase) {
             if phase == .background { vault.wentAway() }
-            if phase == .active { vault.cameBack() }
+            if phase == .active { vault.cameBack(); settled = vault.state == .open }
         }
         .onChange(of: vault.state, initial: true) {
+            settled = vault.state == .open && phase == .active
             if vault.state == .locked { editing = nil }
             if vault.state == .open, let n = ui.newDoc { ui.newDoc = nil; attach = n.1; editing = n.0 }
         }
         .sheet(item: $editing) { DocEditor(doc: $0, attach: attach).sheetLook().interactiveDismissDisabled() }
     }
 
-    private var locked: some View {
-        VStack(spacing: 14) {
-            LockArt()
-            if let m = vault.message { Text(m).font(.footnote).foregroundStyle(DS.bad).multilineTextAlignment(.center) }
-            Button { Task { await vault.unlock() } } label: { Label(L("Открыть"), systemImage: "faceid") }.buttonStyle(Pill(look: .dark, wide: true))
+    /// Пока Face ID смотрит, экран уже собран: карточки на местах, без содержимого.
+    @ViewBuilder private var gate: some View {
+        if let m = vault.message { Note(text: m, icon: "lock.fill", bad: true) }
+        Button { Task { await vault.unlock() } } label: {
+            Row(icon: "faceid", title: vault.checking ? L("Проверяю Face ID") : L("Закрыто"), sub: vault.checking ? L("Документы откроются сами") : L("Нажми, чтобы открыть")) {
+                if vault.checking { ProgressView().controlSize(.small) } else { Text(L("Открыть")).font(.footnote.weight(.semibold)).foregroundStyle(DS.onSolid).padding(.horizontal, 14).frame(height: 34).background(DS.solid, in: .capsule) }
+            }
+            .padding(.horizontal, 12).padding(.vertical, 4).card().contentShape(.rect)
         }
-        .padding(.horizontal, 16).page()
+        .buttonStyle(Press()).disabled(vault.checking).accessibilityLabel(vault.checking ? L("Проверяю Face ID") : L("Открыть"))
+        ForEach(0..<min(vault.count, 6), id: \.self) { i in
+            HStack(alignment: .top) {
+                VStack(alignment: .leading, spacing: 9) { Capsule().frame(width: [132, 104, 150][i % 3], height: 12); Capsule().frame(width: 92, height: 9); Capsule().frame(width: 118, height: 11) }.opacity(0.35)
+                Spacer(); Image(systemName: "lock.fill").font(.subheadline).opacity(0.6)
+            }
+            .foregroundStyle(DS.mut).padding(16).frame(height: 90, alignment: .top).card(24).accessibilityHidden(true)
+        }
+    }
+
+    private func start(_ d: Doc) {
+        attach = []
+        Task { @MainActor in if vault.state == .locked { await vault.unlock() }; if vault.state == .open { editing = d } }
     }
 
     private var unreadable: some View {
@@ -86,12 +103,13 @@ struct DocsView: View {
             .sorted { ($0.kind.personal ? "0" : $0.date ?? "9") < ($1.kind.personal ? "0" : $1.date ?? "9") }
         return VStack(alignment: .leading, spacing: 12) {
             Text(L("Документы")).title(L("Открываются без интернета"))
+            if vault.state == .locked { gate }
             ForEach(docs) { d in Button { attach = []; editing = d } label: { DocCard(doc: d, trip: trip, today: DayText.text(store.now, tz: trip?.timeZone ?? .current)) }.buttonStyle(Press()) }
-            if docs.isEmpty {
+            if vault.state == .locked, vault.count > 0 { EmptyView() } else if docs.isEmpty {
                 // Пусто: сразу выбор, что добавить, без второго объяснения.
                 LazyVGrid(columns: [GridItem(.flexible(), spacing: 8), GridItem(.flexible())], spacing: 8) {
                     ForEach(DocKind.allCases) { k in
-                        Button { attach = []; editing = Doc(kind: k, tripID: k.personal ? nil : trip?.id) } label: {
+                        Button { start(Doc(kind: k, tripID: k.personal ? nil : trip?.id)) } label: {
                             HStack(spacing: 10) {
                                 Image(systemName: k.icon).font(.body.weight(.semibold)).foregroundStyle(.white).frame(width: 40, height: 40).background(LinearGradient(colors: k.colors, startPoint: .top, endPoint: .bottom), in: .rect(cornerRadius: 13, style: .continuous))
                                 Text(k.title).font(.subheadline.weight(.semibold)).lineLimit(2).minimumScaleFactor(0.8).multilineTextAlignment(.leading)
@@ -112,12 +130,12 @@ struct DocsView: View {
             }
             Text(L("На новый телефон документы не переносятся: ключ к ним есть только на этом.")).font(.caption).foregroundStyle(DS.mut)
         }
-        .padding(.horizontal, 16).page()
+        .padding(.horizontal, 16).page().animation(.easeOut(duration: 0.25), value: vault.state)
     }
 }
 
 /// Закрывает экран в переключателе приложений.
-private struct Curtain: View { var body: some View { ZStack(alignment: .top) { DS.page; LockArt().padding(.horizontal, 16).padding(.top, 24) }.ignoresSafeArea() } }
+private struct Curtain: View { var body: some View { ZStack(alignment: .top) { DS.page; LockArt().padding(.horizontal, 16).padding(.top, 16) }.ignoresSafeArea() } }
 /// Один и тот же рисунок до и во время Face ID: экран не прыгает и не пустеет.
 private struct LockArt: View {
     var body: some View {

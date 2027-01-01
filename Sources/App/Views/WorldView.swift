@@ -163,7 +163,7 @@ struct CountryPage: View {
     /// Страна начинается с её столицы.
     private var hero: some View {
         let f = Facts.all[code], place = f?.capitalCoord.map { Place(name: f?.capital ?? "", kind: .sight, coord: $0) }
-        return Hero(height: 300) {
+        return Hero(height: 262) {
             ZStack {
                 DS.night
                 if let place { PlacePicture(place: place, size: 1000) }
@@ -273,7 +273,7 @@ struct CountriesPage: View {
         let _ = Library.shared.towns.count
         let marks = store.world.all(store.trips, today: store.today)
         VStack(alignment: .leading, spacing: 12) {
-            Text(L("Где был и куда хочешь")).title().padding(.top, 24)
+            Text(L("Где был и куда хочешь")).title().padding(.top, 16)
             Segments(Mark.allCases.map { m in (m, "\(m.title) \(m == .been ? World.count(marks) : marks.filter { $0.value == m }.count)") }, $mode)
             TextField(L("Страна"), text: $text).autocorrectionDisabled().field("magnifyingglass")
             ScrollView {

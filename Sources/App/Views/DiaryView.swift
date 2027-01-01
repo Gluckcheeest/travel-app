@@ -122,9 +122,16 @@ struct EntryView: View {
     var body: some View {
         ScrollView { if let t = store.trip, let d = draft { form(t, d) } }
             .scrollDismissesKeyboard(.interactively)
-            .safeAreaInset(edge: .bottom) {
-                Button(L("Сохранить")) { if let d = draft { store.saveEntry(d); dismiss() } }.buttonStyle(Pill(look: .dark, wide: true)).disabled(empty || loading)
-                    .padding(.horizontal, 16).padding(.vertical, 8)
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                HStack(spacing: 8) {
+                    Button { if mic.on { mic.stop() } else { before = draft?.text ?? ""; Task { await mic.start() } } } label: {
+                        Image(systemName: mic.on ? "stop.fill" : "mic.fill").font(.body.weight(.semibold)).contentTransition(.symbolEffect(.replace)).foregroundStyle(mic.on ? .white : DS.ink).frame(width: 48, height: 48)
+                            .background { Circle().fill(DS.fill); if mic.on { Circle().fill(DS.bad); Circle().stroke(DS.bad.opacity(0.35), lineWidth: 3 + CGFloat(mic.level) * 12) } }.animation(.easeOut(duration: 0.1), value: mic.level)
+                    }
+                    .buttonStyle(Press()).accessibilityLabel(mic.on ? L("Слушаю. Нажми, когда закончишь") : L("Рассказать голосом"))
+                    Button(L("Сохранить")) { if let d = draft { store.saveEntry(d); dismiss() } }.buttonStyle(Pill(look: .dark, wide: true)).disabled(empty || loading)
+                }
+                .dock()
             }
             .onAppear {
                 guard draft == nil, let t = store.trip else { return }
@@ -157,55 +164,50 @@ struct EntryView: View {
         }
     }
 
+    @State private var dating = false
+
     private func form(_ t: Trip, _ d: Entry) -> some View {
-        VStack(alignment: .leading, spacing: 12) {
-            TextField(L("Заголовок"), text: Binding(get: { d.title }, set: { draft?.title = $0 }), axis: .vertical).font(.title2.bold()).tracking(-0.6)
-            TextField(L("Что запомнилось?"), text: Binding(get: { d.text }, set: { draft?.text = $0 }), axis: .vertical).lineLimit(5...30).font(.body)
-                .padding(14).background(DS.card, in: .rect(cornerRadius: 20, style: .continuous))
-            Button {
-                if mic.on { mic.stop() } else { before = d.text; Task { await mic.start() } }
-            } label: {
-                HStack(spacing: 10) {
-                    Image(systemName: mic.on ? "stop.fill" : "mic.fill").foregroundStyle(.white).frame(width: 40, height: 40).background(DS.bad, in: .circle).scaleEffect(1 + CGFloat(mic.level) * 0.25)
-                    Text(mic.on ? L("Слушаю. Нажми, когда закончишь") : L("Рассказать голосом")).font(.subheadline.weight(.semibold))
-                    Spacer()
+        VStack(alignment: .leading, spacing: 10) {
+            Text(id == nil ? L("Новая запись") : L("Запись")).title()
+            HStack(spacing: 7) {
+                Chip(title: t.undated ? DocDate.text(d.date) : RuDate.short(DayText.date(d.date, tz: t.timeZone), t.timeZone), icon: "calendar", on: dating) { withAnimation(DS.move) { dating.toggle() } }
+                Menu {
+                    Picker(L("Место"), selection: Binding(get: { d.placeID }, set: { draft?.placeID = $0 })) {
+                        Text(L("Без места")).tag(UUID?.none)
+                        ForEach(t.places) { Text($0.name).tag(UUID?.some($0.id)) }
+                    }
+                } label: {
+                    HStack(spacing: 6) { Image(systemName: "mappin").font(.caption.weight(.bold)); Text(d.placeID.flatMap(t.place)?.name ?? L("Где это было?")).lineLimit(1); Image(systemName: "chevron.down").font(.system(size: 8, weight: .heavy)).foregroundStyle(DS.mut) }.font(.footnote.weight(.semibold)).foregroundStyle(DS.ink).padding(.horizontal, 13).frame(height: 36).track(.capsule).contentShape(.capsule)
                 }
-                .foregroundStyle(DS.ink).padding(8).track(.capsule).animation(.easeOut(duration: 0.1), value: mic.level)
+                Spacer(minLength: 0)
             }
-            .buttonStyle(Press())
-            if let p = mic.problem { Text(p).font(.caption).foregroundStyle(DS.bad) }
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 3), spacing: 8) {
-                ForEach(d.photos, id: \.self) { n in
-                    Button { viewing = Shown(id: n) } label: { MediaPicture(name: n).aspectRatio(1, contentMode: .fit).clipShape(.rect(cornerRadius: 13)) }
-                        .buttonStyle(Press())
-                        .overlay(alignment: .topTrailing) {
-                            Button { withAnimation(DS.quick) { draft?.photos.removeAll { $0 == n } } } label: { Image(systemName: "xmark.circle.fill").font(.body).symbolRenderingMode(.palette).foregroundStyle(.white, .black.opacity(0.6)).frame(width: 44, height: 44) }.accessibilityLabel(L("Убрать фото"))
-                        }
-                }
-                PhotosPicker(selection: $picked, maxSelectionCount: 30, matching: .images) {
-                    VStack(spacing: 6) { if loading { ProgressView() } else { Image(systemName: "photo.badge.plus").font(.title3); Text(L("Фото")).font(.caption.weight(.semibold)) } }
-                        .foregroundStyle(DS.ink).frame(maxWidth: .infinity, maxHeight: .infinity).aspectRatio(1, contentMode: .fit).background(DS.fill, in: .rect(cornerRadius: 13))
-                }
+            if dating {
+                DatePicker(L("День"), selection: Binding(get: { DayText.date(d.date, tz: t.timeZone) }, set: { draft?.date = DayText.text($0, tz: t.timeZone); withAnimation(DS.move) { dating = false } }), displayedComponents: .date).datePickerStyle(.graphical).environment(\.timeZone, t.timeZone).padding(.horizontal, 10).card(24).transition(.scale(scale: 0.96, anchor: .top).combined(with: .opacity))
             }
-            AttachBox(items: Binding(get: { draft?.items ?? [] }, set: { draft?.items = $0 }), photos: false, busy: $loading)
-            VStack(spacing: 0) {
-                DatePicker(L("День"), selection: Binding(get: { DayText.date(d.date, tz: t.timeZone) }, set: { draft?.date = DayText.text($0, tz: t.timeZone) }), displayedComponents: .date).environment(\.timeZone, t.timeZone).frame(minHeight: 44)
-                Divider()
-                FormRow(title: L("Место")) {
-                    Menu {
-                        Picker(L("Место"), selection: Binding(get: { d.placeID }, set: { draft?.placeID = $0 })) {
-                            Text(L("не указано")).tag(UUID?.none)
-                            ForEach(t.places) { Text($0.name).tag(UUID?.some($0.id)) }
+            // Один лист: заголовок, текст, снимки и вложения вместе.
+            VStack(alignment: .leading, spacing: 10) {
+                TextField(L("Заголовок"), text: Binding(get: { d.title }, set: { draft?.title = $0 })).font(.title3.weight(.bold)).tracking(-0.3).submitLabel(.next)
+                TextField(L("Что запомнилось?"), text: Binding(get: { d.text }, set: { draft?.text = $0 }), axis: .vertical).lineSpacing(3).lineLimit(5...30)
+                if mic.on { Label(L("Слушаю, текст появляется сам"), systemImage: "waveform").font(.caption.weight(.medium)).foregroundStyle(DS.bad).symbolEffect(.variableColor.iterative, isActive: mic.on) }
+                if let p = mic.problem { Text(p).font(.caption).foregroundStyle(DS.bad) }
+                if !d.photos.isEmpty {
+                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 7), count: 3), spacing: 7) {
+                        ForEach(d.photos, id: \.self) { n in
+                            Button { viewing = Shown(id: n) } label: { MediaPicture(name: n).aspectRatio(1, contentMode: .fit).clipShape(.rect(cornerRadius: 15, style: .continuous)) }
+                                .buttonStyle(Press())
+                                .overlay(alignment: .topTrailing) {
+                                    Button { withAnimation(DS.quick) { draft?.photos.removeAll { $0 == n } } } label: { Image(systemName: "xmark.circle.fill").font(.body).symbolRenderingMode(.palette).foregroundStyle(.white, .black.opacity(0.6)).frame(width: 44, height: 44) }.accessibilityLabel(L("Убрать фото"))
+                                }
+                                .transition(.scale(scale: 0.8).combined(with: .opacity))
                         }
-                    } label: {
-                        HStack(spacing: 5) { Text(d.placeID.flatMap(t.place)?.name ?? L("не указано")).lineLimit(1); Image(systemName: "chevron.up.chevron.down").font(.caption2) }.foregroundStyle(DS.ink).frame(minHeight: 44).contentShape(.rect)
                     }
                 }
+                AttachBox(items: Binding(get: { draft?.items ?? [] }, set: { draft?.items = $0 }), photos: false, busy: $loading, slim: true, lead: $picked)
             }
-            .padding(.horizontal, 16).card()
+            .padding(.horizontal, 16).padding(.top, 16).padding(.bottom, 12).card(26)
             if let id { Button { store.deleteEntry(id); dismiss() } label: { Text(L("Удалить запись")).font(.subheadline.weight(.semibold)).foregroundStyle(DS.bad).frame(maxWidth: .infinity, minHeight: 44) } }
         }
-        .padding(.horizontal, 16).padding(.top, 34).padding(.bottom, 20)
+        .foregroundStyle(DS.ink).padding(.horizontal, 16).page()
     }
 }
 

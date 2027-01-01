@@ -11,7 +11,7 @@ struct Parcel: Equatable {
     static let most = 200
     var count: Int { days.reduce(0) { $0 + $1.count } }
     /// Столько знаков камера ещё уверенно читает с экрана телефона.
-    static let scannable = 1300
+    static let scannable = 1000
 
     init(title: String, days: [[Spot]], route: Bool) { self.title = title; self.days = days; self.route = route }
     init(title: String, places: [Place]) { self.init(title: title, days: [places.prefix(Self.most).map(Self.spot)], route: false) }
@@ -55,13 +55,50 @@ struct Parcel: Equatable {
         pack(Data(text.utf8)).map { "daleko://list?d=" + $0.base64EncodedString().replacingOccurrences(of: "+", with: "-").replacingOccurrences(of: "/", with: "_").replacingOccurrences(of: "=", with: "") }
     }
     init?(link: String, _ unpack: (Data) -> Data?) {
-        guard link.count < 20_000, let c = URLComponents(string: link), c.scheme == "daleko", c.host == "list", var s = c.queryItems?.first(where: { $0.name == "d" })?.value else { return nil }
+        guard link.count < 20_000, let c = URLComponents(string: link), c.scheme == "daleko", c.host == "list", c.queryItems?.contains(where: { $0.name == "p" }) != true, var s = c.queryItems?.first(where: { $0.name == "d" })?.value else { return nil }
         s = s.replacingOccurrences(of: "-", with: "+").replacingOccurrences(of: "_", with: "/")
         while s.count % 4 != 0 { s += "=" }
         guard let d = Data(base64Encoded: s).flatMap(unpack), d.count < 100_000, let p = Parcel(text: String(decoding: d, as: UTF8.self)) else { return nil }
         self = p
     }
     var places: [[Place]] { days.map { $0.map { Place(name: $0.name, kind: $0.kind, coord: $0.coord) } } }
+}
+
+/// Длинный маршрут в нескольких кодах: они сменяются на экране, камера собирает их в любом порядке.
+struct ParcelParts: Equatable {
+    private(set) var id = ""
+    private(set) var total = 0
+    private var got: [Int: String] = [:]
+    var count: Int { got.count }
+
+    private static let head = "daleko://list?"
+    private static func sum(_ s: String) -> String { String(s.utf8.reduce(UInt32(5381)) { ($0 << 5) &+ $0 &+ UInt32($1) }, radix: 36) }
+
+    static func split(_ link: String, size: Int = 560) -> [String] {
+        guard link.hasPrefix(head + "d=") else { return [link] }
+        let body = Array(link.dropFirst((head + "d=").count))
+        guard body.count > size else { return [link] }
+        let n = (body.count + size - 1) / size, step = (body.count + n - 1) / n, id = sum(String(body))
+        return (0..<n).map { i in "\(head)p=\(i + 1).\(n).\(id)&d=" + String(body[min(i * step, body.count)..<min((i + 1) * step, body.count)]) }
+    }
+    static func read(_ s: String) -> (n: Int, total: Int, id: String, body: String)? {
+        guard s.count < 4000, s.hasPrefix(head), let q = URLComponents(string: s)?.queryItems, let p = q.first(where: { $0.name == "p" })?.value?.split(separator: "."), p.count == 3,
+              let n = Int(p[0]), let t = Int(p[1]), (2...40).contains(t), (1...t).contains(n), let d = q.first(where: { $0.name == "d" })?.value, !d.isEmpty else { return nil }
+        return (n, t, String(p[2]), d)
+    }
+    /// Код от другого маршрута начинает сбор заново.
+    @discardableResult mutating func add(_ s: String) -> Bool {
+        guard let x = Self.read(s) else { return false }
+        if x.id != id || x.total != total { id = x.id; total = x.total; got = [:] }
+        guard got[x.n] == nil else { return false }
+        got[x.n] = x.body; return true
+    }
+    /// Полная ссылка, когда собраны все части и они от одной посылки.
+    var link: String? {
+        guard total > 0, got.count == total else { return nil }
+        let b = (1...total).compactMap { got[$0] }.joined()
+        return Self.sum(b) == id ? Self.head + "d=" + b : nil
+    }
 }
 
 /// Булавки, которые на этом масштабе налезли бы друг на друга, собираются в одну со счётчиком.
