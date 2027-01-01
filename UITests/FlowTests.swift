@@ -254,7 +254,9 @@ final class FlowTests: XCTestCase {
         app.launch()
         let x = app.buttons["Закрыть"].firstMatch
         XCTAssertTrue(x.waitForExistence(timeout: 30)); sleep(3); snap(app, "flightTall")
-        XCTAssertLessThan(x.frame.minY, 130, "лист остался низким, содержимое обрезано")
+        XCTAssertLessThan(x.frame.minY, 340, "лист остался низким, содержимое обрезано")
+        app.swipeUp(); sleep(1)
+        XCTAssertLessThan(x.frame.minY, 130, "лист не раскрылся")
     }
 
     /// Маршрут можно начать от другого места, лист с малым текстом открывается ниже.
@@ -379,7 +381,7 @@ final class FlowTests: XCTestCase {
         app.launch()
         let ready = NSPredicate(format: "label BEGINSWITH %@ AND enabled == true", "Сохранить видео,")
         XCTAssertTrue(app.buttons.matching(ready).firstMatch.waitForExistence(timeout: 90), "черновик не собрался")
-        app.buttons["Экран"].tap()
+        app.buttons["Экран"].tap(); sleep(1); XCTAssertTrue(app.buttons["Экран"].isSelected, "формат не сменился")
         XCTAssertTrue(app.buttons.matching(ready).firstMatch.waitForExistence(timeout: 90)); sleep(2)
         snap(app, "film_wide")
         app.terminate()

@@ -15,6 +15,10 @@ struct PullDown: UIViewRepresentable {
         var found: ((UIScrollView) -> Void)?
         override func didMoveToWindow() {
             super.didMoveToWindow()
+            look()
+        }
+        override func layoutSubviews() { super.layoutSubviews(); look() }
+        private func look() {
             guard window != nil else { return }
             var v = superview
             while let x = v { if let s = x as? UIScrollView { found?(s); return }; v = x.superview }
@@ -25,12 +29,18 @@ struct PullDown: UIViewRepresentable {
         var ended: (CGFloat) -> Void = { _ in }
         private weak var scroll: UIScrollView?
         private var base: CGFloat?
+        private var watch: NSKeyValueObservation?
         func attach(_ s: UIScrollView) {
             guard scroll !== s else { return }
-            detach(); scroll = s; s.bounces = false
+            detach(); scroll = s
+            // Отскок не выключаем: без него система не начинает жест у самого верха. Просто не пускаем список ниже начала.
+            watch = s.observe(\.contentOffset) { s, _ in
+                let top = -s.adjustedContentInset.top
+                if s.contentOffset.y < top - 0.01 { s.contentOffset.y = top }
+            }
             s.panGestureRecognizer.addTarget(self, action: #selector(pan))
         }
-        func detach() { scroll?.panGestureRecognizer.removeTarget(self, action: #selector(pan)); scroll = nil; base = nil }
+        func detach() { scroll?.panGestureRecognizer.removeTarget(self, action: #selector(pan)); watch = nil; scroll = nil; base = nil }
         @objc private func pan(_ g: UIPanGestureRecognizer) {
             guard let s = scroll else { return }
             // Считаем в координатах окна: сама панель в это время едет.
