@@ -250,7 +250,7 @@ struct NewTripPage: View {
     }
     private func answer(_ s: Step) -> String {
         switch s {
-        case .place: base != nil && !name.isEmpty ? name : !more.isEmpty ? ([city?.name ?? ""] + more.map(\.name)).joined(separator: ", ") : [city?.name ?? "", city?.country ?? ""].filter { !$0.isEmpty }.joined(separator: ", ")
+        case .place: base != nil && !name.isEmpty ? name : !more.isEmpty ? ([city?.name ?? ""] + more.map(\.name)).joined(separator: ", ") : [city?.name ?? "", city?.country == city?.name ? "" : city?.country ?? ""].filter { !$0.isEmpty }.joined(separator: ", ")
         case .when: Fmt.plural(days, L("день"), L("дня"), L("дней")) + (loose || from == nil ? "" : L(", с \(RuDate.long(from!, .current))"))
         case .taste: tastes.isEmpty ? L("Всё главное") : tastes.map(\.title).joined(separator: ", ")
         case .stay: stays.isEmpty ? L("Жильё добавлю позже") : stays.map(\.place.name).joined(separator: ", ")

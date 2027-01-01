@@ -82,8 +82,8 @@ struct FilmPage: View {
                     screen
                     VStack(spacing: 8) {
                         HStack(spacing: 8) {
-                            Dial(items: [.init(value: Film.Format.story, title: L("Истории"), face: .frame(9 / 16)), .init(value: .post, title: L("Пост"), face: .frame(4 / 5)), .init(value: .wide, title: L("Экран"), face: .frame(16 / 9))], value: $options.format)
-                            Dial(items: [.init(value: Film.Look.night, title: L("Ночь"), face: .icon("moon.fill")), .init(value: .day, title: L("День"), face: .icon("sun.max.fill")), .init(value: .space, title: L("Спутник"), face: .icon("globe.europe.africa.fill"))], value: $options.look)
+                            DialPick(items: [.init(value: Film.Format.story, title: L("Истории"), face: .frame(9 / 16)), .init(value: .post, title: L("Пост"), face: .frame(4 / 5)), .init(value: .wide, title: L("Экран"), face: .frame(16 / 9))], value: $options.format)
+                            DialPick(items: [.init(value: Film.Look.night, title: L("Ночь"), face: .icon("moon.fill")), .init(value: .day, title: L("День"), face: .icon("sun.max.fill")), .init(value: .space, title: L("Спутник"), face: .icon("globe.europe.africa.fill"))], value: $options.look)
                         }
                         HStack(spacing: 8) {
                             switcher(L("Снимки"), "photo.fill", $options.photos)

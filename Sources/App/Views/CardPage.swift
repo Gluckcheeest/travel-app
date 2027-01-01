@@ -24,7 +24,7 @@ struct CardPage: View {
                 Text(L("Открытка")).title()
                 if names.count > 0 { TalePick(names: names, key: $key) }
                 deck
-                Dial(items: CardArt.Kind.allCases.map { .init(value: $0, title: $0.title, face: .icon($0.icon)) }, value: $kind)
+                DialPick(items: CardArt.Kind.allCases.map { .init(value: $0, title: $0.title, face: .icon($0.icon)) }, value: $kind)
                 strip
                 TextField(L("Пара слов"), text: $text, axis: .vertical).lineLimit(1...3).field("pencil.line", tall: true)
                     .onChange(of: text) { if text.count > 110 { text = String(text.prefix(110)) } }
@@ -34,7 +34,7 @@ struct CardPage: View {
                             .buttonStyle(Press()).accessibilityLabel(L("Бумага \(i + 1)")).accessibilityAddTraits(tone == i ? .isSelected : [])
                     }
                     Spacer(minLength: 8)
-                    Dial(items: [.init(value: false, title: L("Пост"), face: .frame(4 / 5)), .init(value: true, title: L("Истории"), face: .frame(9 / 16))], value: $tall.animation(DS.move), tight: true)
+                    DialPick(items: [.init(value: false, title: L("Пост"), face: .frame(4 / 5)), .init(value: true, title: L("Истории"), face: .frame(9 / 16))], value: $tall.animation(DS.move), tight: true)
                     Button(action: mix) { Image(systemName: "shuffle").font(.subheadline.weight(.semibold)).foregroundStyle(DS.ink).frame(width: 44, height: 44).track(.circle).symbolEffect(.bounce, value: mixed) }.buttonStyle(Press()).disabled(pics.count < 2).padding(.leading, 8).accessibilityLabel(L("Перемешать снимки"))
                 }
             }

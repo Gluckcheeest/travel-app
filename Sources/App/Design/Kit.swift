@@ -76,7 +76,7 @@ struct Segments<V: Hashable>: View {
 }
 
 /// Переключатель значками: выбранный раскрывается и показывает имя. Можно нажать, можно вести пальцем.
-struct Dial<V: Hashable>: View {
+struct DialPick<V: Hashable>: View {
     struct Item { var value: V; var title: String; var face: Face }
     enum Face { case icon(String), frame(CGFloat) }
     var items: [Item]
