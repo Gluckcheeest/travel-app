@@ -6,8 +6,8 @@ enum Streets {
     private static var book = UserDefaults.standard.dictionary(forKey: "streets") as? [String: String] ?? [:]
     private static func key(_ c: Coord) -> String { String(format: "%.5f,%.5f", c.lat, c.lon) + (Lang.en ? "e" : "") }
 
-    /// Адрес уже настоящий: в нём есть номер или хотя бы улица и город.
-    static func full(_ s: String) -> Bool { s.contains(where: \.isNumber) || s.contains(",") }
+    /// Адрес уже настоящий: в нём есть номер дома или индекс. «Париж, Франция» это ещё не адрес.
+    static func full(_ s: String) -> Bool { s.contains(where: \.isNumber) }
 
     @MainActor static func known(_ p: Place) -> String { full(p.address) ? p.address : book[key(p.coord)] ?? p.address }
     @MainActor static func of(_ p: Place) async -> String? {

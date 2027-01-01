@@ -350,7 +350,7 @@ final class FlowTests: XCTestCase {
         app.launchArguments = ["-AppleLanguages", "(ru)", "-shot", "limitsempty"]
         app.launch()
         let zone = app.buttons.containing(NSPredicate(format: "label CONTAINS %@", "Шенген, 90 из 180")).firstMatch
-        XCTAssertTrue(zone.waitForExistence(timeout: 20)); zone.tap()
+        XCTAssertTrue(zone.waitForExistence(timeout: 20)); sleep(2); zone.tap()
         let card = app.buttons.containing(NSPredicate(format: "label CONTAINS %@", "90 из 180 дней")).firstMatch
         XCTAssertTrue(card.waitForExistence(timeout: 8), "карточка не появилась"); card.tap()
         XCTAssertTrue(app.buttons["На въезд"].waitForExistence(timeout: 8)); sleep(1)
@@ -381,7 +381,8 @@ final class FlowTests: XCTestCase {
         app.launch()
         let ready = NSPredicate(format: "label BEGINSWITH %@ AND enabled == true", "Сохранить видео,")
         XCTAssertTrue(app.buttons.matching(ready).firstMatch.waitForExistence(timeout: 90), "черновик не собрался")
-        app.buttons["Экран"].tap(); sleep(1); XCTAssertTrue(app.buttons["Экран"].isSelected, "формат не сменился")
+        // Лист ещё выезжает: нажимаем, когда он встал.
+        sleep(2); app.buttons["Экран"].tap(); sleep(1); XCTAssertTrue(app.buttons["Экран"].isSelected, "формат не сменился")
         XCTAssertTrue(app.buttons.matching(ready).firstMatch.waitForExistence(timeout: 90)); sleep(2)
         snap(app, "film_wide")
         app.terminate()

@@ -40,7 +40,7 @@ jobs:
             sleep 7; [ $s = arrived ] && sleep 45
             xcrun simctl io "$UDID" screenshot out/$x.png
           done
-          plutil -convert json -o out/all.json "$(xcrun simctl get_app_container "$UDID" com.stanislav.travelapp data)/Library/Preferences/com.stanislav.travelapp.plist" 2>/dev/null || plutil -extract pages2 json -o out/pages.json "$(xcrun simctl get_app_container "$UDID" com.stanislav.travelapp data)/Library/Preferences/com.stanislav.travelapp.plist" || true
+          python3 -c "import plistlib,json,sys; d=plistlib.load(open(sys.argv[1],'rb')); json.dump({'pages2':d.get('pages2',{})},open('out/all.json','w'))" "$(xcrun simctl get_app_container "$UDID" com.stanislav.travelapp data)/Library/Preferences/com.stanislav.travelapp.plist" || true
           cd out && git init -q -b shots-pick && git config user.name ci && git config user.email ci@example.com
           git add . && git commit -q -m "${{ github.sha }}"
           git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" shots-pick
