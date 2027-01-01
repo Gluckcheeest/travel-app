@@ -248,6 +248,9 @@ struct BottomSheet<Header: View, Pinned: View, Content: View>: View {
             }
         }
         .frame(height: height, alignment: .top)
+        #if DEBUG
+        .overlay { if UserDefaults.standard.string(forKey: "shot") == "planfull" { Text(PullNote.shared.text).font(.system(size: 4)).opacity(0.02).allowsHitTesting(false).accessibilityIdentifier("pullnote") } }
+        #endif
         .frame(maxWidth: .infinity)
         .mask { shape.ignoresSafeArea(edges: .bottom) }
         .background { PanelBack(shape: shape).ignoresSafeArea(edges: .bottom) }

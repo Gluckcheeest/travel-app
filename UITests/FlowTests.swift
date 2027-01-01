@@ -403,7 +403,7 @@ final class FlowTests: XCTestCase {
         let a = app.coordinate(withNormalizedOffset: .init(dx: 0.5, dy: 0.5))
         a.press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: .init(dx: 0.5, dy: 0.85)), withVelocity: .default, thenHoldForDuration: 0.1); sleep(2)
         snap(app, "pull")
-        XCTAssertGreaterThan(mark.frame.minY, was + 80, "панель не опустилась за пальцем")
+        XCTAssertGreaterThan(mark.frame.minY, was + 80, "панель не опустилась за пальцем. \(app.staticTexts["pullnote"].firstMatch.label)")
     }
 
     /// Готовый маршрут: карта открывается целиком, место в карточке дня открывает свою страницу.
