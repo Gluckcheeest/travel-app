@@ -513,6 +513,7 @@ struct SpotPage: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.openURL) private var openURL
     @State private var new = ""
+    @State private var street = ""
     @State private var about: About.Text?
     @State private var deleting = false
     @State private var copied = 0
@@ -534,7 +535,7 @@ struct SpotPage: View {
                             Label(p.kind.title, systemImage: p.kind.icon).labelStyle(.titleAndIcon).font(.footnote.weight(.semibold)).padding(.horizontal, 13).frame(height: 32).background(.ultraThinMaterial, in: .capsule).environment(\.colorScheme, .dark)
                         }
                     }
-                    let line = [p.address, s.code.map(Atlas.name) ?? ""].filter { !$0.isEmpty }.joined(separator: ", ")
+                    let line = [street.isEmpty ? Streets.known(p) : street, s.code.map(Atlas.name) ?? ""].filter { !$0.isEmpty }.joined(separator: ", ")
                     if !line.isEmpty { Button { UIPasteboard.general.string = line; copied += 1 } label: { HStack(alignment: .firstTextBaseline, spacing: 6) { Image(systemName: "mappin.and.ellipse"); Text(line).multilineTextAlignment(.leading); Image(systemName: copied > 0 ? "checkmark" : "doc.on.doc").contentTransition(.symbolEffect(.replace)) }.font(.footnote).foregroundStyle(DS.mut).frame(minHeight: 36).contentShape(.rect) }.buttonStyle(Press()).sensoryFeedback(.success, trigger: copied).accessibilityHint(L("Скопировать адрес")) }
                     HStack(spacing: 8) {
                         // В поездку зовём, только если место рядом с ней.
@@ -569,6 +570,7 @@ struct SpotPage: View {
                         .confirmationDialog(L("Удалить место?"), isPresented: $deleting, titleVisibility: .visible) { Button(L("Удалить из коллекции"), role: .destructive) { store.changeWorld(L("Место удалено")) { $0.shelf.spots.removeAll { $0.id == id } }; dismiss() } }
                 }
                 .task { if let t = await About.of(p) { withAnimation(DS.move) { about = t } } }
+                .task { if let a = await Streets.of(p) { street = a } }
                 .foregroundStyle(DS.ink).padding(.horizontal, 16).page()
             }
         }

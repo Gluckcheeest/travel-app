@@ -4,11 +4,12 @@ on:
   workflow_dispatch:
     inputs:
       names: {description: "экраны через пробел, dark_ впереди для тёмной темы", required: true}
+      os: {default: macos-26}
 permissions: {contents: write}
 concurrency: {group: shots, cancel-in-progress: true}
 jobs:
   shots:
-    runs-on: macos-26
+    runs-on: ${{ inputs.os }}
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
