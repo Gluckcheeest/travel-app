@@ -131,8 +131,11 @@ private struct PageEdge: ViewModifier {
     @Environment(\.pageFit) private var fit
     @Environment(\.pageName) private var name
     @Environment(\.pageKey) private var key
+    /// Имя на момент открытия. Уходящая страница ещё полсекунды видит имя новой и записала бы ей свою высоту.
+    @State private var own: String?
     func body(content: Content) -> some View {
-        content.padding(.top, 16).background { TopStop(key: fit == nil ? "" : key) }.onGeometryChange(for: CGFloat.self) { $0.size.height } action: { fit?.set(name, $0) }.padding(.bottom, fit?.tail(name) ?? 30).onAppear { fit?.appear(name) }.onDisappear { fit?.vanish(name) }
+        let name = own ?? name
+        content.padding(.top, 16).background { TopStop(key: fit == nil ? "" : key) }.onGeometryChange(for: CGFloat.self) { $0.size.height } action: { fit?.set(name, $0) }.padding(.bottom, fit?.tail(name) ?? 30).onAppear { own = name; fit?.appear(name) }.onDisappear { fit?.vanish(name) }
     }
 }
 private struct Fitted: ViewModifier {
@@ -173,8 +176,10 @@ private struct Fitted: ViewModifier {
 private struct DockEdge: ViewModifier {
     @Environment(\.pageFit) private var fit
     @Environment(\.pageName) private var name
+    @State private var own: String?
     func body(content: Content) -> some View {
-        content.onGeometryChange(for: CGFloat.self) { $0.size.height } action: { fit?.dock(name, $0) }.onDisappear { fit?.undock(name) }
+        let name = own ?? name
+        content.onAppear { own = name }.onGeometryChange(for: CGFloat.self) { $0.size.height } action: { fit?.dock(name, $0) }.onDisappear { fit?.undock(name) }
     }
 }
 extension View {

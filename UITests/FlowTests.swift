@@ -382,7 +382,9 @@ final class FlowTests: XCTestCase {
         let ready = NSPredicate(format: "label BEGINSWITH %@ AND enabled == true", "Сохранить видео,")
         XCTAssertTrue(app.buttons.matching(ready).firstMatch.waitForExistence(timeout: 90), "черновик не собрался")
         // Лист ещё выезжает: нажимаем, когда он встал.
-        sleep(2); app.buttons["Экран"].tap(); sleep(1); XCTAssertTrue(app.buttons["Экран"].isSelected, "формат не сменился")
+        sleep(2); app.buttons["Экран"].tap()
+        // Кадр пересобирается: на медленной машине отметка приходит не сразу.
+        XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate(format: "isSelected == true"), object: app.buttons["Экран"])], timeout: 10), .completed, "формат не сменился")
         XCTAssertTrue(app.buttons.matching(ready).firstMatch.waitForExistence(timeout: 90)); sleep(2)
         snap(app, "film_wide")
         app.terminate()
