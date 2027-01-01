@@ -632,4 +632,8 @@ final class IdeaTests: XCTestCase {
         let code: (String) -> String? = { String($0.prefix(2)) }
         XCTAssertEqual(o.lands(code), ["HU", "AT"]); XCTAssertEqual(o.main(code), "AT")
     }
+    func testBigTowns() {
+        let l = Cities.shared.of("IN", 8)
+        XCTAssertEqual(l.count, 8); XCTAssertTrue(l.allSatisfy { $0.code == "IN" }); XCTAssertTrue(l.contains { $0.en.contains("Mumbai") || $0.en.contains("Delhi") })
+    }
 }

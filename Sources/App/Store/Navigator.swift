@@ -47,6 +47,10 @@ final class Navigator: NSObject, CLLocationManagerDelegate {
     /// Показ пути по карте без движения.
     private(set) var flying = false
     private(set) var off = false
+    /// Телефон далеко от пути: шаги листает человек, а рядом с дорогой дальше ведёт GPS.
+    private(set) var manual = false
+    /// Сколько километров до пути.
+    private(set) var away: Double?
     var voice: Bool { didSet { UserDefaults.standard.set(voice, forKey: "voice"); if !voice { talk.stopSpeaking(at: .immediate) } } }
 
     @ObservationIgnored private let m = CLLocationManager()
@@ -135,10 +139,30 @@ final class Navigator: NSObject, CLLocationManagerDelegate {
             m.startUpdatingLocation()
             spot = origin; course = way?.track.at(5).bearing ?? 0
             say()
-        } else { fly() }
+        } else {
+            manual = true; away = nil
+            spot = origin; course = way?.track.at(5).bearing ?? 0
+            m.desiredAccuracy = kCLLocationAccuracyBestForNavigation
+            m.distanceFilter = 10
+            m.startUpdatingLocation()
+            say()
+        }
     }
 
-    @MainActor func preview() { guard way != nil else { return }; stage = .going; fly() }
+    /// Следующий или прошлый поворот.
+    @MainActor func step(_ forward: Bool) {
+        guard manual, let t = way?.track else { return }
+        let to: Double
+        if forward {
+            guard let n = next, n.turn != .arrive, t.length - n.at > 5 else { finish(); return }
+            to = n.at
+        } else { to = way?.steps.last { $0.at < done - 4 }?.at ?? 0 }
+        let p = t.at(to)
+        withAnimation(.easeInOut(duration: 0.6)) { done = to; spot = p.coord; course = t.at(min(t.length, to + 6)).bearing }
+        if let n = next { talk.stopSpeaking(at: .immediate); speak(n.text) }
+    }
+
+    @MainActor func preview() { guard way != nil else { return }; done = 0; manual = false; stage = .going; fly() }
 
     /// Пролетает путь за несколько секунд, чтобы увидеть повороты заранее.
     @MainActor
@@ -163,13 +187,13 @@ final class Navigator: NSObject, CLLocationManagerDelegate {
         m.stopUpdatingLocation(); talk.stopSpeaking(at: .immediate)
         try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
         UIApplication.shared.isIdleTimerDisabled = false
-        done = 0; spot = nil; off = false
+        done = 0; spot = nil; off = false; manual = false; away = nil
         stage = way == nil && times[mode] == nil ? .failed : .ready
     }
 
     @MainActor
     private func finish() {
-        flight = nil
+        flight = nil; manual = false
         m.stopUpdatingLocation()
         UIApplication.shared.isIdleTimerDisabled = false
         withAnimation(DS.move) { stage = .arrived }
@@ -188,6 +212,12 @@ final class Navigator: NSObject, CLLocationManagerDelegate {
         guard stage == .going, let t = way?.track else { return }
         let c = Coord(lat: a.coordinate.latitude, lon: a.coordinate.longitude), s = t.snap(c, last: done)
         let limit = max(mode == .car ? 55 : 38, a.horizontalAccuracy * 1.2)
+        if manual {
+            // Вышел на путь: дальше ведём по-настоящему.
+            guard s.off <= limit * 1.5 else { away = s.off / 1000; return }
+            withAnimation(DS.move) { manual = false; away = nil }
+            strays = 0
+        }
         if s.off > limit {
             strays += 1
             withAnimation(.linear(duration: 0.8)) { spot = c; if a.course >= 0 { course = a.course } }

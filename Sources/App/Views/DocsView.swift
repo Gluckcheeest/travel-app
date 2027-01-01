@@ -135,7 +135,7 @@ struct DocsView: View {
 }
 
 /// Закрывает экран в переключателе приложений.
-private struct Curtain: View { var body: some View { ZStack(alignment: .top) { DS.page; LockArt().padding(.horizontal, 16).padding(.top, 24) }.ignoresSafeArea() } }
+private struct Curtain: View { var body: some View { ZStack(alignment: .top) { DS.page; LockArt().padding(.horizontal, 16).padding(.top, 16) }.ignoresSafeArea() } }
 /// Один и тот же рисунок до и во время Face ID: экран не прыгает и не пустеет.
 private struct LockArt: View {
     var body: some View {

@@ -185,21 +185,28 @@ struct NewTripPage: View {
                     VStack(alignment: .leading, spacing: 14) {
                         Text(L("Новая поездка")).title()
                         track
-                        if step != .place { Wrap(gap: 6, line: 6) { ForEach(Step.allCases.filter { $0.rawValue < step.rawValue }, id: \.self) { past($0) } } }
+                        // Ответы одной строкой: новый встаёт справа, высота не растёт.
+                        if step != .place {
+                            ScrollViewReader { h in
+                                ScrollView(.horizontal) { HStack(spacing: 6) { ForEach(Step.allCases.filter { $0.rawValue < step.rawValue && ($0 != .spots || hasSpots) }, id: \.self) { past($0).id($0) } }.padding(.horizontal, 16) }
+                                    .scrollIndicators(.hidden).scrollClipDisabled().padding(.horizontal, -16)
+                                    .onChange(of: step, initial: true) { withAnimation(DS.move) { h.scrollTo(Step.allCases.last { $0.rawValue < step.rawValue && ($0 != .spots || hasSpots) }, anchor: .trailing) } }
+                            }
+                        }
                         VStack(alignment: .leading, spacing: 12) {
                             VStack(alignment: .leading, spacing: 2) { Text(step.title).font(.title2.bold()).tracking(-0.5); Text(step.sub).font(.subheadline).foregroundStyle(DS.mut) }.padding(.top, 4)
                             content
                         }
                         .id(step).transition(.asymmetric(insertion: .move(edge: .trailing).combined(with: .opacity), removal: .opacity))
                     }
-                    .foregroundStyle(DS.ink).padding(.horizontal, 16).padding(.top, 24).padding(.bottom, 24).id("top")
+                    .foregroundStyle(DS.ink).padding(.horizontal, 16).page().id("top")
                 }
                 .scrollDismissesKeyboard(.interactively)
-                .safeAreaInset(edge: .bottom) { if step != .place { dock.dock() } }
+                .safeAreaInset(edge: .bottom, spacing: 0) { if step != .place { dock.dock() } }
                 .onChange(of: step) { r.scrollTo("top", anchor: .top) }
             }
             .sensoryFeedback(.impact(weight: .light), trigger: step)
-            .onAppear(perform: open)
+            .onAppear(perform: open).onDisappear { if building == nil { fit?.face(page, nil) } }
             .overlay { if locating { ProgressView().controlSize(.large).padding(28).background(.regularMaterial, in: .rect(cornerRadius: 20)) } }
         }
     }
@@ -216,8 +223,31 @@ struct NewTripPage: View {
         #endif
         if let (c, g) = ui.city { ui.city = nil; pick(c, g) } else if let d = ui.draft, city == nil { ui.draft = nil; start(d.title, d.places) }
     }
-    private func go(_ s: Step) { withAnimation(DS.move) { step = s; if s.rawValue > seen.rawValue { seen = s } } }
+    @Environment(\.pageFit) private var fit
+    @Environment(\.pageName) private var page
+    /// Рядом есть что взять. Иначе шаг «Что берём с собой» только отнимает время.
+    private var hasSpots: Bool { guide != nil || !pool.isEmpty }
+    private func go(_ to: Step) {
+        let s = to == .spots && !hasSpots ? .wish : to
+        fit?.face(page, s == .place ? nil : "\(s.rawValue)")
+        withAnimation(DS.move) { step = s; if s.rawValue > seen.rawValue { seen = s } }
+    }
+    /// Выбрали страну: плану нужен город, иначе места ищутся посреди полей.
+    @State private var land: City?
+    @State private var towns: [Town] = []
     private func pick(_ c: City, _ g: Bool) {
+        if !g, let code = c.code, c.name == c.country || c.name == Atlas.name(code) {
+            Task { @MainActor in
+                let l = await Task.detached(priority: .userInitiated) { Cities.shared.of(code, 12) }.value
+                // Город-государство спрашивать не о чем.
+                if l.count > 1, l[0].name != c.name { withAnimation(DS.move) { towns = l; land = c } } else { take(c, g) }
+            }
+            return
+        }
+        take(c, g)
+    }
+    private func take(_ c: City, _ g: Bool) {
+        land = nil
         city = c; name = ""; base = nil; guided = g; more = []
         if g, let n = guide?.days.count { count = n; to = from.flatMap { Calendar.current.date(byAdding: .day, value: n - 1, to: $0) } }
         ui.show(c.coord, meters: 20000); go(.when)
@@ -263,12 +293,33 @@ struct NewTripPage: View {
 
     @ViewBuilder private var content: some View {
         switch step {
-        case .place: CityPicker(done: pick, mine: start)
+        case .place: if let land { cities(of: land) } else { CityPicker(done: pick, mine: start) }
         case .when: WhenPicker(loose: $loose, count: $count, from: $from, to: $to).onChange(of: days) { squeeze() }; route
         case .taste: taste
         case .stay: stay
         case .spots: spots
         case .wish: wish
+        }
+    }
+
+    private func cities(of c: City) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 8) {
+                Text(c.code.map(Atlas.flag) ?? "").font(.title3); Text(L("С какого города начнём?")).font(.headline); Spacer(minLength: 4)
+                Button { withAnimation(DS.move) { land = nil } } label: { Text(L("Назад")).font(.footnote.weight(.semibold)).foregroundStyle(DS.ink).padding(.horizontal, 13).frame(height: 34).track(.capsule) }.buttonStyle(Press())
+            }
+            LazyVGrid(columns: [GridItem(.flexible(), spacing: 9), GridItem(.flexible())], spacing: 9) {
+                ForEach(Array(towns.enumerated()), id: \.element.id) { i, t in
+                    Button { take(City(name: t.name, country: Atlas.name(t.code), region: "", coord: t.coord, tz: t.zone, currency: c.currency, code: t.code), false) } label: {
+                        PlacePicture(place: Place(name: t.name, kind: .sight, coord: t.coord), size: 500).frame(height: 104).frame(maxWidth: .infinity)
+                            .overlay { LinearGradient(colors: [.clear, .black.opacity(0.7)], startPoint: .center, endPoint: .bottom) }
+                            .overlay(alignment: .bottomLeading) { Text(t.name).font(.subheadline.weight(.semibold)).foregroundStyle(.white).lineLimit(1).padding(11) }
+                            .clipShape(.rect(cornerRadius: 22, style: .continuous)).contentShape(.rect)
+                    }
+                    .buttonStyle(Press()).accessibilityLabel(t.name).rise(i)
+                }
+            }
+            Text(L("Другие города добавишь на следующем шаге.")).font(.caption).foregroundStyle(DS.mut)
         }
     }
 
@@ -423,20 +474,38 @@ struct NewTripPage: View {
 
     /// Собираем: места появляются на карточке по мере того, как находятся.
     private func build(_ b: [Place]) -> some View {
-        VStack(spacing: 18) {
-            Spacer()
-            ScanMap(places: b, live: true).frame(height: 340)
+        ScrollView {
             VStack(alignment: .leading, spacing: 12) {
-                Text(L("Собираю поездку")).font(.title2.bold()).tracking(-0.5)
-                ForEach(Array(log.enumerated()), id: \.offset) { i, s in
-                    let live = i == log.count - 1
-                    HStack(spacing: 10) { ZStack { if live { ProgressView().controlSize(.small) } else { Image(systemName: "checkmark.circle.fill").transition(.scale) } }.frame(width: 20, height: 20); Text(s).font(.subheadline.weight(live ? .semibold : .regular)).foregroundStyle(live ? DS.ink : DS.mut) }.transition(.move(edge: .bottom).combined(with: .opacity))
+                Text(L("Собираю поездку")).title([answer(.place), answer(.when)].filter { !$0.isEmpty }.joined(separator: ", "))
+                ScanMap(places: b, live: true).frame(height: 250)
+                // Найденное появляется лентой: видно, из чего складывается план.
+                ScrollViewReader { r in
+                    ScrollView(.horizontal) {
+                        HStack(spacing: 8) {
+                            ForEach(b.suffix(20), id: \.name) { p in
+                                PlacePicture(place: p).frame(width: 92, height: 72).overlay { LinearGradient(colors: [.clear, .black.opacity(0.7)], startPoint: .center, endPoint: .bottom) }
+                                    .overlay(alignment: .bottomLeading) { Text(p.name).font(.caption2.weight(.semibold)).foregroundStyle(.white).lineLimit(1).padding(7) }
+                                    .clipShape(.rect(cornerRadius: 17, style: .continuous)).id(p.name).transition(.scale(scale: 0.6).combined(with: .opacity))
+                            }
+                            if b.count < 4 { ForEach(0..<(4 - b.count), id: \.self) { _ in RoundedRectangle(cornerRadius: 17, style: .continuous).fill(DS.fill).frame(width: 92, height: 72) } }
+                        }
+                        .padding(.horizontal, 16)
+                    }
+                    .scrollIndicators(.hidden).scrollClipDisabled().padding(.horizontal, -16)
+                    .onChange(of: b.count) { if let l = b.last { withAnimation(DS.move) { r.scrollTo(l.name, anchor: .trailing) } } }
                 }
+                VStack(alignment: .leading, spacing: 11) {
+                    ForEach(Array(log.enumerated()), id: \.offset) { i, s in
+                        let live = i == log.count - 1
+                        HStack(spacing: 10) { ZStack { if live { ProgressView().controlSize(.small) } else { Image(systemName: "checkmark.circle.fill").transition(.scale) } }.frame(width: 20, height: 20); Text(s).font(.subheadline.weight(live ? .semibold : .regular)).foregroundStyle(live ? DS.ink : DS.mut) }.transition(.move(edge: .bottom).combined(with: .opacity))
+                    }
+                }
+                // Место под все шаги сразу: карточка не растёт рывками.
+                .padding(15).frame(maxWidth: .infinity, minHeight: 104, alignment: .topLeading).card(24)
             }
-            .padding(16).frame(maxWidth: .infinity, alignment: .leading).card(26)
-            Spacer(); Spacer()
+            .foregroundStyle(DS.ink).padding(.horizontal, 16).page()
         }
-        .foregroundStyle(DS.ink).padding(.horizontal, 16)
+        .onAppear { fit?.face(page, "build") }.onDisappear { fit?.face(page, nil) }
     }
     private func create(_ auto: Bool) {
         guard let city else { return }

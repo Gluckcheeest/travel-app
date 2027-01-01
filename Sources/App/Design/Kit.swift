@@ -323,7 +323,7 @@ private struct EdgeFade: View {
     var on: Bool
     var body: some View {
         VStack(spacing: 0) {
-            LinearGradient(stops: [.init(color: .black.opacity(on ? 0 : 1), location: 0), .init(color: .black.opacity(on ? 0 : 1), location: 0.26), .init(color: .black, location: 1)], startPoint: .top, endPoint: .bottom).frame(height: 88)
+            LinearGradient(stops: [.init(color: .black.opacity(on ? 0 : 1), location: 0), .init(color: .black.opacity(on ? 0 : 1), location: 0.26), .init(color: .black, location: 1)], startPoint: .top, endPoint: .bottom).frame(height: 80)
             Color.black
         }
         .ignoresSafeArea()
@@ -347,13 +347,13 @@ struct Hero<P: View, O: View>: View {
         let h = height
         picture.frame(height: h).frame(maxWidth: .infinity)
             .overlay { LinearGradient(stops: [.init(color: .black.opacity(0.28), location: 0), .init(color: .clear, location: 0.28), .init(color: .clear, location: 0.45), .init(color: .black.opacity(0.72), location: 1)], startPoint: .top, endPoint: .bottom) }
-            .clipShape(UnevenRoundedRectangle(bottomLeadingRadius: 30, bottomTrailingRadius: 30, style: .continuous))
+            .clipped()
             .visualEffect { c, g in
                 let y = g.frame(in: .scrollView).minY
                 return c.scaleEffect(y > 0 ? 1 + y / h : 1, anchor: .bottom)
             }
             .overlay(alignment: .bottom) { over.foregroundStyle(.white).padding(16).frame(maxWidth: .infinity, alignment: .leading) }
-            .padding(.horizontal, -16).padding(.top, -24)
+            .padding(.horizontal, -16).padding(.top, -16)
     }
 }
 
@@ -410,10 +410,10 @@ struct SheetLook: ViewModifier {
         content
             .modifier(ScrollWatch(moved: $moved)).mask { EdgeFade(on: moved) }
             .environment(\.hasBack, back != nil)
-            .overlay(alignment: .topLeading) { if let back { Round(icon: "chevron.left", label: L("Назад"), action: back).padding(.top, 27).padding(.leading, 16) } }
+            .overlay(alignment: .topLeading) { if let back { Round(icon: "chevron.left", label: L("Назад"), action: back).padding(.top, 19).padding(.leading, 16) } }
             .environment(\.pageFit, nil).environment(\.lesson, lesson).environment(\.inSheet, true).environment(\.explained, close && !(lesson?.steps.isEmpty ?? true))
             .font(.subheadline).controlSize(.small).toggleStyle(Switch()).tint(DS.ink).scrollIndicators(.hidden)
-            .overlay(alignment: .topTrailing) { if close { SheetTools(lesson: lesson).padding(.top, 27).padding(.trailing, 14) } }
+            .overlay(alignment: .topTrailing) { if close { SheetTools(lesson: lesson).padding(.top, 19).padding(.trailing, 14) } }
             .presentationCornerRadius(36).presentationDragIndicator(.visible)
             .presentationBackground(DS.page)
             .preferredColorScheme(Prefs.shared.dark ? .dark : .light)

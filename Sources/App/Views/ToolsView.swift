@@ -492,7 +492,7 @@ struct IncomingPage: View {
                         Text(L("Получится твоя отдельная поездка: места и дни те же, даты и всё остальное своё.")).font(.caption).foregroundStyle(DS.mut)
                     }
                 }
-                .padding(.horizontal, 16).padding(.top, 24)
+                .padding(.horizontal, 16).padding(.top, 16)
             }
         }
     }

@@ -141,7 +141,11 @@ struct WhyPage: View {
                 LazyVStack(alignment: .leading, spacing: 14) {
                     Text(L("Почему план такой")).title(L("\(Fmt.plural(t.days.count, L("день"), L("дня"), L("дней"))), \(Fmt.km(t.days.indices.reduce(0) { $0 + Planner.totalKm(t.items($1)) })) пути"))
                     if !t.wishes.isEmpty { Wrap(gap: 6, line: 6) { ForEach(Wish.allCases.filter(t.wishes.contains)) { w in Label(w.title, systemImage: w.icon).font(.footnote.weight(.semibold)).padding(.horizontal, 12).frame(height: 34).background(DS.card, in: .capsule) } } }
-                    ForEach(t.days.indices, id: \.self) { d in day(t, d) }
+                    let days = t.days.indices.map { t.items($0).map(\.place) }, empty = t.days.indices.filter { days[$0].isEmpty }, free = t.wishes.contains(.free) ? 1 : 0
+                    if empty.count > free { few(t, empty) }
+                    if days.flatMap({ $0 }).count > 1 { RouteMini(days: days, height: 168, trip: t) }
+                    ForEach(t.days.indices.filter { !days[$0].isEmpty }, id: \.self) { d in day(t, d) }
+                    if !empty.isEmpty { blank(t, empty) }
                     if !loose.isEmpty {
                         Head(L("Остались без дня: \(loose.count)"))
                         VStack(spacing: 0) {
@@ -161,13 +165,46 @@ struct WhyPage: View {
         .safeAreaInset(edge: .bottom, spacing: 0) { Button { ui.landed() } label: { Text(L("К плану")) }.buttonStyle(Pill(look: .dark, wide: true)).dock() }
     }
     private func line(_ l: Why.Line) -> some View { Label { Text(l.text).multilineTextAlignment(.leading) } icon: { Image(systemName: l.icon).frame(width: 20) }.font(.footnote).foregroundStyle(l.bad ? DS.bad : DS.mut) }
+    /// Мест не хватило: говорим прямо и даём, чем заполнить.
+    private func few(_ t: Trip, _ empty: [Int]) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(alignment: .top, spacing: 12) {
+                Plate(icon: "magnifyingglass", hex: 0xC76A00, size: 40)
+                VStack(alignment: .leading, spacing: 2) { Text(L("Мест хватило не на все дни")).font(.headline); Text(L("Пустых дней: \(empty.count). Найди ещё места или добавь город, дни заполнятся.")).font(.footnote).foregroundStyle(DS.mut).fixedSize(horizontal: false, vertical: true) }
+            }
+            HStack(spacing: 8) {
+                Button { ui.day = empty[0]; ui.page = .add } label: { Label(L("Найти места"), systemImage: "magnifyingglass") }.buttonStyle(Pill(look: .dark, wide: true))
+                Button { ui.page = .cities } label: { Label(L("Города"), systemImage: "building.2.fill") }.buttonStyle(Pill(wide: true))
+            }
+        }
+        .padding(14).card(26)
+    }
+    /// Пустые дни строками одной карточки, а не отдельными пустыми карточками.
+    private func blank(_ t: Trip, _ l: [Int]) -> some View {
+        VStack(spacing: 0) {
+            ForEach(l, id: \.self) { d in
+                if d != l.first { Divider().padding(.leading, 13) }
+                Button { ui.day = d; ui.page = .add } label: {
+                    HStack(spacing: 10) {
+                        Text(L("День \(d + 1)")).font(.caption.bold()).foregroundStyle(.white).padding(.horizontal, 11).padding(.vertical, 5).background(DS.day(d), in: .capsule)
+                        Text(t.undated ? L("Свободный день") : RuDate.short(t.date(ofDay: d), t.timeZone) + ", " + L("свободный день")).font(.subheadline).foregroundStyle(DS.mut).lineLimit(1).minimumScaleFactor(0.8)
+                        Spacer(minLength: 4)
+                        Label(L("Место"), systemImage: "plus").font(.footnote.weight(.semibold)).padding(.horizontal, 12).frame(height: 32).track(.capsule)
+                    }
+                    .foregroundStyle(DS.ink).frame(minHeight: 52).contentShape(.rect)
+                }
+                .buttonStyle(Press()).accessibilityLabel(L("Добавить место в день \(d + 1)"))
+            }
+        }
+        .padding(.horizontal, 13).card(24)
+    }
     /// Шапка открывает день в плане, каждая карточка открывает своё место.
     private func day(_ t: Trip, _ d: Int) -> some View {
         let items = t.items(d), sun = t.undated ? nil : Sun(t.center(d), day: t.date(ofDay: d), tz: t.zone(d)), l = Why.day(t, d, sunset: sun?.set)
         return VStack(alignment: .leading, spacing: 11) {
             Button { ui.landed(); ui.whole = false; ui.day = d } label: {
                 HStack(spacing: 8) {
-                    Text(L("День \(d + 1)")).font(.caption.bold()).foregroundStyle(.white).padding(.horizontal, 11).padding(.vertical, 5).background(DS.day(d), in: .capsule)
+                    Text(L("День \(d + 1)")).font(.caption.bold()).foregroundStyle(.white).fixedSize().padding(.horizontal, 11).padding(.vertical, 5).background(DS.day(d), in: .capsule)
                     VStack(alignment: .leading, spacing: 0) {
                         Text(Cluster.make(items.map(\.place)).map(\.name).prefix(2).joined(separator: ", ")).font(.subheadline.weight(.semibold)).lineLimit(1)
                         if !t.undated { Text(RuDate.short(t.date(ofDay: d), t.timeZone)).font(.caption).foregroundStyle(DS.mut) }

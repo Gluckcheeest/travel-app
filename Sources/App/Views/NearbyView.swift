@@ -193,7 +193,7 @@ struct GuideCityPage: View {
             let t = g.trip(start: DayText.text(start, tz: .current))
             ScrollView {
                 VStack(alignment: .leading, spacing: 11) {
-                    Hero(height: 320) { PlacePicture(place: t.places[0], size: 1200) } over: {
+                    Hero(height: 262) { PlacePicture(place: t.places[0], size: 1200) } over: {
                         VStack(alignment: .leading, spacing: 2) {
                             Text(g.title).font(.face(34, .bold)).tracking(-1)
                             Text("\(Atlas.flag(g.code)) \(g.land), \(Fmt.plural(g.days.count, L("день"), L("дня"), L("дней"))), \(Fmt.plural(t.places.count, L("место"), L("места"), L("мест")))").font(.subheadline)

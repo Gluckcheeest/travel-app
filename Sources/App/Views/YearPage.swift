@@ -19,7 +19,7 @@ struct YearPage: View {
                 Text(L("Итоги года")).title(); Spacer()
                 if let image { ShareLink(item: Image(uiImage: image), preview: SharePreview(L("Мой \(String(year)) год"), image: Image(uiImage: image))) { RoundFace(icon: "square.and.arrow.up") }.buttonStyle(Press()).background(DS.knob, in: .circle).accessibilityLabel(L("Отправить карточку")) }
             }
-            .headRow().padding(.horizontal, 16).padding(.top, 24)
+            .headRow().padding(.horizontal, 16).padding(.top, 16)
             if years.count > 1 {
                 ScrollView(.horizontal) { HStack(spacing: 6) { ForEach(years, id: \.self) { y in Chip(title: String(y), on: y == year) { withAnimation(DS.move) { pick(y) } } } }.padding(.horizontal, 16) }.scrollIndicators(.hidden)
             }

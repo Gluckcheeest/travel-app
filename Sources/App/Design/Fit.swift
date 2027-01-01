@@ -9,7 +9,8 @@ final class PageFit {
     init() { high = (UserDefaults.standard.dictionary(forKey: "pages2") as? [String: Double] ?? [:])
             .mapValues { CGFloat($0) }; docks = Self.first.merging(high) { $1 }.reduce(into: [:]) { if $1.key.hasPrefix("#") { $0[String($1.key.dropFirst())] = $1.value } } }
 
-    func set(_ k: String, _ h: CGFloat) {
+    func set(_ name: String, _ h: CGFloat) {
+        let k = at(name)
         guard h > 40 else { return }
         waits[k]?.cancel()
         guard height(k) != nil else { apply(k, h); return }
@@ -25,6 +26,10 @@ final class PageFit {
     /// Открытая поездка: у разных поездок одни и те же страницы разной длины.
     @ObservationIgnored var trip = ""
     @ObservationIgnored private var stash: [String: CGFloat] = [:]
+    /// Страница из шагов: у каждого шага своя высота.
+    private var faces: [String: String] = [:]
+    func face(_ k: String, _ s: String?) { if faces[k] != s { withAnimation(.spring(duration: 0.38, bounce: 0)) { faces[k] = s } } }
+    private func at(_ k: String) -> String { faces[k].map { k + "." + $0 } ?? k }
     private func height(_ k: String) -> CGFloat? { high[k + "|" + trip] ?? high[k] ?? Self.first[k] }
     /// Лист закрыли: можно поправить запомненное незаметно.
     func closed() { for (k, h) in stash { high[k + "|" + trip] = h; high[k] = h }; if !stash.isEmpty { save() }; stash = [:] }
@@ -57,11 +62,11 @@ final class PageFit {
     @MainActor func undock(_ k: String) { Task { @MainActor in try? await Task.sleep(for: .milliseconds(120)); if alive.contains(k) { withAnimation(.spring(duration: 0.35, bounce: 0)) { dock(k, 0) } } } }
 
     /// Страницы, которым нужен весь экран: поиск с клавиатурой, съёмка, мастер новой поездки.
-    private static let wide: Set<String> = ["add", "find", "newTrip", "welcome", "film", "card", "year", "passport", "tool-importer"]
+    private static let wide: Set<String> = ["welcome", "film", "card", "year", "passport", "tool-importer"]
     /// Длинная страница открывается на две трети и тянется вверх до конца.
     @MainActor private static var part: PresentationDetent { .height((UIScreen.main.bounds.height * 0.66).rounded()) }
     @MainActor private func whole(_ k: String) -> CGFloat? {
-        guard !talks.contains(k), let h = height(k) else { return nil }
+        guard !talks.contains(k), let h = height(at(k)) else { return nil }
         let d = docks[k] ?? 0, all = h + (d > 0 ? 8 + d : Floor.dip)
         return all > UIScreen.main.bounds.height * 0.82 ? nil : max(240, all.rounded(.up))
     }
@@ -91,7 +96,7 @@ private struct PageEdge: ViewModifier {
     @Environment(\.pageFit) private var fit
     @Environment(\.pageName) private var name
     func body(content: Content) -> some View {
-        content.padding(.top, 24).onGeometryChange(for: CGFloat.self) { $0.size.height } action: { fit?.set(name, $0) }.padding(.bottom, fit?.tail(name) ?? 30).onAppear { fit?.appear(name) }.onDisappear { fit?.vanish(name) }
+        content.padding(.top, 16).background { TopStop() }.onGeometryChange(for: CGFloat.self) { $0.size.height } action: { fit?.set(name, $0) }.padding(.bottom, fit?.tail(name) ?? 30).onAppear { fit?.appear(name) }.onDisappear { fit?.vanish(name) }
     }
 }
 private struct Fitted: ViewModifier {
@@ -138,7 +143,7 @@ struct LowSheet<V: View>: View {
     @State private var high: CGFloat = 320
     var body: some View {
         ScrollView {
-            content.foregroundStyle(DS.ink).frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 16).padding(.top, 24).padding(.bottom, Floor.dip)
+            content.foregroundStyle(DS.ink).frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 16).padding(.top, 16).padding(.bottom, Floor.dip)
                 .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { high = $0 }
         }
         .scrollBounceBehavior(.basedOnSize).scrollDismissesKeyboard(.interactively)

@@ -57,3 +57,24 @@ struct PullDown: UIViewRepresentable {
         }
     }
 }
+
+/// Список листа не уходит ниже своего начала: шапка не отрывается от кнопок «назад», «?» и «×».
+struct TopStop: UIViewRepresentable {
+    final class C { var watch: NSKeyValueObservation?; weak var scroll: UIScrollView? }
+    func makeCoordinator() -> C { C() }
+    func makeUIView(context: Context) -> PullDown.Probe {
+        let v = PullDown.Probe(), c = context.coordinator
+        v.isUserInteractionEnabled = false
+        v.found = { s in
+            guard c.scroll !== s else { return }
+            c.scroll = s
+            c.watch = s.observe(\.contentOffset) { s, _ in
+                let top = -s.adjustedContentInset.top
+                if s.contentOffset.y < top - 0.01 { s.contentOffset.y = top }
+            }
+        }
+        return v
+    }
+    func updateUIView(_ v: PullDown.Probe, context: Context) {}
+    static func dismantleUIView(_ v: PullDown.Probe, coordinator: C) { coordinator.watch = nil }
+}

@@ -200,7 +200,6 @@ struct PhotosPage: View {
             }
             .padding(12).card()
         }
-        Button { ui.page = .screens } label: { Row(icon: "text.viewfinder", title: L("Билеты и брони со скриншотов"), sub: L("Найти и сохранить в документы"), hex: 0x4338B8) { Image(systemName: "chevron.right").font(.caption.bold()).foregroundStyle(DS.mut) }.padding(.horizontal, 12).card() }.buttonStyle(Press())
     }
 
     private func cell(_ a: String, _ b: String) -> some View { VStack(spacing: 1) { Text(a).font(.subheadline.bold()).monospacedDigit(); Text(b).font(.caption2).foregroundStyle(DS.mut) }.frame(maxWidth: .infinity) }
@@ -318,7 +317,7 @@ struct PhotoCountryPage: View {
                     Grid3(snaps: list.reversed(), picking: picking, chosen: $chosen)
                 }
             }
-            .foregroundStyle(DS.ink).padding(.horizontal, 16).padding(.top, 24).padding(.bottom, 100)
+            .foregroundStyle(DS.ink).padding(.horizontal, 16).padding(.top, 16).padding(.bottom, 100)
         }
         .safeAreaInset(edge: .bottom) { if !chosen.isEmpty { SendBar(ids: s.filter { chosen.contains($0.id) }, code: code) { chosen = []; picking = false } } }
     }

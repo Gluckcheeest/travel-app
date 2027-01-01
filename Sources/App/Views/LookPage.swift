@@ -19,7 +19,7 @@ struct LookPage: View {
         let p = place, trip = store.trip, saved = trip?.places.contains { $0.id == p.id || ($0.name == p.name && Planner.distance($0.coord, p.coord) < 0.05) } ?? false
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
-                Hero(height: 300) { PlacePicture(place: p, size: 1200) } over: {
+                Hero(height: 262) { PlacePicture(place: p, size: 1200) } over: {
                     VStack(alignment: .leading, spacing: 8) {
                         Text(p.name).font(.title.bold()).tracking(-0.7).shadow(color: .black.opacity(0.35), radius: 6)
                         HStack(spacing: 8) {

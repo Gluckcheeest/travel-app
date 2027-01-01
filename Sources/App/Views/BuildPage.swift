@@ -187,7 +187,7 @@ struct ArrangePage: View {
     @AppStorage("shelfSort") private var sort = Shelf.Sort.recent.rawValue
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            HStack { Text(L("Порядок списков")).title(); Spacer() }.padding(.horizontal, 16).padding(.top, 24)
+            HStack { Text(L("Порядок списков")).title(); Spacer() }.padding(.horizontal, 16).padding(.top, 16)
             Text(L("Потяни список за полоски справа.")).font(.footnote).foregroundStyle(DS.mut).padding(.horizontal, 16)
             List {
                 ForEach(store.world.shelf.lists) { l in

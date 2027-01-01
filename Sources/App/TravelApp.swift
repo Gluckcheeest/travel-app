@@ -227,6 +227,13 @@ enum Shots {
             let id = store.newList("Таиланд")
             store.keep((0..<88).map { Place(name: "Thip \(String($0 &* 2_654_435 % 999_983, radix: 30)) Bar \($0 &* 7919 % 9973)", kind: .food, coord: Coord(lat: 7.8 + Double($0 &* 7919 % 9973) * 0.00003, lon: 98.3 + Double($0 &* 104_729 % 9967) * 0.00003)) }, list: id); store.toast = nil
             ui.page = .send(.list(id))
+        case "blogafter": ui.page = .tool(.blog)
+        case "entrynew": ui.tab = .plan; ui.segment = .diary; ui.page = .entry(nil)
+        case "guidetool": ui.page = .tool(.guide)
+        case "toast": ui.tab = .plan; ui.segment = .plan; later { store.toast = Toast(text: "День 5 добавлен", undo: true) }
+        case "land": ui.city = (City(name: "Индия", country: "Индия", region: "", coord: Coord(lat: 22, lon: 79), tz: "Asia/Kolkata", currency: "INR", code: "IN"), false); ui.page = .newTrip
+        case "whyempty": store.change(nil) { x in for i in x.days.indices.dropFirst(2) { x.days[i].stops = [] } }; ui.page = .why
+        case "routestep": Task { @MainActor in try? await Task.sleep(for: .seconds(1)); Directions.demo = true; Directions.manual = true; Directions.open(t.items(1)[1].place, walk: true) }
         case "cityone": ui.tab = .plan; ui.page = .cities
         case "docslocked": UserDefaults.standard.set(3, forKey: "vaultcount"); vault.openDemo(t); vault.shut(); ui.page = .docs
         case "routemap": ui.page = .guide("Budapest")

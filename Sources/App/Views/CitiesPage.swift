@@ -227,7 +227,7 @@ struct CityAdd: View {
                     }
                 }
             } else {
-                ScrollView { VStack(alignment: .leading, spacing: 12) { Text(L("Какой город?")).title(); CityPicker { c, _ in withAnimation(DS.move) { city = c } } }.foregroundStyle(DS.ink).padding(.horizontal, 16).padding(.top, 24).padding(.bottom, 30) }
+                ScrollView { VStack(alignment: .leading, spacing: 12) { Text(L("Какой город?")).title(); CityPicker { c, _ in withAnimation(DS.move) { city = c } } }.foregroundStyle(DS.ink).padding(.horizontal, 16).padding(.top, 16).padding(.bottom, 30) }
                     .scrollDismissesKeyboard(.interactively).sheetLook(Page.cities.lesson)
             }
         }

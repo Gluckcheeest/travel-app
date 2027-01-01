@@ -139,6 +139,13 @@ final class Cities {
         return best?.1
     }
 
+    /// Самые большие города страны. Файл отсортирован по населению.
+    func of(_ code: String, _ n: Int) -> [Town] {
+        var r: [Town] = []
+        for i in 0..<min(rows.count, 32_000) { let t = town(i); if t.code == code { r.append(t); if r.count >= n { break } } }
+        return r
+    }
+
     /// Самые большие города.
     func top(_ n: Int) -> [Town] { (0..<min(n, rows.count)).map(town) }
 

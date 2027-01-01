@@ -15,7 +15,12 @@ struct BlogPage: View {
             Segments([(false, L("Съёмка")), (true, L("После поездки"))], $after.animation(DS.move))
             if after { result } else { shoot }
         }
-        .onAppear { if case .after = trip.phase(at: store.now) { after = true } }
+        .onAppear {
+            if case .after = trip.phase(at: store.now) { after = true }
+            #if DEBUG
+            if UserDefaults.standard.string(forKey: "shot") == "blogafter" { after = true }
+            #endif
+        }
     }
 
     @ViewBuilder private var shoot: some View {

@@ -73,7 +73,7 @@ struct PlaceView: View {
     @ViewBuilder private func content(_ p: Place, _ trip: Trip) -> some View {
         VStack(alignment: .leading, spacing: 14) {
             VStack(alignment: .leading, spacing: 6) {
-                Hero(height: 300) { PlacePicture(place: p, size: 1200) } over: {
+                Hero(height: 262) { PlacePicture(place: p, size: 1200) } over: {
                     VStack(alignment: .leading, spacing: 10) {
                         TextField(L("Название"), text: bind(\.name), axis: .vertical).font(.title.bold()).tracking(-0.7).foregroundStyle(.white).tint(.white).shadow(color: .black.opacity(0.35), radius: 6)
                         HStack(spacing: 8) {

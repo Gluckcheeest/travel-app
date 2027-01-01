@@ -528,7 +528,7 @@ struct SpotPage: View {
             if let s = store.world.shelf.spots.first(where: { $0.id == id }) {
                 let p = s.place
                 VStack(alignment: .leading, spacing: 12) {
-                    Hero(height: 330) { PlacePicture(place: p, size: 1200) } over: {
+                    Hero(height: 262) { PlacePicture(place: p, size: 1200) } over: {
                         VStack(alignment: .leading, spacing: 8) {
                             Text(p.name).font(.title.bold()).tracking(-0.7)
                             Label(p.kind.title, systemImage: p.kind.icon).labelStyle(.titleAndIcon).font(.footnote.weight(.semibold)).padding(.horizontal, 13).frame(height: 32).background(.ultraThinMaterial, in: .capsule).environment(\.colorScheme, .dark)
@@ -678,7 +678,7 @@ struct FindPage: View {
     @FocusState private var typing: Bool
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text(L("Найти место")).title().padding(.top, 24)
+            Text(L("Найти место")).title().padding(.top, 16)
             HStack(spacing: 6) {
                 TextField(L("Название и город"), text: $text).focused($typing).autocorrectionDisabled().submitLabel(.search)
                 if !text.isEmpty { Button { text = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(DS.mut).frame(width: 34, height: 28) }.accessibilityLabel(L("Очистить")) }
@@ -723,8 +723,7 @@ struct FindPage: View {
         let city = store.trip?.title ?? store.world.home?.name ?? L("Рим")
         let kinds: [(String, String, UInt32)] = [(L("Кофейни"), "cup.and.saucer.fill", 0x8A4F1D), (L("Рестораны"), "fork.knife", 0xA34A06), (L("Музеи"), "building.columns.fill", 0x4338B8), (L("Парки"), "tree.fill", 0x187A3B), (L("Виды"), "binoculars.fill", 0x1463B5), (L("Пляжи"), "beach.umbrella.fill", 0x0F6170), (L("Рынки"), "basket.fill", 0x9A2C8F), (L("Отели"), "bed.double.fill", 0x5B35B8)]
         return VStack(alignment: .leading, spacing: 10) {
-            Tiles(count: 4) { ForEach(kinds, id: \.0) { t, i, h in PhotoTile(icon: i, title: t, place: Scenes.pick(i, store, ui)) { typing = false; text = "\(t) \(city)" } } }.padding(.top, 2)
-            PhotoCredits()
+            Tiles(count: 4) { ForEach(kinds, id: \.0) { t, i, h in PhotoTile(icon: i, title: t, place: nil) { typing = false; text = "\(t) \(city)" } } }.padding(.top, 2)
             Head(L("Куда заглянуть"))
             LazyVGrid(columns: [GridItem(.flexible(), spacing: 10, alignment: .top), GridItem(.flexible(), alignment: .top)], spacing: 12) {
                 ForEach(CityGuide.all.shuffledByDay(store.today).prefix(12)) { g in
