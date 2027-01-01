@@ -87,7 +87,7 @@ struct RootView: View {
         .ignoresSafeArea(.keyboard)
         .preferredColorScheme(ui.night ? .dark : .light)
         .sheet(isPresented: Binding(get: { ui.page != nil }, set: { if !$0 { ui.page = nil } })) { SheetPages() }
-        .background { Color.clear.sheet(item: $ui.look) { LookPage(place: $0, day: ui.day).sheetLook() } }
+        .background { Color.clear.sheet(item: $ui.look) { LookPage(place: $0, day: ui.day).fitted("look").sheetLook() } }
         .task {
             while !Task.isCancelled {
                 store.tick()
@@ -169,7 +169,6 @@ struct RootView: View {
 
 /// Все экраны поверх карты в одном листе: смена экрана не закрывает лист, поэтому нажатия не теряются.
 private struct SheetPages: View {
-    @State private var fit = PageFit()
     @Environment(UIState.self) private var ui
     @Environment(\.accessibilityReduceMotion) private var calm
     var body: some View {
@@ -192,10 +191,8 @@ private struct SheetPages: View {
                 default: MorePages(page: p)
                 }
             }
-            .environment(\.pageFit, fit).environment(\.pageName, p.name)
-            .id(p.id).transition(.opacity)
+            .id(p.id).transition(.opacity).fitted(p.name)
             .sheetLook(p.lesson, close: p.closes, back: ui.trail.isEmpty ? nil : { ui.back() })
-            .presentationDetents(fit.detents(p.name))
             .animation(calm ? nil : .easeOut(duration: 0.2), value: p.id)
         }
     }
@@ -220,6 +217,11 @@ struct BottomSheet<Header: View, Pinned: View, Content: View>: View {
         return h > top ? top + (h - top) * 0.12 : max(150, h)
     }
 
+    private func settle(by d: CGFloat) {
+        let want = (heights[detent] ?? 300) - d, near = heights.min { abs($0.value - want) < abs($1.value - want) }?.key ?? .mid
+        withAnimation(calm ? nil : DS.move) { detent = near; pull = 0 }
+    }
+
     var body: some View {
         VStack(spacing: 0) {
             VStack(alignment: .leading, spacing: 0) {
@@ -229,17 +231,13 @@ struct BottomSheet<Header: View, Pinned: View, Content: View>: View {
             .contentShape(.rect)
             .gesture(DragGesture(minimumDistance: 6, coordinateSpace: .global)
                 .onChanged { pull = $0.translation.height }
-                .onEnded { v in
-                    let want = (heights[detent] ?? 300) - v.predictedEndTranslation.height
-                    let near = heights.min { abs($0.value - want) < abs($1.value - want) }?.key ?? .mid
-                    withAnimation(calm ? nil : DS.move) { detent = near; pull = 0 }
-                })
+                .onEnded { settle(by: $0.predictedEndTranslation.height) })
             .accessibilityElement(children: .contain)
             .accessibilityAction(named: L("Развернуть панель")) { detent = .full }
             .accessibilityAction(named: L("Свернуть панель")) { detent = .low }
             pinned
             ScrollViewReader { r in
-                ScrollView { content.font(.subheadline).controlSize(.small).foregroundStyle(DS.ink).padding(.horizontal, 16).padding(.bottom, 98).id("start") }
+                ScrollView { content.font(.subheadline).controlSize(.small).foregroundStyle(DS.ink).padding(.horizontal, 16).padding(.bottom, 98).background { PullDown { pull = $0 } ended: { settle(by: pull + $0 * 0.22) } }.id("start") }
                     .scrollIndicators(.hidden)
                     .scrollDismissesKeyboard(.interactively)
                     // Другой раздел, день или поездка начинаются сверху, а не там, где остановился прошлый список.
@@ -288,7 +286,7 @@ struct SheetHeader: View {
                         Text(Sky.deg(s.high)).font(.headline).monospacedDigit().accessibilityLabel(L("днём \(Sky.deg(s.high))"))
                     }
                 }.headRow()
-                Text(trip.isSample ? (isLive ? L("Поездка-пример. Подвинь солнце по шкале") : L("Поездка-пример")) : trip.country.isEmpty ? trip.title : "\(trip.title), \(trip.country)")
+                Text(trip.isSample ? (isLive ? L("Поездка-пример. Подвинь солнце по шкале") : L("Поездка-пример")) : trip.country.isEmpty || trip.country == trip.title ? trip.title : "\(trip.title), \(trip.country)")
                     .font(.footnote).foregroundStyle(DS.mut)
             case .plan:
                 SegmentBar()

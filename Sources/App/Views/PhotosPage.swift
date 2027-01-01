@@ -165,7 +165,7 @@ struct PhotosPage: View {
                 LazyHStack(spacing: 8) {
                     ForEach(lib.outings) { o in
                         Button { ui.page = .outing(o.id) } label: {
-                            Cover(ids: o.covers).frame(width: 214, height: 140).overlay(alignment: .bottomLeading) { label("\(o.codes.map(Atlas.flag).joined()) \(o.title { townName($0) })", "\(span(o.from, o.to)), \(Fmt.plural(o.ids.count, L("снимок"), L("снимка"), L("снимков")))") }.clipShape(.rect(cornerRadius: 18))
+                            Cover(ids: o.covers).frame(width: 214, height: 140).overlay(alignment: .bottomLeading) { label("\(o.lands { Cities.shared.byKey($0)?.code }.prefix(3).map(Atlas.flag).joined()) \(o.title { townName($0) })", "\(span(o.from, o.to)), \(Fmt.plural(o.ids.count, L("снимок"), L("снимка"), L("снимков")))") }.clipShape(.rect(cornerRadius: 18))
                         }
                         .buttonStyle(Press())
                     }

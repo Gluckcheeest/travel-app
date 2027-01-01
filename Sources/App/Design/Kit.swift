@@ -75,6 +75,48 @@ struct Segments<V: Hashable>: View {
     }
 }
 
+/// Переключатель значками: выбранный раскрывается и показывает имя. Можно нажать, можно вести пальцем.
+struct Dial<V: Hashable>: View {
+    struct Item { var value: V; var title: String; var face: Face }
+    enum Face { case icon(String), frame(CGFloat) }
+    var items: [Item]
+    @Binding var value: V
+    /// Только значки, без имени.
+    var tight = false
+    @Namespace private var ns
+    @State private var wide: CGFloat = 1
+    var body: some View {
+        HStack(spacing: 2) {
+            ForEach(items, id: \.value) { x in
+                let on = x.value == value
+                Button { set(x.value) } label: {
+                    HStack(spacing: 6) {
+                        switch x.face {
+                        case .icon(let n): Image(systemName: n).font(.system(size: 15, weight: .semibold)).symbolEffect(.bounce, value: on)
+                        // Рамка тех же пропорций, что и кадр.
+                        case .frame(let r): RoundedRectangle(cornerRadius: 3, style: .continuous).strokeBorder(lineWidth: 2).frame(width: r < 1 ? 17 * r : 19, height: r < 1 ? 17 : 19 / r)
+                        }
+                        if on, !tight { Text(x.title).font(.footnote.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.75).transition(.opacity) }
+                    }
+                    .foregroundStyle(on ? DS.onSolid : DS.mut).padding(.horizontal, on && !tight ? 11 : 0)
+                    .frame(maxWidth: on && !tight ? .infinity : nil).frame(width: on && !tight ? nil : 38, height: 38)
+                    .background { if on { Capsule().fill(DS.solid).matchedGeometryEffect(id: "d", in: ns) } }
+                    .contentShape(.rect)
+                }
+                .buttonStyle(.plain).accessibilityLabel(x.title).accessibilityAddTraits(on ? .isSelected : [])
+            }
+        }
+        .padding(3).track(.capsule)
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { wide = $0 }
+        .simultaneousGesture(DragGesture(minimumDistance: 10).onChanged { g in
+            let i = Int((g.location.x / max(1, wide) * CGFloat(items.count)).rounded(.down))
+            set(items[min(items.count - 1, max(0, i))].value)
+        })
+        .sensoryFeedback(.selection, trigger: value)
+    }
+    private func set(_ v: V) { if v != value { withAnimation(.spring(duration: 0.34, bounce: 0.2)) { value = v } } }
+}
+
 /// Минус, число, плюс.
 struct Steps: View {
     var title: String
@@ -219,8 +261,9 @@ extension View { func rise(_ i: Int = 0) -> some View { modifier(Rise(i: i)) } }
 
 /// Поле ввода: одно на всё приложение.
 extension View {
-    func field(_ icon: String? = nil) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: 10) { if let icon { Image(systemName: icon).font(.subheadline.weight(.semibold)).foregroundStyle(DS.mut) }; self }
+    /// tall: поле в несколько строк, значок стоит у первой.
+    func field(_ icon: String? = nil, tall: Bool = false) -> some View {
+        HStack(alignment: tall ? .top : .center, spacing: 10) { if let icon { Image(systemName: icon).font(.subheadline.weight(.semibold)).foregroundStyle(DS.mut).frame(minWidth: 20, minHeight: 20) }; self }
             .padding(.horizontal, 15).padding(.vertical, 11).frame(minHeight: 46).background(DS.card, in: .rect(cornerRadius: 16, style: .continuous))
     }
 }
@@ -316,8 +359,8 @@ struct Hero<P: View, O: View>: View {
 
 /// Кнопка, прижатая к низу листа: список под ней тает.
 extension View {
-    func dock() -> some View {
-        padding(.horizontal, 16).padding(.top, 22).padding(.bottom, 8)
+    @MainActor func dock() -> some View {
+        padding(.horizontal, 16).padding(.top, 18).padding(.bottom, Floor.dip)
             .background { LinearGradient(stops: [.init(color: DS.page.opacity(0), location: 0), .init(color: DS.page, location: 0.3)], startPoint: .top, endPoint: .bottom).ignoresSafeArea(.container, edges: .bottom).allowsHitTesting(false) }
             .docked()
     }
@@ -368,7 +411,7 @@ struct SheetLook: ViewModifier {
             .modifier(ScrollWatch(moved: $moved)).mask { EdgeFade(on: moved) }
             .environment(\.hasBack, back != nil)
             .overlay(alignment: .topLeading) { if let back { Round(icon: "chevron.left", label: L("Назад"), action: back).padding(.top, 27).padding(.leading, 16) } }
-            .environment(\.lesson, lesson).environment(\.inSheet, true).environment(\.explained, close && !(lesson?.steps.isEmpty ?? true))
+            .environment(\.pageFit, nil).environment(\.lesson, lesson).environment(\.inSheet, true).environment(\.explained, close && !(lesson?.steps.isEmpty ?? true))
             .font(.subheadline).controlSize(.small).toggleStyle(Switch()).tint(DS.ink).scrollIndicators(.hidden)
             .overlay(alignment: .topTrailing) { if close { SheetTools(lesson: lesson).padding(.top, 27).padding(.trailing, 14) } }
             .presentationCornerRadius(36).presentationDragIndicator(.visible)
@@ -425,7 +468,7 @@ struct LessonSheet: View {
                 }
                 Button(L("Понятно")) { dismiss() }.buttonStyle(Pill(look: .dark, wide: true))
             }
-            .foregroundStyle(DS.ink).padding(.horizontal, 18).padding(.top, 28).padding(.bottom, 12)
+            .foregroundStyle(DS.ink).padding(.horizontal, 16).padding(.top, 28).padding(.bottom, Floor.dip)
             .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { high = $0 }
         }
         .scrollBounceBehavior(.basedOnSize).scrollIndicators(.hidden)

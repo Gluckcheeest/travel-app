@@ -47,7 +47,10 @@ enum VaultKey {
 final class Vault {
     enum State: Equatable { case locked, open, unreadable }
     private(set) var state: State = .locked
-    private(set) var docs: [Doc] = []
+    private(set) var docs: [Doc] = [] { didSet { if state == .open || !docs.isEmpty { count = docs.count; if !demo { UserDefaults.standard.set(docs.count, forKey: "vaultcount") } } } }
+    /// Сколько документов было в прошлый раз. Только число: по нему экран рисует места под карточки до Face ID.
+    private(set) var count = UserDefaults.standard.integer(forKey: "vaultcount")
+    private(set) var checking = false
     var message: String?
     @ObservationIgnored private var files: VaultFiles?
     @ObservationIgnored private var leftAt: Date?
@@ -55,37 +58,44 @@ final class Vault {
 
     private static var dir: URL { URL.applicationSupportDirectory.appending(path: "Vault") }
 
+    private enum Opened { case files(VaultFiles, [Doc]), noKey, broken }
+
     @MainActor
     func unlock() async {
-        message = nil
+        guard !checking, state == .locked else { return }
+        checking = true; message = nil
+        defer { checking = false }
         let c = LAContext()
         c.localizedCancelTitle = L("Отмена")
-        var e: NSError?
-        guard c.canEvaluatePolicy(.deviceOwnerAuthentication, error: &e) else {
+        // Проверка, ключ и расшифровка идут не на главном потоке: экран не замирает.
+        guard await Task.detached(priority: .userInitiated, operation: { c.canEvaluatePolicy(.deviceOwnerAuthentication, error: nil) }).value else {
             message = L("Сначала включи код-пароль в Настройках iPhone. Без него документы не защитить.")
             return
         }
         guard (try? await c.evaluatePolicy(.deviceOwnerAuthentication, localizedReason: L("Открыть документы"))) == true else { return }
-        do {
-            let f = VaultFiles(dir: Self.dir, key: try VaultKey.load())
-            files = f
-            guard f.exists("index") else { docs = []; state = .open; return }
-            docs = try JSONDecoder().decode([Doc].self, from: f.read("index"))
-            state = .open
-        } catch is VaultKey.Failure {
-            message = L("Телефон не отдал ключ к документам. Попробуй ещё раз.")
-        } catch { state = .unreadable }
+        let r = await Task.detached(priority: .userInitiated) { () -> Opened in
+            do {
+                let f = VaultFiles(dir: Self.dir, key: try VaultKey.load())
+                guard f.exists("index") else { return .files(f, []) }
+                return .files(f, try JSONDecoder().decode([Doc].self, from: f.read("index")))
+            } catch is VaultKey.Failure { return .noKey } catch { return .broken }
+        }.value
+        switch r {
+        case .files(let f, let d): files = f; state = .open; docs = d
+        case .noKey: message = L("Телефон не отдал ключ к документам. Попробуй ещё раз.")
+        case .broken: state = .unreadable
+        }
     }
 
     func lock() {
         guard !demo else { return }
-        docs = []; files = nil; state = .locked; message = nil
+        files = nil; state = .locked; docs = []; message = nil
     }
 
     /// Старые документы не открываются (другой телефон): убираем их и начинаем заново.
     func reset() {
         try? FileManager.default.removeItem(at: Self.dir)
-        docs = []; state = .open
+        state = .open; docs = []
     }
 
     func wentAway() { leftAt = Date() }
@@ -139,6 +149,7 @@ final class Vault {
     func data(_ f: DocFile) -> Data? { try? files?.read(f.id.uuidString) }
 
     #if DEBUG
+    func shut() { demo = false; lock(); checking = true }
     func openDemo(_ t: Trip) {
         demo = true
         docs = [Doc(kind: .passport, title: L("Паспорт"), number: L("ПРИМЕР 0000"), date: "2027-03-30"),

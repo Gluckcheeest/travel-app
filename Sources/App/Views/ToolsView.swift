@@ -165,7 +165,7 @@ struct SOSPage: View {
                 }
                 .foregroundStyle(Color(hex: 0x14161B)).contentShape(.rect).onTapGesture { big = false }.accessibilityAddTraits(.isButton).accessibilityHint(L("Закрыть"))
             }
-            TextField(L("Адрес отеля на местном языке"), text: $address, axis: .vertical).field("bed.double.fill")
+            TextField(L("Адрес отеля на местном языке"), text: $address, axis: .vertical).field("bed.double.fill", tall: true)
                 .submitLabel(.done)
                 .onChange(of: address) {
                     // Адрес одной строкой: ввод закрывает клавиатуру, а не переносит строку.

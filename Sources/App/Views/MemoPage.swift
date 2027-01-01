@@ -74,6 +74,8 @@ struct AttachBox: View {
     /// В дневнике фото живут отдельной сеткой, здесь остаются видео, файлы и ссылки.
     var photos = true
     @Binding var busy: Bool
+    /// Внутри карточки заметки: кнопки маленькие, одной строкой.
+    var slim = false
     @Environment(\.openURL) private var openURL
     @State private var picked: [PhotosPickerItem] = []
     @State private var filing = false
@@ -94,8 +96,8 @@ struct AttachBox: View {
                 }
             }
             HStack(spacing: 8) {
-                PhotosPicker(selection: $picked, maxSelectionCount: 20, matching: photos ? .any(of: [.images, .videos]) : .videos) { way(photos ? L("Фото, видео") : L("Видео"), photos ? "photo.on.rectangle.angled" : "video.fill") }.buttonStyle(Press())
-                Button { filing = true } label: { way(L("Файл PDF"), "doc.badge.plus") }.buttonStyle(Press())
+                PhotosPicker(selection: $picked, maxSelectionCount: 20, matching: photos ? .any(of: [.images, .videos]) : .videos) { way(photos ? slim ? L("Фото") : L("Фото, видео") : L("Видео"), photos ? "photo.on.rectangle.angled" : "video.fill") }.buttonStyle(Press())
+                Button { filing = true } label: { way(slim ? "PDF" : L("Файл PDF"), "doc.badge.plus") }.buttonStyle(Press())
                 Button { withAnimation(DS.move) { link = ""; problem = nil; linking.toggle() } } label: { way(L("Ссылка"), "link") }.buttonStyle(Press())
             }
             if linking { LinkField(text: $link) { add($0) }.transition(.scale(scale: 0.96, anchor: .top).combined(with: .opacity)) }
@@ -107,9 +109,12 @@ struct AttachBox: View {
         .quickLookPreview($viewing, in: items.filter { $0.kind != .link }.map(Attach.named))
         .sensoryFeedback(.success, trigger: items.count)
     }
-    private func way(_ t: String, _ icon: String) -> some View {
-        VStack(spacing: 5) { Image(systemName: icon).font(.body.weight(.semibold)).frame(height: 22); Text(t).font(.caption2.weight(.medium)).lineLimit(1).minimumScaleFactor(0.7) }
-            .foregroundStyle(DS.ink).frame(maxWidth: .infinity, minHeight: 58).background(DS.fill, in: .rect(cornerRadius: 18, style: .continuous)).contentShape(.rect)
+    @ViewBuilder private func way(_ t: String, _ icon: String) -> some View {
+        if slim {
+            HStack(spacing: 6) { Image(systemName: icon).font(.footnote.weight(.semibold)); Text(t).font(.footnote.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.7) }
+                .foregroundStyle(DS.ink).padding(.horizontal, 10).frame(maxWidth: .infinity, minHeight: 40).track(.capsule).contentShape(.capsule)
+        } else { VStack(spacing: 5) { Image(systemName: icon).font(.body.weight(.semibold)).frame(height: 22); Text(t).font(.caption2.weight(.medium)).lineLimit(1).minimumScaleFactor(0.7) }
+            .foregroundStyle(DS.ink).frame(maxWidth: .infinity, minHeight: 58).background(DS.fill, in: .rect(cornerRadius: 18, style: .continuous)).contentShape(.rect) }
     }
     private func open(_ a: Attachment) { if a.kind == .link { if let u = URL(string: a.ref) { openURL(u) } } else { viewing = Attach.named(a) } }
     private func put(_ a: Attachment) { withAnimation(DS.move) { items.append(a) } }
@@ -164,6 +169,7 @@ struct MemoPage: View {
     @Environment(\.dismiss) private var dismiss
     @State private var draft: Memo?
     @State private var busy = false
+    @FocusState private var writing: Bool
 
     var body: some View {
         ScrollView {
@@ -171,10 +177,13 @@ struct MemoPage: View {
                 VStack(alignment: .leading, spacing: 12) {
                     Text(id == nil ? L("Новая заметка") : L("Заметка")).title()
                     where_(t, m)
-                    TextField(L("Заголовок"), text: bind(\.title)).font(.headline).submitLabel(.done).field()
-                    TextField(L("Бронь, код двери, что не забыть"), text: bind(\.text), axis: .vertical).lineLimit(4...20).padding(14).background(DS.card, in: .rect(cornerRadius: 20, style: .continuous))
-                    AttachBox(items: bind(\.items), busy: $busy)
-                    Text(L("Паспорта и билеты надёжнее хранить в «Документах»: там они закрыты Face ID.")).font(.caption).foregroundStyle(DS.mut).padding(.horizontal, 4)
+                    // Один лист бумаги: заголовок, текст и вложения вместе.
+                    VStack(alignment: .leading, spacing: 10) {
+                        TextField(L("Заголовок"), text: bind(\.title)).font(.title3.weight(.bold)).tracking(-0.3).submitLabel(.next).onSubmit { writing = true }
+                        TextField(L("Бронь, код двери, что не забыть"), text: bind(\.text), axis: .vertical).lineSpacing(3).focused($writing).lineLimit(5...24)
+                        AttachBox(items: bind(\.items), busy: $busy, slim: true).padding(.top, 2)
+                    }
+                    .padding(.horizontal, 16).padding(.top, 16).padding(.bottom, 12).card(26)
                     if let id { Button { store.deleteMemo(id); dismiss() } label: { Text(L("Удалить заметку")).font(.subheadline.weight(.semibold)).foregroundStyle(DS.bad).frame(maxWidth: .infinity, minHeight: 44) } }
                 }
                 .foregroundStyle(DS.ink).padding(.horizontal, 16).page()

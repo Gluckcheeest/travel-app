@@ -141,7 +141,7 @@ private struct PhraseEdit: View {
         LowSheet {
             VStack(alignment: .leading, spacing: 12) {
                 Text(L("Своя фраза")).title()
-                TextField(L("Напиши по-русски, например «Без сахара»"), text: $item.text, axis: .vertical).lineLimit(1...4).field("text.bubble.fill")
+                TextField(L("Напиши по-русски, например «Без сахара»"), text: $item.text, axis: .vertical).lineLimit(1...4).field("text.bubble.fill", tall: true)
                 if lang != Lang.current {
                     HStack(spacing: 6) {
                         TextField(L("Перевод: \(language)"), text: Binding(get: { said }, set: { if $0 != said { said = $0; mine = !$0.isEmpty } }), axis: .vertical).lineLimit(1...4)

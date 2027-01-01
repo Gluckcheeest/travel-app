@@ -405,7 +405,7 @@ final class FlowTests: XCTestCase {
         snap(app, "cities2")
         XCTAssertTrue(grip.firstMatch.exists, "нет полосок. Кнопки: \(app.buttons.allElementsBoundByIndex.map(\.label).joined(separator: " / "))")
         let a = grip.firstMatch.coordinate(withNormalizedOffset: .init(dx: 0.5, dy: 0.5))
-        a.press(forDuration: 0.6, thenDragTo: a.withOffset(.init(dx: 0, dy: -230)), withVelocity: .slow, thenHoldForDuration: 0.5); sleep(2)
+        a.press(forDuration: 0.6, thenDragTo: a.withOffset(.init(dx: 0, dy: -104)), withVelocity: .slow, thenHoldForDuration: 0.5); sleep(2)
         snap(app, "cities3")
         XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Переезд Барселона")).matching(NSPredicate(format: "label CONTAINS %@", "Мадрид")).firstMatch.exists, "порядок не сменился")
     }

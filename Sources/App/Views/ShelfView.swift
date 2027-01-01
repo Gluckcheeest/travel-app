@@ -547,7 +547,7 @@ struct SpotPage: View {
                         if !new.isEmpty { Button(action: create) { Image(systemName: "arrow.up.circle.fill").font(.title2).foregroundStyle(DS.ink).frame(width: 40, height: 28) }.accessibilityLabel(L("Создать список")) }
                     }
                     .field("list.bullet")
-                    TextField(L("Заметка"), text: Binding(get: { p.note }, set: { v in change { $0.place.note = v } }), axis: .vertical).lineLimit(1...8).field("note.text")
+                    TextField(L("Заметка"), text: Binding(get: { p.note }, set: { v in change { $0.place.note = v } }), axis: .vertical).lineLimit(1...8).field("note.text", tall: true)
                     Button { deleting = true } label: { Label(L("Удалить из коллекции"), systemImage: "trash").foregroundStyle(DS.bad) }.buttonStyle(Pill(wide: true))
                         .confirmationDialog(L("Удалить место?"), isPresented: $deleting, titleVisibility: .visible) { Button(L("Удалить из коллекции"), role: .destructive) { store.changeWorld(L("Место удалено")) { $0.shelf.spots.removeAll { $0.id == id } }; dismiss() } }
                 }

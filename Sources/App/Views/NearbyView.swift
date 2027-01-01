@@ -204,10 +204,10 @@ struct GuideCityPage: View {
                         if let x = store.trip, x.reach(g.coord) < 40 { Button { store.savePlaces(t.places); dismiss() } label: { Text(L("В «\(x.title)»")) }.buttonStyle(Pill(wide: true)) }
                         Button { store.keep(t.places); dismiss() } label: { Label(L("В коллекцию"), systemImage: "bookmark") }.buttonStyle(Pill(wide: true))
                     }
-                    RouteMini(days: t.days.indices.map { t.items($0).map(\.place) }, height: 190)
+                    RouteMini(days: t.days.indices.map { t.items($0).map(\.place) }, height: 190, trip: t)
                     ForEach(t.days.indices, id: \.self) { d in
                         let items = t.items(d)
-                        DayCard(day: d, note: L("\(Fmt.km(Planner.totalKm(items))) пути"), rows: items.map { ($0.place, Fmt.time($0.stop.start), "\($0.place.kind.title), \(Fmt.span($0.stop.duration))") }) { _ in EmptyView() }
+                        DayCard(day: d, note: L("\(Fmt.km(Planner.totalKm(items))) пути"), rows: items.map { ($0.place, Fmt.time($0.stop.start), "\($0.place.kind.title), \(Fmt.span($0.stop.duration))") }) { _ in Image(systemName: "chevron.right").font(.caption2.bold()).foregroundStyle(DS.mut) }
                     }
                     Note(text: L("Время примерное. Часы работы и билеты проверь на сайте места перед выходом."))
                 }

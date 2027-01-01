@@ -223,6 +223,14 @@ enum Shots {
         case "ready", "why": store.change(nil) { x in x.start = "2027-02-10"; x.wishes = [.calm, .late]; if let i = x.places.firstIndex(where: { $0.kind == .museum }) { x.places[i].prep = Prep(moment: .opening, ticket: .ahead, lead: 21, bring: [L("Наушники")]) } }; ui.tab = .plan; ui.page = s == "why" ? .why : .ready
         case "readycard": store.change(nil) { $0.start = "2027-02-10" }
         case "prep": let e = t.items(1)[2]; store.change(nil) { x in if let i = x.places.firstIndex(where: { $0.id == e.place.id }) { x.places[i].prep = Prep(moment: .opening, ticket: .ahead, lead: 10, bring: [L("Наушники")]) } }; ui.tab = .plan; ui.page = .place(e.place.id, day: 1, stop: e.id)
+        case "sendbig":
+            let id = store.newList("Таиланд")
+            store.keep((0..<88).map { Place(name: "Thip Samai Pad Thai \($0)", kind: .food, coord: Coord(lat: 7.8 + Double($0 % 9) * 0.013, lon: 98.3 + Double($0) * 0.007)) }, list: id); store.toast = nil
+            ui.page = .send(.list(id))
+        case "cityone": ui.tab = .plan; ui.page = .cities
+        case "docslocked": UserDefaults.standard.set(3, forKey: "vaultcount"); vault.openDemo(t); vault.shut(); ui.page = .docs
+        case "routemap": ui.page = .guide("Budapest")
+        case "tripedit": ui.page = .trips
         case "send": shelf(store, t); ui.page = .send(.list(store.world.shelf.lists[1].id))
         case "parcel": ui.page = .parcel(Parcel(trip: t).link ?? "")
         case "mapall": shelf(store, t); store.keep(CityGuide.all.flatMap { g in g.days.flatMap { $0 }.map(g.place) }); ui.tab = .places; ui.shown = .shelf; ui.detent = .low

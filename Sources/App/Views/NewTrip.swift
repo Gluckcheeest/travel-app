@@ -404,7 +404,7 @@ struct NewTripPage: View {
             }
         }
         .padding(.horizontal, 13).padding(.vertical, 3).card(24).sensoryFeedback(.selection, trigger: wishes)
-        TextField(L("Заметка для себя: бронь, просьбы попутчиков"), text: $note, axis: .vertical).lineLimit(1...6).field("note.text")
+        TextField(L("Заметка для себя: бронь, просьбы попутчиков"), text: $note, axis: .vertical).lineLimit(1...6).field("note.text", tall: true)
     }
 
     // MARK: кнопки

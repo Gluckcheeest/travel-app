@@ -635,17 +635,19 @@ struct ComparePage: View {
         }
         .padding(12).frame(maxWidth: .infinity, alignment: .leading).card()
     }
-    static func qr(_ s: String) -> UIImage? {
+    static func qr(_ s: String, level: String = "M") -> UIImage? {
         let f = CIFilter.qrCodeGenerator()
-        f.message = Data(s.utf8); f.correctionLevel = "M"
+        f.message = Data(s.utf8); f.correctionLevel = level
         guard let o = f.outputImage?.transformed(by: .init(scaleX: 8, y: 8)), let c = CIContext().createCGImage(o, from: o.extent) else { return nil }
         return UIImage(cgImage: c)
     }
 }
 
 struct CodeScanner: UIViewControllerRepresentable {
+    /// Не останавливаться на первом коде: у длинного маршрута их несколько.
+    var keep = false
     var done: (String) -> Void
-    func makeCoordinator() -> C { C(done) }
+    func makeCoordinator() -> C { C(done, keep) }
     func makeUIViewController(context: Context) -> DataScannerViewController {
         let v = DataScannerViewController(recognizedDataTypes: [.barcode(symbologies: [.qr])], isHighlightingEnabled: true)
         v.delegate = context.coordinator
@@ -655,11 +657,15 @@ struct CodeScanner: UIViewControllerRepresentable {
     func updateUIViewController(_ v: DataScannerViewController, context: Context) {}
     final class C: NSObject, DataScannerViewControllerDelegate {
         let done: (String) -> Void
+        private let keep: Bool
         private var sent = false
-        init(_ d: @escaping (String) -> Void) { done = d }
+        init(_ d: @escaping (String) -> Void, _ k: Bool) { done = d; keep = k }
         func dataScanner(_ s: DataScannerViewController, didAdd items: [RecognizedItem], allItems: [RecognizedItem]) {
+            if keep { tell(items); return }
             guard !sent, case .barcode(let b)? = items.first, let t = b.payloadStringValue else { return }
             sent = true; s.stopScanning(); done(t)
         }
+        func dataScanner(_ s: DataScannerViewController, didUpdate items: [RecognizedItem], allItems: [RecognizedItem]) { if keep { tell(items) } }
+        private func tell(_ l: [RecognizedItem]) { for x in l { if case .barcode(let b) = x, let t = b.payloadStringValue { done(t) } } }
     }
 }
