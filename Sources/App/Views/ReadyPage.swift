@@ -275,7 +275,7 @@ struct PrepCard<Extra: View>: View {
             }
             divider
             extra
-            divider
+            if Extra.self != EmptyView.self { divider }
             line("bag.fill", L("Взять с собой"), nil, nil, plain: true)
             let more = h.bring.filter { !prep.bring.contains($0) }
             if !prep.bring.isEmpty || !more.isEmpty {
@@ -309,6 +309,8 @@ struct PrepCard<Extra: View>: View {
     }
     private func add() { let s = text.trimmingCharacters(in: .whitespaces); text = ""; if !s.isEmpty, !prep.bring.contains(s) { withAnimation(DS.quick) { prep.bring.append(String(s.prefix(40))) } } }
 }
+
+extension PrepCard where Extra == EmptyView { init(place: Place, prep: Binding<Prep>, sunset: Int? = nil, by: String? = nil) { self.init(place: place, prep: prep, sunset: sunset, by: by) { EmptyView() } } }
 
 /// Где ещё встретилось это место: ролики, статьи и списки, которые его советуют.
 struct MetIn: View {
