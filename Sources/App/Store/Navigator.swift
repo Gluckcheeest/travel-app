@@ -141,7 +141,7 @@ final class Navigator: NSObject, CLLocationManagerDelegate {
             say()
         } else {
             manual = true; away = nil
-            spot = origin; course = way?.track.at(5).bearing ?? 0
+            spot = way?.track.at(0).coord ?? origin; course = way?.track.at(5).bearing ?? 0
             m.desiredAccuracy = kCLLocationAccuracyBestForNavigation
             m.distanceFilter = 10
             m.startUpdatingLocation()

@@ -91,7 +91,7 @@ struct BlogPage: View {
     private var shots: some View {
         let done = trip.shots.filter(\.done).count
         return VStack(alignment: .leading, spacing: 9) {
-            HStack { Head(L("Что снять")); Spacer(); if !trip.shots.isEmpty { Text(L("\(done) из \(trip.shots.count)")).font(.footnote.weight(.semibold)).foregroundStyle(DS.mut).monospacedDigit().contentTransition(.numericText()) } }
+            HStack(alignment: .firstTextBaseline) { Head(L("Что снять")); Spacer(); if !trip.shots.isEmpty { Text(L("\(done) из \(trip.shots.count)")).font(.footnote.weight(.semibold)).foregroundStyle(DS.mut).monospacedDigit().contentTransition(.numericText()) } }
             VStack(spacing: 0) {
                 if trip.shots.isEmpty {
                     Button { withAnimation(DS.move) { store.change(L("Кадры добавлены")) { $0.shots = ShotIdeas.make($0) } } } label: { Row(icon: "wand.and.stars", title: L("Составить по плану"), sub: L("Идеи кадров для каждого места"), hex: 0xC02860) { Image(systemName: "chevron.right").font(.caption2.bold()).foregroundStyle(DS.mut) }.padding(.vertical, 4) }.buttonStyle(Press())
