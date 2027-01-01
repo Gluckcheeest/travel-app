@@ -11,7 +11,7 @@ struct Parcel: Equatable {
     static let most = 200
     var count: Int { days.reduce(0) { $0 + $1.count } }
     /// Столько знаков камера ещё уверенно читает с экрана телефона.
-    static let scannable = 1300
+    static let scannable = 1000
 
     init(title: String, days: [[Spot]], route: Bool) { self.title = title; self.days = days; self.route = route }
     init(title: String, places: [Place]) { self.init(title: title, days: [places.prefix(Self.most).map(Self.spot)], route: false) }

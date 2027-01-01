@@ -389,6 +389,39 @@ final class FlowTests: XCTestCase {
         for k in ["Коллаж", "Плёнка", "Талон"] { app.buttons[k].tap(); sleep(1); snap(app, "card_" + k.applyingTransform(.toLatin, reverse: false)!.filter(\.isLetter)) }
     }
 
+    /// Список стоит в начале: палец вниз опускает панель, а не отрывает список от шапки.
+    func testPull() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["-AppleLanguages", "(ru)", "-shot", "planfull"]
+        app.launch()
+        let mark = app.buttons["Дневник"].firstMatch
+        XCTAssertTrue(mark.waitForExistence(timeout: 25)); sleep(2)
+        let was = mark.frame.minY
+        let a = app.coordinate(withNormalizedOffset: .init(dx: 0.5, dy: 0.5))
+        a.press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: .init(dx: 0.5, dy: 0.85)), withVelocity: .default, thenHoldForDuration: 0.1); sleep(2)
+        snap(app, "pull")
+        XCTAssertGreaterThan(mark.frame.minY, was + 80, "панель не опустилась за пальцем")
+    }
+
+    /// Готовый маршрут: карта открывается целиком, место в карточке дня открывает свою страницу.
+    func testRouteMap() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["-AppleLanguages", "(ru)", "-shot", "guidecity"]
+        app.launch()
+        let map = app.buttons["Открыть карту маршрута"].firstMatch
+        XCTAssertTrue(app.buttons["Создать поездку"].waitForExistence(timeout: 25))
+        for _ in 0..<5 where !(map.exists && map.isHittable) { app.swipeUp(velocity: .slow) }
+        map.tap()
+        XCTAssertTrue(app.buttons["Все дни"].waitForExistence(timeout: 10)); app.buttons["День 2"].firstMatch.tap(); sleep(3); snap(app, "routemap")
+        app.buttons["Закрыть"].firstMatch.tap(); sleep(1)
+        let row = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "Колизей")).firstMatch
+        for _ in 0..<5 where !(row.exists && row.isHittable) { app.swipeUp(velocity: .slow) }
+        row.tap(); sleep(3); snap(app, "routeplace")
+        XCTAssertTrue(app.buttons["В коллекцию"].firstMatch.exists || app.staticTexts["Колизей"].firstMatch.exists)
+    }
+
     /// Города: дни, порядок за полоски, новая поездка на два города.
     func testCities() {
         continueAfterFailure = false

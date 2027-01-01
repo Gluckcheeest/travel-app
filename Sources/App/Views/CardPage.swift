@@ -69,7 +69,7 @@ struct CardPage: View {
 
     /// Все виды рядом: листаешь и сразу видишь свои снимки в каждом.
     private var deck: some View {
-        let w: CGFloat = tall ? 224 : 292
+        let w: CGFloat = tall ? 196 : 252
         return ScrollView(.horizontal) {
             HStack(spacing: 16) {
                 ForEach(CardArt.Kind.allCases) { k in

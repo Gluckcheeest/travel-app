@@ -26,8 +26,8 @@ struct RouteMap: View {
             MeMark()
             ForEach(l) { s in Annotation(s.place.name, coordinate: s.place.coord.cl, anchor: .center) { pin(s, l.count) }.annotationTitles(.hidden) }
         }
-        .mapStyle(.mine()).mapControlVisibility(.hidden).safeAreaPadding(.bottom, 96).ignoresSafeArea()
-        .overlay(alignment: .top) {
+        .mapStyle(.mine()).mapControlVisibility(.hidden)
+        .safeAreaInset(edge: .top, spacing: 0) {
             HStack(spacing: 8) {
                 ScrollView(.horizontal) {
                     HStack(spacing: 6) {
@@ -43,7 +43,7 @@ struct RouteMap: View {
             }
             .padding(.top, 6).environment(\.onMap, true)
         }
-        .overlay(alignment: .bottom) { deck(l) }
+        .safeAreaInset(edge: .bottom, spacing: 0) { deck(l) }
         .foregroundStyle(DS.ink).font(.subheadline).tint(DS.ink).preferredColorScheme(Prefs.shared.dark ? .dark : .light)
         .onAppear { fit() }
         .task { if let trip { await Roads.shared.load(trip, first: 0) } }

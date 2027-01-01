@@ -75,7 +75,7 @@ struct FilmPage: View {
             VStack(alignment: .leading, spacing: 12) {
                 Text(L("Фильм поездки")).title()
                 // Пока список поездок не прочитан, держим место: иначе лист успевал встать низким.
-                if !loaded { Color.clear.frame(height: 640) } else if names.isEmpty {
+                if !loaded { Color.clear.frame(height: 760) } else if names.isEmpty {
                     Blank(icons: [("film.stack", 0xC02860), ("airplane", 0x1669C0), ("photo.fill", 0x9A2C8F)], hex: 0xC02860, title: L("Пока нечего показывать"), text: L("Создай поездку или собери прошлые из фото."))
                 } else {
                     TalePick(names: names, key: $key)

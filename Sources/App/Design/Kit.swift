@@ -360,7 +360,7 @@ struct Hero<P: View, O: View>: View {
 /// Кнопка, прижатая к низу листа: список под ней тает.
 extension View {
     @MainActor func dock() -> some View {
-        padding(.horizontal, 16).padding(.top, 18).padding(.bottom, Floor.dip)
+        padding(.horizontal, 16).padding(.top, 18).modifier(DockFloor())
             .background { LinearGradient(stops: [.init(color: DS.page.opacity(0), location: 0), .init(color: DS.page, location: 0.3)], startPoint: .top, endPoint: .bottom).ignoresSafeArea(.container, edges: .bottom).allowsHitTesting(false) }
             .docked()
     }
@@ -482,5 +482,15 @@ struct GlassSheet: ViewModifier {
     var hex: UInt32 = 0x1669C0
     func body(content: Content) -> some View {
         content.presentationCornerRadius(36).presentationBackground(DS.page)
+    }
+}
+
+/// Над клавиатурой места для полоски «домой» нет: кнопка поднимается на обычный отступ.
+private struct DockFloor: ViewModifier {
+    @State private var typing = false
+    func body(content: Content) -> some View {
+        content.padding(.bottom, typing ? 8 : Floor.dip)
+            .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in typing = true }
+            .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in typing = false }
     }
 }
