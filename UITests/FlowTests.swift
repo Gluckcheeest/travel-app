@@ -642,4 +642,34 @@ let f = app.textFields["https://"].firstMatch; XCTAssertTrue(f.waitForExistence(
         app.buttons["Места"].tap()
         XCTAssertTrue(app.staticTexts["16 мест"].waitForExistence(timeout: 10), "место не сохранилось после перезапуска")
     }
+
+    private func launch(_ shot: String) -> XCUIApplication {
+        continueAfterFailure = false
+        let app = XCUIApplication(); app.launchArguments = ["-AppleLanguages", "(ru)", "-shot", shot]; app.launch(); return app
+    }
+    /// «Назад» возвращает в то же место списка, а лист не закрывается.
+    func testBackKeepsPlace() {
+        let app = launch("settings")
+        let row = app.buttons.containing(NSPredicate(format: "label BEGINSWITH 'Границы'")).firstMatch
+        XCTAssertTrue(app.staticTexts["Настройки"].waitForExistence(timeout: 20)); sleep(2)
+        for _ in 0..<5 where !row.isHittable { app.swipeUp() }
+        XCTAssertTrue(row.isHittable, "до «Границ» не докрутить"); sleep(1)
+        let was = row.frame.minY
+        row.tap(); sleep(2); snap(app, "backOpen")
+        app.buttons["Назад"].tap(); sleep(2); snap(app, "backDone")
+        XCTAssertTrue(row.isHittable, "список открылся с начала")
+        XCTAssertEqual(row.frame.minY, was, accuracy: 30)
+    }
+
+    /// Документ заполняется прямо на карточке.
+    func testDocument() {
+        let app = launch("doc")
+        let save = app.buttons["Сохранить"]
+        XCTAssertTrue(save.waitForExistence(timeout: 20)); sleep(2)
+        XCTAssertFalse(save.isEnabled)
+        let f = app.textFields["Название"]; f.tap(); f.typeText("OTP BCN"); snap(app, "docType")
+        XCTAssertTrue(save.isEnabled); save.tap()
+        XCTAssertTrue(app.staticTexts["Документы"].waitForExistence(timeout: 5)); sleep(1); snap(app, "docSaved")
+        XCTAssertFalse(app.textFields["Название"].exists)
+    }
 }

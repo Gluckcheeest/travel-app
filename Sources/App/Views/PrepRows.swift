@@ -149,7 +149,7 @@ struct BringRow: View {
 enum Look {
     #if DEBUG
     static var unfold: Bool { ["hours", "dark_hours"].contains(UserDefaults.standard.string(forKey: "shot") ?? "") }
-    static var anchor: UnitPoint { ["hours", "hoursrow"].contains(UserDefaults.standard.string(forKey: "shot") ?? "") ? UnitPoint(x: 0.5, y: 0.62) : .top }
+    static var anchor: UnitPoint { ["hours", "hoursrow", "setmaps"].contains(UserDefaults.standard.string(forKey: "shot") ?? "") ? UnitPoint(x: 0.5, y: 0.62) : .top }
     #else
     static let unfold = false
     static let anchor = UnitPoint.top

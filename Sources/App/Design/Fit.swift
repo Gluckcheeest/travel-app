@@ -16,7 +16,9 @@ final class PageFit {
         let k = at(name)
         guard h > 40 else { return }
         waits[k]?.cancel(); last[k] = h
-        guard height(k) != nil else { apply(k, h); return }
+        // Первая мера бывает до укладки текста: поправки сразу за ней берём без паузы, лист ещё не выехал.
+        if height(k) == nil { born[k] = Date() }
+        if let b = born[k], Date().timeIntervalSince(b) < 0.3 { apply(k, h, exact: true); return }
         // Пока лист выезжает, система пропускает смену высоты: ждём, пока он встанет и содержимое уляжется.
         let pause = Date().timeIntervalSince(opened) < 0.7 ? 0.75 : 0.25
         waits[k] = Task { @MainActor [weak self] in
@@ -24,6 +26,7 @@ final class PageFit {
             if !Task.isCancelled { withAnimation(.spring(duration: 0.35, bounce: 0)) { self?.apply(k, h) } }
         }
     }
+    @ObservationIgnored private var born: [String: Date] = [:]
     /// Последняя мера страницы, пока она ждёт своей очереди.
     @ObservationIgnored private var last: [String: CGFloat] = [:]
     /// Страницы сменились в открытом листе: новая уже измерена, берём точную высоту сразу, чтобы лист ехал один раз.

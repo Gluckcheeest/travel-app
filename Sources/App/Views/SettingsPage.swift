@@ -65,6 +65,7 @@ struct SettingsPage: View {
             }
             .foregroundStyle(DS.ink).padding(.horizontal, 16).page()
         }
+        .defaultScrollAnchor(Look.anchor)
         .onAppear { cache = PhotoStore.shared.bytes + Roads.bytes }
         .task(id: store.world.photo) { photo = if let f = store.world.photo { await Media.image(f, size: 240) } else { nil } }
         .sensoryFeedback(.selection, trigger: prefs.icon).sensoryFeedback(.selection, trigger: prefs.theme)

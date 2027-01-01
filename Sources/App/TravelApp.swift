@@ -138,7 +138,8 @@ enum Shots {
                 w.regions = Set(Regions.of("RO").prefix(9).map(\.i)); w.seen = Set(Heritage.all(.unesco).filter { $0.c == "ES" }.prefix(5).map(\.q))
             }
             ui.page = switch s { case "stats": .stats; case "heritage": .heritage("ES"); case "regions": .regions("RO"); case "visit": .visit(store.world.visits[0].id, "HU"); default: .passport }
-        case "settings": ui.page = .settings
+        case "settings", "setmaps": ui.page = .settings
+        case "relief": Prefs.shared.map = .relief; ui.tab = .plan; ui.fit(t.items(1).map(\.place))
         case "backup": ui.page = .backup
         case "timeline", "atlas":
             ui.tab = .world
