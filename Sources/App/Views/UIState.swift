@@ -139,7 +139,7 @@ final class UIState {
     private func view(_ r: MKMapRect) -> MapCameraPosition {
         guard Prefs.shared.map == .relief, !r.isNull else { return .rect(r) }
         let c = MKMapPoint(x: r.midX, y: r.midY).coordinate, m = max(r.width, r.height) / MKMapPointsPerMeterAtLatitude(c.latitude)
-        return .camera(MapCamera(centerCoordinate: c, distance: min(20_000_000, max(900, m * 3.4)), heading: 0, pitch: m < 400_000 ? 58 : 0))
+        return .camera(MapCamera(centerCoordinate: c, distance: min(20_000_000, max(900, m * 2.1)), heading: 0, pitch: m < 400_000 ? 65 : 0))
     }
 
     func fit(_ places: [Place]) {

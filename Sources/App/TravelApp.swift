@@ -139,6 +139,7 @@ enum Shots {
             }
             ui.page = switch s { case "stats": .stats; case "heritage": .heritage("ES"); case "regions": .regions("RO"); case "visit": .visit(store.world.visits[0].id, "HU"); default: .passport }
         case "settings", "setmaps": ui.page = .settings
+        case "reliefnear": Prefs.shared.map = .relief; ui.tab = .plan; ui.detent = .low; Task { @MainActor in try? await Task.sleep(for: .seconds(2)); ui.show(Coord(lat: 41.4036, lon: 2.1744), meters: 900) }
         case "relief": Prefs.shared.map = .relief; ui.tab = .plan; ui.fit(t.items(1).map(\.place))
         case "backup": ui.page = .backup
         case "timeline", "atlas":
