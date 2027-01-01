@@ -1,3 +1,4 @@
+import MapKit
 import AVKit
 import SwiftUI
 
@@ -294,32 +295,145 @@ struct PhotoCountryPage: View {
     var code: String
     var town: String?
     @Environment(Store.self) private var store
+    @Environment(UIState.self) private var ui
     @State private var picking = false
     @State private var chosen = Set<String>()
+    @State private var kind = Kind.all
+    private enum Kind: CaseIterable { case all, fav, video }
     var body: some View {
-        let s = Library.shared.snaps.filter { !$0.screen && $0.code == code && (town == nil || $0.town == town) }
+        let every = Library.shared.snaps.filter { !$0.screen && $0.code == code && (town == nil || $0.town == town) }
+        let s = every.filter { kind == .all || (kind == .fav ? $0.fav : $0.video) }
         let months = Dictionary(grouping: s, by: \.month).sorted { $0.key > $1.key }
-        ScrollView {
-            LazyVStack(alignment: .leading, spacing: 10) {
-                HStack {
-                    Text("\(Atlas.flag(code)) \(townName(town) ?? Atlas.name(code))").title()
-                    Spacer()
-                    Button(picking ? L("Готово") : L("Выбрать")) { withAnimation(DS.quick) { picking.toggle(); chosen = [] } }.font(.footnote.weight(.semibold)).foregroundStyle(DS.ink)
-                }.headRow()
-                let v = s.filter(\.video).count
-                Text(v > 0 ? L("\(s.count - v) фото, \(v) видео") : L("\(s.count) фото")).font(.footnote).foregroundStyle(DS.mut)
-                ForEach(months, id: \.key) { m, list in
-                    HStack {
-                        Text(MonthText.title(m)).font(.subheadline.bold()); Spacer()
-                        if picking { let ids = Set(list.map(\.id)), all = ids.isSubset(of: chosen); Button(all ? L("Снять") : L("Все")) { if all { chosen.subtract(ids) } else { chosen.formUnion(ids) } }.font(.footnote.weight(.semibold)) } else { Text("\(list.count)").font(.footnote).foregroundStyle(DS.mut) }
+        ScrollViewReader { roll in
+            ScrollView {
+                LazyVStack(alignment: .leading, spacing: 10) {
+                    Hero(height: 250) { Cover(ids: (every.filter(\.fav) + every.filter { !$0.video }.reversed()).prefix(24).map(\.id), size: 1000) } over: {
+                        HStack(alignment: .bottom) {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("\(Atlas.flag(code)) \(townName(town) ?? Atlas.name(code))").font(.face(27, .bold)).tracking(-0.6).lineLimit(2).minimumScaleFactor(0.7)
+                                Text(line(every)).font(.footnote.weight(.medium)).opacity(0.9)
+                            }
+                            Spacer(minLength: 10)
+                            Button { withAnimation(DS.quick) { picking.toggle(); chosen = [] } } label: { Text(picking ? L("Отменить") : L("Выбрать")).font(.footnote.weight(.semibold)).padding(.horizontal, 14).frame(height: 36).background(.ultraThinMaterial, in: .capsule).environment(\.colorScheme, .dark).contentShape(.capsule) }.buttonStyle(Press())
+                        }
                     }
-                    .padding(.top, 6)
-                    Grid3(snaps: list.reversed(), picking: picking, chosen: $chosen)
+                    if town == nil { towns(every) }
+                    if kinds(every).count > 1 { HStack(spacing: 7) { ForEach(kinds(every), id: \.0) { k, t in Chip(title: t, on: kind == k) { withAnimation(DS.quick) { kind = k; chosen = [] } } } }.padding(.top, 2) }
+                    if months.count > 2 { Bars(months: months.map { ($0.key, $0.value.count) }) { m in withAnimation(DS.move) { roll.scrollTo(m, anchor: .top) } } }
+                    ForEach(months, id: \.key) { m, list in
+                        HStack(alignment: .firstTextBaseline) {
+                            VStack(alignment: .leading, spacing: 1) {
+                                Text(MonthText.title(m)).font(.headline).tracking(-0.2)
+                                if town == nil { let n = names(list); if !n.isEmpty { Text(n).font(.caption).foregroundStyle(DS.mut).lineLimit(1) } }
+                            }
+                            Spacer()
+                            if picking { let ids = Set(list.map(\.id)), all = ids.isSubset(of: chosen); Button(all ? L("Снять") : L("Все")) { if all { chosen.subtract(ids) } else { chosen.formUnion(ids) } }.font(.footnote.weight(.semibold)) } else { Text("\(list.count)").font(.footnote).monospacedDigit().foregroundStyle(DS.mut) }
+                        }
+                        .padding(.top, 10).id(m)
+                        Mosaic(snaps: list.reversed(), picking: picking, chosen: $chosen)
+                    }
                 }
+                .foregroundStyle(DS.ink).padding(.horizontal, 16).page()
             }
-            .foregroundStyle(DS.ink).padding(.horizontal, 16).padding(.top, 16).padding(.bottom, 100)
         }
         .safeAreaInset(edge: .bottom) { if !chosen.isEmpty { SendBar(ids: s.filter { chosen.contains($0.id) }, code: code) { chosen = []; picking = false } } }
+        .sensoryFeedback(.selection, trigger: chosen.count)
+    }
+    private func line(_ s: [Snap]) -> String {
+        let v = s.filter(\.video).count, d = Set(s.map(\.d)).count
+        return [L("\(s.count - v) фото"), v > 0 ? L("\(v) видео") : nil, Fmt.plural(d, L("день"), L("дня"), L("дней"))].compactMap { $0 }.joined(separator: ", ")
+    }
+    private func kinds(_ s: [Snap]) -> [(Kind, String)] {
+        [(.all, L("Все"))] + (s.contains(where: \.fav) ? [(.fav, L("Любимые"))] : []) + (s.contains(where: \.video) ? [(.video, L("Видео"))] : [])
+    }
+    private func names(_ l: [Snap]) -> String { Snaps.towns(l).prefix(3).compactMap { townName($0.id) }.joined(separator: ", ") }
+    /// Города этой страны: лицо города, имя и сколько снято.
+    @ViewBuilder private func towns(_ s: [Snap]) -> some View {
+        let l = Snaps.towns(s).filter { $0.code == code }.prefix(12)
+        if l.count > 1 {
+            ScrollView(.horizontal) {
+                HStack(spacing: 8) {
+                    ForEach(Array(l)) { x in
+                        Button { ui.page = .photoCountry(code, x.id) } label: {
+                            HStack(spacing: 9) {
+                                Cover(ids: x.covers, size: 160).frame(width: 40, height: 40).clipShape(.rect(cornerRadius: 13, style: .continuous))
+                                VStack(alignment: .leading, spacing: 0) { Text(townName(x.id) ?? "").font(.footnote.weight(.semibold)).lineLimit(1); Text("\(x.count)").font(.caption).monospacedDigit().foregroundStyle(DS.mut) }
+                            }
+                            .padding(5).padding(.trailing, 10).card(18).contentShape(.rect)
+                        }
+                        .buttonStyle(Press())
+                    }
+                }
+                .padding(.horizontal, 16)
+            }
+            .scrollIndicators(.hidden).scrollClipDisabled().padding(.horizontal, -16).padding(.top, 4)
+        }
+    }
+}
+
+/// Сколько снято по месяцам. Палец ведёт по столбикам, снимки едут следом.
+private struct Bars: View {
+    /// Свежие месяцы первыми.
+    var months: [(String, Int)]
+    var go: (String) -> Void
+    @State private var at: Int?
+    @State private var wide: CGFloat = 1
+    var body: some View {
+        let l = Array(months.reversed()), top = Double(max(1, l.map(\.1).max() ?? 1)).squareRoot()
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(alignment: .bottom, spacing: l.count > 40 ? 1 : 3) {
+                ForEach(l.indices, id: \.self) { i in
+                    Capsule().fill(at == i ? DS.accent : DS.ink.opacity(0.22)).frame(maxWidth: .infinity).frame(height: 5 + 31 * Double(l[i].1).squareRoot() / top)
+                }
+            }
+            .frame(height: 36, alignment: .bottom)
+            HStack { Text(at.map { MonthText.title(l[$0].0) } ?? MonthText.title(l[0].0)); Spacer(); Text(at.map { "\(l[$0].1)" } ?? MonthText.title(l[l.count - 1].0)) }.font(.caption2).monospacedDigit().foregroundStyle(at == nil ? DS.mut : DS.ink)
+        }
+        .padding(.horizontal, 13).padding(.vertical, 11).card(20).contentShape(.rect)
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { wide = max(1, $0) }
+        .gesture(DragGesture(minimumDistance: 6).onChanged { g in if abs(g.translation.width) > abs(g.translation.height) || at != nil { pick(g.location.x, l) } }.onEnded { _ in withAnimation(.easeOut(duration: 0.3).delay(0.8)) { at = nil } })
+        .onTapGesture { p in pick(p.x, l); withAnimation(.easeOut(duration: 0.3).delay(0.8)) { at = nil } }
+        .sensoryFeedback(.selection, trigger: at).accessibilityHidden(true)
+    }
+    private func pick(_ x: CGFloat, _ l: [(String, Int)]) {
+        let i = min(l.count - 1, max(0, Int((x - 13) / max(1, wide - 26) * CGFloat(l.count))))
+        if at != i { at = i; go(l[i].0) }
+    }
+}
+
+/// Сетка, где любимый или первый кадр крупнее остальных: взгляду есть за что зацепиться.
+struct Mosaic: View {
+    var snaps: [Snap]
+    var picking = false
+    var chosen: Binding<Set<String>> = .constant([])
+    @State private var open: Snap?
+    var body: some View {
+        let big = snaps.count > 4 ? snaps.first { $0.fav && !$0.video } ?? snaps.first { !$0.video } : nil
+        let rest = snaps.filter { $0.id != big?.id }
+        VStack(spacing: 3) {
+            if let big {
+                HStack(spacing: 3) {
+                    tile(big, 700).aspectRatio(1, contentMode: .fit)
+                    VStack(spacing: 3) { ForEach(0..<2, id: \.self) { r in HStack(spacing: 3) { ForEach(0..<2, id: \.self) { c in tile(rest[r * 2 + c], 220).aspectRatio(1, contentMode: .fit) } } } }
+                }
+            }
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 3), count: 4), spacing: 3) {
+                ForEach(big == nil ? rest : Array(rest.dropFirst(4))) { tile($0, 220).aspectRatio(1, contentMode: .fit) }
+            }
+        }
+        .clipShape(.rect(cornerRadius: 18, style: .continuous))
+        .fullScreenCover(item: $open) { SnapViewer(list: snaps, at: $0.id) }
+    }
+    private func tile(_ s: Snap, _ size: CGFloat) -> some View {
+        let on = chosen.wrappedValue.contains(s.id)
+        return Button { if picking { if on { chosen.wrappedValue.remove(s.id) } else { chosen.wrappedValue.insert(s.id) } } else { open = s } } label: {
+            Thumb(id: s.id, size: size, video: s.video)
+                .overlay { if on { Color.white.opacity(0.28) } }
+                .overlay(alignment: .topTrailing) { if picking { Image(systemName: on ? "checkmark.circle.fill" : "circle").font(.body).foregroundStyle(on ? DS.onSolid : .white, on ? DS.solid : .clear).shadow(radius: 2).padding(5) } }
+                .overlay(alignment: .topLeading) { if s.fav, !picking { Image(systemName: "heart.fill").font(.system(size: 10)).foregroundStyle(.white).shadow(radius: 2).padding(6) } }
+                .contentShape(.rect)
+        }
+        .buttonStyle(Press()).accessibilityAddTraits(on ? .isSelected : [])
     }
 }
 
@@ -375,6 +489,33 @@ private struct SendBar: View {
 }
 
 /// Поездка, собранная из снимков: города по порядку и лучшие кадры.
+/// Путь поездки по карте: города по порядку, где был проездом, точка поменьше.
+private struct Trail: View {
+    var halts: [Snaps.Halt]
+    var body: some View {
+        let l = halts.compactMap { h in Cities.shared.byKey(h.town).map { (h, $0.coord) } }
+        if l.count > 1 {
+            let n = l.indices.map { i in l[...i].filter { !$0.0.passing }.count }
+            Map(initialPosition: .rect(frame(l.map(\.1))), interactionModes: []) {
+                MapPolyline(coordinates: l.map(\.1.cl)).stroke(.white, style: StrokeStyle(lineWidth: 5, lineCap: .round, lineJoin: .round))
+                MapPolyline(coordinates: l.map(\.1.cl)).stroke(DS.accent, style: StrokeStyle(lineWidth: 3, lineCap: .round, lineJoin: .round, dash: [2, 7]))
+                ForEach(l.indices, id: \.self) { i in
+                    Annotation(l[i].0.passing ? "" : townName(l[i].0.town) ?? "", coordinate: l[i].1.cl) {
+                        if l[i].0.passing { Circle().fill(.white).frame(width: 9, height: 9).overlay { Circle().strokeBorder(DS.accent, lineWidth: 2) } } else { Text("\(n[i])").font(.face(12, .bold)).foregroundStyle(.white).frame(width: 26, height: 26).background(DS.accent, in: .circle).overlay { Circle().strokeBorder(.white, lineWidth: 2) } }
+                    }
+                }
+            }
+            .mapStyle(.mine()).frame(height: 168).allowsHitTesting(false).clipShape(.rect(cornerRadius: 24, style: .continuous)).accessibilityHidden(true)
+        }
+    }
+    private func frame(_ c: [Coord]) -> MKMapRect {
+        var r = MKMapRect.null
+        for x in c { let m = MKMapPoint(x.cl); r = r.union(MKMapRect(x: m.x, y: m.y, width: 1, height: 1)) }
+        let least = 40_000 * MKMapPointsPerMeterAtLatitude(c[0].lat)
+        return r.insetBy(dx: -max(r.width * 0.22, (least - r.width) / 2), dy: -max(r.height * 0.3, (least - r.height) / 2))
+    }
+}
+
 struct OutingPage: View {
     var id: String
     @Environment(Store.self) private var store
@@ -385,34 +526,60 @@ struct OutingPage: View {
             let title = o.title { townName($0) }
             let set = Set(o.ids), list = Library.shared.snaps.filter { set.contains($0.id) }
             ScrollView {
-                VStack(alignment: .leading, spacing: 12) {
-                    Cover(ids: o.covers, size: 900).frame(height: 190).clipShape(.rect(cornerRadius: 20))
-                    Text(title).title("\(span(o.from, o.to)), \(Fmt.plural(o.days, L("день"), L("дня"), L("дней")))")
-                    VStack(spacing: 0) {
-                        ForEach(Array(o.halts.enumerated()), id: \.element) { i, h in
-                            if i > 0 { Divider() }
-                            Button { ui.page = .photoCountry(String(h.town.prefix(2)), h.town) } label: {
-                                HStack(spacing: 10) {
-                                    Text(Atlas.flag(String(h.town.prefix(2)))).font(.body)
-                                    Text(townName(h.town) ?? "").font(.subheadline.weight(.medium)).foregroundStyle(h.passing ? DS.mut : DS.ink)
-                                    Spacer()
-                                    Text(h.passing ? L("проездом") : L("\(Fmt.plural(h.days, L("день"), L("дня"), L("дней"))), \(h.count) фото")).font(.caption).foregroundStyle(DS.mut)
-                                }
-                                .frame(minHeight: 42).contentShape(.rect)
-                            }
-                            .buttonStyle(Press())
+                LazyVStack(alignment: .leading, spacing: 12) {
+                    Hero(height: 290) { Cover(ids: o.covers, size: 1100) } over: {
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text(title).font(.face(27, .bold)).tracking(-0.6).lineLimit(3).minimumScaleFactor(0.7)
+                            Text("\(o.codes.map(Atlas.flag).joined(separator: " "))  \(span(o.from, o.to)), \(Fmt.plural(o.days, L("день"), L("дня"), L("дней")))").font(.footnote.weight(.medium)).opacity(0.92)
                         }
                     }
-                    .padding(.horizontal, 13).card()
+                    Trail(halts: o.halts)
+                    stops(o, list)
                     let codes = o.codes.filter { $0 != store.world.home?.code }
                     if let c = codes.first, !store.world.visits.contains(where: { $0.code == c && $0.from <= o.to && o.from <= $0.to }) {
                         Button { save(o, title, codes) } label: { if saving { ProgressView() } else { Label(L("Сохранить в хронику"), systemImage: "bookmark.fill") } }.buttonStyle(Pill(look: .dark, wide: true)).disabled(saving)
                     }
-                    Grid3(snaps: list)
+                    // День за днём: число, города и снимки этого дня.
+                    let days = Dictionary(grouping: list, by: \.d).sorted { $0.key < $1.key }
+                    ForEach(days, id: \.key) { d, l in
+                        HStack(spacing: 11) {
+                            Text("\(DayText.days(from: o.from, to: d) + 1)").font(.headline).monospacedDigit().foregroundStyle(.white).frame(width: 36, height: 36).background(DS.day(DayText.days(from: o.from, to: d)), in: .circle)
+                            VStack(alignment: .leading, spacing: 0) { Text(names(l)).font(.headline).tracking(-0.2).lineLimit(1); Text(RuDate.long(DayText.date(d, tz: TimeZone(secondsFromGMT: 0)!), TimeZone(secondsFromGMT: 0)!)).font(.caption).foregroundStyle(DS.mut) }
+                            Spacer()
+                            Text("\(l.count)").font(.footnote).monospacedDigit().foregroundStyle(DS.mut)
+                        }
+                        .padding(.top, 8)
+                        Mosaic(snaps: l)
+                    }
                 }
                 .foregroundStyle(DS.ink).padding(.horizontal, 16).page()
             }
         }
+    }
+    private func names(_ l: [Snap]) -> String {
+        var n: [String] = []
+        for x in l { if let t = townName(x.town), !n.contains(t) { n.append(t) } }
+        return n.isEmpty ? L("В дороге") : n.prefix(3).joined(separator: ", ")
+    }
+    /// Города, где останавливался, карточками с лицом города. Что проехал мимо, одной строкой.
+    @ViewBuilder private func stops(_ o: Snaps.Outing, _ list: [Snap]) -> some View {
+        let stays = o.halts.filter { !$0.passing }, past = o.halts.filter(\.passing), by = Dictionary(grouping: list.filter { !$0.video }, by: { $0.town ?? "" })
+        ScrollView(.horizontal) {
+            HStack(spacing: 10) {
+                ForEach(Array((stays.isEmpty ? past : stays).enumerated()), id: \.element) { i, h in
+                    Button { ui.page = .photoCountry(String(h.town.prefix(2)), h.town) } label: {
+                        Cover(ids: (by[h.town] ?? []).prefix(12).map(\.id), size: 400).frame(width: 132, height: 158)
+                            .overlay { LinearGradient(colors: [.clear, .black.opacity(0.7)], startPoint: .center, endPoint: .bottom) }
+                            .overlay(alignment: .bottomLeading) { VStack(alignment: .leading, spacing: 1) { Text(townName(h.town) ?? "").font(.subheadline.weight(.semibold)).lineLimit(2).multilineTextAlignment(.leading); Text("\(Fmt.plural(h.days, L("день"), L("дня"), L("дней"))), \(h.count) фото").font(.caption2).opacity(0.9) }.foregroundStyle(.white).padding(11) }
+                            .clipShape(.rect(cornerRadius: 22, style: .continuous)).contentShape(.rect)
+                    }
+                    .buttonStyle(Press())
+                }
+            }
+            .padding(.horizontal, 16)
+        }
+        .scrollIndicators(.hidden).scrollClipDisabled().padding(.horizontal, -16)
+        if !stays.isEmpty, !past.isEmpty { Label(L("Проездом: \(past.compactMap { townName($0.town) }.joined(separator: ", "))"), systemImage: "car.fill").font(.footnote).foregroundStyle(DS.mut).fixedSize(horizontal: false, vertical: true) }
     }
     private func save(_ o: Snaps.Outing, _ title: String, _ codes: [String]) {
         saving = true

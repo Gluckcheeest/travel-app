@@ -169,7 +169,7 @@ struct MemoPage: View {
     var day: Int?
     var place: UUID?
     @Environment(Store.self) private var store
-    @Environment(\.dismiss) private var dismiss
+    @Leaving private var dismiss
     @State private var draft: Memo?
     @State private var busy = false
     @FocusState private var writing: Bool

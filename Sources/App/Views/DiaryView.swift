@@ -110,7 +110,7 @@ struct EntryView: View {
     var id: UUID?
     @Environment(Store.self) private var store
     @Environment(UIState.self) private var ui
-    @Environment(\.dismiss) private var dismiss
+    @Leaving private var dismiss
     @State private var draft: Entry?
     @State private var picked: [PhotosPickerItem] = []
     @State private var loading = false

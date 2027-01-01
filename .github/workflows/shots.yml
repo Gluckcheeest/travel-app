@@ -5,6 +5,7 @@ on:
     inputs:
       names: {description: "экраны через пробел, dark_ впереди для тёмной темы", required: true}
       os: {default: macos-26}
+      phone: {default: 'Pro'}
 permissions: {contents: write}
 concurrency: {group: shots, cancel-in-progress: true}
 jobs:
@@ -17,7 +18,7 @@ jobs:
         run: |
           sudo xcode-select -s "$(ls -d /Applications/Xcode_*.app | grep -vi beta | sort -V | tail -1)"
           brew install xcodegen; xcodegen generate; mkdir -p out
-          UDID=$(xcrun simctl list devices available | grep -E "iPhone 1[5-9] Pro \(|iPhone 1[5-9] \(" | tail -1 | grep -oE '[0-9A-F]{8}-[0-9A-F-]{27}')
+          UDID=$(xcrun simctl list devices available | grep -E "iPhone 1[5-9] ${{ inputs.phone }} \(" | tail -1 | grep -oE '[0-9A-F]{8}-[0-9A-F-]{27}')
           echo "UDID=$UDID" >> $GITHUB_ENV
           xcrun simctl boot "$UDID" && xcrun simctl bootstatus "$UDID" -b
           xcodebuild build -project Travel.xcodeproj -scheme Travel -destination "id=$UDID" -derivedDataPath build CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO > build.log 2>&1 || { grep error: build.log | sort -u; exit 1; }

@@ -60,6 +60,8 @@ struct PullDown: UIViewRepresentable {
 
 /// Список листа не уходит ниже своего начала: шапка не отрывается от кнопок «назад», «?» и «×».
 struct TopStop: UIViewRepresentable {
+    /// Страница, чьё место в списке помним: по «Назад» она откроется там же.
+    var key = ""
     final class C { var watch: NSKeyValueObservation?; weak var scroll: UIScrollView? }
     func makeCoordinator() -> C { C() }
     func makeUIView(context: Context) -> PullDown.Probe {
@@ -68,12 +70,28 @@ struct TopStop: UIViewRepresentable {
         v.found = { s in
             guard c.scroll !== s else { return }
             c.scroll = s
+            let key = key, want = key.isEmpty ? nil : PageFit.shared.spot(key)
+            if let want { Self.restore(s, want) }
             c.watch = s.observe(\.contentOffset) { s, _ in
                 let top = -s.adjustedContentInset.top
                 if s.contentOffset.y < top - 0.01 { s.contentOffset.y = top }
+                if !key.isEmpty, s.window != nil { PageFit.shared.live[key] = s.contentOffset.y - top }
             }
         }
         return v
+    }
+    /// Список собирается не сразу: ставим на место, пока он не дорастёт или пока его не тронули.
+    private static func restore(_ s: UIScrollView, _ y: CGFloat) {
+        guard y > 4 else { return }
+        Task { @MainActor [weak s] in
+            for i in 0..<45 {
+                guard let s, !s.isTracking, !s.isDragging else { return }
+                let top = -s.adjustedContentInset.top, most = max(top, s.contentSize.height + s.adjustedContentInset.bottom - s.bounds.height)
+                let go = min(top + y, most)
+                if abs(s.contentOffset.y - go) > 0.5 { s.contentOffset.y = go } else if i > 30, go >= top + y - 1 { return }
+                try? await Task.sleep(for: .milliseconds(16))
+            }
+        }
     }
     func updateUIView(_ v: PullDown.Probe, context: Context) {}
     static func dismantleUIView(_ v: PullDown.Probe, coordinator: C) { coordinator.watch = nil }

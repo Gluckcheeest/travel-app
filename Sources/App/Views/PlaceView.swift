@@ -8,7 +8,7 @@ struct PlaceView: View {
     var stopID: UUID?
     @Environment(Store.self) private var store
     @Environment(UIState.self) private var ui
-    @Environment(\.dismiss) private var dismiss
+    @Leaving private var dismiss
     @Environment(\.openURL) private var openURL
     @State private var place: Place?
     @State private var stop: Stop?
@@ -107,7 +107,7 @@ struct PlaceView: View {
             HStack(spacing: 8) {
                 quick(L("Маршрут"), "location.north.fill", main: true) { Directions.open(p, walk: false) }
                 Menu { MapsList(place: p) } label: { quickLook(L("Другие карты"), "arrow.up.forward.app", main: false) }.menuOrder(.fixed).accessibilityLabel(L("Открыть в другом приложении"))
-                quick(L("На карте"), "map.fill") { dismiss(); ui.focus = p.id; ui.detent = .low; ui.show(p.coord) }
+                quick(L("На карте"), "map.fill") { dismiss.all(); ui.focus = p.id; ui.detent = .low; ui.show(p.coord) }
                 quick(kept ? L("В коллекции") : L("В коллекцию"), kept ? "bookmark.fill" : "bookmark") { store.bookmark(place ?? p) }
             }
             if let about {

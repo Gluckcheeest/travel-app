@@ -59,7 +59,7 @@ struct DocsView: View {
             if vault.state == .locked { editing = nil }
             if vault.state == .open, let n = ui.newDoc { ui.newDoc = nil; attach = n.1; editing = n.0 }
         }
-        .sheet(item: $editing) { DocEditor(doc: $0, attach: attach).sheetLook().interactiveDismissDisabled() }
+        .sheet(item: $editing) { DocEditor(doc: $0, attach: attach).fitted("doc").sheetLook().interactiveDismissDisabled() }
     }
 
     /// Пока Face ID смотрит, экран уже собран: карточки на местах, без содержимого.
@@ -203,67 +203,44 @@ struct DocEditor: View {
     @State private var viewing: DocFile?
     @State private var asking = false
     @State private var problem: String?
+    @State private var dating = false
+    @State private var copied = 0
+    /// Снимок читается, и что-то из него уже подставлено.
+    @State private var reading = false
+    @State private var filled = false
     private static let utc = TimeZone(secondsFromGMT: 0)!
 
     var body: some View {
+        let old = vault.docs.contains { $0.id == doc.id }
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
-                HStack {
-                    Button(L("Отмена")) { dismiss() }.frame(minHeight: 44)
-                    Spacer()
-                    Text(doc.kind.title).font(.subheadline.bold())
-                    Spacer()
-                    Button(L("Готово")) { save() }.fontWeight(.bold).frame(minHeight: 44)
+                Text(old ? doc.kind.title : L("Новый документ")).title(L("Хранится только на этом телефоне"))
+                paper
+                if dating, let d = doc.date {
+                    DatePicker(L("День"), selection: Binding(get: { DayText.date(d, tz: Self.utc) }, set: { doc.date = DayText.text($0, tz: Self.utc) }), displayedComponents: .date)
+                        .datePickerStyle(.graphical).labelsHidden().environment(\.timeZone, Self.utc).padding(.horizontal, 8).card(24).transition(.opacity.combined(with: .scale(scale: 0.97, anchor: .top)))
                 }
-                VStack(spacing: 0) {
-                    TextField(doc.kind.title, text: $doc.title).frame(minHeight: 44)
-                    Divider()
-                    HStack {
-                        TextField(doc.kind.numberTitle, text: $doc.number).autocorrectionDisabled().textInputAutocapitalization(.characters).font(.system(.body, design: .monospaced))
-                        if !doc.number.isEmpty { Button { UIPasteboard.general.setItems([[UTType.plainText.identifier: doc.number]], options: [.expirationDate: Date().addingTimeInterval(120), .localOnly: true]) } label: { Image(systemName: "doc.on.doc").frame(width: 44, height: 44) }.accessibilityLabel(L("Скопировать номер на 2 минуты")) }
-                    }
-                    .frame(minHeight: 44)
-                    Divider()
-                    Toggle(doc.kind.expires ? L("Срок действия") : L("Дата"), isOn: Binding(get: { doc.date != nil }, set: { on in
-                        withAnimation(DS.quick) { doc.date = on ? (doc.kind.expires ? DayText.text(store.now, tz: Self.utc) : store.trip?.start ?? DayText.text(store.now, tz: Self.utc)) : nil }
-                    })).tint(Color(hex: 0x16A35F)).frame(minHeight: 44)
-                    if let d = doc.date {
-                        DatePicker(doc.kind.expires ? L("До") : L("День"), selection: Binding(get: { DayText.date(d, tz: Self.utc) }, set: { doc.date = DayText.text($0, tz: Self.utc) }), displayedComponents: .date).environment(\.timeZone, Self.utc).frame(minHeight: 44)
-                    }
-                    Divider()
-                    Toggle(L("Для всех поездок"), isOn: Binding(get: { doc.tripID == nil }, set: { doc.tripID = $0 ? nil : store.trip?.id })).tint(Color(hex: 0x16A35F)).frame(minHeight: 44)
+                HStack(spacing: 8) {
+                    if Scanner.available { add(L("Сканер"), "doc.viewfinder") { scanning = true } }
+                    add(L("Фото"), "photo.fill") { picking = true }
+                    add(L("Файл"), "folder.fill") { importing = true }
                 }
-                .padding(.horizontal, 16).card()
-                TextField(L("Заметка: место, выход, код двери"), text: $doc.note, axis: .vertical).lineLimit(2...8).field()
-                ForEach(doc.files) { f in
-                    HStack(spacing: 12) {
-                        Button { viewing = f } label: {
-                            HStack(spacing: 12) {
-                                Image(systemName: f.pdf ? "doc.richtext.fill" : "photo.fill").foregroundStyle(DS.ink).frame(width: 36, height: 36).background(DS.fill, in: .rect(cornerRadius: 10))
-                                Text(f.pdf ? "PDF" : L("Снимок")).font(.subheadline.weight(.semibold)).foregroundStyle(DS.ink)
-                                Spacer()
-                            }
-                            .contentShape(.rect)
-                        }
-                        .buttonStyle(Press())
-                        Button { withAnimation(DS.quick) { doc.files.removeAll { $0 == f }; new[f.id] = nil } } label: { Image(systemName: "minus.circle.fill").foregroundStyle(DS.bad).frame(width: 44, height: 44) }.accessibilityLabel(L("Убрать файл"))
-                    }
+                if !doc.files.isEmpty {
+                    ScrollView(.horizontal) { HStack(spacing: 8) { ForEach(doc.files) { page($0) } }.padding(.horizontal, 16) }.scrollIndicators(.hidden).scrollClipDisabled().padding(.horizontal, -16).transition(.opacity)
                 }
-                Menu {
-                    if Scanner.available { Button { scanning = true } label: { Label(L("Сканировать"), systemImage: "doc.viewfinder") } }
-                    Button { picking = true } label: { Label(L("Из фото"), systemImage: "photo") }
-                    Button { importing = true } label: { Label(L("Файл или PDF"), systemImage: "folder") }
-                } label: { Label(L("Прикрепить"), systemImage: "paperclip") }.menuStyle(.button).buttonStyle(Pill(wide: true))
+                if filled { Label(L("Заполнил со снимка. Проверь номер и дату."), systemImage: "sparkles").font(.footnote.weight(.medium)).foregroundStyle(DS.mut).transition(.opacity) }
+                TextField(hint, text: $doc.note, axis: .vertical).lineLimit(1...6).field("note.text", tall: true)
                 if let problem { Text(problem).font(.footnote).foregroundStyle(DS.bad) }
-                if vault.docs.contains(where: { $0.id == doc.id }) {
-                    Button { asking = true } label: { Text(L("Удалить документ")).font(.subheadline.weight(.semibold)).foregroundStyle(DS.bad).frame(maxWidth: .infinity, minHeight: 44) }
+                if old {
+                    Button { asking = true } label: { Text(L("Удалить документ")).font(.subheadline.weight(.semibold)).foregroundStyle(DS.bad).frame(maxWidth: .infinity, minHeight: 40) }
                         .confirmationDialog(L("Удалить «\(doc.name)»?"), isPresented: $asking, titleVisibility: .visible) {
                             Button(L("Удалить"), role: .destructive) { if vault.delete(doc) { dismiss() } else { problem = L("Не удалось удалить. Попробуй ещё раз.") } }
                         } message: { Text(L("Вернуть документ будет нельзя.")) }
                 }
             }
-            .padding(.horizontal, 16).padding(.top, 16).padding(.bottom, 30)
+            .foregroundStyle(DS.ink).padding(.horizontal, 16).page()
         }
+        .safeAreaInset(edge: .bottom) { Button(L("Сохранить")) { save() }.buttonStyle(Pill(look: .dark, wide: true)).disabled(blank).dock() }
         .onAppear { if doc.files.isEmpty, new.isEmpty { for d in attach { add(d, pdf: false) } } }
         .scrollDismissesKeyboard(.interactively)
         .overlay { if phase != .active { Curtain() } }
@@ -286,12 +263,90 @@ struct DocEditor: View {
         .fullScreenCover(item: $viewing) { f in DocViewer(data: new[f.id] ?? vault.data(f), pdf: f.pdf) }
     }
 
+    private var blank: Bool { doc.title.isEmpty && doc.number.isEmpty && doc.date == nil && doc.note.isEmpty && doc.files.isEmpty }
+    private var hint: String { switch doc.kind { case .passport, .visa: L("Заметка: где лежит, что взять"); case .insurance: L("Заметка: телефон страховой"); case .stay: L("Заметка: код двери, этаж"); default: L("Заметка: место, выход, вагон") } }
+    private var sample: String { switch doc.kind { case .passport: L("Чей паспорт"); case .visa: L("Какая страна"); case .insurance: L("Страховая"); case .flight, .train: L("Откуда и куда"); case .stay: L("Отель или адрес"); case .ticket: L("Куда билет"); case .other: L("Название") } }
+
+    /// Сам документ: пишешь прямо на нём, таким он и ляжет в список.
+    private var paper: some View {
+        let pale = Color.white.opacity(0.62)
+        return VStack(alignment: .leading, spacing: 14) {
+            HStack {
+                Menu { Picker(L("Вид"), selection: $doc.kind.animation(DS.move)) { ForEach(DocKind.allCases) { Label($0.title, systemImage: $0.icon).tag($0) } } } label: {
+                    HStack(spacing: 7) { Image(systemName: doc.kind.icon).contentTransition(.symbolEffect(.replace)); Text(doc.kind.title); Image(systemName: "chevron.down").font(.system(size: 9, weight: .heavy)).opacity(0.7) }
+                        .font(.footnote.weight(.semibold)).foregroundStyle(.white).padding(.horizontal, 12).frame(height: 34).background(.white.opacity(0.18), in: .capsule).contentShape(.capsule)
+                }
+                .accessibilityLabel(L("Вид"))
+                Spacer()
+                if !doc.number.isEmpty { Button { UIPasteboard.general.setItems([[UTType.plainText.identifier: doc.number]], options: [.expirationDate: Date().addingTimeInterval(120), .localOnly: true]); copied += 1 } label: { Image(systemName: "doc.on.doc").font(.footnote.weight(.semibold)).symbolEffect(.bounce, value: copied).frame(width: 34, height: 34).background(.white.opacity(0.18), in: .circle).contentShape(Rectangle().inset(by: -5)) }.buttonStyle(Press()).accessibilityLabel(L("Скопировать номер на 2 минуты")) }
+            }
+            VStack(alignment: .leading, spacing: 4) {
+                TextField("", text: $doc.title, prompt: Text(sample).foregroundStyle(pale)).font(.title3.weight(.semibold)).submitLabel(.done).accessibilityLabel(L("Название"))
+                TextField("", text: $doc.number, prompt: Text(doc.kind.numberTitle).foregroundStyle(pale)).font(.body.weight(.medium)).monospacedDigit().tracking(doc.number.isEmpty ? 0 : 1).autocorrectionDisabled().textInputAutocapitalization(.characters).submitLabel(.done).privacySensitive().accessibilityLabel(doc.kind.numberTitle)
+            }
+            HStack(spacing: 8) {
+                Button { withAnimation(DS.move) { if doc.date == nil { doc.date = doc.kind.expires ? DayText.text(store.now, tz: Self.utc) : store.trip.flatMap { $0.undated ? nil : $0.start } ?? DayText.text(store.now, tz: Self.utc); dating = true } else { dating.toggle() } } } label: {
+                    tag(doc.date.map { doc.kind.expires ? L("До \(DocDate.text($0))") : DocDate.text($0) } ?? (doc.kind.expires ? L("Срок действия") : L("Дата")), "calendar", on: doc.date != nil)
+                }
+                .buttonStyle(Press())
+                if doc.date != nil { Button { withAnimation(DS.move) { doc.date = nil; dating = false } } label: { Image(systemName: "xmark").font(.system(size: 11, weight: .bold)).frame(width: 24, height: 34).contentShape(Rectangle().inset(by: -6)) }.buttonStyle(Press()).accessibilityLabel(L("Убрать дату")) }
+                Spacer(minLength: 0)
+                if let id = store.trip?.id { Button { withAnimation(DS.quick) { doc.tripID = doc.tripID == nil ? id : nil } } label: { tag(doc.tripID == nil ? L("Все поездки") : L("Эта поездка"), doc.tripID == nil ? "globe" : "suitcase.rolling.fill", on: true) }.buttonStyle(Press()).accessibilityHint(L("Для каких поездок документ")) }
+            }
+        }
+        .foregroundStyle(.white).tint(.white).padding(14).background(doc.kind.colors.last ?? DS.night, in: .rect(cornerRadius: 26, style: .continuous))
+        .overlay { if reading { RoundedRectangle(cornerRadius: 26, style: .continuous).strokeBorder(.white.opacity(0.7), lineWidth: 2).phaseAnimator([0.2, 1]) { c, p in c.opacity(p) } animation: { _ in .easeInOut(duration: 0.5) } } }
+        .sensoryFeedback(.selection, trigger: doc.tripID).sensoryFeedback(.success, trigger: copied).sensoryFeedback(.success, trigger: filled)
+    }
+    private func tag(_ s: String, _ i: String, on: Bool) -> some View {
+        HStack(spacing: 6) { Image(systemName: i).contentTransition(.symbolEffect(.replace)); Text(s).lineLimit(1).minimumScaleFactor(0.8).contentTransition(.numericText()) }.font(.footnote.weight(.semibold)).padding(.horizontal, 12).frame(height: 34).background(.white.opacity(on ? 0.2 : 0), in: .capsule).overlay { Capsule().strokeBorder(.white.opacity(on ? 0 : 0.45), style: StrokeStyle(lineWidth: 1, dash: [3, 3])) }.contentShape(.capsule)
+    }
+    private func add(_ t: String, _ i: String, _ go: @escaping () -> Void) -> some View {
+        Button(action: go) { HStack(spacing: 7) { Image(systemName: i); Text(t).lineLimit(1).minimumScaleFactor(0.8) }.font(.footnote.weight(.semibold)).foregroundStyle(DS.ink).frame(maxWidth: .infinity, minHeight: 44).background(DS.card, in: .capsule).contentShape(.capsule) }.buttonStyle(Press())
+    }
+    private func page(_ f: DocFile) -> some View {
+        Button { viewing = f } label: {
+            ZStack {
+                DS.card
+                if f.pdf { VStack(spacing: 4) { Image(systemName: "doc.richtext.fill").font(.title3); Text("PDF").font(.caption2.weight(.semibold)) }.foregroundStyle(DS.ink) } else if let i = (new[f.id] ?? vault.data(f)).flatMap({ Media.shrink($0, to: 300) }) { Image(uiImage: i).resizable().scaledToFill().allowsHitTesting(false) } else { Image(systemName: "photo.fill").foregroundStyle(DS.mut) }
+            }
+            .frame(width: 74, height: 96).clipShape(.rect(cornerRadius: 14, style: .continuous)).contentShape(.rect)
+        }
+        .buttonStyle(Press()).accessibilityLabel(f.pdf ? "PDF" : L("Снимок"))
+        .overlay(alignment: .topTrailing) { Button { withAnimation(DS.quick) { doc.files.removeAll { $0 == f }; new[f.id] = nil } } label: { Image(systemName: "xmark").font(.system(size: 9, weight: .heavy)).foregroundStyle(.white).frame(width: 22, height: 22).background(.black.opacity(0.55), in: .circle).contentShape(Rectangle().inset(by: -6)) }.buttonStyle(Press()).padding(4).accessibilityLabel(L("Убрать файл")) }
+    }
+
+    /// Читает снимок на телефоне и заполняет только пустое: написанное руками не трогает.
+    private func look(_ d: Data) {
+        guard doc.number.isEmpty || doc.date == nil || doc.title.isEmpty, let i = Media.shrink(d, to: 1800) else { return }
+        reading = true
+        Task { @MainActor in
+            defer { withAnimation(DS.quick) { reading = false } }
+            let rows = await TextReader.rows(i), was = doc
+            withAnimation(DS.move) {
+                if let m = MRZ.parse(rows) {
+                    if doc.kind == .other { doc.kind = .passport }
+                    if doc.number.isEmpty { doc.number = m.number.replacingOccurrences(of: "<", with: "") }
+                    if doc.date == nil, doc.kind.expires { doc.date = m.expiresText }
+                    if doc.title.isEmpty { doc.title = m.name.capitalized }
+                } else if !doc.kind.personal, let t = TicketText.read(rows, airports: Set(Heritage.all(.air).compactMap(\.w)), today: store.today) {
+                    if doc.number.isEmpty { doc.number = t.number }
+                    if doc.date == nil { doc.date = t.date }
+                    if doc.title.isEmpty { doc.title = t.title }
+                    if doc.kind == .other { doc.kind = t.kind }
+                }
+                if doc != was { filled = true }
+            }
+        }
+    }
+
     private func add(_ d: Data?, pdf: Bool) {
         guard let d else { problem = L("Файл не открылся. Попробуй другой."); return }
         let f = DocFile(pdf: pdf)
         problem = nil
         new[f.id] = d
         withAnimation(DS.quick) { doc.files.append(f) }
+        if !pdf { look(d) }
     }
     private func save() {
         if vault.save(doc, adding: new) { dismiss() } else { problem = L("Не удалось сохранить. Проверь свободное место на телефоне.") }

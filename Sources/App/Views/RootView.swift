@@ -31,7 +31,7 @@ struct RootView: View {
                         FeedView(trip: trip).transition(.opacity)
                         NavBar(low: g.safeAreaInsets.bottom > 0)
                     } else if let trip = store.trip {
-                        BottomSheet(detent: $ui.detent, heights: heights) {
+                        BottomSheet(detent: $ui.detent, heights: heights, low: g.safeAreaInsets.bottom, fade: true) {
                             SheetHeader(trip: trip)
                         } pinned: {
                             if ui.tab == .plan, ui.segment == .plan { DayBar(trip: trip).font(.subheadline).foregroundStyle(DS.ink).padding(.horizontal, 16).padding(.bottom, 10) }
@@ -50,12 +50,9 @@ struct RootView: View {
                             }
                         }
                         .transition(.move(edge: .bottom))
-                        // Под кнопками список тает: сквозь стекло не видно текста и фото.
-                        LinearGradient(stops: [.init(color: DS.page.opacity(0), location: 0), .init(color: DS.page.opacity(0.85), location: 0.5), .init(color: DS.page.opacity(0.97), location: 1)], startPoint: .top, endPoint: .bottom)
-                            .frame(height: 92).background(alignment: .bottom) { DS.page.opacity(0.97).frame(height: 80).offset(y: 80) }.allowsHitTesting(false).accessibilityHidden(true)
                         NavBar(low: g.safeAreaInsets.bottom > 0)
                     } else {
-                        BottomSheet(detent: $ui.detent, heights: heights) {
+                        BottomSheet(detent: $ui.detent, heights: heights, low: g.safeAreaInsets.bottom) {
                             if ui.tab == .world { WorldHeader() } else { HStack(spacing: 12) {
                                 Plate(icon: "airplane.departure", hex: 0x0E8A66, size: 44)
                                 VStack(alignment: .leading, spacing: 1) {
@@ -136,6 +133,8 @@ struct RootView: View {
         .task { try? await Task.sleep(for: .seconds(1)); _ = await Task.detached(priority: .utility) { Cities.shared.top(1) }.value }
         .task { if !Library.shared.demo { await Library.shared.open(home: store.world.home?.coord) } }
         .onChange(of: store.trip?.id) { resetDay() }
+        // Вид карты сменили: камера сразу показывает разницу.
+        .onChange(of: prefs.map) { if let t = store.trip { let l = t.items(ui.day).map(\.place); if l.isEmpty, t.places.isEmpty { ui.show(t.center, meters: 9000) } else { ui.fit(l.isEmpty ? t.places : l) } } }
 
         .onChange(of: store.trip?.days.count) { if let t = store.trip { ui.day = min(ui.day, t.days.count - 1) } }
         .onChange(of: ui.page) { if ui.page != .docs { vault.lock() } }
@@ -193,7 +192,7 @@ private struct SheetPages: View {
                 default: MorePages(page: p)
                 }
             }
-            .id(p.id).transition(.opacity).fitted(p.name)
+            .id(p.id).transition(.opacity).environment(\.leave, { if ui.trail.isEmpty { ui.page = nil } else { ui.back() } }).fitted(p.name, key: p.id)
             .sheetLook(p.lesson, close: p.closes, back: ui.trail.isEmpty ? nil : { ui.back() })
             .animation(calm ? nil : .easeOut(duration: 0.2), value: p.id)
         }
@@ -203,6 +202,10 @@ private struct SheetPages: View {
 struct BottomSheet<Header: View, Pinned: View, Content: View>: View {
     @Binding var detent: Detent
     var heights: [Detent: CGFloat]
+    /// Место полоски «домой».
+    var low: CGFloat = 0
+    /// Снизу лежат кнопки: список под ними тает.
+    var fade = false
     @ViewBuilder var header: Header
     /// Под шапкой, но не ездит со списком и не тянет панель.
     @ViewBuilder var pinned: Pinned
@@ -212,7 +215,9 @@ struct BottomSheet<Header: View, Pinned: View, Content: View>: View {
     @Environment(UIState.self) private var ui
     @Environment(Store.self) private var store
 
-    private var shape: UnevenRoundedRectangle { UnevenRoundedRectangle(topLeadingRadius: 36, topTrailingRadius: 36, style: .continuous) }
+    /// Поле вокруг панели: одинаковое слева, справа и снизу.
+    private let edge: CGFloat = 6
+    private var shape: UnevenRoundedRectangle { let r = Floor.round - edge; return UnevenRoundedRectangle(topLeadingRadius: 36, bottomLeadingRadius: r, bottomTrailingRadius: r, topTrailingRadius: 36, style: .continuous) }
     private var height: CGFloat {
         let h = (heights[detent] ?? 300) - pull
         let top = heights[.full] ?? 700
@@ -249,18 +254,25 @@ struct BottomSheet<Header: View, Pinned: View, Content: View>: View {
                     }
             }
         }
-        .frame(height: height, alignment: .top)
+        .frame(height: height + low - edge, alignment: .top)
         .frame(maxWidth: .infinity)
-        .mask { shape.ignoresSafeArea(edges: .bottom) }
-        .background { PanelBack(shape: shape).ignoresSafeArea(edges: .bottom) }
-        .padding(.horizontal, detent == .full ? 0 : 6)
+        // Под кнопками список тает: сквозь стекло не видно текста и фото.
+        .overlay(alignment: .bottom) {
+            if fade {
+                LinearGradient(stops: [.init(color: DS.page.opacity(0), location: 0), .init(color: DS.page.opacity(0.85), location: 0.4), .init(color: DS.page.opacity(0.97), location: 0.7)], startPoint: .top, endPoint: .bottom)
+                    .frame(height: 112).allowsHitTesting(false).accessibilityHidden(true)
+            }
+        }
+        .clipShape(shape)
+        .background { PanelBack(shape: shape) }
+        .padding(.horizontal, edge).padding(.bottom, edge - low)
         .sensoryFeedback(.impact(weight: .light), trigger: detent)
     }
 }
 
 extension BottomSheet where Pinned == EmptyView {
-    init(detent: Binding<Detent>, heights: [Detent: CGFloat], @ViewBuilder header: () -> Header, @ViewBuilder content: () -> Content) {
-        self.init(detent: detent, heights: heights, header: header, pinned: { EmptyView() }, content: content)
+    init(detent: Binding<Detent>, heights: [Detent: CGFloat], low: CGFloat = 0, fade: Bool = false, @ViewBuilder header: () -> Header, @ViewBuilder content: () -> Content) {
+        self.init(detent: detent, heights: heights, low: low, fade: fade, header: header, pinned: { EmptyView() }, content: content)
     }
 }
 
@@ -427,7 +439,7 @@ struct NavBar: View {
         }
         .environment(\.colorScheme, ui.tab == .feed || Prefs.shared.dark ? .dark : .light)
         .dynamicTypeSize(...DynamicTypeSize.xLarge)
-        .padding(.horizontal, 14).padding(.bottom, low ? -9 : 6).environment(\.onMap, true)
+        .padding(.horizontal, 17).padding(.bottom, low ? -17 : 15).environment(\.onMap, true)
     }
 }
 

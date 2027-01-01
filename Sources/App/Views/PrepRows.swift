@@ -57,7 +57,7 @@ struct HoursRow: View {
                     DayScale(hours: Binding(get: { now ?? h }, set: set), visit: visit)
                     Wrap(gap: 7, line: 8) {
                         if let v = visit, h.clash(v) == .early { Bit(title: L("Прийти к \(Fmt.time(h.opens))"), icon: "arrow.right") { withAnimation(DS.move) { come(h.opens) } } }
-                        Bit(title: L("Круглосуточно"), on: h.whole) { withAnimation(DS.move) { set(h.whole ? .usual : .always) } }
+                        Bit(title: L("24 часа"), on: h.whole) { withAnimation(DS.move) { set(h.whole ? .usual : .always) } }
                         Bit(title: L("Убрать"), icon: "xmark") { withAnimation(DS.move) { opens = nil; closes = nil; open = false } }
                     }
                 }

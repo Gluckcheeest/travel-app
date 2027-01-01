@@ -86,6 +86,9 @@ enum Shots {
         case "budget": ui.tab = .plan; ui.segment = .money; ui.page = .budget
         case "entry": ui.tab = .plan; ui.segment = .diary; ui.page = .entry(t.entries[0].id)
         case "locked": ui.page = .docs
+        case "doc": vault.openDemo(t); ui.newDoc = (Doc(kind: .flight, tripID: t.id), []); ui.page = .docs
+        case "docfull": vault.openDemo(t); ui.newDoc = (Doc(kind: .passport, title: L("Пример"), number: "ПРИМЕР 0000", date: "2031-03-30"), []); ui.page = .docs
+        case "home": ui.page = .home; store.changeWorld(nil) { $0.home = Home(name: L("Бухарест"), code: "RO", coord: Coord(lat: 44.4268, lon: 26.1025)) }; Whereabouts.shared.demo = Coord(lat: 41.3870, lon: 2.1701); Whereabouts.shared.ask()
         case "docs": vault.openDemo(t); ui.page = .docs
         case "feed": ui.tab = .feed
         case "feedtiktok": ui.tab = .feed
