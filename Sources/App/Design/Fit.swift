@@ -6,8 +6,11 @@ final class PageFit {
     static let shared = PageFit()
     private var high: [String: CGFloat]
     private var docks: [String: CGFloat]
-    init() { high = (UserDefaults.standard.dictionary(forKey: "pages2") as? [String: Double] ?? [:])
-            .mapValues { CGFloat($0) }; docks = Self.first.merging(high) { $1 }.reduce(into: [:]) { if $1.key.hasPrefix("#") { $0[String($1.key.dropFirst())] = $1.value } } }
+    init() {
+        let kept = (UserDefaults.standard.dictionary(forKey: "pages2") as? [String: Double] ?? [:]).mapValues { CGFloat($0) }
+        high = kept
+        docks = Self.first.merging(kept) { $1 }.reduce(into: [String: CGFloat]()) { if $1.key.hasPrefix("#") { $0[String($1.key.dropFirst())] = $1.value } }
+    }
 
     func set(_ name: String, _ h: CGFloat) {
         let k = at(name)
