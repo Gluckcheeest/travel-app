@@ -245,14 +245,14 @@ struct ImportPill: View {
             Button { ui.page = .tool(.importer) } label: {
                 HStack(spacing: 10) {
                     ZStack {
-                        Circle().stroke(.white.opacity(0.22), lineWidth: 3)
+                        Circle().stroke(DS.ink.opacity(0.12), lineWidth: 3)
                         Circle().trim(from: 0, to: imp.part).stroke(DS.accent, style: StrokeStyle(lineWidth: 3, lineCap: .round)).rotationEffect(.degrees(-90))
                         Image(systemName: imp.busy ? "sparkle.magnifyingglass" : imp.stage == .ready ? "checkmark" : "exclamationmark").font(.caption2.bold()).contentTransition(.symbolEffect(.replace))
                     }
                     .frame(width: 26, height: 26)
                     Text(imp.busy ? L("Ищу места: \(imp.places.count)") : imp.stage == .ready ? L("Готово, проверь: \(imp.places.count)") : L("Мест не нашлось")).font(.footnote.weight(.semibold)).contentTransition(.numericText())
                 }
-                .foregroundStyle(.white).padding(.leading, 9).padding(.trailing, 15).frame(height: 44).background(Color(hex: 0x26262A), in: .capsule).contentShape(.capsule)
+                .foregroundStyle(DS.ink).padding(.leading, 9).padding(.trailing, 15).frame(height: 44).background(DS.card, in: .capsule).shadow(color: .black.opacity(0.14), radius: 12, y: 4).contentShape(.capsule)
             }
             .buttonStyle(Press()).padding(.top, 58).transition(.move(edge: .top).combined(with: .opacity))
         }

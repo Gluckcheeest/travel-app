@@ -124,6 +124,8 @@ struct RootView: View {
         .onChange(of: phase, initial: true) { if phase == .active { prefs.look() } }
         .onChange(of: phase, initial: true) { if phase == .active, store.trip != nil, let s = Inbox.take() { received(s) } }
         .onChange(of: phase, initial: true) { if phase == .active { Task { @MainActor in try? await Task.sleep(for: .seconds(6)); await AutoCopy.run(store) } } }
+        .onChange(of: store.trip?.id, initial: true) { PageFit.shared.trip = store.trip.map { String($0.id.uuidString.prefix(8)) } ?? "" }
+        .onChange(of: ui.page == nil) { if ui.page == nil { PageFit.shared.closed() } }
         .onAppear {
             Directions.store = store; Whereabouts.shared.refresh(); Roads.shared.connect(); resetDay(); prefs.look()
             if store.trips.isEmpty, store.world == World(), !UserDefaults.standard.bool(forKey: "welcomed"), UserDefaults.standard.string(forKey: "shot") == nil { ui.page = .welcome }
@@ -248,9 +250,6 @@ struct BottomSheet<Header: View, Pinned: View, Content: View>: View {
             }
         }
         .frame(height: height, alignment: .top)
-        #if DEBUG
-        .overlay { if UserDefaults.standard.string(forKey: "shot") == "planfull" { Text(PullNote.shared.text).font(.system(size: 4)).opacity(0.02).allowsHitTesting(false).accessibilityIdentifier("pullnote") } }
-        #endif
         .frame(maxWidth: .infinity)
         .mask { shape.ignoresSafeArea(edges: .bottom) }
         .background { PanelBack(shape: shape).ignoresSafeArea(edges: .bottom) }
@@ -483,13 +482,13 @@ struct ToastView: View {
     @Environment(Store.self) private var store
     var body: some View {
         HStack(spacing: 12) {
-            Text(toast.text).font(.footnote).foregroundStyle(.white).frame(maxWidth: .infinity, alignment: .leading)
+            Text(toast.text).font(.footnote).foregroundStyle(DS.ink).frame(maxWidth: .infinity, alignment: .leading)
             if toast.undo {
-                Button(L("Отменить")) { store.undo() }.font(.footnote.bold()).foregroundStyle(Color(hex: 0xFF8A63)).frame(minHeight: 44)
+                Button(L("Отменить")) { store.undo() }.font(.footnote.bold()).foregroundStyle(DS.accent).frame(minHeight: 44)
             }
         }
         .padding(.horizontal, 16).padding(.vertical, 6).frame(minHeight: 48)
-        .background(Color(hex: 0x26262A), in: .rect(cornerRadius: 22, style: .continuous))
+        .background(DS.card, in: .rect(cornerRadius: 24, style: .continuous)).overlay { RoundedRectangle(cornerRadius: 24, style: .continuous).strokeBorder(DS.line, lineWidth: 0.7) }.shadow(color: .black.opacity(0.16), radius: 16, y: 5)
         .padding(.horizontal, 16).padding(.bottom, 56)
         .transition(.move(edge: .bottom).combined(with: .opacity))
         .id(toast.id)

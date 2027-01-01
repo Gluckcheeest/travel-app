@@ -1,10 +1,6 @@
 import SwiftUI
 import UIKit
 
-#if DEBUG
-@Observable final class PullNote { static let shared = PullNote(); var text = "-" }
-#endif
-
 /// Список стоит в начале, а палец ведёт вниз: опускается вся панель. Сам список не отрывается от шапки.
 struct PullDown: UIViewRepresentable {
     var moved: (CGFloat) -> Void
@@ -37,9 +33,6 @@ struct PullDown: UIViewRepresentable {
         func attach(_ s: UIScrollView) {
             guard scroll !== s else { return }
             detach(); scroll = s
-            #if DEBUG
-            PullNote.shared.text += " attach \(s.frame) in \(type(of: s))"
-            #endif
             // Отскок не выключаем: без него система не начинает жест у самого верха. Просто не пускаем список ниже начала.
             watch = s.observe(\.contentOffset) { s, _ in
                 let top = -s.adjustedContentInset.top
@@ -52,14 +45,11 @@ struct PullDown: UIViewRepresentable {
             guard let s = scroll else { return }
             // Считаем в координатах окна: сама панель в это время едет.
             let y = g.translation(in: s.window).y, v = g.velocity(in: s.window), top = -s.adjustedContentInset.top
-            #if DEBUG
-            if PullNote.shared.text.count < 600 { PullNote.shared.text += " [\(g.state.rawValue) y\(Int(y)) v\(Int(v.y)) o\(s.contentOffset.y) t\(top)]" }
-            #endif
             switch g.state {
             case .began, .changed:
                 if base == nil, s.contentOffset.y <= top + 0.5, v.y > 0, abs(v.y) > abs(v.x) { base = y }
                 guard let b = base else { return }
-                if y > b { s.contentOffset.y = top; moved(y - b) } else { base = nil; moved(0) }
+                if y >= b { s.contentOffset.y = top; moved(y - b) } else { base = nil; moved(0) }
             case .ended, .cancelled, .failed:
                 if base != nil { base = nil; ended(v.y) }
             default: break

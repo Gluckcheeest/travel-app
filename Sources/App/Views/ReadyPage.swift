@@ -209,53 +209,66 @@ struct WhyPage: View {
 // MARK: подготовка места
 
 /// Когда идти, билет и что взять: у места в поездке и в коллекции одна и та же карточка.
-struct PrepCard: View {
+struct PrepCard<Extra: View>: View {
     var place: Place
     @Binding var prep: Prep
     /// Минуты заката в день визита.
     var sunset: Int?
     /// До какого дня купить билет.
     var by: String?
+    /// Ещё строки той же карточки.
+    @ViewBuilder var extra: Extra
     @State private var text = ""
     var body: some View {
         let h = Prep.hints(place)
-        VStack(alignment: .leading, spacing: 13) {
-            HStack(spacing: 11) { Plate(icon: "checklist", hex: 0x1669C0, size: 34); Text(L("Подготовка")).font(.subheadline.weight(.semibold)); Spacer() }
-            VStack(alignment: .leading, spacing: 7) {
-                Text(L("Когда идти")).font(.footnote).foregroundStyle(DS.mut)
-                ScrollView(.horizontal) { HStack(spacing: 7) { ForEach(Prep.Moment.allCases) { m in
-                    let at = Prep.minute(m, place, sunset: sunset), on = prep.moment == m
-                    Chip(title: m.title + (at.map { ", \(Fmt.time($0))" } ?? ""), icon: on ? "checkmark" : m == h.moment && prep.moment == nil ? "sparkles" : m.icon, on: on) { withAnimation(DS.quick) { prep.moment = on ? nil : m } }
-                } }.padding(.horizontal, 13) }.scrollIndicators(.hidden).padding(.horizontal, -13)
-            }
-            VStack(alignment: .leading, spacing: 7) {
-                Text(L("Билет")).font(.footnote).foregroundStyle(DS.mut)
-                HStack(spacing: 7) { ForEach(Prep.Ticket.allCases) { k in Chip(title: k.title, on: prep.ticket == k) { withAnimation(DS.move) { prep.ticket = prep.ticket == k ? nil : k }; if prep.ticket == .ahead { Task { _ = await Reminders.ask() } } } } }
-                if prep.ticket == .ahead {
-                    VStack(spacing: 0) {
-                        if !prep.bought {
-                            HStack { VStack(alignment: .leading, spacing: 1) { Text(L("Купить до визита за")).font(.subheadline); if let by { Text(L("Напомню \(Ready.day(by))")).font(.caption).foregroundStyle(DS.mut) } }; Spacer(minLength: 4); Steps(title: L("За сколько дней"), value: $prep.lead, range: 1...120) { Fmt.plural($0, L("день"), L("дня"), L("дней")) } }.frame(minHeight: 50)
-                            Divider()
-                        }
-                        Toggle(L("Билет куплен"), isOn: $prep.bought.animation(DS.move)).font(.subheadline).toggleStyle(Switch()).frame(minHeight: 46)
-                    }
-                    .transition(.opacity)
+        VStack(alignment: .leading, spacing: 0) {
+            Menu {
+                ForEach(Prep.Moment.allCases) { m in Button { withAnimation(DS.quick) { prep.moment = prep.moment == m ? nil : m } } label: { Label(name(m), systemImage: prep.moment == m ? "checkmark" : m.icon) } }
+            } label: { line("sun.horizon.fill", L("Когда идти"), prep.moment.map(name), h.moment.map(name)) }
+            divider
+            Menu {
+                ForEach(Prep.Ticket.allCases) { k in Button { withAnimation(DS.move) { prep.ticket = prep.ticket == k ? nil : k }; if prep.ticket == .ahead { Task { _ = await Reminders.ask() } } } label: { if prep.ticket == k { Label(k.title, systemImage: "checkmark") } else { Text(k.title) } } }
+            } label: { line("ticket.fill", L("Билет"), prep.ticket?.title, nil) }
+            if prep.ticket == .ahead {
+                VStack(spacing: 0) {
+                    if !prep.bought { HStack { VStack(alignment: .leading, spacing: 1) { Text(L("Купить до визита за")).font(.subheadline); if let by { Text(L("Напомню \(Ready.day(by))")).font(.caption).foregroundStyle(DS.mut) } }; Spacer(minLength: 4); Steps(title: L("За сколько дней"), value: $prep.lead, range: 1...120) { Fmt.plural($0, L("день"), L("дня"), L("дней")) } }.frame(minHeight: 50) }
+                    Toggle(L("Билет куплен"), isOn: $prep.bought.animation(DS.move)).font(.subheadline).toggleStyle(Switch()).frame(minHeight: 46)
                 }
+                .padding(.leading, 45).transition(.opacity)
             }
-            VStack(alignment: .leading, spacing: 7) {
-                Text(L("Что взять")).font(.footnote).foregroundStyle(DS.mut)
-                let more = h.bring.filter { !prep.bring.contains($0) }
-                if !prep.bring.isEmpty || !more.isEmpty {
-                    Wrap(gap: 7, line: 8) {
-                        ForEach(prep.bring, id: \.self) { x in Chip(title: x, icon: "xmark", on: true) { withAnimation(DS.quick) { prep.bring.removeAll { $0 == x } } }.accessibilityHint(L("Убрать")) }
-                        ForEach(more, id: \.self) { x in Chip(title: x, icon: "plus", on: false) { withAnimation(DS.quick) { prep.bring.append(x) } } }
-                    }
+            divider
+            extra
+            divider
+            line("bag.fill", L("Взять с собой"), nil, nil, plain: true)
+            let more = h.bring.filter { !prep.bring.contains($0) }
+            if !prep.bring.isEmpty || !more.isEmpty {
+                Wrap(gap: 7, line: 8) {
+                    ForEach(prep.bring, id: \.self) { x in Chip(title: x, icon: "xmark", on: true) { withAnimation(DS.quick) { prep.bring.removeAll { $0 == x } } }.accessibilityHint(L("Убрать")) }
+                    ForEach(more, id: \.self) { x in Chip(title: x, icon: "plus", on: false) { withAnimation(DS.quick) { prep.bring.append(x) } } }
                 }
-                HStack { TextField(L("Добавить своё"), text: $text).font(.subheadline).submitLabel(.done).onSubmit(add); if !text.isEmpty { Button(action: add) { Image(systemName: "arrow.up.circle.fill").font(.title3).frame(width: 40, height: 36) }.accessibilityLabel(L("Добавить")) } }.frame(minHeight: 38)
+                .padding(.leading, 45).padding(.bottom, 4)
             }
-            if h.moment != nil && prep.moment == nil || !h.bring.isEmpty && prep.bring.isEmpty { Text(L("Подсказки со звёздочкой и плюсом это догадки по виду места. Часы и билеты сверь на его сайте.")).font(.caption).foregroundStyle(DS.mut) }
+            HStack { TextField(L("Добавить своё"), text: $text).font(.subheadline).submitLabel(.done).onSubmit(add); if !text.isEmpty { Button(action: add) { Image(systemName: "arrow.up.circle.fill").font(.title3).frame(width: 40, height: 36) }.accessibilityLabel(L("Добавить")) } }.frame(minHeight: 38)
+            .padding(.leading, 45)
         }
-        .foregroundStyle(DS.ink).padding(13).card().sensoryFeedback(.selection, trigger: prep)
+        .foregroundStyle(DS.ink).padding(.horizontal, 13).padding(.vertical, 5).card(24).sensoryFeedback(.selection, trigger: prep)
+    }
+    private var divider: some View { Divider().padding(.leading, 45) }
+    private func name(_ m: Prep.Moment) -> String { m.title + (Prep.minute(m, place, sunset: sunset).map { ", \(Fmt.time($0))" } ?? "") }
+    /// Строка с выбором справа. Догадка по виду места бледная и со звёздочкой, пока её не подтвердили.
+    private func line(_ icon: String, _ t: String, _ value: String?, _ hint: String?, plain: Bool = false) -> some View {
+        HStack(spacing: 11) {
+            Plate(icon: icon, hex: 0x1669C0, size: 34); Text(t).font(.subheadline.weight(.semibold)); Spacer(minLength: 6)
+            if !plain {
+                HStack(spacing: 5) {
+                    if value == nil, hint != nil { Image(systemName: "sparkles").font(.caption2) }
+                    Text(value ?? hint ?? L("Выбрать")).font(.footnote.weight(value == nil ? .medium : .semibold)).lineLimit(1).minimumScaleFactor(0.8)
+                    Image(systemName: "chevron.up.chevron.down").font(.system(size: 9, weight: .bold))
+                }
+                .foregroundStyle(value == nil ? DS.mut : DS.ink)
+            }
+        }
+        .foregroundStyle(DS.ink).frame(minHeight: 48).contentShape(.rect).accessibilityElement(children: .combine)
     }
     private func add() { let s = text.trimmingCharacters(in: .whitespaces); text = ""; if !s.isEmpty, !prep.bring.contains(s) { withAnimation(DS.quick) { prep.bring.append(String(s.prefix(40))) } } }
 }

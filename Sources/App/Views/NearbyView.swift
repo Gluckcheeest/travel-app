@@ -123,7 +123,7 @@ struct NearbyView: View {
             }
             .buttonStyle(Press())
             if !own {
-                Button { store.keep([p]) } label: { Image(systemName: saved ? "bookmark.fill" : "bookmark").contentTransition(.symbolEffect(.replace)).foregroundStyle(saved ? DS.ink : DS.ink).frame(width: 40, height: 44) }.disabled(saved).accessibilityLabel(L("В коллекцию"))
+                Button { store.bookmark(p) } label: { Image(systemName: saved ? "bookmark.fill" : "bookmark").contentTransition(.symbolEffect(.replace)).foregroundStyle(saved ? DS.ink : DS.ink).frame(width: 40, height: 44) }.accessibilityLabel(L("В коллекцию"))
             }
             GoPair(place: p, walk: km < 2)
         }

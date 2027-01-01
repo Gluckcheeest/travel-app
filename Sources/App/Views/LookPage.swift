@@ -10,7 +10,7 @@ struct LookPage: View {
     @Environment(\.openURL) private var openURL
     @Environment(\.dismiss) private var dismiss
     @State private var about: About.Text?
-    @State private var asked = false
+    @State private var street = ""
     @State private var copied = 0
     @State private var scene: MKLookAroundScene?
     @State private var looking = false
@@ -44,7 +44,7 @@ struct LookPage: View {
                     Button { Directions.open(p, walk: false) } label: { face(L("Маршрут"), "location.north.fill", trip == nil) }.buttonStyle(Press())
                     Menu { MapsList(place: p) } label: { face(L("Другие карты"), "arrow.up.forward.app", false) }.menuOrder(.fixed)
                     let kept = store.world.shelf.has(p)
-                    Button { store.keep([p]) } label: { face(kept ? L("В коллекции") : L("В коллекцию"), kept ? "bookmark.fill" : "bookmark", false) }.buttonStyle(Press()).disabled(kept)
+                    Button { store.bookmark(p) } label: { face(kept ? L("В коллекции") : L("В коллекцию"), kept ? "bookmark.fill" : "bookmark", false) }.buttonStyle(Press())
                 }
                 if let about {
                     VStack(alignment: .leading, spacing: 8) {
@@ -52,13 +52,14 @@ struct LookPage: View {
                         if let u = URL(string: about.page) { Link(destination: u) { Label(L("Википедия, CC BY-SA"), systemImage: "arrow.up.right").font(.caption).foregroundStyle(DS.mut) } }
                     }
                     .padding(14).frame(maxWidth: .infinity, alignment: .leading).card().transition(.opacity)
-                } else if !asked { RoundedRectangle(cornerRadius: 22, style: .continuous).fill(DS.card).frame(height: 96).phaseAnimator([1, 0.5]) { v, o in v.opacity(o) } animation: { _ in .easeInOut(duration: 0.7) }.accessibilityLabel(L("Ищу")) }
+                }
                 facts(p)
                 PlaceMap(place: p)
             }
             .foregroundStyle(DS.ink).padding(.horizontal, 16).page()
         }
-        .task { let t = await About.of(p); withAnimation(DS.move) { about = t; asked = true } }
+        .task { let t = await About.of(p); withAnimation(DS.move) { about = t } }
+        .task { street = Streets.known(p); if let s = await Streets.of(p), s != street { withAnimation(DS.move) { street = s } } }
         .task { if p.kind != .view, p.kind != .nature { scene = try? await MKLookAroundSceneRequest(coordinate: p.coord.cl).scene } }
         .lookAroundViewer(isPresented: $looking, initialScene: scene)
         .sensoryFeedback(.success, trigger: saved)
@@ -67,13 +68,13 @@ struct LookPage: View {
     @ViewBuilder private func facts(_ p: Place) -> some View {
         let tel = p.phone.flatMap { s in URL(string: "tel:" + s.filter { "+0123456789".contains($0) }).map { (s, $0) } }
         let web = p.url.flatMap { s in URL(string: s).map { ($0.host()?.replacingOccurrences(of: "www.", with: "") ?? s, $0) } }
-        if !p.address.isEmpty || tel != nil || web != nil {
+        if !street.isEmpty || tel != nil || web != nil {
             VStack(spacing: 0) {
-                if !p.address.isEmpty {
-                    Button { UIPasteboard.general.string = p.address; copied += 1 } label: { Row(icon: "mappin.and.ellipse", title: p.address, sub: copied > 0 ? L("Адрес скопирован") : L("Скопировать адрес"), hex: 0x1669C0) { Image(systemName: copied > 0 ? "checkmark" : "doc.on.doc").font(.caption.bold()).contentTransition(.symbolEffect(.replace)).foregroundStyle(DS.mut) }.padding(.vertical, 3) }.buttonStyle(Press()).sensoryFeedback(.success, trigger: copied)
+                if !street.isEmpty {
+                    Button { UIPasteboard.general.string = street; copied += 1 } label: { Row(icon: "mappin.and.ellipse", title: street, sub: copied > 0 ? L("Адрес скопирован") : L("Скопировать адрес"), hex: 0x1669C0) { Image(systemName: copied > 0 ? "checkmark" : "doc.on.doc").font(.caption.bold()).contentTransition(.symbolEffect(.replace)).foregroundStyle(DS.mut) }.padding(.vertical, 3) }.buttonStyle(Press()).sensoryFeedback(.success, trigger: copied)
                 }
-                if let tel { if !p.address.isEmpty { Divider().padding(.leading, 45) }; Button { openURL(tel.1) } label: { Row(icon: "phone.fill", title: tel.0, sub: L("Позвонить"), hex: 0x16834F) { Image(systemName: "arrow.up.right").font(.caption.bold()).foregroundStyle(DS.mut) }.padding(.vertical, 3) }.buttonStyle(Press()) }
-                if let web { if !p.address.isEmpty || tel != nil { Divider().padding(.leading, 45) }; Button { openURL(web.1) } label: { Row(icon: "globe", title: web.0, sub: L("Сайт"), hex: 0x1669C0) { Image(systemName: "arrow.up.right").font(.caption.bold()).foregroundStyle(DS.mut) }.padding(.vertical, 3) }.buttonStyle(Press()) }
+                if let tel { if !street.isEmpty { Divider().padding(.leading, 45) }; Button { openURL(tel.1) } label: { Row(icon: "phone.fill", title: tel.0, sub: L("Позвонить"), hex: 0x16834F) { Image(systemName: "arrow.up.right").font(.caption.bold()).foregroundStyle(DS.mut) }.padding(.vertical, 3) }.buttonStyle(Press()) }
+                if let web { if !street.isEmpty || tel != nil { Divider().padding(.leading, 45) }; Button { openURL(web.1) } label: { Row(icon: "globe", title: web.0, sub: L("Сайт"), hex: 0x1669C0) { Image(systemName: "arrow.up.right").font(.caption.bold()).foregroundStyle(DS.mut) }.padding(.vertical, 3) }.buttonStyle(Press()) }
             }
             .padding(.horizontal, 13).padding(.vertical, 2).card()
         }

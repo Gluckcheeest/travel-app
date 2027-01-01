@@ -183,12 +183,12 @@ struct PhotosPage: View {
                 }
                 .buttonStyle(Press())
                 let stay = g.towns.filter { !$0.passing }, pass = g.towns.filter(\.passing)
-                if !stay.isEmpty {
+                if !g.towns.isEmpty {
                     ScrollView(.horizontal) {
                         LazyHStack(spacing: 8) {
-                            ForEach(stay.prefix(30)) { t in
+                            ForEach((stay + pass).prefix(40)) { t in
                                 Button { ui.page = .photoCountry(g.code, t.id) } label: {
-                                    Cover(ids: t.covers, size: 300).frame(width: 104, height: 104).overlay(alignment: .bottomLeading) { label(townName(t.id) ?? "", Fmt.whole(Double(t.count))) }.clipShape(.rect(cornerRadius: 14))
+                                    Cover(ids: t.covers, size: 300).frame(width: 104, height: 104).overlay(alignment: .bottomLeading) { label(townName(t.id) ?? "", t.passing ? L("\(t.count), проездом") : Fmt.whole(Double(t.count))) }.clipShape(.rect(cornerRadius: 14))
                                 }
                                 .buttonStyle(Press())
                             }
@@ -197,7 +197,6 @@ struct PhotosPage: View {
                     }
                     .frame(height: 104).scrollIndicators(.hidden).padding(.horizontal, -12)
                 }
-                if !pass.isEmpty { Text(L("Проездом: \(pass.prefix(8).compactMap { townName($0.id) }.joined(separator: ", "))")).font(.caption).foregroundStyle(DS.mut).lineLimit(2) }
             }
             .padding(12).card()
         }

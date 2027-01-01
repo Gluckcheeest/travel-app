@@ -76,6 +76,8 @@ struct AttachBox: View {
     @Binding var busy: Bool
     /// Внутри карточки заметки: кнопки маленькие, одной строкой.
     var slim = false
+    /// Снимки, которые хранит сама страница: их кнопка стоит первой в том же ряду.
+    var lead: Binding<[PhotosPickerItem]>?
     @Environment(\.openURL) private var openURL
     @State private var picked: [PhotosPickerItem] = []
     @State private var filing = false
@@ -95,7 +97,8 @@ struct AttachBox: View {
                     }
                 }
             }
-            HStack(spacing: 8) {
+            HStack(spacing: lead == nil ? 8 : 6) {
+                if let lead { PhotosPicker(selection: lead, maxSelectionCount: 30, matching: .images) { way(L("Фото"), "photo") }.buttonStyle(Press()) }
                 PhotosPicker(selection: $picked, maxSelectionCount: 20, matching: photos ? .any(of: [.images, .videos]) : .videos) { way(photos ? slim ? L("Фото") : L("Фото, видео") : L("Видео"), photos ? "photo.on.rectangle.angled" : "video.fill") }.buttonStyle(Press())
                 Button { filing = true } label: { way(slim ? "PDF" : L("Файл PDF"), "doc.badge.plus") }.buttonStyle(Press())
                 Button { withAnimation(DS.move) { link = ""; problem = nil; linking.toggle() } } label: { way(L("Ссылка"), "link") }.buttonStyle(Press())
@@ -111,8 +114,8 @@ struct AttachBox: View {
     }
     @ViewBuilder private func way(_ t: String, _ icon: String) -> some View {
         if slim {
-            HStack(spacing: 6) { Image(systemName: icon).font(.footnote.weight(.semibold)); Text(t).font(.footnote.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.7) }
-                .foregroundStyle(DS.ink).padding(.horizontal, 10).frame(maxWidth: .infinity, minHeight: 40).track(.capsule).contentShape(.capsule)
+            HStack(spacing: lead == nil ? 6 : 4) { Image(systemName: icon).font(lead == nil ? .footnote.weight(.semibold) : .caption.weight(.semibold)); Text(t).font(lead == nil ? .footnote.weight(.semibold) : .caption.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.7) }
+                .foregroundStyle(DS.ink).padding(.horizontal, lead == nil ? 10 : 6).frame(maxWidth: .infinity, minHeight: 40).track(.capsule).contentShape(.capsule)
         } else { VStack(spacing: 5) { Image(systemName: icon).font(.body.weight(.semibold)).frame(height: 22); Text(t).font(.caption2.weight(.medium)).lineLimit(1).minimumScaleFactor(0.7) }
             .foregroundStyle(DS.ink).frame(maxWidth: .infinity, minHeight: 58).background(DS.fill, in: .rect(cornerRadius: 18, style: .continuous)).contentShape(.rect) }
     }
