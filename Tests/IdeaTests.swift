@@ -622,8 +622,8 @@ final class IdeaTests: XCTestCase {
         XCTAssertEqual(ParcelParts.split("daleko://list?d=abc"), ["daleko://list?d=abc"]); XCTAssertNil(ParcelParts.read("daleko://list?p=5.4.x&d=a"))
     }
     func testFlagGuess() {
-        for (s, c) in [("Таиланд", "TH"), ("Отпуск в Таиланде", "TH"), ("Испания 2027", "ES"), ("по Италии с друзьями", "IT"), ("Рим на выходные", "IT"), ("Лондон", "GB"), ("London trip", "GB"), ("США", "US"), ("Новая Зеландия", "NZ"), ("Будапешт, Вена", "HU")] { XCTAssertEqual(FlagGuess.code(s), c, s) }
-        for s in ["", "Отпуск", "Выходные", "Моя поездка", "x"] { XCTAssertNil(FlagGuess.code(s), s) }
+        for (s, c) in [("Таиланд", "TH"), ("Отпуск в Таиланде", "TH"), ("Испания 2027", "ES"), ("по Италии с друзьями", "IT"), ("Рим на выходные", "IT"), ("Лондон", "GB"), ("London trip", "GB"), ("США", "US"), ("Новая Зеландия", "NZ"), ("Будапешт, Вена", "HU"), ("Дубровник", "HR"), ("Прага", "CZ"), ("Париж и Лондон", "FR")] { XCTAssertEqual(FlagGuess.code(s), c, s) }
+        for s in ["", "Отпуск", "Выходные", "Моя поездка", "Виды сверху", "Хочу в Азию", "Семейный отдых", "x"] { XCTAssertNil(FlagGuess.code(s), s) }
     }
     /// Флаг по городам из названия, а не по стране, через которую ехали.
     func testOutingFlags() {

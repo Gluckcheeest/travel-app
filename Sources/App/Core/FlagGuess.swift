@@ -20,6 +20,8 @@ enum FlagGuess {
             let s = stem(t)
             if t.count > 4, let x = lands.first(where: { stem($0.0) == s || (s.count > 5 && $0.0.count > 4 && t.hasPrefix($0.0) && t.count - $0.0.count < 3) }) { return x.1 }
         }
-        return cities.exact(tries + tries.filter { $0.count > 3 }.map { String($0.dropLast()) })?.code
+        // Маленький город берём, только когда он и есть всё название между запятыми: иначе «Виды сверху» находят городок Виды.
+        let whole = plain(text).split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }.filter { $0.count > 2 }
+        return (cities.exact(whole) ?? cities.exact(tries + tries.filter { $0.count > 3 }.map { String($0.dropLast()) }, least: 300))?.code
     }
 }

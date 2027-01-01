@@ -127,10 +127,11 @@ final class Cities {
     }
 
     /// Город с точно таким именем среди заметных: первый по порядку вариантов, потом по населению.
-    func exact(_ names: [String]) -> Town? {
+    func exact(_ names: [String], least: Int32 = 0) -> Town? {
         let want = Dictionary(names.enumerated().map { ($1, $0) }) { a, _ in a }
         var best: (Int, Town)?
-        for i in 0..<min(rows.count, 14_000) {
+        for i in 0..<min(rows.count, 32_000) {
+            if rows[i].pop < least { break }
             let t = town(i)
             for n in [t.ru, t.en] { if let k = want[n.lowercased().replacingOccurrences(of: "ё", with: "е")], k < best?.0 ?? .max { best = (k, t) } }
             if best?.0 == 0 { break }
