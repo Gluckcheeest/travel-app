@@ -255,17 +255,16 @@ struct PrepCard<Extra: View>: View {
     var by: String?
     /// Ещё строки той же карточки.
     @ViewBuilder var extra: Extra
-    @State private var text = ""
     var body: some View {
         let h = Prep.hints(place)
         VStack(alignment: .leading, spacing: 0) {
             Menu {
                 ForEach(Prep.Moment.allCases) { m in Button { withAnimation(DS.quick) { prep.moment = prep.moment == m ? nil : m } } label: { Label(name(m), systemImage: prep.moment == m ? "checkmark" : m.icon) } }
-            } label: { line("sun.horizon.fill", L("Когда идти"), prep.moment.map(name), h.moment.map(name)) }
+            } label: { PrepLine(icon: "sun.horizon.fill", title: L("Когда идти"), value: prep.moment.map(name), hint: h.moment.map(name)) }
             divider
             Menu {
                 ForEach(Prep.Ticket.allCases) { k in Button { withAnimation(DS.move) { prep.ticket = prep.ticket == k ? nil : k }; if prep.ticket == .ahead { Task { _ = await Reminders.ask() } } } label: { if prep.ticket == k { Label(k.title, systemImage: "checkmark") } else { Text(k.title) } } }
-            } label: { line("ticket.fill", L("Билет"), prep.ticket?.title, nil) }
+            } label: { PrepLine(icon: "ticket.fill", title: L("Билет"), value: prep.ticket?.title) }
             if prep.ticket == .ahead {
                 VStack(spacing: 0) {
                     if !prep.bought { HStack { VStack(alignment: .leading, spacing: 1) { Text(L("Купить до визита за")).font(.subheadline); if let by { Text(L("Напомню \(Ready.day(by))")).font(.caption).foregroundStyle(DS.mut) } }; Spacer(minLength: 4); Steps(title: L("За сколько дней"), value: $prep.lead, range: 1...120) { Fmt.plural($0, L("день"), L("дня"), L("дней")) } }.frame(minHeight: 50) }
@@ -276,38 +275,12 @@ struct PrepCard<Extra: View>: View {
             divider
             extra
             if Extra.self != EmptyView.self { divider }
-            line("bag.fill", L("Взять с собой"), nil, nil, plain: true)
-            let more = h.bring.filter { !prep.bring.contains($0) }
-            if !prep.bring.isEmpty || !more.isEmpty {
-                Wrap(gap: 7, line: 8) {
-                    ForEach(prep.bring, id: \.self) { x in Chip(title: x, icon: "xmark", on: true) { withAnimation(DS.quick) { prep.bring.removeAll { $0 == x } } }.accessibilityHint(L("Убрать")) }
-                    ForEach(more, id: \.self) { x in Chip(title: x, icon: "plus", on: false) { withAnimation(DS.quick) { prep.bring.append(x) } } }
-                }
-                .padding(.leading, 45).padding(.bottom, 4)
-            }
-            HStack { TextField(L("Добавить своё"), text: $text).font(.subheadline).submitLabel(.done).onSubmit(add); if !text.isEmpty { Button(action: add) { Image(systemName: "arrow.up.circle.fill").font(.title3).frame(width: 40, height: 36) }.accessibilityLabel(L("Добавить")) } }.frame(minHeight: 38)
-            .padding(.leading, 45)
+            BringRow(bring: $prep.bring, hints: h.bring)
         }
         .foregroundStyle(DS.ink).padding(.horizontal, 13).padding(.vertical, 5).card(24).sensoryFeedback(.selection, trigger: prep)
     }
     private var divider: some View { Divider().padding(.leading, 45) }
     private func name(_ m: Prep.Moment) -> String { m.title + (Prep.minute(m, place, sunset: sunset).map { ", \(Fmt.time($0))" } ?? "") }
-    /// Строка с выбором справа. Догадка по виду места бледная и со звёздочкой, пока её не подтвердили.
-    private func line(_ icon: String, _ t: String, _ value: String?, _ hint: String?, plain: Bool = false) -> some View {
-        HStack(spacing: 11) {
-            Plate(icon: icon, hex: 0x1669C0, size: 34); Text(t).font(.subheadline.weight(.semibold)); Spacer(minLength: 6)
-            if !plain {
-                HStack(spacing: 5) {
-                    if value == nil, hint != nil { Image(systemName: "sparkles").font(.caption2) }
-                    Text(value ?? hint ?? L("Выбрать")).font(.footnote.weight(value == nil ? .medium : .semibold)).lineLimit(1).minimumScaleFactor(0.8)
-                    Image(systemName: "chevron.up.chevron.down").font(.system(size: 9, weight: .bold))
-                }
-                .foregroundStyle(value == nil ? DS.mut : DS.ink)
-            }
-        }
-        .foregroundStyle(DS.ink).frame(minHeight: 48).contentShape(.rect).accessibilityElement(children: .combine)
-    }
-    private func add() { let s = text.trimmingCharacters(in: .whitespaces); text = ""; if !s.isEmpty, !prep.bring.contains(s) { withAnimation(DS.quick) { prep.bring.append(String(s.prefix(40))) } } }
 }
 
 extension PrepCard where Extra == EmptyView { init(place: Place, prep: Binding<Prep>, sunset: Int? = nil, by: String? = nil) { self.init(place: place, prep: prep, sunset: sunset, by: by) { EmptyView() } } }

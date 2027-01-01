@@ -134,7 +134,7 @@ struct VisitPage: View {
     var id: UUID?
     var code: String
     @Environment(Store.self) private var store
-    @Environment(\.dismiss) private var dismiss
+    @Leaving private var dismiss
     @State private var v = Visit(code: "", from: "", to: "")
     @State private var picks: [PhotosPickerItem] = []
     @State private var images: [String: UIImage] = [:]

@@ -76,6 +76,7 @@ enum Shots {
             ui.tab = .places
         case "places": ui.tab = .places; ui.detent = .full
         case "place": let e = t.items(1)[1]; ui.tab = .plan; ui.page = .place(e.place.id, day: 1, stop: e.id)
+        case "hours", "hoursrow": let e = t.items(1)[2]; store.change(nil) { x in if let i = x.places.firstIndex(where: { $0.id == e.place.id }) { x.places[i].opens = e.stop.start + 60; x.places[i].closes = 1200; x.places[i].prep = Prep(bring: [L("Наушники")]) } }; ui.tab = .plan; ui.page = .place(e.place.id, day: 1, stop: e.id)
         case "add": ui.tab = .plan; ui.searchText = "Кофе"; ui.page = .add
         case "vet": ui.tab = .plan; ui.searchText = "ветеринар"; ui.page = .add
         case "find": ui.tab = .plan; ui.searchText = "Casa Vicens"; ui.page = .add
@@ -85,6 +86,9 @@ enum Shots {
         case "budget": ui.tab = .plan; ui.segment = .money; ui.page = .budget
         case "entry": ui.tab = .plan; ui.segment = .diary; ui.page = .entry(t.entries[0].id)
         case "locked": ui.page = .docs
+        case "doc": vault.openDemo(t); ui.newDoc = (Doc(kind: .flight, tripID: t.id), []); ui.page = .docs
+        case "docfull": vault.openDemo(t); ui.newDoc = (Doc(kind: .passport, title: L("Пример"), number: "ПРИМЕР 0000", date: "2031-03-30"), []); ui.page = .docs
+        case "home": ui.page = .home; store.changeWorld(nil) { $0.home = Home(name: L("Бухарест"), code: "RO", coord: Coord(lat: 44.4268, lon: 26.1025)) }; Whereabouts.shared.demo = Coord(lat: 41.3870, lon: 2.1701); Whereabouts.shared.ask()
         case "docs": vault.openDemo(t); ui.page = .docs
         case "feed": ui.tab = .feed
         case "feedtiktok": ui.tab = .feed
@@ -134,7 +138,9 @@ enum Shots {
                 w.regions = Set(Regions.of("RO").prefix(9).map(\.i)); w.seen = Set(Heritage.all(.unesco).filter { $0.c == "ES" }.prefix(5).map(\.q))
             }
             ui.page = switch s { case "stats": .stats; case "heritage": .heritage("ES"); case "regions": .regions("RO"); case "visit": .visit(store.world.visits[0].id, "HU"); default: .passport }
-        case "settings": ui.page = .settings
+        case "settings", "setmaps": ui.page = .settings
+        case "reliefnear": Prefs.shared.map = .relief; ui.tab = .plan; ui.detent = .low; Task { @MainActor in try? await Task.sleep(for: .seconds(2)); ui.show(Coord(lat: 41.4036, lon: 2.1744), meters: 900) }
+        case "relief": Prefs.shared.map = .relief; ui.tab = .plan; ui.fit(t.items(1).map(\.place))
         case "backup": ui.page = .backup
         case "timeline", "atlas":
             ui.tab = .world

@@ -11,7 +11,7 @@ enum MapsApp: String, CaseIterable, Identifiable {
 enum MapLook: String, CaseIterable, Identifiable {
     case calm, bright, relief, space
     var id: String { rawValue }
-    var title: String { switch self { case .calm: L("Спокойная"); case .bright: L("Яркая"); case .relief: L("Рельеф"); case .space: L("Спутник") } }
+    var title: String { switch self { case .calm: L("Спокойная"); case .bright: L("Яркая"); case .relief: L("Объёмная"); case .space: L("Спутник") } }
 }
 
 enum Theme: String, CaseIterable, Identifiable {

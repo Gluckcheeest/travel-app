@@ -114,7 +114,7 @@ final class UIState {
     var page: Page? {
         didSet {
             guard page != oldValue else { return }
-            if let page { last = page; if let oldValue, !popping { trail.append(oldValue) } } else { trail = [] }
+            if let page { last = page; if let oldValue, !popping { trail.append(oldValue); PageFit.shared.keep(oldValue.id) }; PageFit.shared.comeBack(popping ? page.id : nil) } else { trail = [] }
         }
     }
     private(set) var last: Page?
@@ -135,6 +135,13 @@ final class UIState {
     /// Документ, найденный на скриншоте: откроется после Face ID.
     var newDoc: (Doc, [Data])?
 
+    /// Объёмная карта смотрит под углом, остальные прямо сверху.
+    private func view(_ r: MKMapRect) -> MapCameraPosition {
+        guard Prefs.shared.map == .relief, !r.isNull else { return .rect(r) }
+        let c = MKMapPoint(x: r.midX, y: r.midY).coordinate, m = max(r.width, r.height) / MKMapPointsPerMeterAtLatitude(c.latitude)
+        return .camera(MapCamera(centerCoordinate: c, distance: min(20_000_000, max(900, m * (m < 3000 ? 2.1 : 3.3))), heading: 0, pitch: m < 400_000 ? 65 : 0))
+    }
+
     func fit(_ places: [Place]) {
         guard !places.isEmpty else { return }
         var r = MKMapRect.null
@@ -144,7 +151,7 @@ final class UIState {
         }
         let least = 9000.0
         r = r.insetBy(dx: -max(r.width * 0.22, (least - r.width) / 2), dy: -max(r.height * 0.22, (least - r.height) / 2))
-        withAnimation(.easeInOut(duration: 0.7)) { camera = .rect(r) }
+        withAnimation(.easeInOut(duration: 0.7)) { camera = view(r) }
     }
 
     /// Приблизить к кучке мест так, чтобы она распалась.
@@ -154,12 +161,13 @@ final class UIState {
         for x in p { let m = MKMapPoint(x.coord.cl); r = r.union(MKMapRect(x: m.x, y: m.y, width: 0.1, height: 0.1)) }
         let least = 500 * MKMapPointsPerMeterAtLatitude(a.coord.lat)
         r = r.insetBy(dx: -max(r.width * 0.25, (least - r.width) / 2), dy: -max(r.height * 0.25, (least - r.height) / 2))
-        withAnimation(.easeInOut(duration: 0.6)) { camera = .rect(r) }
+        withAnimation(.easeInOut(duration: 0.6)) { camera = view(r) }
     }
 
     func show(_ c: Coord, meters: Double = 1400) {
         withAnimation(.easeInOut(duration: 0.7)) {
-            camera = .region(MKCoordinateRegion(center: c.cl, latitudinalMeters: meters, longitudinalMeters: meters))
+            let m = MKMapPoint(c.cl), w = meters * MKMapPointsPerMeterAtLatitude(c.lat)
+            camera = Prefs.shared.map == .relief ? view(MKMapRect(x: m.x - w / 2, y: m.y - w / 2, width: w, height: w)) : .region(MKCoordinateRegion(center: c.cl, latitudinalMeters: meters, longitudinalMeters: meters))
         }
     }
 }

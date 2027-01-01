@@ -27,7 +27,7 @@ struct SettingsPage: View {
                 }
                 .padding(.horizontal, 13).padding(.vertical, 4).card().rise(3)
                 Head(L("Карты"))
-                MapLooks(center: store.trip?.center ?? store.world.home?.coord ?? Coord(lat: 41.3874, lon: 2.1686)).rise(4)
+                MapLooks().rise(4)
                 VStack(spacing: 0) {
                     Menu {
                         Picker(L("Маршруты открывать в"), selection: $prefs.maps) { Text("Daleko").tag(MapsApp?.none); ForEach(MapsApp.allCases) { Text($0.title).tag(MapsApp?.some($0)) } }
@@ -65,6 +65,7 @@ struct SettingsPage: View {
             }
             .foregroundStyle(DS.ink).padding(.horizontal, 16).page()
         }
+        .defaultScrollAnchor(Look.anchor)
         .onAppear { cache = PhotoStore.shared.bytes + Roads.bytes }
         .task(id: store.world.photo) { photo = if let f = store.world.photo { await Media.image(f, size: 240) } else { nil } }
         .sensoryFeedback(.selection, trigger: prefs.icon).sensoryFeedback(.selection, trigger: prefs.theme)
@@ -162,31 +163,64 @@ struct SettingsPage: View {
 /// Город, откуда ездим: от него считаются километры.
 struct HomePage: View {
     @Environment(Store.self) private var store
-    @Environment(\.dismiss) private var dismiss
+    @Leaving private var leave
     @State private var text = ""
     @State private var cities: [City] = []
+    private let here = Whereabouts.shared
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Text(L("Где твой дом?")).title().padding(.top, 16)
-            Text(L("От него считаются километры и дни за границей. Хранится только на телефоне.")).foregroundStyle(DS.mut)
-            TextField(store.world.home?.name ?? L("Город"), text: $text).autocorrectionDisabled().field("magnifyingglass")
-            if cities.isEmpty { Voyage(icons: [("house.fill", 0x16834F), ("airplane", 0x1669C0), ("flag.fill", 0xE8501F)], hex: 0x16834F) }
-            ForEach(cities.prefix(6)) { c in
-                Button { store.changeWorld(L("Дом: \(c.name)")) { $0.home = Home(name: c.name, code: c.code ?? Atlas.country(at: c.coord), coord: c.coord) }; dismiss() } label: {
-                    HStack { Plate(icon: "house.fill", hex: 0x16834F, size: 40); VStack(alignment: .leading) { Text(c.name).font(.subheadline.bold()); Text(c.country).font(.caption).foregroundStyle(DS.mut) }; Spacer() }.contentShape(.rect)
+        let home = store.world.home
+        ScrollView {
+            VStack(alignment: .leading, spacing: 12) {
+                Text(L("Где твой дом?")).title(L("Отсюда считаются километры"))
+                if let home {
+                    Map(initialPosition: .region(MKCoordinateRegion(center: home.coord.cl, latitudinalMeters: 26_000, longitudinalMeters: 26_000)), interactionModes: []) {
+                        Annotation("", coordinate: home.coord.cl) { Image(systemName: "house.fill").font(.subheadline.weight(.semibold)).foregroundStyle(DS.onSolid).frame(width: 40, height: 40).background(DS.solid, in: .circle).overlay { Circle().strokeBorder(.white, lineWidth: 2.5) }.shadow(color: .black.opacity(0.2), radius: 6, y: 2) }
+                    }
+                    .mapStyle(.mine()).id(home.name).frame(height: 150).allowsHitTesting(false)
+                    .overlay(alignment: .topLeading) { Text("\(home.code.map { Atlas.flag($0) + " " } ?? "")\(home.name)").font(.subheadline.weight(.semibold)).foregroundStyle(DS.ink).padding(.horizontal, 13).frame(height: 36).background(DS.card, in: .capsule).padding(10) }
+                    .clipShape(.rect(cornerRadius: 24, style: .continuous))
                 }
-                .buttonStyle(Press())
+                TextField(L("Найти город"), text: $text).autocorrectionDisabled().field("magnifyingglass")
+                if text.count < 2 { guesses } else if !cities.isEmpty {
+                    VStack(spacing: 0) {
+                        ForEach(Array(cities.prefix(6).enumerated()), id: \.element) { i, c in
+                            if i > 0 { Divider().padding(.leading, 42) }
+                            Button { set(Home(name: c.name, code: c.code ?? Atlas.country(at: c.coord), coord: c.coord)) } label: {
+                                HStack(spacing: 12) { Text(c.code.map(Atlas.flag) ?? "").font(.title3).frame(width: 30); VStack(alignment: .leading, spacing: 1) { Text(c.name).font(.subheadline.weight(.semibold)); Text([c.region == c.name ? "" : c.region, c.country].filter { !$0.isEmpty }.joined(separator: ", ")).font(.caption).foregroundStyle(DS.mut).lineLimit(1) }; Spacer() }.frame(minHeight: 52).contentShape(.rect)
+                            }
+                            .buttonStyle(Press())
+                        }
+                    }
+                    .padding(.horizontal, 13).card(24)
+                }
+                Text(L("Дни дома не попадают в поездки. Город хранится только на телефоне.")).font(.caption).foregroundStyle(DS.mut)
             }
-            Spacer()
+            .foregroundStyle(DS.ink).padding(.horizontal, 16).page()
         }
-        .foregroundStyle(DS.ink).padding(.horizontal, 16)
+        .scrollDismissesKeyboard(.interactively)
         .task(id: text) {
             let q = text.trimmingCharacters(in: .whitespaces)
             guard q.count > 1 else { cities = []; return }
             try? await Task.sleep(for: .milliseconds(350))
             guard !Task.isCancelled else { return }
             let r = (try? await PlaceSearch.cities(q)) ?? []
-            if !Task.isCancelled { cities = r }
+            if !Task.isCancelled { withAnimation(DS.quick) { cities = r } }
         }
     }
+
+    /// Без набора текста: город, где ты сейчас, и город, где больше всего снимал.
+    @ViewBuilder private var guesses: some View {
+        let now = here.coord.flatMap { Cities.shared.at($0)?.town }, most = Library.shared.homeTown.flatMap { Cities.shared.byKey($0) }, home = store.world.home?.name
+        let l = [(now, "location.fill", L("Ты сейчас здесь")), (most?.id == now?.id ? nil : most, "photo.fill", L("Здесь больше всего снимков"))].compactMap { t, i, s in t.flatMap { $0.name == home ? nil : ($0, i, s) } }
+        if !l.isEmpty {
+            VStack(spacing: 0) {
+                ForEach(Array(l.enumerated()), id: \.offset) { i, x in
+                    if i > 0 { Divider().padding(.leading, 45) }
+                    Button { set(Home(name: x.0.name, code: x.0.code, coord: x.0.coord)) } label: { Row(icon: x.1, title: x.0.name, sub: x.2) { Text(Atlas.flag(x.0.code)).font(.title3) }.padding(.vertical, 2) }.buttonStyle(Press())
+                }
+            }
+            .padding(.horizontal, 13).card(24)
+        }
+    }
+    private func set(_ h: Home) { store.changeWorld(L("Дом: \(h.name)")) { $0.home = h }; leave() }
 }

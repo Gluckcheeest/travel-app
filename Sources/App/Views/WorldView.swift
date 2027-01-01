@@ -176,7 +176,7 @@ struct CountryPage: View {
 
     @Environment(Store.self) private var store
     @Environment(UIState.self) private var ui
-    @Environment(\.dismiss) private var dismiss
+    @Leaving private var dismiss
 
     var body: some View {
         let trips = store.trips.filter { $0.code == code }, past = store.world.past.filter { $0.code == code }.sorted { $0.from > $1.from }
@@ -222,7 +222,7 @@ struct CountryPage: View {
                     .buttonStyle(Press())
                 }
                 ForEach(trips) { t in
-                    Button { store.select(t.id); ui.tab = .plan; dismiss() } label: {
+                    Button { store.select(t.id); ui.tab = .plan; dismiss.all() } label: {
                         VStack(alignment: .leading, spacing: 8) {
                             HStack { Text(t.title).font(.headline); if t.isSample { Tag(text: L("Пример")) }; Spacer(); Text(RuDate.range(t)).font(.footnote).foregroundStyle(DS.mut) }
                             HStack(spacing: 6) {

@@ -339,7 +339,7 @@ struct SourcePage: View {
     var id: UUID
     @Environment(Store.self) private var store
     @Environment(UIState.self) private var ui
-    @Environment(\.dismiss) private var dismiss
+    @Leaving private var dismiss
     var body: some View {
         let s = store.world.shelf
         ScrollView {
@@ -390,7 +390,7 @@ struct ListPage: View {
     var id: UUID?
     @Environment(Store.self) private var store
     @Environment(UIState.self) private var ui
-    @Environment(\.dismiss) private var dismiss
+    @Leaving private var dismiss
     @State private var asking: Field?
     @State private var text = ""
     @State private var deleting = false
@@ -423,7 +423,7 @@ struct ListPage: View {
                 if !spots.isEmpty {
                     HStack(spacing: 8) {
                         Button { ui.draft = Draft(title: l?.title ?? "", places: spots.map(\.place)); ui.page = .build } label: { Label(L("План по дням"), systemImage: "wand.and.stars") }.buttonStyle(Pill(look: .dark, wide: true)).disabled(spots.count < 2)
-                        Round(icon: "map.fill", label: L("На карте"), size: 48) { ui.tab = .places; ui.shown = .shelf; dismiss(); ui.detent = .low; ui.fit(spots.map(\.place)) }
+                        Round(icon: "map.fill", label: L("На карте"), size: 48) { ui.tab = .places; ui.shown = .shelf; dismiss.all(); ui.detent = .low; ui.fit(spots.map(\.place)) }
                         Round(icon: "plus", label: L("Найти место"), size: 48) { ui.page = .find }
                     }
                     // Места другой страны в поездку не зовём.
@@ -510,7 +510,7 @@ struct ListPage: View {
 struct SpotPage: View {
     var id: UUID
     @Environment(Store.self) private var store
-    @Environment(\.dismiss) private var dismiss
+    @Leaving private var dismiss
     @Environment(\.openURL) private var openURL
     @State private var new = ""
     @State private var street = ""

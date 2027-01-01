@@ -6,7 +6,7 @@ struct PlanBPage: View {
     @Environment(Store.self) private var store
     @Environment(UIState.self) private var ui
     @Environment(WeatherStore.self) private var weather
-    @Environment(\.dismiss) private var dismiss
+    @Leaving private var dismiss
     @State private var rain = false
     @State private var flight = false
     @State private var open: UUID?

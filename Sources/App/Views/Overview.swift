@@ -211,7 +211,7 @@ struct HotelPage: View {
     var id: UUID?
     @Environment(Store.self) private var store
     @Environment(UIState.self) private var ui
-    @Environment(\.dismiss) private var dismiss
+    @Leaving private var dismiss
     @State private var place: Place?
     @State private var h = Hotel(placeID: UUID(), from: "", to: "")
     @State private var text = ""

@@ -8,6 +8,7 @@ struct BackupPage: View {
     @Environment(Vault.self) private var vault
     @Environment(UIState.self) private var ui
     @State private var withDocs = false
+    @State private var locked = false
     @State private var password = ""
     @State private var again = ""
     @State private var file: URL?
@@ -54,43 +55,50 @@ struct BackupPage: View {
     // MARK: создание
 
     @ViewBuilder private var make: some View {
-        Voyage(icons: [("iphone", 0x1669C0), ("doc.zipper", 0x0F6170), ("icloud.fill", 0x2F86DE)], hex: 0x0F6170).rise()
-        VStack(alignment: .leading, spacing: 0) {
-            Toggle(L("Добавить документы"), isOn: $withDocs.animation(DS.quick)).tint(Color(hex: 0x16A35F)).frame(minHeight: 44)
-            Divider()
-            SecureField(withDocs ? L("Пароль, от 8 знаков") : L("Пароль, если нужен"), text: $password).textContentType(.newPassword).frame(minHeight: 44)
-            if !password.isEmpty { Divider(); SecureField(L("Пароль ещё раз"), text: $again).textContentType(.newPassword).frame(minHeight: 44) }
-        }
-        .padding(.horizontal, 16).card()
-        Text(withDocs ? L("С паролем файл зашифрован целиком. Забытый пароль восстановить нельзя, его нигде нет.") : L("Без пароля файл сможет открыть любой, кому он попадёт. Документы в него не входят.")).font(.caption).foregroundStyle(DS.mut)
-        if let file {
-            Button { moving = true } label: { Label(L("Сохранить в Файлы"), systemImage: "folder.fill") }.buttonStyle(Pill(look: .dark, wide: true))
-            ShareLink(item: file) { Label(L("Отправить"), systemImage: "square.and.arrow.up") }.buttonStyle(Pill(wide: true))
-        } else {
-            Button(L("Создать копию, около \(ByteCountFormatter.string(fromByteCount: size, countStyle: .file))")) { create() }.buttonStyle(Pill(look: .dark, wide: true)).disabled(!ready)
-        }
-        Head(L("Сама, раз в неделю"))
         VStack(alignment: .leading, spacing: 12) {
-        if auto {
-            VStack(alignment: .leading, spacing: 4) {
-                Text(AutoCopy.last.map { L("Последняя копия: \(DocDate.text(DayText.text($0, tz: .current)))") } ?? L("Копии пока не было")).font(.subheadline.weight(.semibold)).id(stamp)
-                if AutoCopy.failed { Text(L("В прошлый раз папка не ответила. Попробую снова при следующем запуске.")).font(.caption).foregroundStyle(DS.bad) }
+            Row(icon: file == nil ? "iphone" : "checkmark", title: file == nil ? L("Всё, что в приложении") : L("Копия готова"), sub: L("Поездки, дневник, траты, фото. Около \(ByteCountFormatter.string(fromByteCount: size, countStyle: .file))"))
+            if let file {
+                HStack(spacing: 8) {
+                    Button { moving = true } label: { Label(L("В Файлы"), systemImage: "folder.fill") }.buttonStyle(Pill(look: .dark, wide: true))
+                    ShareLink(item: file) { Label(L("Отправить"), systemImage: "square.and.arrow.up") }.buttonStyle(Pill(wide: true))
+                }
+            } else {
+                Button { create() } label: { Label(L("Создать копию"), systemImage: "externaldrive.fill.badge.plus") }.buttonStyle(Pill(look: .dark, wide: true)).disabled(!ready)
             }
-            HStack(spacing: 8) {
-                Button(L("Сделать сейчас")) { work(L("Делаю копию")) { await AutoCopy.run(store, force: true); stamp += 1; if AutoCopy.failed { problem = L("Копия в папку не записалась. Выбери другую.") } else { done = L("Копия сохранена.") } } }.buttonStyle(Pill(wide: true))
-                Button(L("Выключить")) { AutoCopy.off(); auto = false }.buttonStyle(Pill(wide: true))
+        }
+        .padding(13).card(26)
+        if file == nil {
+            VStack(spacing: 0) {
+                Toggle(isOn: $withDocs.animation(DS.move)) { Row(icon: "lock.doc.fill", title: L("Добавить документы"), sub: L("Только с паролем")) }.padding(.vertical, 2)
+                Divider().padding(.leading, 45)
+                Toggle(isOn: Binding(get: { locked || withDocs }, set: { on in withAnimation(DS.move) { locked = on; if !on { withDocs = false; password = ""; again = "" } } })) { Row(icon: "key.fill", title: L("Пароль"), sub: locked || withDocs ? L("Забытый пароль не восстановить") : L("Без него файл откроет любой")) }.padding(.vertical, 2)
+                if locked || withDocs {
+                    VStack(spacing: 0) {
+                        SecureField(withDocs ? L("Не короче 8 знаков") : L("Придумай пароль"), text: $password).textContentType(.newPassword).frame(minHeight: 44)
+                        if !password.isEmpty { Divider(); SecureField(L("Пароль ещё раз"), text: $again).textContentType(.newPassword).frame(minHeight: 44) }
+                    }
+                    .padding(.leading, 45).transition(.opacity)
+                }
             }
-        } else {
-            Button { foldering = true } label: { Label(L("Выбрать папку"), systemImage: "folder.badge.plus") }.buttonStyle(Pill(wide: true))
+            .padding(.horizontal, 13).padding(.vertical, 3).card(24)
         }
-        Text(L("Выбери папку в iCloud Drive, и приложение само будет обновлять там копию, когда ты его открываешь. Без пароля и без документов.")).font(.footnote).foregroundStyle(DS.mut)
+        VStack(spacing: 0) {
+            Toggle(isOn: Binding(get: { auto }, set: { on in if on { foldering = true } else { AutoCopy.off(); withAnimation(DS.move) { auto = false } } })) {
+                Row(icon: "arrow.triangle.2.circlepath.icloud.fill", title: L("Сама раз в неделю"), sub: auto ? AutoCopy.last.map { L("Последняя: \(DocDate.text(DayText.text($0, tz: .current)))") } ?? L("Копии пока не было") : L("Выбери папку в iCloud Drive")).id(stamp)
+            }
+            .padding(.vertical, 2)
+            if auto {
+                if AutoCopy.failed { Text(L("В прошлый раз папка не ответила. Попробую снова при следующем запуске.")).font(.caption).foregroundStyle(DS.bad).frame(maxWidth: .infinity, alignment: .leading).padding(.leading, 45).padding(.bottom, 8) }
+                Divider().padding(.leading, 45)
+                Button { work(L("Делаю копию")) { await AutoCopy.run(store, force: true); stamp += 1; if AutoCopy.failed { problem = L("Копия в папку не записалась. Выбери другую.") } else { done = L("Копия сохранена.") } } } label: { Row(icon: "bolt.fill", title: L("Обновить сейчас"), sub: L("Без пароля и документов")) { Image(systemName: "chevron.right").font(.caption2.bold()).foregroundStyle(DS.mut) } }.buttonStyle(Press()).padding(.vertical, 2)
+            }
+            Divider().padding(.leading, 45)
+            Button { picking = true } label: { Row(icon: "arrow.counterclockwise", title: L("Вернуть из копии"), sub: L("Выбрать файл копии")) { Image(systemName: "chevron.right").font(.caption2.bold()).foregroundStyle(DS.mut) } }.buttonStyle(Press()).padding(.vertical, 2)
         }
-        .padding(14).frame(maxWidth: .infinity, alignment: .leading).card()
-        Head(L("Вернуть из копии"))
-        Button { picking = true } label: { Label(L("Выбрать файл копии"), systemImage: "arrow.counterclockwise") }.buttonStyle(Pill(wide: true))
+        .padding(.horizontal, 13).padding(.vertical, 3).card(24)
     }
 
-    private var ready: Bool { password == again && (withDocs ? password.count >= 8 : true) }
+    private var ready: Bool { password == again && (withDocs ? password.count >= 8 : !locked || !password.isEmpty) }
 
     private func create() {
         problem = nil; done = nil

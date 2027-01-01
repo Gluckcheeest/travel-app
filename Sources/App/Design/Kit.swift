@@ -411,7 +411,7 @@ struct SheetLook: ViewModifier {
             .modifier(ScrollWatch(moved: $moved)).mask { EdgeFade(on: moved) }
             .environment(\.hasBack, back != nil)
             .overlay(alignment: .topLeading) { if let back { Round(icon: "chevron.left", label: L("Назад"), action: back).padding(.top, 19).padding(.leading, 16) } }
-            .environment(\.pageFit, nil).environment(\.lesson, lesson).environment(\.inSheet, true).environment(\.explained, close && !(lesson?.steps.isEmpty ?? true))
+            .environment(\.pageFit, nil).environment(\.leave, nil).environment(\.lesson, lesson).environment(\.inSheet, true).environment(\.explained, close && !(lesson?.steps.isEmpty ?? true))
             .font(.subheadline).controlSize(.small).toggleStyle(Switch()).tint(DS.ink).scrollIndicators(.hidden)
             .overlay(alignment: .topTrailing) { if close { SheetTools(lesson: lesson).padding(.top, 19).padding(.trailing, 14) } }
             .presentationCornerRadius(36).presentationDragIndicator(.visible)

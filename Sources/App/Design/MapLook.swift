@@ -8,7 +8,7 @@ extension MapStyle {
         switch Prefs.shared.map {
         case .calm: return .standard(elevation: globe ? .realistic : .flat, emphasis: .muted, pointsOfInterest: poi)
         case .bright: return .standard(elevation: globe ? .realistic : .flat, emphasis: .automatic, pointsOfInterest: .all)
-        case .relief: return .standard(elevation: .realistic, emphasis: .automatic, pointsOfInterest: poi)
+        case .relief: return .standard(elevation: .realistic, emphasis: .muted, pointsOfInterest: poi)
         case .space: return .hybrid(elevation: .realistic, pointsOfInterest: poi)
         }
     }
@@ -20,14 +20,14 @@ extension MapLook {
         case .space: let c = MKHybridMapConfiguration(elevationStyle: .realistic); c.pointOfInterestFilter = .excludingAll; return c
         case .calm: let c = MKStandardMapConfiguration(elevationStyle: .flat, emphasisStyle: .muted); c.pointOfInterestFilter = .excludingAll; return c
         case .bright: let c = MKStandardMapConfiguration(elevationStyle: .flat, emphasisStyle: .default); c.pointOfInterestFilter = .includingAll; return c
-        case .relief: let c = MKStandardMapConfiguration(elevationStyle: .realistic, emphasisStyle: .default); c.pointOfInterestFilter = .excludingAll; return c
+        case .relief: let c = MKStandardMapConfiguration(elevationStyle: .realistic, emphasisStyle: .muted); c.pointOfInterestFilter = .excludingAll; return c
         }
     }
 }
 
-/// Четыре вида карты настоящими снимками места из твоей поездки.
+/// Четыре вида карты настоящими снимками. Место у всех одно, с домами и кафе: в пустом поле виды не отличить.
 struct MapLooks: View {
-    var center: Coord
+    private static let center = Coord(lat: 41.4036, lon: 2.1744)
     @State private var prefs = Prefs.shared
     @State private var shots: [MapLook: UIImage] = [:]
     @Environment(\.colorScheme) private var scheme
@@ -54,8 +54,8 @@ struct MapLooks: View {
         .task(id: scheme) {
             for m in MapLook.allCases {
                 let o = MKMapSnapshotter.Options()
-                o.region = MKCoordinateRegion(center: center.cl, latitudinalMeters: 2600, longitudinalMeters: 2600)
-                o.size = CGSize(width: 100, height: 100)
+                if m == .relief { o.camera = MKMapCamera(lookingAtCenter: Self.center.cl, fromDistance: 900, pitch: 62, heading: 30); o.showsBuildings = true } else { o.region = MKCoordinateRegion(center: Self.center.cl, latitudinalMeters: 700, longitudinalMeters: 700) }
+                o.size = CGSize(width: 170, height: 170)
                 o.preferredConfiguration = m.plain
                 let dark = scheme == .dark
                 o.traitCollection = UITraitCollection { $0.displayScale = 3; $0.userInterfaceStyle = dark ? .dark : .light }

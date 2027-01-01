@@ -249,7 +249,7 @@ struct ExpenseView: View {
     var id: UUID?
     var scan: Bool
     @Environment(Store.self) private var store
-    @Environment(\.dismiss) private var dismiss
+    @Leaving private var dismiss
     @State private var draft: Expense?
     @State private var amount = ""
     @State private var rate = ""
@@ -448,7 +448,7 @@ struct ExpenseView: View {
 
 struct BudgetSettings: View {
     @Environment(Store.self) private var store
-    @Environment(\.dismiss) private var dismiss
+    @Leaving private var dismiss
     @State private var budget = ""
     @State private var currency = "EUR"
     @State private var name = ""
