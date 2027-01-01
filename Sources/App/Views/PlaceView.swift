@@ -26,7 +26,7 @@ struct PlaceView: View {
         ScrollView {
             if let place, let trip = store.trip { content(place, trip) }
         }
-        .scrollDismissesKeyboard(.interactively)
+        .scrollDismissesKeyboard(.interactively).defaultScrollAnchor(Look.anchor)
         .safeAreaInset(edge: .bottom) {
             if changed {
                 Button(L("Сохранить")) { save() }.buttonStyle(Pill(look: .dark, wide: true)).dock().transition(.move(edge: .bottom).combined(with: .opacity))
@@ -235,19 +235,8 @@ struct PlaceView: View {
         .padding(13).card(26).sensoryFeedback(.selection, trigger: stop?.duration)
     }
 
-    @ViewBuilder private var hours: some View {
-        Toggle(isOn: Binding(get: { place?.opens != nil }, set: { on in
-            withAnimation(DS.quick) { place?.opens = on ? 600 : nil; place?.closes = on ? 1080 : nil }
-        })) { Row(icon: "clock.fill", title: L("Часы работы"), sub: place?.opens == nil ? L("План предупредит, если закрыто") : nil, hex: 0xC76A00) }
-        if place?.opens != nil {
-            HStack(spacing: 6) {
-                Spacer()
-                MinutePicker(minute: Binding(get: { place?.opens ?? 600 }, set: { place?.opens = $0 }))
-                Text("–")
-                MinutePicker(minute: Binding(get: { place?.closes ?? 1080 }, set: { v in place?.closes = v <= (place?.opens ?? 0) ? v + 1440 : v }))
-            }
-            .padding(.bottom, 4)
-        }
+    private var hours: some View {
+        HoursRow(opens: Binding(get: { place?.opens }, set: { place?.opens = $0 }), closes: Binding(get: { place?.closes }, set: { place?.closes = $0 }), visit: stop.map { $0.start...max($0.start, $0.end) }) { stop?.start = $0 }
     }
 
     private func bind(_ k: WritableKeyPath<Place, String>) -> Binding<String> {

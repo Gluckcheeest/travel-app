@@ -636,4 +636,16 @@ final class IdeaTests: XCTestCase {
         let l = Cities.shared.of("IN", 8)
         XCTAssertEqual(l.count, 8); XCTAssertTrue(l.allSatisfy { $0.code == "IN" }); XCTAssertTrue(l.contains { $0.en.contains("Mumbai") || $0.en.contains("Delhi") })
     }
+
+    /// Шкала часов: шаг 15 минут, концы не меняются местами, ночной бар остаётся одним отрезком.
+    func testOpenHours() {
+        XCTAssertEqual(OpenHours.minute(OpenHours.part(600)), 600); XCTAssertEqual(OpenHours.minute(OpenHours.part(1560)), 1560)
+        var h = OpenHours.usual
+        XCTAssertTrue(h.nearStart(OpenHours.part(630))); XCTAssertFalse(h.nearStart(OpenHours.part(1000)))
+        h.move(start: true, to: 1500); XCTAssertEqual(h, OpenHours(opens: 1050, closes: 1080))
+        h.move(start: false, to: 1560); XCTAssertEqual(h.closes, 1560)
+        XCTAssertEqual(h.clash(480...600), .early); XCTAssertEqual(h.clash(1100...1600), .late); XCTAssertNil(h.clash(1100...1200))
+        XCTAssertNil(OpenHours.always.clash(0...1500))
+        var w = OpenHours.always; w.move(start: true, to: 540); XCTAssertEqual(w, OpenHours(opens: 540, closes: 1740))
+    }
 }

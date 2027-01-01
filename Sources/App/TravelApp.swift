@@ -76,6 +76,7 @@ enum Shots {
             ui.tab = .places
         case "places": ui.tab = .places; ui.detent = .full
         case "place": let e = t.items(1)[1]; ui.tab = .plan; ui.page = .place(e.place.id, day: 1, stop: e.id)
+        case "hours", "hoursrow": let e = t.items(1)[2]; store.change(nil) { x in if let i = x.places.firstIndex(where: { $0.id == e.place.id }) { x.places[i].opens = e.stop.start + 60; x.places[i].closes = 1200; x.places[i].prep = Prep(bring: [L("Наушники")]) } }; ui.tab = .plan; ui.page = .place(e.place.id, day: 1, stop: e.id)
         case "add": ui.tab = .plan; ui.searchText = "Кофе"; ui.page = .add
         case "vet": ui.tab = .plan; ui.searchText = "ветеринар"; ui.page = .add
         case "find": ui.tab = .plan; ui.searchText = "Casa Vicens"; ui.page = .add
