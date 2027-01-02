@@ -141,7 +141,7 @@ struct DayPick: View {
     @Environment(Store.self) private var store
     var body: some View {
         let l = ids.compactMap(trip.place), c = TripBuilder.center(l), best = l.count == 1 ? TripBuilder.best(l[0], in: trip) : nil
-        ScrollView {
+        LowSheet(lesson: Lesson(id: "daypick", icon: "calendar", hex: 0x1669C0)) {
             VStack(alignment: .leading, spacing: 12) {
                 Text(l.count == 1 ? l[0].name : L("В какой день?")).title(l.count == 1 ? L("В какой день?") : Fmt.plural(l.count, L("место"), L("места"), L("мест"))).lineLimit(2)
                 VStack(spacing: 0) {
@@ -165,9 +165,7 @@ struct DayPick: View {
                 }
                 .padding(.horizontal, 12).padding(.vertical, 4).card(24)
             }
-            .foregroundStyle(DS.ink).padding(.horizontal, 16).page()
         }
-        .presentationDetents([.medium, .large]).sheetLook(Lesson(id: "daypick", icon: "calendar", hex: 0x1669C0))
     }
 }
 

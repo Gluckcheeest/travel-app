@@ -77,7 +77,9 @@ struct TopStop: UIViewRepresentable {
             on(UIResponder.keyboardWillHideNotification) { [weak self] _ in self?.keys = .null; self?.next?.cancel() }
             on(UITextField.textDidBeginEditingNotification) { [weak self] _ in self?.soon() }
             on(UITextView.textDidBeginEditingNotification) { [weak self] _ in self?.soon() }
-            on(UITextView.textDidChangeNotification) { [weak self] _ in self?.lift() }
+            // С первой буквой снизу появляется «Сохранить»: после неё поправляем ещё раз.
+            on(UITextView.textDidChangeNotification) { [weak self] _ in self?.lift(); self?.soon() }
+            on(UITextField.textDidChangeNotification) { [weak self] _ in self?.soon() }
         }
         func deaf() { ears.forEach(NotificationCenter.default.removeObserver); ears = []; next?.cancel(); watch = nil }
         private func soon() {

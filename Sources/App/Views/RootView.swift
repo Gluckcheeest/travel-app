@@ -96,7 +96,7 @@ struct RootView: View {
         // Если что-то внутри выше экрана, лишнее уходит вниз, а не сдвигает шапку под часы.
         stage.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
             .overlay { PlusPanel(open: adding).environment(\.colorScheme, prefs.dark ? .dark : .light) }
-            .overlay { Color.clear.overlay(alignment: .bottom) { if let toast { ToastView(toast: toast) } }.environment(\.colorScheme, prefs.dark ? .dark : .light).allowsHitTesting(toast != nil) }
+            .overlay(alignment: .bottom) { if let toast { ToastView(toast: toast).environment(\.colorScheme, prefs.dark ? .dark : .light) } }
             .animation(calm ? nil : DS.move, value: toast)
             .toggleStyle(Switch())
     }

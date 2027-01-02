@@ -371,7 +371,7 @@ struct PollsPage: View {
                     Button { withAnimation(DS.move) { store.change(L("Опрос создан")) { $0.polls.insert(Poll(question: s.0, options: l.prefix(4).map { PollOption(title: $0.name, placeID: $0.id) }), at: 0) } } } label: {
                         Row(icon: s.1, title: s.0, sub: l.prefix(4).map(\.name).joined(separator: ", "), hex: s.2) { Image(systemName: "plus").font(.footnote.bold()).foregroundStyle(DS.mut) }.lineLimit(1).padding(.vertical, 3).contentShape(.rect)
                     }
-                    .buttonStyle(Press())
+                    .buttonStyle(Press()).accessibilityLabel(s.0)
                 }
             }
             .padding(.horizontal, 13).padding(.vertical, 2).card()
