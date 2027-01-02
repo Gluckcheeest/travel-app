@@ -663,7 +663,7 @@ let f = app.textFields["https://"].firstMatch; XCTAssertTrue(f.waitForExistence(
     /// Несохранённая заметка места видна над клавиатурой и не пропадает, пока ходишь в соседний раздел.
     func testDraftsStay() {
         let app = launch("place")
-        let note = app.descendants(matching: .any).matching(NSPredicate(format: "placeholderValue BEGINSWITH 'Код двери'")).firstMatch
+        let note = app.descendants(matching: .any).matching(NSPredicate(format: "placeholderValue BEGINSWITH 'Код двери' OR value BEGINSWITH 'Код двери' OR label BEGINSWITH 'Код двери'")).firstMatch
         XCTAssertTrue(app.buttons["Маршрут"].firstMatch.waitForExistence(timeout: 25)); sleep(2)
         for _ in 0..<8 where !(note.exists && note.isHittable) { app.swipeUp(velocity: .slow) }
         XCTAssertTrue(note.isHittable, "до заметки не докрутить"); note.tap(); note.typeText("door 4512")
@@ -700,7 +700,7 @@ let f = app.textFields["https://"].firstMatch; XCTAssertTrue(f.waitForExistence(
         let app = launch("entry90")
         let title = app.staticTexts["Въезд"].firstMatch
         XCTAssertTrue(title.waitForExistence(timeout: 25)); sleep(3); snap(app, "entryShut")
-        let y = title.frame.minY, row = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Паспорт'")).firstMatch
+        let y = title.frame.minY, row = app.buttons.matching(NSPredicate(format: "label CONTAINS 'проверь на сайте посольства'")).firstMatch
         row.tap(); sleep(3); snap(app, "entryOpen")
         XCTAssertLessThan(title.frame.minY, y + 12, "лист опустился")
     }
