@@ -19,6 +19,12 @@ enum Atlas {
     static var countries: [Country] { file.c }
     /// 193 государства ООН.
     static let un = Set(file.un)
+    /// Где тоже ставят штамп или считают дни отдельно: непризнанные всеми и отдельные территории.
+    static let more = ["VA", "PS", "TW", "XK", "HK", "MO", "GL", "FO", "AX", "SJ", "GI", "JE", "GG", "IM", "PR", "VI", "VG", "AW", "CW", "SX", "BQ", "BM", "KY", "TC", "AI", "MS", "GP", "MQ", "GF", "BL", "MF", "PM", "RE", "YT", "PF", "NC", "WF", "GU", "MP", "AS", "CK", "NU", "TK", "NF", "FK", "SH", "EH"]
+    /// Все страны и территории по алфавиту языка приложения.
+    static let all: [String] = (Array(un) + more).sorted { name($0).compare(name($1), locale: Lang.locale) == .orderedAscending }
+    /// Чей бывает паспорт.
+    static let passports: [String] = all.filter { un.contains($0) || ["VA", "PS", "TW", "XK"].contains($0) }
     static let byCode = Dictionary(uniqueKeysWithValues: file.c.map { ($0.i, $0) })
 
     static func name(_ code: String) -> String { Lang.locale.localizedString(forRegionCode: code) ?? code }

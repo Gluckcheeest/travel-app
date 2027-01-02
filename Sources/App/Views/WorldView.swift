@@ -165,7 +165,7 @@ struct CountryPage: View {
         let f = Facts.all[code], place = f?.capitalCoord.map { Place(name: f?.capital ?? "", kind: .sight, coord: $0) }
         return Hero(height: 262) {
             ZStack {
-                DS.night
+                if place == nil { DS.night }
                 if let place { PlacePicture(place: place, size: 1000) }
             }
         } over: {

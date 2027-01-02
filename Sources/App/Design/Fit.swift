@@ -92,7 +92,7 @@ final class PageFit {
     @MainActor static var tall: PresentationDetent { if #available(iOS 26, *), Floor.home > 0 { .height((UIScreen.main.bounds.height * 0.9).rounded()) } else { .large } }
     @MainActor private func whole(_ k: String) -> CGFloat? {
         guard !talks.contains(k), let h = height(at(k)) else { return nil }
-        let d = docks[k] ?? 0, all = h + (d > 0 ? 8 + d : Floor.dip)
+        let d = docks[k] ?? 0, all = h + (d > 0 ? 4 + d : Floor.dip)
         return all > UIScreen.main.bounds.height * 0.82 ? nil : max(240, all.rounded(.up))
     }
     @MainActor func detents(_ k: String) -> Set<PresentationDetent> {
@@ -100,8 +100,11 @@ final class PageFit {
         return Self.wide.contains(k) ? [Self.tall] : [Self.part, Self.tall]
     }
     @MainActor func first(_ k: String) -> PresentationDetent { whole(k).map { .height($0) } ?? (Self.wide.contains(k) ? Self.tall : Self.part) }
+    /// Высота, с которой страница открывается, числом. long: не помещается и листается.
+    @MainActor func size(_ k: String) -> CGFloat { whole(k) ?? UIScreen.main.bounds.height * (Self.wide.contains(k) ? 0.9 : 0.66) }
+    @MainActor func long(_ k: String) -> Bool { whole(k) == nil }
     /// Отступ под последней строкой: над кнопкой маленький, у низкого листа как по бокам.
-    @MainActor func tail(_ k: String) -> CGFloat { docks[k] ?? 0 > 0 ? 8 : whole(k) != nil ? Floor.dip : 30 }
+    @MainActor func tail(_ k: String) -> CGFloat { docks[k] ?? 0 > 0 ? 4 : whole(k) != nil ? Floor.dip : 30 }
 }
 
 /// Низ листа. Система добавляет под содержимым место для полоски «домой», из-за него снизу пусто, а по бокам узко. Забираем лишнее: отступ снизу такой же, как по бокам.
@@ -149,12 +152,18 @@ private struct Fitted: ViewModifier {
     @State private var pulled = false
     @State private var swapping = false
     @State private var rested: [String: PresentationDetent] = [:]
+    /// Высота, на которой лист встал в последний раз.
+    @State private var high: CGFloat = 0
     func body(content: Content) -> some View {
         let fit = PageFit.shared, all = fit.detents(name), first = fit.first(name), cur = now ?? first
         content.environment(\.pageFit, fit).environment(\.pageName, name).environment(\.pageKey, key)
             .presentationDetents(all.union(held).union([cur]), selection: Binding(get: { cur }, set: { if $0 != cur { now = $0; pulled = true } }))
-            .onAppear { if now == nil { now = first } }
-            .onChange(of: first) { if !swapping, !(pulled && all.contains(cur)) { go(first) } }
+            .onAppear { if now == nil { now = first; high = fit.size(name) } }
+            .onChange(of: first) {
+                // Раскрыли строку, и страница стала длиннее экрана: лист остаётся как был, а не садится на две трети.
+                if swapping || pulled && all.contains(cur) || fit.long(name) && fit.size(name) < high { return }
+                go(first)
+            }
             .onChange(of: key) { old, _ in
                 rested[old] = pulled ? cur : nil
                 let back = fit.returning == key ? rested[key] : nil
@@ -169,6 +178,7 @@ private struct Fitted: ViewModifier {
     }
     private func go(_ d: PresentationDetent) {
         if let now { held.insert(now) }
+        high = PageFit.shared.size(name)
         withAnimation(.spring(duration: 0.38, bounce: 0)) { now = d }
         Task { @MainActor in try? await Task.sleep(for: .seconds(0.7)); if now == d { held = [] } }
     }
@@ -216,7 +226,7 @@ struct LowSheet<V: View>: View {
     @State private var high: CGFloat = 320
     var body: some View {
         ScrollView {
-            content.foregroundStyle(DS.ink).frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 16).padding(.top, 16).padding(.bottom, Floor.dip)
+            content.foregroundStyle(DS.ink).frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 16).padding(.top, 16).background { TopStop() }.padding(.bottom, Floor.dip)
                 .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { high = $0 }
         }
         .scrollBounceBehavior(.basedOnSize).scrollDismissesKeyboard(.interactively)

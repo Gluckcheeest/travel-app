@@ -269,6 +269,7 @@ struct ExpenseView: View {
                     .dock()
             }
             .onAppear(perform: start)
+            .keeping(key, left)
             .task { await Rates.refresh(); if rate.isEmpty { fillRate() } }
             // Пришли за чеком: камера сразу, как лист встал.
             .task { if scan { try? await Task.sleep(for: .milliseconds(450)); if Scanner.available { scanning = true } else { picking = true } } }
@@ -289,8 +290,24 @@ struct ExpenseView: View {
         return Money.parse(rate).map { a * $0 }
     }
 
+    private struct Left: Codable, Equatable { var e: Expense; var amount: String; var rate: String }
+    @State private var was: Left?
+    @State private var back = false
+    private var key: String { "expense-" + (id?.uuidString ?? "new-\(store.trip?.id.uuidString ?? "")") }
+    private var left: Left? {
+        guard let draft, let was else { return nil }
+        // Курс приходит сам: он не правка.
+        var x = Left(e: draft, amount: amount, rate: rate); if x.e.currency == was.e.currency, id == nil { x.rate = was.rate }
+        return x == was || id == nil && amount.isEmpty && draft.title.isEmpty ? nil : Left(e: draft, amount: amount, rate: rate)
+    }
     private func start() {
-        guard draft == nil, let t = store.trip else { return }
+        guard draft == nil else { return }
+        fresh()
+        if let draft { was = Left(e: draft, amount: amount, rate: rate) }
+        if !scan, let x = Drafts.take(key, as: Left.self) { draft = x.e; amount = x.amount; rate = x.rate; back = PageFit.shared.returning == nil }
+    }
+    private func fresh() {
+        guard let t = store.trip else { return }
         if let e = t.expenses.first(where: { $0.id == id }) {
             draft = e; amount = Money.input(e.amount)
             rate = e.currency == t.currency ? "" : String(format: "%.5g", e.rate).replacingOccurrences(of: ".", with: Lang.decimal)
@@ -324,7 +341,7 @@ struct ExpenseView: View {
         e.rate = e.currency == t.currency ? 1 : Money.parse(rate) ?? 1
         e.title = e.title.trimmingCharacters(in: .whitespaces)
         if e.split.isEmpty { e.split = t.people.map(\.id) }
-        store.saveExpense(e); dismiss()
+        store.saveExpense(e); Drafts.finish(key); dismiss()
     }
 
     private func bind<T>(_ k: WritableKeyPath<Expense, T>, _ or: T) -> Binding<T> { Binding(get: { draft?[keyPath: k] ?? or }, set: { draft?[keyPath: k] = $0 }) }
@@ -341,6 +358,7 @@ struct ExpenseView: View {
                     Button { picking = true } label: { Label(L("Выбрать фото"), systemImage: "photo") }
                 } label: { Label(L("Чек"), systemImage: "doc.text.viewfinder").font(.footnote.weight(.semibold)).padding(.horizontal, 14).frame(height: 38).track(.capsule).contentShape(.capsule) }.foregroundStyle(DS.ink)
             }.headRow()
+            if back { DraftNote { Drafts.drop(key); withAnimation(DS.move) { back = false; amount = ""; fresh(); if let draft { was = Left(e: draft, amount: amount, rate: rate) } } } }
             VStack(spacing: 0) {
                 sum(t, d).padding(.horizontal, 14).padding(.top, 16).padding(.bottom, 14)
                 Divider().padding(.horizontal, 14)
@@ -391,7 +409,7 @@ struct ExpenseView: View {
                     }
                 }
             }
-            if let id { Button { store.deleteExpense(id); dismiss() } label: { Text(L("Удалить трату")).font(.subheadline.weight(.semibold)).foregroundStyle(DS.bad).frame(maxWidth: .infinity, minHeight: 44) } }
+            if let id { Button { store.deleteExpense(id); Drafts.finish(key); dismiss() } label: { Text(L("Удалить трату")).font(.subheadline.weight(.semibold)).foregroundStyle(DS.bad).frame(maxWidth: .infinity, minHeight: 44) } }
         }
         .foregroundStyle(DS.ink).padding(.horizontal, 16).page()
     }

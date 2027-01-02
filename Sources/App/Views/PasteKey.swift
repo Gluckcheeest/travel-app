@@ -4,11 +4,13 @@ import SwiftUI
 struct PasteKey: View {
     var look: Pill.Look = .dark
     var wide = false
+    /// Внутри строки ввода.
+    var tight = false
     var pictures: (([UIImage]) -> Void)?
     var done: (String) -> Void
     @State private var problem: String?
     var body: some View {
-        Button(action: take) { Label(L("Вставить"), systemImage: "doc.on.clipboard") }.buttonStyle(Pill(look: look, wide: wide))
+        Group { if tight { Button(action: take) { Text(L("Вставить")).font(.footnote.weight(.semibold)).foregroundStyle(DS.onSolid).padding(.horizontal, 13).frame(height: 30).background(DS.solid, in: .capsule).contentShape(Rectangle().inset(by: -6)) }.buttonStyle(Press()) } else { Button(action: take) { Label(L("Вставить"), systemImage: "doc.on.clipboard") }.buttonStyle(Pill(look: look, wide: wide)) } }
             .alert(L("Нечего вставить"), isPresented: Binding(get: { problem != nil }, set: { if !$0 { problem = nil } })) {
                 if problem == Self.closed, let u = URL(string: UIApplication.openSettingsURLString) { Button(L("Настройки")) { UIApplication.shared.open(u) } }
                 Button(L("Понятно"), role: .cancel) {}

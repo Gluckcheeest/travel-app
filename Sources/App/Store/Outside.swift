@@ -79,6 +79,8 @@ final class Outside: NSObject, WCSessionDelegate {
         get { UserDefaults.standard.bool(forKey: "live") }
         set { UserDefaults.standard.set(newValue, forKey: "live") }
     }
+    /// Есть что показать прямо сейчас.
+    func soon(_ t: Trip, now: Date) -> Bool { !t.undated && content(Self.glance(t, now: now), now: now) != nil }
     private func content(_ g: Glance, now: Date) -> ActivityContent<TripActivity.ContentState>? {
         guard let i = g.stops.firstIndex(where: { $0.start > now }), g.stops[i].start.timeIntervalSince(now) < 8 * 3600 else { return nil }
         let s = g.stops[i], next = g.stops.indices.contains(i + 1) ? g.stops[i + 1] : nil

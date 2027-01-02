@@ -32,7 +32,7 @@ enum LocalWord {
     static let topics: [Topic] = [
         Topic(id: "park", q: "Q22698", words: ["парк", "парки", "park", "parks"], kind: .nature, famous: true),
         Topic(id: "garden", q: "Q1107656", words: ["сад", "сады", "garden", "gardens"], kind: .nature, famous: true),
-        Topic(id: "view", q: "Q6017969", words: ["смотровая площадка", "смотровая", "смотровые площадки", "вид на город", "viewpoint", "view", "views"], kind: .view, famous: true),
+        Topic(id: "view", q: "Q6017969", words: ["смотровая площадка", "смотровая", "смотровые площадки", "вид на город", "вид", "обзорная площадка", "панорама", "viewpoint", "view", "views", "lookout", "observation deck"], kind: .view, famous: true),
         Topic(id: "museum", q: "Q33506", words: ["музей", "музеи", "museum", "museums"], kind: .museum, famous: true),
         Topic(id: "beach", q: "Q40080", words: ["пляж", "пляжи", "beach", "beaches"], kind: .nature, famous: true),
         Topic(id: "church", q: "Q16970", words: ["церковь", "храм", "собор", "церкви", "church", "churches"], kind: .sight, famous: true),
@@ -89,6 +89,8 @@ enum LocalWord {
         if lang == "ca", topic?.id == "vet" { r.append("veterinario") }
         if let e = topic?.words.first(where: { $0.unicodeScalars.allSatisfy(\.isASCII) }) { r.append(e) }
         r.append(q)
+        // Смотровые подписаны по-разному: «lookout», «observation deck».
+        if topic?.id == "view" { r += ["lookout", "observation deck"] }
         var seen = Set<String>()
         return r.filter { seen.insert($0.lowercased()).inserted }
     }

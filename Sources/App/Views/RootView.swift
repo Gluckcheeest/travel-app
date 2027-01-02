@@ -10,18 +10,27 @@ struct RootView: View {
     @Environment(\.accessibilityReduceMotion) private var calm
     private let prefs = Prefs.shared
 
+    /// Место под экран без полей системы.
+    private struct Room: Equatable { var high: CGFloat; var top: CGFloat; var low: CGFloat }
+    @State private var room: Room = {
+        let i = (UIApplication.shared.connectedScenes.first as? UIWindowScene)?.windows.first?.safeAreaInsets ?? UIEdgeInsets(top: 59, left: 0, bottom: 34, right: 0)
+        return Room(high: UIScreen.main.bounds.height - i.top - i.bottom, top: i.top, low: i.bottom)
+    }()
+
     var body: some View {
         @Bindable var ui = ui
-        GeometryReader { g in
-            let full = g.size.height - 56
-            let heights: [Detent: CGFloat] = [.low: 186, .mid: g.size.height * (store.trip != nil && ui.tab == .now ? 0.63 : 0.56), .full: full]
-            ZStack(alignment: .bottom) {
+        // Всё читаем прямо здесь. Внутри GeometryReader система теряла обновления: панель «Добавить» вставала в угол, а шапка помнила старое число дней.
+        let adding = ui.plus, toast = store.toast
+            let full = room.high - 56
+            let heights: [Detent: CGFloat] = [.low: 186, .mid: room.high * (store.trip != nil && ui.tab == .now ? 0.63 : 0.56), .full: full]
+            return ZStack(alignment: .bottom) {
+                Color.clear.onGeometryChange(for: Room.self) { Room(high: $0.size.height, top: $0.safeAreaInsets.top, low: $0.safeAreaInsets.bottom) } action: { if $0.high > 200 { room = $0 } }
                 // Google отдаёт список только странице в открытом окне: она работает под картой.
                 if let r = Importing.shared.reader { Color.clear.overlay { GoogleWeb(reader: r).frame(width: 390, height: 640) }.allowsHitTesting(false).accessibilityHidden(true) }
-                MapLayer(bottom: ui.detent == .low ? 200 : g.size.height * 0.6)
+                MapLayer(bottom: ui.detent == .low ? 200 : room.high * 0.6)
                 if ui.tab == .world { GlobeScreen(trip: store.trip, bottom: heights[ui.detent == .full ? .mid : ui.detent] ?? 300).transition(.opacity) }
                 LinearGradient(colors: [(ui.night ? Color(hex: 0x101012) : .white).opacity(0.75), .clear], startPoint: .top, endPoint: .bottom)
-                    .frame(height: g.safeAreaInsets.top + 26).frame(maxHeight: .infinity, alignment: .top)
+                    .frame(height: room.top + 26).frame(maxHeight: .infinity, alignment: .top)
                     .ignoresSafeArea().allowsHitTesting(false)
                 if store.trip != nil, ui.tab != .feed {
                     TopBar().environment(\.colorScheme, ui.night ? .dark : .light).frame(maxHeight: .infinity, alignment: .top)
@@ -29,9 +38,9 @@ struct RootView: View {
                 Group {
                     if let trip = store.trip, ui.tab == .feed {
                         FeedView(trip: trip).transition(.opacity)
-                        NavBar(low: g.safeAreaInsets.bottom > 0)
+                        NavBar(low: room.low > 0)
                     } else if let trip = store.trip {
-                        BottomSheet(detent: $ui.detent, heights: heights, low: g.safeAreaInsets.bottom, fade: true) {
+                        BottomSheet(detent: $ui.detent, heights: heights, low: room.low, fade: true) {
                             SheetHeader(trip: trip)
                         } pinned: {
                             if ui.tab == .plan, ui.segment == .plan { DayBar(trip: trip).font(.subheadline).foregroundStyle(DS.ink).padding(.horizontal, 16).padding(.bottom, 10) }
@@ -50,9 +59,9 @@ struct RootView: View {
                             }
                         }
                         .transition(.move(edge: .bottom))
-                        NavBar(low: g.safeAreaInsets.bottom > 0)
+                        NavBar(low: room.low > 0)
                     } else {
-                        BottomSheet(detent: $ui.detent, heights: heights, low: g.safeAreaInsets.bottom) {
+                        BottomSheet(detent: $ui.detent, heights: heights, low: room.low) {
                             if ui.tab == .world { WorldHeader() } else { HStack(spacing: 12) {
                                 Plate(icon: "airplane.departure", hex: 0x0E8A66, size: 44)
                                 VStack(alignment: .leading, spacing: 1) {
@@ -73,14 +82,13 @@ struct RootView: View {
                         }
                     }
                     ImportPill().frame(maxHeight: .infinity, alignment: .top)
-                    if ui.plus { PlusPanel() }
-                    if let t = store.toast { ToastView(toast: t) }
                 }
                 .environment(\.colorScheme, prefs.dark ? .dark : .light)
             }
-            .animation(calm ? nil : DS.move, value: store.toast)
+            .overlay { PlusPanel(open: adding).environment(\.colorScheme, prefs.dark ? .dark : .light) }
+            .overlay { Color.clear.overlay(alignment: .bottom) { if let toast { ToastView(toast: toast) } }.environment(\.colorScheme, prefs.dark ? .dark : .light).allowsHitTesting(toast != nil) }
+            .animation(calm ? nil : DS.move, value: toast)
             .toggleStyle(Switch())
-        }
         .ignoresSafeArea(.keyboard)
         .preferredColorScheme(ui.night ? .dark : .light)
         .sheet(isPresented: Binding(get: { ui.page != nil }, set: { if !$0 { ui.page = nil } })) { SheetPages() }
@@ -445,8 +453,16 @@ struct NavBar: View {
 
 /// Что добавить: стеклянная панель вырастает из плюса.
 struct PlusPanel: View {
+    var open: Bool
     @Environment(UIState.self) private var ui
     var body: some View {
+        ZStack(alignment: .bottom) {
+            Color.clear.allowsHitTesting(false)
+            if open { panel }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
+    }
+    @ViewBuilder private var panel: some View {
         ZStack(alignment: .bottom) {
             Color.black.opacity(0.22).ignoresSafeArea().onTapGesture(perform: close).accessibilityHidden(true).transition(.opacity)
             VStack(alignment: .leading, spacing: 10) {

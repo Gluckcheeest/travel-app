@@ -88,7 +88,7 @@ struct AttachBox: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            if !items.isEmpty {
+            if !items.isEmpty, slim { strip } else if !items.isEmpty {
                 LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 3), spacing: 8) {
                     ForEach(items) { a in
                         Button { open(a) } label: { AttachTile(item: a).aspectRatio(1, contentMode: .fit).contentShape(.rect) }.buttonStyle(Press())
@@ -97,13 +97,13 @@ struct AttachBox: View {
                     }
                 }
             }
-            HStack(spacing: lead == nil ? 8 : 6) {
+            if linking, slim { LinkField(text: $link, slim: true, close: { withAnimation(DS.move) { linking = false; problem = nil } }) { add($0) }.transition(.opacity) } else { HStack(spacing: lead == nil ? 8 : 6) {
                 if let lead { PhotosPicker(selection: lead, maxSelectionCount: 30, matching: .images) { way(L("Фото"), "photo") }.buttonStyle(Press()) }
                 PhotosPicker(selection: $picked, maxSelectionCount: 20, matching: photos ? .any(of: [.images, .videos]) : .videos) { way(photos ? slim ? L("Фото") : L("Фото, видео") : L("Видео"), photos ? "photo.on.rectangle.angled" : "video.fill") }.buttonStyle(Press())
                 Button { filing = true } label: { way(slim ? "PDF" : L("Файл PDF"), "doc.badge.plus") }.buttonStyle(Press())
                 Button { withAnimation(DS.move) { link = ""; problem = nil; linking.toggle() } } label: { way(L("Ссылка"), "link") }.buttonStyle(Press())
-            }
-            if linking { LinkField(text: $link) { add($0) }.transition(.scale(scale: 0.96, anchor: .top).combined(with: .opacity)) }
+            } }
+            if linking, !slim { LinkField(text: $link) { add($0) }.transition(.scale(scale: 0.96, anchor: .top).combined(with: .opacity)) }
             if busy { HStack(spacing: 8) { ProgressView().controlSize(.small); Text(L("Копирую в приложение")).font(.caption).foregroundStyle(DS.mut) } }
             if let problem { Text(problem).font(.caption).foregroundStyle(DS.bad) }
         }
@@ -111,6 +111,30 @@ struct AttachBox: View {
         .fileImporter(isPresented: $filing, allowedContentTypes: [.pdf, .image, .movie], allowsMultipleSelection: true) { r in if case .success(let l) = r { files(l) } }
         .quickLookPreview($viewing, in: items.filter { $0.kind != .link }.map(Attach.named))
         .sensoryFeedback(.success, trigger: items.count)
+    }
+    /// Вложения лентой: снимок квадратом, файл и ссылка строкой с названием. Листать длинную страницу ради них не нужно.
+    private var strip: some View {
+        ScrollView(.horizontal) {
+            HStack(spacing: 7) {
+                ForEach(items) { a in
+                    let flat = a.kind == .pdf || a.kind == .link
+                    Button { open(a) } label: {
+                        if flat {
+                            HStack(spacing: 10) {
+                                Group { if let t = a.thumb { MediaPicture(name: t) } else { ZStack { DS.knob; Image(systemName: a.icon).font(.footnote.weight(.semibold)).foregroundStyle(DS.mut) } } }.frame(width: 44, height: 44).clipShape(.rect(cornerRadius: 11, style: .continuous))
+                                VStack(alignment: .leading, spacing: 1) { Text(a.title.isEmpty ? a.label : a.title).font(.footnote.weight(.semibold)).lineLimit(1); Text(a.kind == .pdf ? "PDF" : URL(string: a.ref)?.host()?.replacingOccurrences(of: "www.", with: "") ?? a.ref).font(.caption2).foregroundStyle(DS.mut).lineLimit(1) }
+                                Spacer(minLength: 26)
+                            }
+                            .foregroundStyle(DS.ink).padding(6).frame(width: items.count == 1 ? nil : 214, height: 56).containerRelativeFrame(.horizontal) { w, _ in items.count == 1 ? w : 214 }.background(DS.fill, in: .rect(cornerRadius: 16, style: .continuous)).contentShape(.rect)
+                        } else { AttachTile(item: a).frame(width: 56, height: 56).contentShape(.rect) }
+                    }
+                    .buttonStyle(Press()).accessibilityLabel(a.label)
+                    .overlay(alignment: flat ? .trailing : .topTrailing) { Button { withAnimation(DS.move) { items.removeAll { $0.id == a.id } } } label: { Image(systemName: "xmark.circle.fill").font(.footnote).symbolRenderingMode(.palette).foregroundStyle(.white, .black.opacity(0.55)).padding(flat ? 12 : 4).contentShape(Rectangle().inset(by: -6)) }.accessibilityLabel(L("Убрать \(a.label)")) }
+                    .transition(.scale(scale: 0.85).combined(with: .opacity))
+                }
+            }
+        }
+        .scrollIndicators(.hidden).scrollBounceBehavior(.basedOnSize, axes: .horizontal).frame(height: 56)
     }
     @ViewBuilder private func way(_ t: String, _ icon: String) -> some View {
         if slim {
@@ -153,15 +177,27 @@ struct AttachBox: View {
 /// Строка для ссылки: пусто, значит «Вставить», начали писать, значит «Добавить».
 struct LinkField: View {
     @Binding var text: String
+    /// Одна невысокая строка на месте кнопок.
+    var slim = false
+    var close: () -> Void = {}
     var done: (String) -> Void
     @FocusState private var typing: Bool
     var body: some View {
         HStack(spacing: 8) {
-            TextField("https://", text: $text).textInputAutocapitalization(.never).autocorrectionDisabled().keyboardType(.URL).submitLabel(.done).focused($typing).onSubmit { if !text.isEmpty { done(text) } }.field("link")
-            if text.isEmpty { PasteKey { done($0) } } else { Button(L("Добавить")) { done(text) }.buttonStyle(Pill(look: .dark)) }
+            if slim {
+                Image(systemName: "link").font(.footnote.weight(.semibold)).foregroundStyle(DS.mut)
+                input.font(.subheadline)
+                if text.isEmpty { PasteKey(tight: true) { done($0) } } else { Button { done(text) } label: { Text(L("Добавить")).font(.footnote.weight(.semibold)).foregroundStyle(DS.onSolid).padding(.horizontal, 13).frame(height: 30).background(DS.solid, in: .capsule).contentShape(Rectangle().inset(by: -6)) }.buttonStyle(Press()) }
+                Button(action: close) { Image(systemName: "xmark").font(.caption.weight(.bold)).foregroundStyle(DS.mut).frame(width: 30, height: 40).contentShape(.rect) }.buttonStyle(Press()).accessibilityLabel(L("Закрыть"))
+            } else {
+                input.field("link")
+                if text.isEmpty { PasteKey { done($0) } } else { Button(L("Добавить")) { done(text) }.buttonStyle(Pill(look: .dark)) }
+            }
         }
+        .padding(.leading, slim ? 13 : 0).padding(.trailing, slim ? 3 : 0).frame(minHeight: slim ? 40 : 46).background { if slim { Capsule().fill(DS.fill) } }
         .onAppear { typing = true }.animation(DS.quick, value: text.isEmpty)
     }
+    private var input: some View { TextField("https://", text: $text).textInputAutocapitalization(.never).autocorrectionDisabled().keyboardType(.URL).submitLabel(.done).focused($typing).onSubmit { if !text.isEmpty { done(text) } } }
 }
 
 struct MemoPage: View {
@@ -171,50 +207,86 @@ struct MemoPage: View {
     @Environment(Store.self) private var store
     @Leaving private var dismiss
     @State private var draft: Memo?
+    @State private var was: Memo?
+    @State private var back = false
+    @State private var choosing = false
     @State private var busy = false
     @FocusState private var writing: Bool
+    private var key: String { "memo-" + (id?.uuidString ?? "new-\(store.trip?.id.uuidString ?? "")-\(day ?? -1)-\(place?.uuidString ?? "")") }
+    private var left: Memo? { guard let d = draft, let was else { return nil }; return d == was || id == nil && d.empty ? nil : d }
+    private func fresh() -> Memo { store.trip?.memos.first { $0.id == id } ?? Memo(day: day, placeID: place, made: store.today) }
 
     var body: some View {
         ScrollView {
             if let t = store.trip, let m = draft {
-                VStack(alignment: .leading, spacing: 12) {
+                VStack(alignment: .leading, spacing: 10) {
                     Text(id == nil ? L("Новая заметка") : L("Заметка")).title()
+                    if back { DraftNote { Drafts.drop(key); withAnimation(DS.move) { back = false; draft = fresh(); was = draft } } }
                     where_(t, m)
                     // Один лист бумаги: заголовок, текст и вложения вместе.
                     VStack(alignment: .leading, spacing: 10) {
                         TextField(L("Заголовок"), text: bind(\.title)).font(.title3.weight(.bold)).tracking(-0.3).submitLabel(.next).onSubmit { writing = true }
-                        TextField(L("Бронь, код двери, что не забыть"), text: bind(\.text), axis: .vertical).lineSpacing(3).focused($writing).lineLimit(5...24)
+                        TextField(L("Бронь, код двери, что не забыть"), text: bind(\.text), axis: .vertical).lineSpacing(3).focused($writing).lineLimit(3...24)
                         AttachBox(items: bind(\.items), busy: $busy, slim: true).padding(.top, 2)
                     }
-                    .padding(.horizontal, 16).padding(.top, 16).padding(.bottom, 12).card(26)
-                    if let id { Button { store.deleteMemo(id); dismiss() } label: { Text(L("Удалить заметку")).font(.subheadline.weight(.semibold)).foregroundStyle(DS.bad).frame(maxWidth: .infinity, minHeight: 44) } }
+                    .padding(.horizontal, 14).padding(.top, 14).padding(.bottom, 12).card(26)
+                    if let id { Button { store.deleteMemo(id); Drafts.finish(key); dismiss() } label: { Text(L("Удалить заметку")).font(.subheadline.weight(.semibold)).foregroundStyle(DS.bad).frame(maxWidth: .infinity, minHeight: 44) } }
                 }
                 .foregroundStyle(DS.ink).padding(.horizontal, 16).page()
             }
         }
         .scrollDismissesKeyboard(.interactively)
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            Button(L("Сохранить")) { if let m = draft { store.saveMemo(m); dismiss() } }.buttonStyle(Pill(look: .dark, wide: true)).disabled(draft?.empty != false || busy).dock()
+            Button(L("Сохранить")) { if let m = draft { store.saveMemo(m); Drafts.finish(key); dismiss() } }.buttonStyle(Pill(look: .dark, wide: true)).disabled(draft?.empty != false || busy).dock()
         }
         .onAppear {
-            guard draft == nil, let t = store.trip else { return }
-            draft = t.memos.first { $0.id == id } ?? Memo(day: day, placeID: place, made: store.today)
+            guard draft == nil, store.trip != nil else { return }
+            let m = fresh(); was = m; draft = m
+            if let x = Drafts.take(key, as: Memo.self) { draft = x; back = PageFit.shared.returning == nil }
         }
+        .keeping(key, left)
+        .sheet(isPresented: $choosing) { if let t = store.trip, let m = draft { MemoOwner(trip: t, memo: m) { d, p in draft?.day = d; draft?.placeID = p } } }
     }
     private func bind<T>(_ k: WritableKeyPath<Memo, T>) -> Binding<T> { Binding(get: { (draft ?? Memo())[keyPath: k] }, set: { draft?[keyPath: k] = $0 }) }
 
     /// К чему относится: вся поездка, день или место.
     private func where_(_ t: Trip, _ m: Memo) -> some View {
-        Menu {
-            Button { draft?.day = nil; draft?.placeID = nil } label: { Label(L("Вся поездка"), systemImage: "suitcase.rolling.fill") }
-            Menu(L("День")) { ForEach(t.days.indices, id: \.self) { d in Button(t.dayName(d)) { draft?.day = d; draft?.placeID = nil } } }
-            if !t.places.isEmpty { Menu(L("Место")) { ForEach(t.places) { p in Button(p.name) { draft?.placeID = p.id; draft?.day = nil } } } }
-        } label: {
+        Button { writing = false; choosing = true } label: {
             HStack(spacing: 7) { Image(systemName: m.placeID != nil ? "mappin" : m.day != nil ? "calendar" : "suitcase.rolling.fill"); Text(t.owner(m)).lineLimit(1); Image(systemName: "chevron.down").font(.system(size: 9, weight: .heavy)).foregroundStyle(DS.mut) }
                 .font(.footnote.weight(.semibold)).foregroundStyle(DS.ink).padding(.horizontal, 13).frame(height: 36).track(.capsule).contentShape(Rectangle().inset(by: -4))
         }
-        .accessibilityLabel(L("К чему заметка: \(t.owner(m))"))
+        .buttonStyle(Press()).accessibilityLabel(L("К чему заметка: \(t.owner(m))"))
     }
+}
+
+/// К чему относится заметка: дни и места видны сразу, без меню внутри меню.
+private struct MemoOwner: View {
+    var trip: Trip
+    var memo: Memo
+    var pick: (Int?, UUID?) -> Void
+    @Environment(\.dismiss) private var dismiss
+    var body: some View {
+        LowSheet {
+            VStack(alignment: .leading, spacing: 11) {
+                Text(L("К чему заметка?")).title()
+                Button { go(nil, nil) } label: { Row(icon: "suitcase.rolling.fill", title: L("Вся поездка"), hex: 0xC76A00) { mark(memo.day == nil && memo.placeID == nil) }.padding(.horizontal, 13).padding(.vertical, 4).card(20).contentShape(.rect) }.buttonStyle(Press())
+                Head(L("День"))
+                Wrap(gap: 7, line: 7) { ForEach(trip.days.indices, id: \.self) { d in Chip(title: trip.undated ? L("День \(d + 1)") : RuDate.short(trip.date(ofDay: d), trip.timeZone), dot: DS.day(d), on: memo.day == d) { go(d, nil) } } }
+                if !trip.places.isEmpty {
+                    Head(L("Место"))
+                    LazyVStack(spacing: 0) {
+                        ForEach(trip.places) { p in
+                            Button { go(nil, p.id) } label: { PlaceLine(place: p, sub: p.kind.title, size: 44) { mark(memo.placeID == p.id) }.contentShape(.rect) }.buttonStyle(Press())
+                            if p.id != trip.places.last?.id { Divider().padding(.leading, 56) }
+                        }
+                    }
+                    .padding(.horizontal, 12).padding(.vertical, 3).card()
+                }
+            }
+        }
+    }
+    private func mark(_ on: Bool) -> some View { Image(systemName: on ? "checkmark.circle.fill" : "circle").foregroundStyle(on ? DS.ink : DS.mut.opacity(0.5)) }
+    private func go(_ d: Int?, _ p: UUID?) { withAnimation(DS.quick) { pick(d, p) }; dismiss() }
 }
 
 extension Trip {

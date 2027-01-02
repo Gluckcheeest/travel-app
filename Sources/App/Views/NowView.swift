@@ -1,8 +1,10 @@
+import ActivityKit
 import MapKit
 import SwiftUI
 
 struct NowView: View {
     var trip: Trip
+    @State private var need: Permit?
     @Environment(Store.self) private var store
     @Environment(UIState.self) private var ui
 
@@ -109,9 +111,7 @@ struct NowView: View {
         Toggle(isOn: Binding(get: { trip.reminders }, set: { on in
             guard on else { store.setReminders(false); return }
             Task { @MainActor in
-                if await Reminders.ask() { store.setReminders(true) } else {
-                    store.toast = Toast(text: L("Уведомления выключены. Включи их в Настройках iPhone"), undo: false)
-                }
+                if await Reminders.ask() { store.setReminders(true) } else { need = .notes }
             }
         })) {
             VStack(alignment: .leading, spacing: 2) {
@@ -119,20 +119,29 @@ struct NowView: View {
                 Text(L("За 10 минут, дорога считается примерно")).font(.caption).foregroundStyle(DS.mut)
             }
         }
-        .padding(.vertical, 9)
+        .padding(.vertical, 9).contentShape(.rect)
+        .asking($need) { store.setReminders(true) }
     }
 }
 
 struct LiveToggle: View {
     var trip: Trip
     @Environment(Store.self) private var store
-    @State private var on = Outside.liveOn
+    @State private var need: Permit?
+    @State private var on = Outside.liveOn && ActivityAuthorizationInfo().areActivitiesEnabled
     var body: some View {
         Toggle(isOn: $on) {
             VStack(alignment: .leading, spacing: 2) { Text(L("План на экране блокировки")).font(.subheadline.weight(.semibold)); Text(L("Следующее место и сколько до выхода")).font(.caption).foregroundStyle(DS.mut) }
         }
         .padding(.vertical, 9)
-        .onChange(of: on) { Outside.liveOn = on; Outside.shared.push(trip, now: store.now) }
+        .onChange(of: on) {
+            if on, !ActivityAuthorizationInfo().areActivitiesEnabled { need = .live; withAnimation(DS.quick) { on = false }; return }
+            guard on != Outside.liveOn else { return }
+            Outside.liveOn = on; Outside.shared.push(trip, now: store.now)
+            // План появляется за восемь часов до места: говорим об этом, чтобы пустой экран не казался поломкой.
+            if on, !Outside.shared.soon(trip, now: store.now) { store.toast = Toast(text: L("План появится за 8 часов до следующего места"), undo: false) }
+        }
+        .asking($need) { withAnimation(DS.quick) { on = true } }
     }
 }
 
@@ -201,13 +210,18 @@ struct Backdrop: View {
     var place: Place?
     var trip: Trip?
     var colors: [Color]
+    @State private var ready = false
     var body: some View {
         ZStack {
+            // Пока снимка нет, карточка цвета неба в этот час. Чёрной она не бывает.
             LinearGradient(colors: colors, startPoint: .topLeading, endPoint: .bottomTrailing)
             if place != nil || trip != nil {
                 Group { if let trip { TripPhoto(trip: trip) } else if let place { PlacePicture(place: place, size: 900) } }
+                    .onPreferenceChange(HasPicture.self) { v in withAnimation(.easeOut(duration: 0.25)) { ready = v || trip?.cover != nil } }
+                    .onAppear { if trip?.cover != nil { ready = true } }
+                    .opacity(ready ? 1 : 0)
                 // Снимок остаётся своего цвета, темнеет только под текстом.
-                LinearGradient(stops: [.init(color: .black.opacity(0.12), location: 0), .init(color: .black.opacity(0.42), location: 0.4), .init(color: .black.opacity(0.78), location: 1)], startPoint: .top, endPoint: .bottom)
+                LinearGradient(stops: [.init(color: .black.opacity(0.12), location: 0), .init(color: .black.opacity(0.42), location: 0.4), .init(color: .black.opacity(0.78), location: 1)], startPoint: .top, endPoint: .bottom).opacity(ready ? 1 : 0)
             }
         }
     }

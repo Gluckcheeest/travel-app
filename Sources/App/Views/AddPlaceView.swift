@@ -36,7 +36,7 @@ struct AddPlaceView: View {
                 case .loading where found.isEmpty: skeleton
                 case .failed: message(L("Поиск не ответил"), L("Проверь интернет и попробуй ещё раз."))
                 case .done where found.isEmpty: VStack(spacing: 10) {
-                    message(L("Рядом такого нет"), L("Искал на местном, английском и русском. Попробуй другое слово, адрес или поищи шире."))
+                    message(L("Нигде не нашлось"), L("Искал рядом, по всей стране и в мире. Проверь, как написано, или попробуй адрес."))
                     if let u = URL(string: "https://www.google.com/maps/search/?api=1&query=" + (local?.text ?? text).appending(" ").appending(store.trip?.title ?? "").addingPercentEncoding(withAllowedCharacters: .alphanumerics)!) { Link(destination: u) { Label(L("Искать в Google Картах"), systemImage: "arrow.up.right") }.buttonStyle(Pill(look: .dark)) }
                 }
                 default: results
@@ -195,7 +195,10 @@ struct AddPlaceView: View {
 
     private var results: some View {
         let from = here ? Whereabouts.shared.coord ?? ui.spot(store) : ui.spot(store)
+        let t = store.trip, c = here ? Whereabouts.shared.coord ?? t?.center(ui.day) : t?.center(ui.day)
+        let away = c.flatMap { c in found.map { Planner.distance($0.coord, c) }.min() } ?? 0
         return LazyVStack(spacing: 0) {
+            if away > 15 { Label(L("Рядом нет, ближайшее в \(Fmt.km(away))"), systemImage: "arrow.up.left.and.arrow.down.right").font(.footnote.weight(.medium)).foregroundStyle(DS.mut).frame(maxWidth: .infinity, alignment: .leading).padding(.vertical, 6) }
             ForEach(found) { p in
                 let saved = store.trip?.places.contains { $0.name == p.name && Planner.distance($0.coord, p.coord) < 0.05 } ?? false
                 HStack(spacing: 4) {
@@ -211,6 +214,7 @@ struct AddPlaceView: View {
                 }
                 .padding(.vertical, 7)
             }
+            if state == .loading { HStack(spacing: 8) { ProgressView().controlSize(.small); Text(L("Ищу ещё")).font(.caption).foregroundStyle(DS.mut) }.padding(.vertical, 12) } else if OpenPlaces.shared.used(found), let u = URL(string: "https://www.openstreetmap.org/copyright") { Link(L("Часть мест: © участники OpenStreetMap"), destination: u).font(.caption2).foregroundStyle(DS.mut).padding(.vertical, 12) }
         }
         .padding(.bottom, 80)
         .sensoryFeedback(.success, trigger: store.trip?.places.count)
@@ -223,12 +227,13 @@ struct AddPlaceView: View {
     private func search() async {
         let q = text.trimmingCharacters(in: .whitespaces)
         guard q.count > 1, let t = store.trip else { state = .idle; found = []; local = nil; return }
-        state = .loading
+        found = []; state = .loading
         try? await Task.sleep(for: .milliseconds(350))
         guard !Task.isCancelled else { return }
         let c = here ? Whereabouts.shared.coord ?? t.center(ui.day) : t.center(ui.day)
         do {
-            let r = try await PlaceSearch.smart(q, near: c) { w in if !Task.isCancelled { local = w } }
+            // Остановки рядом с этим днём важнее дальних: от ближних к дальним.
+            let r = try await PlaceSearch.broad(q, near: c, also: t.places.map(\.coord) + t.cities.map(\.coord), code: t.code) { w in if !Task.isCancelled { local = w } } step: { l in if !Task.isCancelled { withAnimation(DS.quick) { found = l } } }
             guard !Task.isCancelled else { return }
             withAnimation(DS.quick) { found = r; state = .done }
         } catch {
@@ -319,6 +324,8 @@ enum PlaceSearch {
                 if apple.count >= 8 { break }
             }
             add(await around, to: &apple)
+            // «Hotel Vista» не смотровая.
+            if topic.kind == .view { apple.removeAll { $0.kind == .stay || $0.kind == .food || $0.kind == .cafe || $0.kind == .shop } }
             if topic.q.isEmpty { apple = apple.map { var p = $0; if p.kind == .other || p.kind == .sight { p.kind = topic.kind }; return p }.sorted { Planner.distance($0.coord, c) < Planner.distance($1.coord, c) } }
             var r: [Place] = []
             for (p, photo) in await known.prefix(14) {
@@ -353,6 +360,46 @@ enum PlaceSearch {
         return Array(r.prefix(40))
     }
 
+    /// Поиск, который не сдаётся: рядом, у других остановок поездки, на открытой карте мира, по всей стране и наконец везде.
+    static func broad(_ q: String, near c: Coord, also: [Coord] = [], code: String? = nil, tell: @escaping (Local?) -> Void = { _ in }, step: @escaping ([Place]) -> Void = { _ in }) async throws -> [Place] {
+        let topic = LocalWord.topic(q), enough = topic == nil ? 1 : 6
+        var r: [Place] = [], failure: Error?, answered = false
+        // Видов мест, которых Apple не различает, на открытой карте больше: её спрашиваем сразу.
+        async let open: [Place] = topic.map { only($0.id) == nil } == true ? OpenPlaces.around(topic!, near: c, km: 15) : []
+        do { r = try await smart(q, near: c, tell: tell); answered = true } catch { failure = error }
+        if Task.isCancelled { return [] }
+        if !r.isEmpty { step(r) }
+        blend(await open, into: &r)
+        func near(_ km: Double) -> Int { r.filter { Planner.distance($0.coord, c) < km }.count }
+        if let topic {
+            if near(20) < enough, only(topic.id) != nil { blend(await OpenPlaces.around(topic, near: c, km: 15), into: &r) }
+            if !r.isEmpty, !Task.isCancelled { step(r) }
+            if near(40) < enough, !Task.isCancelled {
+                for x in Nearby.centers(c, also, limit: 3) { if let l = try? await natural(topic.words.first { $0.unicodeScalars.allSatisfy(\.isASCII) } ?? q, near: x, only: only(topic.id)) { answered = true; blend(l.filter { topic.kind != .view || $0.kind != .stay && $0.kind != .food }.map { var p = $0; if p.kind == .other { p.kind = topic.kind }; return p }, into: &r) } }
+                blend(await OpenPlaces.around(topic, near: c, km: 70), into: &r)
+            }
+            if r.isEmpty, !Task.isCancelled, let l = try? await natural(q, near: c, only: only(topic.id), span: 300_000, limit: 300) { answered = true; r = l }
+            // Ближние выше, но известные места, с которых начинается список, не трогаем.
+            let first = r.filter { Planner.distance($0.coord, c) < 20 }, rest = r.filter { Planner.distance($0.coord, c) >= 20 }.sorted { Planner.distance($0.coord, c) < Planner.distance($1.coord, c) }
+            r = first + rest
+        } else if r.isEmpty {
+            // Имя или адрес: весь край вокруг, со страной в запросе, потом весь мир.
+            let land = code.flatMap { Locale(identifier: "en").localizedString(forRegionCode: $0) }
+            for (w, span) in [(q, 900_000.0)] + (land.map { [(q + " " + $0, 1_500_000.0)] } ?? []) where r.isEmpty && !Task.isCancelled {
+                if let l = try? await natural(w, near: c, only: nil, span: span, limit: 2000) { answered = true; r = l.filter { code == nil || Atlas.country(at: $0.coord) == code } }
+            }
+            if r.isEmpty, !Task.isCancelled, let l = try? await OpenPlaces.named(q, near: c) { answered = true; r = l }
+            if r.isEmpty, !Task.isCancelled, let l = try? await anywhere(q) { answered = true; r = l }
+            r.sort { Planner.distance($0.coord, c) < Planner.distance($1.coord, c) }
+        }
+        if r.isEmpty, !answered, let failure { throw failure }
+        return Array(r.prefix(60))
+    }
+    /// Одно место из двух карт не повторяем.
+    private static func blend(_ new: [Place], into r: inout [Place]) {
+        for p in new where !r.contains(where: { let d = Planner.distance($0.coord, p.coord); return d < 0.05 || d < 0.5 && PhotoMatch.score($0.name, p.name) >= 0.6 }) { r.append(p) }
+    }
+
     private static func add(_ new: [Place], to r: inout [Place]) {
         for p in new where !r.contains(where: { $0.name == p.name && Planner.distance($0.coord, p.coord) < 0.1 }) { r.append(p) }
     }
@@ -364,13 +411,13 @@ enum PlaceSearch {
         return convert((try? await run(MKLocalSearch(request: r))) ?? [])
     }
 
-    private static func natural(_ q: String, near c: Coord, only: [MKPointOfInterestCategory]?) async throws -> [Place] {
+    private static func natural(_ q: String, near c: Coord, only: [MKPointOfInterestCategory]?, span: Double = 16000, limit: Double = 150) async throws -> [Place] {
         let r = MKLocalSearch.Request()
         r.naturalLanguageQuery = q
-        r.region = MKCoordinateRegion(center: c.cl, latitudinalMeters: 16000, longitudinalMeters: 16000)
+        r.region = MKCoordinateRegion(center: c.cl, latitudinalMeters: span, longitudinalMeters: span)
         r.resultTypes = only == nil ? [.pointOfInterest, .address] : .pointOfInterest
         if let only { r.pointOfInterestFilter = MKPointOfInterestFilter(including: only) }
-        do { return convert(try await run(MKLocalSearch(request: r)), q).filter { Planner.distance($0.coord, c) < 150 } } catch let e as MKError where e.code == .placemarkNotFound { return [] }
+        do { return convert(try await run(MKLocalSearch(request: r)), q).filter { Planner.distance($0.coord, c) < limit } } catch let e as MKError where e.code == .placemarkNotFound { return [] }
     }
     private static func only(_ topic: String) -> [MKPointOfInterestCategory]? {
         switch topic {

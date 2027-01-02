@@ -388,6 +388,20 @@ final class IdeaTests: XCTestCase {
         XCTAssertEqual(Turn(angle: -90), .left); XCTAssertEqual(Turn(angle: 270), .left); XCTAssertEqual(Turn(angle: 180), .back)
         XCTAssertEqual(Track([]).length, 0)
     }
+    func testSearchWide() {
+        let c = Coord(lat: 41.39, lon: 2.17)
+        let l = Nearby.centers(c, [Coord(lat: 41.4, lon: 2.18), Coord(lat: 41.98, lon: 2.82), Coord(lat: 41.97, lon: 2.81), Coord(lat: 41.12, lon: 1.25)])
+        XCTAssertEqual(l.map { ($0.lat * 100).rounded() / 100 }, [41.12, 41.97], "близкие к уже взятым не повторяем"); XCTAssertEqual(Nearby.centers(c, []), [])
+        XCTAssertEqual(OpenMap.query("view", near: c, km: 15), #"[out:json][timeout:10];(nwr["tourism"="viewpoint"](around:15000,41.39000,2.17000););out center tags 250;"#)
+        XCTAssertNil(OpenMap.query("нет", near: c, km: 1))
+        for t in LocalWord.topics { XCTAssertFalse(OpenMap.tags(t.id).isEmpty, t.id) }
+        let j = #"{"elements":[{"type":"node","lat":41.5,"lon":2.2,"tags":{"name":"Mirador B"}},{"type":"way","center":{"lat":41.40,"lon":2.17},"tags":{"name":"Mirador A","name:ru":"Смотровая А","addr:street":"Carrer","addr:housenumber":"5"}},{"type":"node","lat":41.391,"lon":2.171,"tags":{}},{"type":"node","tags":{}}]}"#
+        let p = OpenMap.parse(Data(j.utf8), kind: .view, title: "Смотровая площадка", lang: "ru", near: c)
+        XCTAssertEqual(p.map(\.name), ["Смотровая А", "Mirador B", "Смотровая площадка"]); XCTAssertEqual(p[0].address, "Carrer 5"); XCTAssertEqual(OpenMap.parse(Data("x".utf8), kind: .view, title: "", lang: "ru", near: c), [])
+        let n = OpenMap.names(Data(#"{"features":[{"geometry":{"coordinates":[2.1,41.3]},"properties":{"name":"Bar X","osm_key":"amenity","osm_value":"bar","city":"Barcelona"}}]}"#.utf8))
+        XCTAssertEqual(n.first?.kind, .food); XCTAssertEqual(n.first?.coord.lat, 41.3); XCTAssertEqual(n.first?.address, "Barcelona")
+        XCTAssertEqual(LocalWord.topic("Вид")?.id, "view"); XCTAssertEqual(Set(Atlas.more).count, Atlas.more.count); XCTAssertTrue(Set(Atlas.more).isDisjoint(with: Atlas.un))
+    }
     func testLocalWord() {
         let bcn = Coord(lat: 41.395, lon: 2.17)
         XCTAssertEqual(LocalWord.language("ES", bcn), "ca"); XCTAssertEqual(LocalWord.language("ES", Coord(lat: 40.42, lon: -3.7)), "es")

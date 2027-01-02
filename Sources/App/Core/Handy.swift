@@ -46,12 +46,12 @@ struct Swap: Equatable { var out: Item; var into: Place }
 
 enum PlanB {
     /// Чем заменить одно место: ближайшие, которых в этом дне нет и которые в это время открыты.
-    static func options(_ e: Item, in items: [Item], pool: [Place], limit: Int = 6) -> [Place] {
+    static func options(_ e: Item, in items: [Item], pool: [Place], limit: Int = 6, km: Double = 15) -> [Place] {
         let used = Set(items.map(\.place.id))
         var r: [Place] = []
         for p in pool.sorted(by: { Planner.distance($0.coord, e.place.coord) < Planner.distance($1.coord, e.place.coord) }) {
             guard r.count < limit else { break }
-            guard !used.contains(p.id), (p.opens ?? 0) <= e.stop.start, (p.closes ?? 1440) >= e.stop.start + 30, Planner.distance(p.coord, e.place.coord) < 15,
+            guard !used.contains(p.id), (p.opens ?? 0) <= e.stop.start, (p.closes ?? 1440) >= e.stop.start + 30, Planner.distance(p.coord, e.place.coord) < km,
                   !items.contains(where: { $0.place.name == p.name }), !r.contains(where: { $0.name == p.name }) else { continue }
             r.append(p)
         }
@@ -59,10 +59,10 @@ enum PlanB {
     }
     static let indoor: Set<PlaceKind> = [.museum, .food, .cafe, .shop]
     /// Чем заменить: ближайшие места, которых в этом дне ещё нет.
-    static func swaps(_ items: [Item], remove: (Item) -> Bool, pool: [Place]) -> [Swap] {
+    static func swaps(_ items: [Item], remove: (Item) -> Bool, pool: [Place], km: Double = 15) -> [Swap] {
         var used = Set(items.map(\.place.id)), r: [Swap] = []
         for e in items where !e.stop.locked && remove(e) {
-            let c = pool.filter { p in !used.contains(p.id) && (p.opens ?? 0) <= e.stop.start && (p.closes ?? 1440) >= e.stop.start + 30 && Planner.distance(p.coord, e.place.coord) < 15 }
+            let c = pool.filter { p in !used.contains(p.id) && (p.opens ?? 0) <= e.stop.start && (p.closes ?? 1440) >= e.stop.start + 30 && Planner.distance(p.coord, e.place.coord) < km }
             guard let best = c.min(by: { Planner.distance($0.coord, e.place.coord) < Planner.distance($1.coord, e.place.coord) }) else { continue }
             used.insert(best.id)
             r.append(Swap(out: e, into: best))

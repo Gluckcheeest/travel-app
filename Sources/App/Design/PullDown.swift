@@ -62,14 +62,49 @@ struct PullDown: UIViewRepresentable {
 struct TopStop: UIViewRepresentable {
     /// Страница, чьё место в списке помним: по «Назад» она откроется там же.
     var key = ""
-    final class C { var watch: NSKeyValueObservation?; weak var scroll: UIScrollView? }
+    final class C {
+        var watch: NSKeyValueObservation?
+        weak var scroll: UIScrollView?
+        private var ears: [NSObjectProtocol] = []
+        private var keys: CGRect = .null
+        private var next: Task<Void, Never>?
+        /// Поле с клавиатурой держим выше неё: под ним видно кнопки и подсказки, а не край строки.
+        func listen() {
+            guard ears.isEmpty else { return }
+            let c = NotificationCenter.default
+            func on(_ n: Notification.Name, _ go: @escaping (Notification) -> Void) { ears.append(c.addObserver(forName: n, object: nil, queue: .main, using: go)) }
+            on(UIResponder.keyboardWillShowNotification) { [weak self] n in self?.keys = n.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect ?? .null; self?.soon() }
+            on(UIResponder.keyboardWillHideNotification) { [weak self] _ in self?.keys = .null; self?.next?.cancel() }
+            on(UITextField.textDidBeginEditingNotification) { [weak self] _ in self?.soon() }
+            on(UITextView.textDidBeginEditingNotification) { [weak self] _ in self?.soon() }
+            on(UITextView.textDidChangeNotification) { [weak self] _ in self?.lift() }
+        }
+        func deaf() { ears.forEach(NotificationCenter.default.removeObserver); ears = []; next?.cancel(); watch = nil }
+        private func soon() {
+            next?.cancel()
+            // Лист ещё поднимается вместе с клавиатурой, поэтому поправляем и сразу, и когда он встал.
+            next = Task { @MainActor [weak self] in for ms in [60, 260, 320] { try? await Task.sleep(for: .milliseconds(ms)); if Task.isCancelled { return }; self?.lift() } }
+        }
+        private static func typing(_ v: UIView) -> UIView? { if v.isFirstResponder { return v }; for s in v.subviews { if let r = typing(s) { return r } }; return nil }
+        private func lift() {
+            guard !keys.isNull, let s = scroll, let w = s.window, !s.isTracking, !s.isDragging, let field = Self.typing(s) else { return }
+            var box = field.convert(field.bounds, to: s)
+            // В длинном тексте следим за строкой, где курсор.
+            if box.height > 130, let x = field as? UITextInput, let r = x.selectedTextRange { let c = field.convert(x.caretRect(for: r.end), to: s); if c.minY.isFinite, c.height > 1 { box = c } }
+            let top = s.contentOffset.y, shown = s.bounds.height - s.adjustedContentInset.bottom, edge = min(top + shown, s.convert(keys, from: w.screen.coordinateSpace).minY)
+            let most = max(top, s.contentSize.height + s.adjustedContentInset.bottom - s.bounds.height)
+            let go = min(top + box.maxY + 96 - edge, most, box.minY - s.adjustedContentInset.top - 64)
+            guard go > top + 2 else { return }
+            UIView.animate(withDuration: 0.22, delay: 0, options: [.curveEaseOut, .allowUserInteraction, .beginFromCurrentState]) { s.contentOffset.y = go }
+        }
+    }
     func makeCoordinator() -> C { C() }
     func makeUIView(context: Context) -> PullDown.Probe {
         let v = PullDown.Probe(), c = context.coordinator
         v.isUserInteractionEnabled = false
         v.found = { s in
             guard c.scroll !== s else { return }
-            c.scroll = s
+            c.scroll = s; c.listen()
             let key = key, want = key.isEmpty ? nil : PageFit.shared.spot(key)
             if let want { Self.restore(s, want) }
             c.watch = s.observe(\.contentOffset) { s, _ in
@@ -94,5 +129,5 @@ struct TopStop: UIViewRepresentable {
         }
     }
     func updateUIView(_ v: PullDown.Probe, context: Context) {}
-    static func dismantleUIView(_ v: PullDown.Probe, coordinator: C) { coordinator.watch = nil }
+    static func dismantleUIView(_ v: PullDown.Probe, coordinator: C) { coordinator.deaf() }
 }

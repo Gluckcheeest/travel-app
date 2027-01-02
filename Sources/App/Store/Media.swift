@@ -31,6 +31,15 @@ enum Media {
         await image(at: dir.appending(path: name), size: size)
     }
 
+    /// Сразу, без ожидания: из памяти, а если нет, с диска. Только для одной большой картинки на экране.
+    static func ready(at url: URL, size: Int) -> UIImage? {
+        let key = "\(url.lastPathComponent)-\(size)" as NSString
+        if let i = cache.object(forKey: key) { return i }
+        guard let s = CGImageSourceCreateWithURL(url as CFURL, nil), let i = shrink(s, to: size) else { return nil }
+        cache.setObject(i, forKey: key)
+        return i
+    }
+
     static func image(at url: URL, size: Int) async -> UIImage? {
         let key = "\(url.lastPathComponent)-\(size)" as NSString
         if let i = cache.object(forKey: key) { return i }

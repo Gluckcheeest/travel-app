@@ -33,7 +33,18 @@ struct PlanBPage: View {
                 Head(rain ? L("День под крышей") : L("Место закрыто? Нажми на него"))
                 if items.isEmpty { Text(L("В этом дне пока нет мест.")).foregroundStyle(DS.mut) }
                 VStack(spacing: 0) { ForEach(items) { e in if e.id != items.first?.id { Divider().padding(.leading, 58) }; row(e, items) } }.padding(.horizontal, 12).padding(.vertical, 4).card()
-                if rain, !busy, swaps.isEmpty { Text(L("Менять нечего: под открытым небом ничего нет, или рядом не нашлось места под крышей.")).font(.footnote).foregroundStyle(DS.mut) }
+                if rain, !items.isEmpty {
+                    if busy { HStack(spacing: 8) { ProgressView().controlSize(.small); Text(L("Ищу, куда спрятаться")).font(.footnote).foregroundStyle(DS.mut) }.transition(.opacity) } else if swaps.isEmpty {
+                        // Две разные новости: менять не нужно и поменять не на что.
+                        let dry = !items.contains { Self.open($0) }
+                        HStack(alignment: .top, spacing: 11) {
+                            Plate(icon: dry ? "checkmark.circle.fill" : "magnifyingglass", hex: dry ? 0x16834F : 0xC76A00, size: 34)
+                            VStack(alignment: .leading, spacing: 1) { Text(dry ? L("Дождь не помешает") : L("Замены под крышей не нашлось")).font(.subheadline.weight(.semibold)); Text(dry ? L("Все места этого дня и так под крышей, менять нечего.") : L("Искал в радиусе 40 км. Нажми на место, чтобы выбрать самому.")).font(.caption).foregroundStyle(DS.mut) }
+                            Spacer(minLength: 0)
+                        }
+                        .padding(12).card(22).transition(.opacity)
+                    }
+                }
                 if !swaps.isEmpty { Button(L("Перестроить день")) { apply(items) }.buttonStyle(Pill(look: .dark, wide: true)).transition(.scale.combined(with: .opacity)) }
             }
         }
@@ -109,15 +120,18 @@ struct PlanBPage: View {
 
     // MARK: действия
 
+    private static let open: (Item) -> Bool = { $0.place.kind == .nature || $0.place.kind == .view }
+
     /// Музей меняем на музей, кафе на кафе: сначала места поездки, потом поиск рядом.
     private func pick(_ e: Item, _ items: [Item]) {
         task?.cancel(); rain = false; swaps = []; options = []; open = e.id; busy = true
         task = Task { @MainActor in
             let own = trip.places.filter { $0.kind == e.place.kind }
             let word = switch e.place.kind { case .food: "ресторан"; case .cafe: "кафе"; case .nature: "парк"; case .view: "смотровая площадка"; case .shop: "рынок"; default: "музей" }
-            let more = (try? await PlaceSearch.smart(word, near: e.place.coord) { _ in }) ?? []
+            let more = (try? await PlaceSearch.broad(word, near: e.place.coord, code: trip.code)) ?? []
             guard !Task.isCancelled, open == e.id else { return }
-            let found = PlanB.options(e, in: items, pool: own + more, limit: 8)
+            var found = PlanB.options(e, in: items, pool: own + more, limit: 8)
+            if found.count < 3 { found = PlanB.options(e, in: items, pool: own + more, limit: 8, km: 40) }
             withAnimation(.easeOut(duration: 0.22)) { options = found; busy = false }
         }
     }
@@ -130,12 +144,16 @@ struct PlanBPage: View {
         if rain { reset(); return }
         task?.cancel(); flight = false; open = nil; rain = true; busy = true
         task = Task { @MainActor in
-            let out: (Item) -> Bool = { $0.place.kind == .nature || $0.place.kind == .view }
+            let out = Self.open
             var pool = trip.places.filter { PlanB.indoor.contains($0.kind) }
             let hits = items.filter { !$0.stop.locked && out($0) }
-            if PlanB.swaps(items, remove: out, pool: pool).count < hits.count, let c = hits.first?.place.coord { pool += (try? await PlaceSearch.smart("музей", near: c) { _ in }) ?? [] }
-            guard !Task.isCancelled else { return }
-            swaps = PlanB.swaps(items, remove: out, pool: pool); busy = false
+            // Музей, потом торговый центр, потом кафе: пока каждому месту не найдётся крыша.
+            for w in ["музей", "торговый центр", "кафе"] where PlanB.swaps(items, remove: out, pool: pool).count < hits.count {
+                for c in hits.map(\.place.coord).reduce(into: [Coord](), { r, c in if r.allSatisfy({ Planner.distance($0, c) > 10 }) { r.append(c) } }).prefix(3) { pool += (try? await PlaceSearch.broad(w, near: c, code: trip.code)) ?? [] }
+                if Task.isCancelled { return }
+            }
+            let near = PlanB.swaps(items, remove: out, pool: pool)
+            withAnimation(DS.move) { swaps = near.count < hits.count ? PlanB.swaps(items, remove: out, pool: pool, km: 40) : near; busy = false }
         }
     }
     private func apply(_ items: [Item]) {

@@ -28,8 +28,8 @@ private struct Plain: View {
         GeometryReader { g in
             let s = min(g.size.width, g.size.height), wide = g.size.height > 130
             ZStack {
-                // Крупная заглушка тёмная: поверх неё лежит белое название.
-                wide ? DS.night : DS.knob
+                // Крупная заглушка цвета места: белое название на ней читается, а чёрного пятна в светлой теме нет.
+                if wide { Color(hex: place.kind.hex).overlay { LinearGradient(colors: [.white.opacity(0.22), .clear], startPoint: .top, endPoint: .bottom) } } else { DS.knob }
                 Voyage.Road().stroke(wide ? .white.opacity(0.14) : DS.ink.opacity(0.09), style: StrokeStyle(lineWidth: max(1.5, s / 34), lineCap: .round, dash: [s / 14, s / 11]))
                 Image(systemName: place.kind.icon).font(.system(size: wide ? min(52, s * 0.3) : s * 0.36, weight: .semibold)).foregroundStyle(wide ? .white.opacity(0.85) : place.kind.tint)
             }
@@ -48,6 +48,8 @@ struct PlacePicture: View {
 
     var body: some View {
         let rec = PhotoStore.shared.rec(place)
+        // Уже лежит на телефоне: большая картинка встаёт в первом же кадре, без заглушки.
+        let image = image ?? (size > 500 ? ready(rec) : nil)
         // Каждый слой в своей рамке, иначе рисунок другой формы сдвигает фото.
         Color.clear
             // Пока фото нет, цвет вида места со значком. Рисунок под снимком не лежит: он просвечивал бы.
@@ -63,7 +65,11 @@ struct PlacePicture: View {
                 let url: URL? = place.photo.map { Media.dir.appending(path: $0) } ?? rec?.file.map { PhotoStore.dir.appending(path: $0) }
                 let i: UIImage? = if let url { await Media.image(at: url, size: size) } else { await Street.shared.image(place, big: size > 500) }
                 guard !Task.isCancelled else { return }
-                withAnimation(.easeOut(duration: 0.25)) { image = i }
+                withAnimation(.easeOut(duration: 0.25)) { self.image = i }
             }
+    }
+    private func ready(_ rec: PhotoStore.Rec?) -> UIImage? {
+        if let u = place.photo.map({ Media.dir.appending(path: $0) }) ?? rec?.file.map({ PhotoStore.dir.appending(path: $0) }) { return Media.ready(at: u, size: size) }
+        return Street.shared.ready(place)
     }
 }

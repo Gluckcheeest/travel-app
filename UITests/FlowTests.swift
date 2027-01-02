@@ -649,6 +649,73 @@ let f = app.textFields["https://"].firstMatch; XCTAssertTrue(f.waitForExistence(
         continueAfterFailure = false
         let app = XCUIApplication(); app.launchArguments = ["-AppleLanguages", "(ru)", "-shot", shot]; app.launch(); return app
     }
+    /// Плюс раскрывается снизу во всю ширину, а не в углу.
+    func testPlusPanel() {
+        let app = launch("plan")
+        let plus = app.buttons["Добавить"].firstMatch
+        XCTAssertTrue(plus.waitForExistence(timeout: 25)); sleep(2)
+        for i in 0..<2 {
+            plus.tap(); let tile = app.buttons["Импорт"].firstMatch; XCTAssertTrue(tile.waitForExistence(timeout: 5)); snap(app, "plus\(i)"); sleep(1); snap(app, "plusDone\(i)")
+            XCTAssertGreaterThan(tile.frame.minY, app.frame.height * 0.4); XCTAssertGreaterThan(tile.frame.minX, app.frame.width * 0.4)
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.2)).tap(); XCTAssertTrue(tile.waitForNonExistence(timeout: 5))
+        }
+    }
+    /// Несохранённая заметка места видна над клавиатурой и не пропадает, пока ходишь в соседний раздел.
+    func testDraftsStay() {
+        let app = launch("place")
+        let note = app.descendants(matching: .any).matching(NSPredicate(format: "placeholderValue BEGINSWITH 'Код двери'")).firstMatch
+        XCTAssertTrue(app.buttons["Маршрут"].firstMatch.waitForExistence(timeout: 25)); sleep(2)
+        for _ in 0..<8 where !(note.exists && note.isHittable) { app.swipeUp(velocity: .slow) }
+        XCTAssertTrue(note.isHittable, "до заметки не докрутить"); note.tap(); note.typeText("door 4512")
+        sleep(2); snap(app, "draftKeys")
+        let save = app.buttons["Сохранить"].firstMatch, keys = app.keyboards.firstMatch
+        let low = min(save.exists ? save.frame.minY : 9999, keys.exists ? keys.frame.minY : 9999), box = app.descendants(matching: .any).matching(NSPredicate(format: "value CONTAINS 'door 4512'")).firstMatch
+        XCTAssertLessThan(box.frame.maxY, low - 30, "поле впритык к клавиатуре")
+        let way = app.buttons["Добавить заметку"].firstMatch
+        XCTAssertTrue(way.isHittable, "кнопки под полем закрыты"); way.tap()
+        XCTAssertTrue(app.staticTexts["Новая заметка"].waitForExistence(timeout: 8)); sleep(1)
+        let t = app.textFields["Заголовок"].firstMatch; t.tap(); t.typeText("Ticket"); sleep(1); snap(app, "draftMemo")
+        app.buttons["Назад"].tap(); sleep(2); snap(app, "draftBack")
+        XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "value CONTAINS 'door 4512'")).firstMatch.exists, "заметка места стёрлась")
+        app.buttons["Добавить заметку"].firstMatch.tap(); XCTAssertTrue(app.staticTexts["Новая заметка"].waitForExistence(timeout: 8)); sleep(1); snap(app, "draftAgain")
+        XCTAssertEqual(app.textFields["Заголовок"].firstMatch.value as? String, "Ticket", "новая заметка стёрлась")
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'К чему заметка'")).firstMatch.tap(); sleep(2); snap(app, "memoOwner")
+        XCTAssertTrue(app.staticTexts["К чему заметка?"].exists)
+    }
+    /// «Смотровая площадка» находит места, а не «рядом нет».
+    func testViewpoints() {
+        let app = launch("viewpoints")
+        let plus = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Добавить в день"))
+        let ok = plus.firstMatch.waitForExistence(timeout: 60); sleep(12); snap(app, "views"); XCTAssertTrue(ok); XCTAssertGreaterThan(plus.count, 2)
+    }
+    /// План Б на дождь: либо замены, либо понятный ответ.
+    func testRainPlan() {
+        let app = launch("planB")
+        let rain = app.buttons["Дождь"].firstMatch
+        XCTAssertTrue(rain.waitForExistence(timeout: 25)); sleep(2); rain.tap(); sleep(15); snap(app, "rain")
+        XCTAssertTrue(app.buttons["Перестроить день"].exists || app.staticTexts["Дождь не помешает"].exists || app.staticTexts["Замены под крышей не нашлось"].exists)
+    }
+    /// Раскрытая строка не опускает лист «Въезда», а список стран полный и с флагами.
+    func testEntryStays() {
+        let app = launch("entry90")
+        let title = app.staticTexts["Въезд"].firstMatch
+        XCTAssertTrue(title.waitForExistence(timeout: 25)); sleep(3); snap(app, "entryShut")
+        let y = title.frame.minY, row = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Паспорт'")).firstMatch
+        row.tap(); sleep(3); snap(app, "entryOpen")
+        XCTAssertLessThan(title.frame.minY, y + 12, "лист опустился")
+    }
+    func testAllLands() {
+        let app = launch("sos")
+        let land = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Гражданство'")).firstMatch
+        XCTAssertTrue(app.staticTexts["SOS"].firstMatch.waitForExistence(timeout: 25)); sleep(2)
+        for _ in 0..<8 where !(land.exists && land.isHittable) { app.swipeUp(velocity: .slow) }
+        land.tap(); sleep(2); snap(app, "lands")
+        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label CONTAINS 'Австралия'")).firstMatch.waitForExistence(timeout: 5))
+        let f = app.textFields["Страна"].firstMatch; f.tap(); f.typeText("Vatican"); sleep(1); snap(app, "landsFind")
+        app.buttons.matching(NSPredicate(format: "label CONTAINS 'Ватикан'")).firstMatch.tap(); sleep(2); snap(app, "landsDone")
+        XCTAssertTrue(land.label.contains("Ватикан"))
+    }
+
     /// «Назад» возвращает в то же место списка, а лист не закрывается.
     func testBackKeepsPlace() {
         let app = launch("settings")

@@ -49,6 +49,7 @@ struct TravelApp: App {
 enum Shots {
     static func prepare(_ s: String, _ store: Store, _ ui: UIState, _ vault: Vault, _ weather: WeatherStore) {
         guard s != "first" else { return }
+        UserDefaults.standard.removeObject(forKey: "drafts")
         let tz = TimeZone(identifier: "Europe/Madrid")!
         let minute = s == "night" ? 1175 : s == "late" || s == "now" ? 970 : 700
         store.fixedNow = DayText.date("2027-01-15", tz: tz, minute: minute)
@@ -78,6 +79,7 @@ enum Shots {
         case "place": let e = t.items(1)[1]; ui.tab = .plan; ui.page = .place(e.place.id, day: 1, stop: e.id)
         case "hours", "hoursrow": let e = t.items(1)[2]; store.change(nil) { x in if let i = x.places.firstIndex(where: { $0.id == e.place.id }) { x.places[i].opens = e.stop.start + 60; x.places[i].closes = 1200; x.places[i].prep = Prep(bring: [L("Наушники")]) } }; ui.tab = .plan; ui.page = .place(e.place.id, day: 1, stop: e.id)
         case "add": ui.tab = .plan; ui.searchText = "Кофе"; ui.page = .add
+        case "viewpoints": ui.tab = .plan; ui.searchText = "Смотровая площадка"; ui.page = .add
         case "vet": ui.tab = .plan; ui.searchText = "ветеринар"; ui.page = .add
         case "find": ui.tab = .plan; ui.searchText = "Casa Vicens"; ui.page = .add
         case "money": ui.tab = .plan; ui.segment = .money; ui.detent = .full

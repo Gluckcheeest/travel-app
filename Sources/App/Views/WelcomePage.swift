@@ -103,11 +103,18 @@ struct WelcomePage: View {
 
     // MARK: гражданство
 
+    @State private var landing = false
+    private func citizen(_ c: String) { withAnimation(DS.move) { store.changeWorld(nil) { $0.citizenship = c; if Schengen.zone.contains(c) || Schengen.eu.contains(c) { $0.euStatus = true } }; text = "" } }
     private var passport: some View {
         let w = store.world
         return VStack(spacing: 12) {
             head(w.citizenship.map { "\(Atlas.flag($0)) \(Atlas.name($0))" } ?? L("Какой у тебя паспорт?"), L("Нужен, чтобы считать дни и подсказывать про въезд. Номер не спрашиваю."))
-            if w.citizenship == nil || !text.isEmpty { LandPicker(text: $text, count: 4) { c in withAnimation(DS.move) { store.changeWorld(nil) { $0.citizenship = c; if Schengen.zone.contains(c) || Schengen.eu.contains(c) { $0.euStatus = true } }; text = "" } } } else {
+            if w.citizenship == nil || !text.isEmpty {
+                // Сначала страна, где телефон живёт, а полный список открывается отдельно.
+                let here = Locale.current.region?.identifier ?? ""
+                LandPicker(text: $text, extra: Atlas.passports.contains(here) ? [here] : [], count: 4, codes: Atlas.passports.filter { $0 != here }) { citizen($0) }
+                Button(L("Все страны")) { landing = true }.buttonStyle(Pill(look: .clear)).sheet(isPresented: $landing) { LandSheet(title: L("Гражданство"), on: w.citizenship) { citizen($0) } }
+            } else {
                 Button(L("Другая страна")) { withAnimation(DS.move) { store.changeWorld(nil) { $0.citizenship = nil } } }.buttonStyle(Pill(look: .clear))
                 Toggle(isOn: Binding(get: { w.euStatus }, set: { v in store.changeWorld(nil) { $0.euStatus = v } })) { VStack(alignment: .leading, spacing: 1) { Text(L("Есть паспорт или ВНЖ ЕС")).font(.subheadline.weight(.semibold)); Text(L("Тогда счётчик 90 из 180 не нужен")).font(.caption).opacity(0.65) } }
                     .toggleStyle(Switch()).padding(.horizontal, 16).frame(minHeight: 62).background(.white.opacity(0.08), in: .rect(cornerRadius: 20, style: .continuous))

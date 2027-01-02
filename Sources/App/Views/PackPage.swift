@@ -8,6 +8,7 @@ struct PackingPage: View {
     @Environment(\.accessibilityReduceMotion) private var calm
     @Namespace private var fly
     @State private var text = ""
+    @State private var deny: Permit?
     @State private var home = false
     @State private var open = Set<Thing.Zone>()
     @FocusState private var typing: Bool
@@ -42,6 +43,7 @@ struct PackingPage: View {
         }
         .animation(calm ? nil : .spring(duration: 0.5, bounce: 0.18), value: trip.pack)
         .animation(DS.move, value: open)
+        .asking($deny) { store.change(L("Напомню накануне в 19:00")) { $0.pack.remind = true } }
         .sensoryFeedback(.impact(weight: .light), trigger: inside.count)
         .sensoryFeedback(.success, trigger: need > 0 && inside.count == need) { $1 }
         .onAppear { if case .during(let d) = trip.phase(at: store.now), d == trip.days.count - 1, !trip.pack.done.isEmpty { home = true } }
@@ -75,7 +77,7 @@ struct PackingPage: View {
     private func bell() {
         if trip.pack.remind { store.change(L("Напоминание снято")) { $0.pack.remind = false }; return }
         Task { @MainActor in
-            if await Reminders.ask() { store.change(L("Напомню накануне в 19:00")) { $0.pack.remind = true } } else { store.toast = Toast(text: L("Разреши уведомления в Настройках iPhone"), undo: false) }
+            if await Reminders.ask() { store.change(L("Напомню накануне в 19:00")) { $0.pack.remind = true } } else { deny = .notes }
         }
     }
 

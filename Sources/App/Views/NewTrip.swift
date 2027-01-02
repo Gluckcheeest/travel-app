@@ -184,6 +184,7 @@ struct NewTripPage: View {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 14) {
                         Text(L("Новая поездка")).title()
+                        if resumed { DraftNote { withAnimation(DS.move) { restart() } } }
                         track
                         // Ответы одной строкой: новый встаёт справа, высота не растёт.
                         if step != .place {
@@ -206,10 +207,18 @@ struct NewTripPage: View {
                 .onChange(of: step) { r.scrollTo("top", anchor: .top) }
             }
             .sensoryFeedback(.impact(weight: .light), trigger: step)
-            .onAppear(perform: open).onDisappear { if building == nil { fit?.face(page, nil) } }
+            .onAppear(perform: open).onDisappear { keep(); if building == nil { fit?.face(page, nil) } }
             .overlay { if locating { ProgressView().controlSize(.large).padding(28).background(.regularMaterial, in: .rect(cornerRadius: 20)) } }
         }
     }
+
+    /// Начатая поездка ждёт в памяти, если лист закрыли или ушли в другой раздел.
+    private struct Left { var step, seen: Step; var city: City; var name: String; var base: [Place]?; var loose: Bool; var count: Int; var from, to: Date?; var tastes: [Interest]; var stays: [Stay]; var chosen: Set<UUID>; var guided: Bool; var wishes: Set<Wish>; var note: String; var more: [TripCity] }
+    private static var kept: Left?
+    @State private var resumed = false
+    private func restart() { resumed = false; city = nil; name = ""; base = nil; more = []; stays = []; tastes = []; chosen = []; wishes = []; note = ""; guided = false; seen = .place; go(.place) }
+    private func keep() { Self.kept = building == nil ? city.map { Left(step: step, seen: seen, city: $0, name: name, base: base, loose: loose, count: count, from: from, to: to, tastes: tastes, stays: stays, chosen: chosen, guided: guided, wishes: wishes, note: note, more: more) } : nil }
+    private func again(_ x: Left) { city = x.city; name = x.name; base = x.base; loose = x.loose; count = x.count; from = x.from; to = x.to; tastes = x.tastes; stays = x.stays; chosen = x.chosen; guided = x.guided; wishes = x.wishes; note = x.note; more = x.more; seen = x.seen; go(x.step) }
 
     private func open() {
         #if DEBUG
@@ -221,7 +230,7 @@ struct NewTripPage: View {
             go(Step(rawValue: Int(d) ?? 1) ?? .when); return
         }
         #endif
-        if let (c, g) = ui.city { ui.city = nil; pick(c, g) } else if let d = ui.draft, city == nil { ui.draft = nil; start(d.title, d.places) }
+        if let (c, g) = ui.city { ui.city = nil; pick(c, g) } else if let d = ui.draft, city == nil { ui.draft = nil; start(d.title, d.places) } else if city == nil, let x = Self.kept { Self.kept = nil; again(x); resumed = true }
     }
     @Environment(\.pageFit) private var fit
     @Environment(\.pageName) private var page

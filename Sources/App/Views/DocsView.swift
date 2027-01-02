@@ -209,12 +209,19 @@ struct DocEditor: View {
     @State private var reading = false
     @State private var filled = false
     private static let utc = TimeZone(secondsFromGMT: 0)!
+    /// Несохранённый документ держим только в памяти: на диск без шифра личное не пишем.
+    private struct Left { var doc: Doc; var new: [UUID: Data] }
+    private static var kept: Left?
+    @State private var was: Doc?
+    @State private var done = false
+    @State private var back = false
 
     var body: some View {
         let old = vault.docs.contains { $0.id == doc.id }
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
                 Text(old ? doc.kind.title : L("Новый документ")).title(L("Хранится только на этом телефоне"))
+                if back { DraftNote { withAnimation(DS.move) { back = false; if let was { doc = was }; new = [:] } } }
                 paper
                 if dating, let d = doc.date {
                     DatePicker(L("День"), selection: Binding(get: { DayText.date(d, tz: Self.utc) }, set: { doc.date = DayText.text($0, tz: Self.utc) }), displayedComponents: .date)
@@ -234,13 +241,20 @@ struct DocEditor: View {
                 if old {
                     Button { asking = true } label: { Text(L("Удалить документ")).font(.subheadline.weight(.semibold)).foregroundStyle(DS.bad).frame(maxWidth: .infinity, minHeight: 40) }
                         .confirmationDialog(L("Удалить «\(doc.name)»?"), isPresented: $asking, titleVisibility: .visible) {
-                            Button(L("Удалить"), role: .destructive) { if vault.delete(doc) { dismiss() } else { problem = L("Не удалось удалить. Попробуй ещё раз.") } }
+                            Button(L("Удалить"), role: .destructive) { if vault.delete(doc) { done = true; dismiss() } else { problem = L("Не удалось удалить. Попробуй ещё раз.") } }
                         } message: { Text(L("Вернуть документ будет нельзя.")) }
                 }
             }
             .foregroundStyle(DS.ink).padding(.horizontal, 16).page()
         }
         .safeAreaInset(edge: .bottom) { Button(L("Сохранить")) { save() }.buttonStyle(Pill(look: .dark, wide: true)).disabled(blank).dock() }
+        .onAppear {
+            guard was == nil else { return }
+            was = doc
+            if attach.isEmpty, let x = Self.kept, x.doc.id == doc.id || !old && !vault.docs.contains { $0.id == x.doc.id } && x.doc.kind == doc.kind { doc = x.doc; new = x.new; back = true }
+            Self.kept = nil
+        }
+        .onDisappear { if !done, let was, doc != was || !new.isEmpty { Self.kept = Left(doc: doc, new: new) } }
         .onAppear { if doc.files.isEmpty, new.isEmpty { for d in attach { add(d, pdf: false) } } }
         .scrollDismissesKeyboard(.interactively)
         .overlay { if phase != .active { Curtain() } }
@@ -349,7 +363,7 @@ struct DocEditor: View {
         if !pdf { look(d) }
     }
     private func save() {
-        if vault.save(doc, adding: new) { dismiss() } else { problem = L("Не удалось сохранить. Проверь свободное место на телефоне.") }
+        if vault.save(doc, adding: new) { done = true; dismiss() } else { problem = L("Не удалось сохранить. Проверь свободное место на телефоне.") }
     }
 }
 

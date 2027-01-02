@@ -307,7 +307,7 @@ struct PhotoCountryPage: View {
         ScrollViewReader { roll in
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 10) {
-                    Hero(height: 250) { Cover(ids: (every.filter(\.fav) + every.filter { !$0.video }.reversed()).prefix(24).map(\.id), size: 1000) } over: {
+                    Hero(height: 250, waits: false) { Cover(ids: (every.filter(\.fav) + every.filter { !$0.video }.reversed()).prefix(24).map(\.id), size: 1000) } over: {
                         HStack(alignment: .bottom) {
                             VStack(alignment: .leading, spacing: 2) {
                                 Text("\(Atlas.flag(code)) \(townName(town) ?? Atlas.name(code))").font(.face(27, .bold)).tracking(-0.6).lineLimit(2).minimumScaleFactor(0.7)
@@ -527,7 +527,7 @@ struct OutingPage: View {
             let set = Set(o.ids), list = Library.shared.snaps.filter { set.contains($0.id) }
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 12) {
-                    Hero(height: 290) { Cover(ids: o.covers, size: 1100) } over: {
+                    Hero(height: 290, waits: false) { Cover(ids: o.covers, size: 1100) } over: {
                         VStack(alignment: .leading, spacing: 3) {
                             Text(title).font(.face(27, .bold)).tracking(-0.6).lineLimit(3).minimumScaleFactor(0.7)
                             Text("\(o.codes.map(Atlas.flag).joined(separator: " "))  \(span(o.from, o.to)), \(Fmt.plural(o.days, L("день"), L("дня"), L("дней")))").font(.footnote.weight(.medium)).opacity(0.92)

@@ -129,23 +129,34 @@ struct EntryView: View {
                             .background { Circle().fill(DS.fill); if mic.on { Circle().fill(DS.bad); Circle().stroke(DS.bad.opacity(0.35), lineWidth: 3 + CGFloat(mic.level) * 12) } }.animation(.easeOut(duration: 0.1), value: mic.level)
                     }
                     .buttonStyle(Press()).accessibilityLabel(mic.on ? L("Слушаю. Нажми, когда закончишь") : L("Рассказать голосом"))
-                    Button(L("Сохранить")) { if let d = draft { store.saveEntry(d); dismiss() } }.buttonStyle(Pill(look: .dark, wide: true)).disabled(empty || loading)
+                    Button(L("Сохранить")) { if let d = draft { store.saveEntry(d); Drafts.finish(key); dismiss() } }.buttonStyle(Pill(look: .dark, wide: true)).disabled(empty || loading)
                 }
                 .dock()
             }
             .onAppear {
-                guard draft == nil, let t = store.trip else { return }
-                if let e = t.entries.first(where: { $0.id == id }) { draft = e; return }
-                let now = DayText.text(store.now, tz: t.timeZone), minute = t.minute(store.now)
-                let live = t.dayIndex(ofDate: now)
-                // Подставляем место, где ты сейчас по плану.
-                draft = Entry(date: live == nil ? t.dateText(ofDay: min(ui.day, t.days.count - 1)) : now, minute: live == nil ? nil : minute,
-                              placeID: live.flatMap { Moment(t.items($0), minute: minute).current?.place.id })
+                guard draft == nil, store.trip != nil else { return }
+                draft = fresh(); was = draft
+                if let x = Drafts.take(key, as: Entry.self) { draft = x; back = PageFit.shared.returning == nil }
             }
+            .keeping(key, left)
             .onChange(of: picked) { if !picked.isEmpty { load() } }
             .onChange(of: mic.text) { if !mic.text.isEmpty { draft?.text = before + (before.isEmpty ? "" : "\n") + mic.text } }
             .onDisappear { mic.stop() }
             .fullScreenCover(item: $viewing) { PhotoViewer(names: draft?.photos ?? [], start: $0.id) }
+    }
+
+    @State private var was: Entry?
+    @State private var back = false
+    private var key: String { "entry-" + (id?.uuidString ?? "new-\(store.trip?.id.uuidString ?? "")") }
+    private var left: Entry? { draft == was || id == nil && empty ? nil : draft }
+    private func fresh() -> Entry? {
+        guard let t = store.trip else { return nil }
+        if let e = t.entries.first(where: { $0.id == id }) { return e }
+        let now = DayText.text(store.now, tz: t.timeZone), minute = t.minute(store.now)
+        let live = t.dayIndex(ofDate: now)
+        // Подставляем место, где ты сейчас по плану.
+        return Entry(date: live == nil ? t.dateText(ofDay: min(ui.day, t.days.count - 1)) : now, minute: live == nil ? nil : minute,
+                     placeID: live.flatMap { Moment(t.items($0), minute: minute).current?.place.id })
     }
 
     private var empty: Bool {
@@ -169,6 +180,7 @@ struct EntryView: View {
     private func form(_ t: Trip, _ d: Entry) -> some View {
         VStack(alignment: .leading, spacing: 10) {
             Text(id == nil ? L("Новая запись") : L("Запись")).title()
+            if back { DraftNote { Drafts.drop(key); withAnimation(DS.move) { back = false; draft = fresh(); was = draft } } }
             HStack(spacing: 7) {
                 Chip(title: t.undated ? DocDate.text(d.date) : RuDate.short(DayText.date(d.date, tz: t.timeZone), t.timeZone), icon: "calendar", on: dating) { withAnimation(DS.move) { dating.toggle() } }
                 Menu {
@@ -187,7 +199,7 @@ struct EntryView: View {
             // Один лист: заголовок, текст, снимки и вложения вместе.
             VStack(alignment: .leading, spacing: 10) {
                 TextField(L("Заголовок"), text: Binding(get: { d.title }, set: { draft?.title = $0 })).font(.title3.weight(.bold)).tracking(-0.3).submitLabel(.next)
-                TextField(L("Что запомнилось?"), text: Binding(get: { d.text }, set: { draft?.text = $0 }), axis: .vertical).lineSpacing(3).lineLimit(5...30)
+                TextField(L("Что запомнилось?"), text: Binding(get: { d.text }, set: { draft?.text = $0 }), axis: .vertical).lineSpacing(3).lineLimit(4...30)
                 if mic.on { Label(L("Слушаю, текст появляется сам"), systemImage: "waveform").font(.caption.weight(.medium)).foregroundStyle(DS.bad).symbolEffect(.variableColor.iterative, isActive: mic.on) }
                 if let p = mic.problem { Text(p).font(.caption).foregroundStyle(DS.bad) }
                 if !d.photos.isEmpty {
@@ -205,7 +217,7 @@ struct EntryView: View {
                 AttachBox(items: Binding(get: { draft?.items ?? [] }, set: { draft?.items = $0 }), photos: false, busy: $loading, slim: true, lead: $picked)
             }
             .padding(.horizontal, 16).padding(.top, 16).padding(.bottom, 12).card(26)
-            if let id { Button { store.deleteEntry(id); dismiss() } label: { Text(L("Удалить запись")).font(.subheadline.weight(.semibold)).foregroundStyle(DS.bad).frame(maxWidth: .infinity, minHeight: 44) } }
+            if let id { Button { store.deleteEntry(id); Drafts.finish(key); dismiss() } label: { Text(L("Удалить запись")).font(.subheadline.weight(.semibold)).foregroundStyle(DS.bad).frame(maxWidth: .infinity, minHeight: 44) } }
         }
         .foregroundStyle(DS.ink).padding(.horizontal, 16).page()
     }

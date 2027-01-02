@@ -117,6 +117,7 @@ struct SOSPage: View {
     @State private var embassy: [Place] = []
     @State private var searching = false
     @State private var asked = false
+    @State private var landing = false
     @State private var big = false
     @State private var copied = 0
     @State private var fresh = false
@@ -183,9 +184,11 @@ struct SOSPage: View {
             Head(L("Сказать на месте"))
             VStack(spacing: 0) { PhraseRow(phrase: .help, lang: lang); Divider(); PhraseRow(phrase: .doctor, lang: lang) }.padding(.horizontal, 13).padding(.vertical, 4).card()
             Head(L("Посольство"))
-            Menu { ForEach(Atlas.un.sorted { Atlas.name($0) < Atlas.name($1) }, id: \.self) { c in Button(Atlas.name(c)) { store.changeWorld(nil) { $0.citizenship = c }; embassy = []; asked = false } } } label: {
-                HStack { Text(L("Гражданство")); Spacer(); Text(store.world.citizenship.map { "\(Atlas.flag($0)) \(Atlas.name($0))" } ?? L("Выбрать")).fontWeight(.semibold); Image(systemName: "chevron.up.chevron.down").font(.caption2).foregroundStyle(DS.mut) }.foregroundStyle(DS.ink).field("person.text.rectangle.fill")
+            Button { landing = true } label: {
+                HStack { Text(L("Гражданство")); Spacer(minLength: 8); if let c = store.world.citizenship { Text(Atlas.flag(c)).font(.title3) }; Text(store.world.citizenship.map(Atlas.name) ?? L("Выбрать")).fontWeight(.semibold).lineLimit(1).minimumScaleFactor(0.8); Image(systemName: "chevron.right").font(.caption2.bold()).foregroundStyle(DS.mut) }.foregroundStyle(DS.ink).field("person.text.rectangle.fill").contentShape(.rect)
             }
+            .buttonStyle(Press())
+            .sheet(isPresented: $landing) { LandSheet(title: L("Гражданство"), on: store.world.citizenship) { c in store.changeWorld(nil) { $0.citizenship = c }; embassy = []; asked = false } }
             if let c = store.world.citizenship {
                 Button { find(c) } label: { Label(searching ? L("Ищу") : L("Найти ближайшее"), systemImage: "magnifyingglass") }.buttonStyle(Pill(wide: true)).disabled(searching)
                 ForEach(embassy) { p in
@@ -331,7 +334,11 @@ struct PollsPage: View {
             if adding { form } else { Button { withAnimation(DS.move) { adding = true } } label: { Label(L("Новый опрос"), systemImage: "plus") }.buttonStyle(Pill(look: .dark, wide: true)) }
         }
         .sensoryFeedback(.selection, trigger: trip.polls)
+        .onAppear { if let x = Drafts.take(key, as: Left.self), !adding { question = x.question; custom = x.custom; picked = x.picked; adding = true } }
+        .keeping(key, adding && !(question + custom).isEmpty || adding && !picked.isEmpty ? Left(question: question, custom: custom, picked: picked) : nil)
     }
+    private struct Left: Codable { var question: String; var custom: String; var picked: Set<UUID> }
+    private var key: String { "poll-\(trip.id)" }
 
     /// Вариант: фото места, полоса голосов под текстом и кто за него.
     private func option(_ o: PollOption, _ p: Poll, _ mine: Bool) -> some View {
@@ -358,15 +365,16 @@ struct PollsPage: View {
         let ready = sets.map { s in (s, trip.places.filter { s.3.contains($0.kind) }) }.filter { $0.1.count > 1 }
         if !ready.isEmpty {
             Head(L("Спросить сразу"))
-            HStack(spacing: 8) {
+            VStack(spacing: 0) {
                 ForEach(ready, id: \.0.0) { s, l in
+                    if s.0 != ready.first?.0.0 { Divider().padding(.leading, 45) }
                     Button { withAnimation(DS.move) { store.change(L("Опрос создан")) { $0.polls.insert(Poll(question: s.0, options: l.prefix(4).map { PollOption(title: $0.name, placeID: $0.id) }), at: 0) } } } label: {
-                        VStack(alignment: .leading, spacing: 8) { Plate(icon: s.1, hex: s.2, size: 34); Text(s.0).font(.footnote.weight(.semibold)).lineLimit(2, reservesSpace: true).multilineTextAlignment(.leading) }
-                            .foregroundStyle(DS.ink).padding(11).frame(maxWidth: .infinity, alignment: .leading).card(20).contentShape(.rect)
+                        Row(icon: s.1, title: s.0, sub: l.prefix(4).map(\.name).joined(separator: ", "), hex: s.2) { Image(systemName: "plus").font(.footnote.bold()).foregroundStyle(DS.mut) }.padding(.vertical, 3).contentShape(.rect)
                     }
                     .buttonStyle(Press())
                 }
             }
+            .padding(.horizontal, 13).padding(.vertical, 2).card()
         }
     }
 
@@ -392,7 +400,7 @@ struct PollsPage: View {
             Button(L("Создать")) {
                 let o = trip.places.filter { picked.contains($0.id) }.map { PollOption(title: $0.name, placeID: $0.id) } + own.map { PollOption(title: $0) }
                 store.change(nil) { $0.polls.insert(Poll(question: question.isEmpty ? L("Что выбираем?") : question, options: o), at: 0) }
-                question = ""; custom = ""; picked = []; adding = false
+                Drafts.finish(key); question = ""; custom = ""; picked = []; adding = false
             }
             .buttonStyle(Pill(look: .dark, wide: true)).disabled(picked.count + own.count < 2)
         }

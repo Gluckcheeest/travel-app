@@ -341,12 +341,17 @@ private struct ScrollWatch: ViewModifier {
 /// Фото во всю ширину листа до самого верха: «×» лежит на снимке, а не режет ему угол. Тянется, когда лист оттягивают вниз.
 struct Hero<P: View, O: View>: View {
     var height: CGFloat = 330
+    /// Ждём снимок места: пока его нет, не затемняем заглушку.
+    var waits = true
+    @State private var ready = false
     @ViewBuilder var picture: P
     @ViewBuilder var over: O
+    init(height: CGFloat = 330, waits: Bool = true, @ViewBuilder _ picture: () -> P, @ViewBuilder over: () -> O) { self.height = height; self.waits = waits; self.picture = picture(); self.over = over() }
     var body: some View {
         let h = height
         picture.frame(height: h).frame(maxWidth: .infinity)
-            .overlay { LinearGradient(stops: [.init(color: .black.opacity(0.28), location: 0), .init(color: .clear, location: 0.28), .init(color: .clear, location: 0.45), .init(color: .black.opacity(0.72), location: 1)], startPoint: .top, endPoint: .bottom) }
+            .overlay { LinearGradient(stops: [.init(color: .black.opacity(0.28), location: 0), .init(color: .clear, location: 0.28), .init(color: .clear, location: 0.45), .init(color: .black.opacity(0.72), location: 1)], startPoint: .top, endPoint: .bottom).opacity(ready || !waits ? 1 : 0.25) }
+            .onPreferenceChange(HasPicture.self) { v in withAnimation(.easeOut(duration: 0.25)) { ready = v } }
             .clipped()
             .visualEffect { c, g in
                 let y = g.frame(in: .scrollView).minY
@@ -360,7 +365,7 @@ struct Hero<P: View, O: View>: View {
 /// Кнопка, прижатая к низу листа: список под ней тает.
 extension View {
     @MainActor func dock() -> some View {
-        padding(.horizontal, 16).padding(.top, 18).modifier(DockFloor())
+        padding(.horizontal, 16).padding(.top, 12).modifier(DockFloor())
             .background { LinearGradient(stops: [.init(color: DS.page.opacity(0), location: 0), .init(color: DS.page, location: 0.3)], startPoint: .top, endPoint: .bottom).ignoresSafeArea(.container, edges: .bottom).allowsHitTesting(false) }
             .docked()
     }

@@ -37,7 +37,7 @@ final class Store {
             currentID = s.current
             world = s.world ?? World()
             clips = s.clips ?? []
-            Media.clean(keeping: Set(mediaNames))
+            Media.clean(keeping: Set(mediaNames).union(Drafts.files))
         } else {
             // Файл не читается: откладываем копию, чтобы новая запись его не стёрла.
             let copy = Self.file.deletingLastPathComponent().appending(path: "trips-\(Int(Date().timeIntervalSince1970)).json")

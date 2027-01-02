@@ -157,7 +157,7 @@ final class PhotoStore {
         if let h = a as? HTTPURLResponse, h.statusCode != 200 { throw URLError(.badServerResponse) }
         return (try? JSONSerialization.jsonObject(with: d)) as? [String: Any] ?? [:]
     }
-    private static let agent = "TravelApp/0.8 (https://github.com/Gluckcheeest/travel-app)"
+    static let agent = "TravelApp/0.8 (https://github.com/Gluckcheeest/travel-app)"
     static func pages(_ j: [String: Any]) -> [[String: Any]] { (j["query"] as? [String: Any])?["pages"] as? [[String: Any]] ?? [] }
 
     /// Главное фото статьи о месте, если название совпало и статья рядом.

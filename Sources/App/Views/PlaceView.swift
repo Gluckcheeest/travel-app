@@ -37,7 +37,12 @@ struct PlaceView: View {
             place = t.place(placeID)
             if let day, let stopID, t.days.indices.contains(day) { stop = t.days[day].stops.first { $0.id == stopID } }
             toDay = day ?? ui.day
+            guard let x = Drafts.take(key, as: Left.self) else { return }
+            place = x.place; toDay = min(x.toDay, t.days.count - 1)
+            if stop != nil, let s = x.stop { stop = s }
+            back = PageFit.shared.returning == nil && changed
         }
+        .keeping(key, changed ? place.map { Left(place: $0, stop: stop, toDay: toDay) } : nil)
         .task { if let p = store.trip?.place(placeID) { street = Streets.known(p); if let s = await Streets.of(p), s != street { withAnimation(DS.move) { street = s } } } }
         .task {
             if let p = store.trip?.place(placeID), let t = await About.of(p) { withAnimation(DS.move) { about = t } }
@@ -49,8 +54,18 @@ struct PlaceView: View {
         }
         .lookAroundViewer(isPresented: $looking, initialScene: scene)
         .confirmationDialog(L("Удалить место?"), isPresented: $deleting, titleVisibility: .visible) {
-            Button(L("Удалить место"), role: .destructive) { store.removePlace(placeID); dismiss() }
+            Button(L("Удалить место"), role: .destructive) { store.removePlace(placeID); Drafts.finish(key); dismiss() }
         }
+    }
+
+    /// Правки, которые ещё не сохранили: переживают заметку, «Назад» и закрытое приложение.
+    private struct Left: Codable { var place: Place; var stop: Stop?; var toDay: Int }
+    @State private var back = false
+    private var key: String { "place-\(placeID)-\(stopID?.uuidString ?? "")" }
+    private func reset() {
+        guard let t = store.trip else { return }
+        Drafts.drop(key)
+        withAnimation(DS.move) { back = false; place = t.place(placeID); if let day, let stopID, t.days.indices.contains(day) { stop = t.days[day].stops.first { $0.id == stopID } }; toDay = day ?? ui.day }
     }
 
     private var changed: Bool {
@@ -67,7 +82,7 @@ struct PlaceView: View {
         let old = Set(store.trip?.place(placeID)?.prep?.bring ?? []), new = (p.prep?.bring ?? []).filter { !old.contains($0) && store.trip?.pack.extra.contains($0) == false }
         if !new.isEmpty { store.change(nil) { $0.pack.extra += new } }
         store.update(place: p, stop: stop, from: stop == nil ? nil : day, to: stop == nil ? nil : toDay)
-        dismiss()
+        Drafts.finish(key); dismiss()
     }
 
     @ViewBuilder private func content(_ p: Place, _ trip: Trip) -> some View {
@@ -97,6 +112,7 @@ struct PlaceView: View {
                     self.own = nil
                 }
             }
+            if back { DraftNote(reset: reset) }
             if !street.isEmpty {
                 Button { UIPasteboard.general.string = street; copied += 1 } label: {
                     HStack(alignment: .firstTextBaseline, spacing: 6) { Image(systemName: "mappin.and.ellipse"); Text(street).multilineTextAlignment(.leading); Image(systemName: copied > 0 ? "checkmark" : "doc.on.doc").font(.caption2).contentTransition(.symbolEffect(.replace)) }.font(.footnote).foregroundStyle(DS.mut).frame(minHeight: 28).contentShape(Rectangle().inset(by: -6))
@@ -127,7 +143,7 @@ struct PlaceView: View {
                 ScrollView(.horizontal) {
                     HStack(spacing: 8) {
                         ForEach(trip.days.indices, id: \.self) { i in
-                            Chip(title: RuDate.short(trip.date(ofDay: i), trip.timeZone), dot: DS.day(i), on: false) { store.plan(place ?? p, day: i); ui.day = i; dismiss() }
+                            Chip(title: RuDate.short(trip.date(ofDay: i), trip.timeZone), dot: DS.day(i), on: false) { store.plan(place ?? p, day: i); ui.day = i; Drafts.finish(key); dismiss() }
                         }
                     }
                     .padding(.horizontal, 16)
@@ -143,7 +159,7 @@ struct PlaceView: View {
             contacts(p)
             PlaceMap(place: p)
             HStack(spacing: 8) {
-                if let day, let stopID { Button { store.removeStop(stopID, day: day); dismiss() } label: { Label(L("Убрать из плана"), systemImage: "calendar.badge.minus") }.buttonStyle(Pill(wide: true)) }
+                if let day, let stopID { Button { store.removeStop(stopID, day: day); Drafts.finish(key); dismiss() } label: { Label(L("Убрать из плана"), systemImage: "calendar.badge.minus") }.buttonStyle(Pill(wide: true)) }
                 Button { deleting = true } label: { Label(stopID == nil ? L("Удалить место") : L("Удалить"), systemImage: "trash").foregroundStyle(DS.bad) }.buttonStyle(Pill(wide: true)).accessibilityLabel(L("Удалить место"))
             }
             .padding(.top, 4)

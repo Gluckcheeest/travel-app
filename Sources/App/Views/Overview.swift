@@ -227,6 +227,7 @@ struct HotelPage: View {
             if let t = store.trip {
                 VStack(alignment: .leading, spacing: 11) {
                     Text(id == nil ? L("Где ночуем?") : L("Жильё")).title()
+                    if back { DraftNote { Drafts.drop(key); withAnimation(DS.move) { back = false; fresh(); was = Left(h: h, place: place) } } }
                     ScrollView(.horizontal) { HStack(spacing: 8) { ForEach(Hotel.Kind.allCases) { k in Chip(title: k.title, icon: k.icon, on: h.kind == k) { h.kind = k } } }.padding(.horizontal, 16) }.scrollIndicators(.hidden).scrollClipDisabled().padding(.horizontal, -16)
                     if let p = place { chosen(p, t) } else { search(t) }
                 }
@@ -235,12 +236,25 @@ struct HotelPage: View {
         }
         .scrollDismissesKeyboard(.interactively)
         .onAppear(perform: load)
+        .keeping(key, left)
         .task { if let t = store.trip { await around(t) } }
     }
 
+    private struct Left: Codable, Equatable { var h: Hotel; var place: Place? }
+    @State private var was: Left?
+    @State private var back = false
+    private var key: String { "hotel-\(id?.uuidString ?? "new-\(store.trip?.id.uuidString ?? "")")" }
+    /// Что ещё не сохранено: место выбрано или поправлено, даты, заметка.
+    private var left: Left? { let x = Left(h: h, place: place); return was == nil || x == was ? nil : x }
     private func load() {
-        guard h.from.isEmpty, let t = store.trip else { return }
+        guard h.from.isEmpty, store.trip != nil else { return }
+        fresh(); was = Left(h: h, place: place)
+        if let x = Drafts.take(key, as: Left.self) { h = x.h; place = x.place; back = PageFit.shared.returning == nil }
+    }
+    private func fresh() {
+        guard let t = store.trip else { return }
         if let x = t.hotels.first(where: { $0.id == id }) { h = x; place = t.place(x.placeID); return }
+        h = Hotel(placeID: UUID(), from: "", to: ""); place = nil
         // Продолжаем с того дня, где кончилось прошлое жильё.
         let end = t.dateText(ofDay: t.days.count - 1)
         h.from = min(t.hotels.map(\.to).max() ?? t.start, end)
@@ -299,7 +313,7 @@ struct HotelPage: View {
         try? await Task.sleep(for: .milliseconds(350))
         guard !Task.isCancelled else { return }
         busy = true
-        let r = (try? await PlaceSearch.places(q, near: t.center(base(t)))) ?? []
+        let r = (try? await PlaceSearch.broad(q, near: t.center(base(t)), code: t.code)) ?? []
         guard !Task.isCancelled else { return }
         found = r; busy = false; asked = true
     }
@@ -320,14 +334,14 @@ struct HotelPage: View {
         }
         .padding(.horizontal, 16).card()
         TextField(L("Заметка: код двери, номер брони"), text: $h.note, axis: .vertical).lineLimit(2...6).field()
-        Button(L("Сохранить")) { h.placeID = p.id; store.saveHotel(h, place: p); dismiss() }.buttonStyle(Pill(look: .dark, wide: true)).disabled(n == 0)
+        Button(L("Сохранить")) { h.placeID = p.id; store.saveHotel(h, place: p); Drafts.finish(key); dismiss() }.buttonStyle(Pill(look: .dark, wide: true)).disabled(n == 0)
         if id != nil {
             HStack(spacing: 8) {
                 Button { Directions.open(p, walk: false) } label: { Label(L("Маршрут"), systemImage: "location.north.fill") }.buttonStyle(Pill(wide: true))
                 OtherMaps(place: p)
                 Button { ui.page = .place(p.id, day: nil, stop: nil) } label: { Label(L("О месте"), systemImage: "info.circle") }.buttonStyle(Pill(wide: true))
             }
-            Button(role: .destructive) { if let id { store.deleteHotel(id) }; dismiss() } label: { Text(L("Убрать жильё")).font(.subheadline.weight(.semibold)).foregroundStyle(DS.bad).frame(maxWidth: .infinity, minHeight: 44) }
+            Button(role: .destructive) { if let id { store.deleteHotel(id) }; Drafts.finish(key); dismiss() } label: { Text(L("Убрать жильё")).font(.subheadline.weight(.semibold)).foregroundStyle(DS.bad).frame(maxWidth: .infinity, minHeight: 44) }
         }
     }
 

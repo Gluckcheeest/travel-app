@@ -49,6 +49,7 @@ struct LimitsPage: View {
     @Environment(Store.self) private var store
     @Environment(UIState.self) private var ui
     @State private var edit: StayRule?
+    @State private var need: Permit?
 
     var body: some View {
         let w = store.world
@@ -72,6 +73,7 @@ struct LimitsPage: View {
             }
             .foregroundStyle(DS.ink).padding(.horizontal, 16).page()
         }
+        .asking($need) { store.changeWorld(nil) { $0.warn = true } }
         .sheet(item: $edit) { r in LimitEdit(rule: r, fresh: !store.world.limits.contains { $0.id == r.id }) }
     }
     private var chevron: some View { Image(systemName: "chevron.right").font(.caption2.bold()).foregroundStyle(DS.mut) }
@@ -86,7 +88,7 @@ struct LimitsPage: View {
     private func warn(_ on: Bool) {
         guard on else { store.changeWorld(nil) { $0.warn = false }; return }
         Task { @MainActor in
-            if await Reminders.ask() { store.changeWorld(nil) { $0.warn = true } } else { store.toast = Toast(text: L("Уведомления выключены. Включи их в Настройках iPhone"), undo: false) }
+            if await Reminders.ask() { store.changeWorld(nil) { $0.warn = true } } else { need = .notes }
         }
     }
 }
@@ -183,28 +185,55 @@ struct LimitEdit: View {
 struct LandPicker: View {
     @Binding var text: String
     var extra: [String] = []
-    var count = 7
+    /// nil: все страны. Число: короткая подсказка, пока не начали писать.
+    var count: Int?
+    var codes = Atlas.all
+    var on: String?
     var pick: (String) -> Void
     var body: some View {
+        let list = list
         VStack(alignment: .leading, spacing: 8) {
-            TextField(L("Страна"), text: $text).autocorrectionDisabled().field("magnifyingglass")
-            VStack(spacing: 0) {
-                ForEach(list, id: \.self) { c in
-                    Button { pick(c) } label: {
-                        HStack(spacing: 12) { Text(StayRule(code: c, days: 1).flag).font(.title3); Text(StayRule(code: c, days: 1).title).font(.subheadline.weight(.medium)); Spacer() }.frame(minHeight: 44).contentShape(.rect)
+            TextField(L("Страна"), text: $text).autocorrectionDisabled().submitLabel(.search).field("magnifyingglass")
+            if list.isEmpty { Text(L("Такой страны нет. Проверь, как написано.")).font(.footnote).foregroundStyle(DS.mut).padding(.horizontal, 4).frame(minHeight: 44) } else {
+                LazyVStack(spacing: 0) {
+                    ForEach(list, id: \.self) { c in
+                        Button { pick(c) } label: {
+                            HStack(spacing: 12) {
+                                Text(StayRule(code: c, days: 1).flag).font(.title2).frame(width: 34); Text(StayRule(code: c, days: 1).title).font(.subheadline.weight(.medium)).multilineTextAlignment(.leading); Spacer()
+                                if on == c { Image(systemName: "checkmark").font(.footnote.weight(.bold)) }
+                            }
+                            .frame(minHeight: 46).contentShape(.rect).overlay(alignment: .bottom) { if c != list.last { Divider().padding(.leading, 46) } }
+                        }
+                        .buttonStyle(Press()).accessibilityAddTraits(on == c ? .isSelected : [])
                     }
-                    .buttonStyle(Press())
-                    if c != list.last { Divider().padding(.leading, 40) }
                 }
+                .padding(.horizontal, 14).card()
             }
-            .padding(.horizontal, 14).card()
         }
+        .frame(minHeight: count == nil ? UIScreen.main.bounds.height * 0.8 : nil, alignment: .top)
     }
     private var list: [String] {
-        let q = text.trimmingCharacters(in: .whitespaces).lowercased()
-        let all = extra + Atlas.un.sorted { Atlas.name($0) < Atlas.name($1) }
-        guard !q.isEmpty else { return Array(all.prefix(count)) }
-        return Array(all.filter { c in [StayRule(code: c, days: 1).title, Ledger.land(c, true)].contains { $0.lowercased().split(separator: " ").contains { $0.hasPrefix(q) } || $0.lowercased().hasPrefix(q) } }.prefix(count))
+        let q = text.trimmingCharacters(in: .whitespaces).lowercased(), all = extra + codes
+        guard !q.isEmpty else { return count.map { Array(all.prefix($0)) } ?? all }
+        let r = all.filter { c in [StayRule(code: c, days: 1).title, Ledger.land(c, true)].contains { $0.lowercased().split(separator: " ").contains { $0.hasPrefix(q) } || $0.lowercased().hasPrefix(q) } }
+        return count.map { Array(r.prefix($0)) } ?? r
+    }
+}
+
+/// Страна паспорта: все с флагами, с поиском, выбранная первой.
+struct LandSheet: View {
+    var title: String
+    var on: String?
+    var pick: (String) -> Void
+    @Environment(\.dismiss) private var dismiss
+    @State private var text = ""
+    var body: some View {
+        LowSheet {
+            VStack(alignment: .leading, spacing: 12) {
+                Text(title).title()
+                LandPicker(text: $text, extra: on.map { [$0] } ?? [], codes: Atlas.passports.filter { $0 != on }, on: on) { pick($0); dismiss() }
+            }
+        }
     }
 }
 
