@@ -667,7 +667,7 @@ let f = app.textFields["https://"].firstMatch; XCTAssertTrue(f.waitForExistence(
         XCTAssertTrue(app.buttons["Маршрут"].firstMatch.waitForExistence(timeout: 25)); sleep(2)
         for _ in 0..<14 where !(note.exists && note.isHittable && note.frame.maxY < app.frame.height - 60) { app.swipeUp(velocity: .slow) }
         snap(app, "draftNote"); XCTAssertTrue(note.isHittable, "до заметки не докрутить"); note.tap(); note.typeText("door 4512")
-        sleep(2); snap(app, "draftKeys")
+        sleep(2); snap(app, "draftKeys"); XCTAssertGreaterThan(app.staticTexts["Барселона"].firstMatch.frame.minY, 50, "шапка уехала под часы")
         let save = app.buttons["Сохранить"].firstMatch, keys = app.keyboards.firstMatch
         let low = min(save.exists ? save.frame.minY : 9999, keys.exists ? keys.frame.minY : 9999), box = note
         XCTAssertLessThan(box.frame.maxY, low - 30, "поле впритык к клавиатуре"); XCTAssertLessThan(save.frame.maxY, keys.frame.minY + 2, "кнопка под клавиатурой")
