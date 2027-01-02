@@ -492,13 +492,20 @@ struct GlassSheet: ViewModifier {
 
 /// Над клавиатурой места для полоски «домой» нет: кнопка поднимается на обычный отступ.
 private struct DockFloor: ViewModifier {
-    func body(content: Content) -> some View { content.padding(.bottom, Keys.shared.up ? 8 : Floor.dip) }
+    @State private var id = UUID()
+    func body(content: Content) -> some View {
+        content.padding(.bottom, Keys.shared.up ? 8 : Floor.dip)
+            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { Keys.shared.trays[id] = $0 }
+            .onDisappear { Keys.shared.trays[id] = nil }
+    }
 }
 /// Открыта ли клавиатура. Кнопка, которая появилась уже при наборе, тоже это знает и не прячется под клавиши.
 @MainActor @Observable
 final class Keys {
     static let shared = Keys()
     private(set) var up = false
+    /// Высоты кнопок, которые лежат над клавиатурой: поле поднимаем выше них.
+    @ObservationIgnored var trays: [UUID: CGFloat] = [:]
     private init() {
         let c = NotificationCenter.default
         c.addObserver(forName: UIResponder.keyboardWillShowNotification, object: nil, queue: .main) { [weak self] _ in MainActor.assumeIsolated { self?.up = true } }

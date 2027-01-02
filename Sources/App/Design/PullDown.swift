@@ -93,7 +93,7 @@ struct TopStop: UIViewRepresentable {
             var box = field.convert(field.bounds, to: s)
             // В длинном тексте следим за строкой, где курсор.
             if box.height > 130, let x = field as? UITextInput, let r = x.selectedTextRange { let c = field.convert(x.caretRect(for: r.end), to: s); if c.minY.isFinite, c.height > 1 { box = c } }
-            let top = s.contentOffset.y, shown = s.bounds.height - s.adjustedContentInset.bottom, edge = min(top + shown, s.convert(keys, from: w.screen.coordinateSpace).minY)
+            let top = s.contentOffset.y, shown = s.bounds.height - s.adjustedContentInset.bottom, edge = min(top + shown, s.convert(keys, from: w.screen.coordinateSpace).minY - (Keys.shared.trays.values.max() ?? 0))
             let most = max(top, s.contentSize.height + s.adjustedContentInset.bottom - s.bounds.height)
             let go = min(top + box.maxY + 96 - edge, most, box.minY - s.adjustedContentInset.top - 64)
             guard go > top + 2 else { return }
