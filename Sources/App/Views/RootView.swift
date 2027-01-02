@@ -18,10 +18,13 @@ struct RootView: View {
     }()
 
     var body: some View {
+        watching.sensoryFeedback(.selection, trigger: ui.tab)
+    }
+    /// Длинную цепочку событий компилятор одним выражением не берёт, поэтому она в трёх частях.
+    private var sheets: some View {
         @Bindable var ui = ui
         // Всё читаем прямо здесь. Внутри GeometryReader система теряла обновления: панель «Добавить» вставала в угол, а шапка помнила старое число дней.
-        let adding = ui.plus, toast = store.toast
-        return screen(adding: adding, toast: toast)
+        return screen(adding: ui.plus, toast: store.toast)
         .ignoresSafeArea(.keyboard)
         .preferredColorScheme(ui.night ? .dark : .light)
         .sheet(isPresented: Binding(get: { ui.page != nil }, set: { if !$0 { ui.page = nil } })) { SheetPages() }
@@ -33,37 +36,18 @@ struct RootView: View {
                 try? await Task.sleep(for: .seconds(15))
             }
         }
-        .onOpenURL { u in
-            // Нажатие на виджет или полосу на экране блокировки.
-            if u.scheme == "daleko", u.host() == "open" {
-                switch u.lastPathComponent {
-                case "passport": ui.page = .passport; return
-                case "limits": ui.page = .limits; return
-                case "trips": ui.page = store.trips.isEmpty ? .newTrip : .trips; return
-                default: break
-                }
-                guard store.trip != nil else { ui.page = nil; return }
-                switch u.lastPathComponent {
-                case "expense": ui.page = .expense(nil, scan: false)
-                case "receipt": ui.page = .expense(nil, scan: true)
-                case "plan": ui.page = nil; ui.tab = .plan; ui.segment = .plan; if case .during(let d)? = store.trip?.phase(at: store.now) { ui.day = d }
-                default: ui.page = nil; ui.tab = .now
-                }
-                return
-            }
-            if u.scheme == "daleko", u.host() == "list" { ui.page = .parcel(u.absoluteString); return }
-            if u.scheme == "daleko" { ui.page = .compare(u.absoluteString); return }
-            let ok = u.startAccessingSecurityScopedResource()
-            defer { if ok { u.stopAccessingSecurityScopedResource() } }
-            if u.pathExtension == Backup.ext { if let c = BackupPage.local(u) { store.incomingBackup = c; ui.page = nil; Task { @MainActor in try? await Task.sleep(for: .milliseconds(500)); ui.page = .backup } } else { store.toast = Toast(text: L("Файл не открылся."), undo: false) }; return }
-            if let d = try? Data(contentsOf: u), d.count < 100_000, case let s = String(decoding: d, as: UTF8.self), Parcel(text: s) != nil { ui.page = .parcel(s); return }
-            if let d = try? Data(contentsOf: u), let t = try? JSONDecoder().decode(Trip.self, from: d) { store.incoming = t; ui.page = .incoming } else if u.isFileURL { store.toast = Toast(text: L("Файл поездки не открылся"), undo: false) }
-        }
+        .onOpenURL(perform: open)
+    }
+    private var waking: some View {
+        sheets
         .onChange(of: phase, initial: true) { if phase == .active { prefs.look() } }
         .onChange(of: phase, initial: true) { if phase == .active, store.trip != nil, let s = Inbox.take() { received(s) } }
         .onChange(of: phase, initial: true) { if phase == .active { Task { @MainActor in try? await Task.sleep(for: .seconds(6)); await AutoCopy.run(store) } } }
         .onChange(of: store.trip?.id, initial: true) { PageFit.shared.trip = store.trip.map { String($0.id.uuidString.prefix(8)) } ?? "" }
         .onChange(of: ui.page == nil) { if ui.page == nil { PageFit.shared.closed() } }
+    }
+    private var watching: some View {
+        waking
         .onAppear {
             Directions.store = store; Whereabouts.shared.refresh(); Roads.shared.connect(); resetDay(); prefs.look()
             if store.trips.isEmpty, store.world == World(), !UserDefaults.standard.bool(forKey: "welcomed"), UserDefaults.standard.string(forKey: "shot") == nil { ui.page = .welcome }
@@ -79,7 +63,33 @@ struct RootView: View {
 
         .onChange(of: store.trip?.days.count) { if let t = store.trip { ui.day = min(ui.day, t.days.count - 1) } }
         .onChange(of: ui.page) { if ui.page != .docs { vault.lock() } }
-        .sensoryFeedback(.selection, trigger: ui.tab)
+    }
+
+    private func open(_ u: URL) {
+        // Нажатие на виджет или полосу на экране блокировки.
+        if u.scheme == "daleko", u.host() == "open" {
+            switch u.lastPathComponent {
+            case "passport": ui.page = .passport; return
+            case "limits": ui.page = .limits; return
+            case "trips": ui.page = store.trips.isEmpty ? .newTrip : .trips; return
+            default: break
+            }
+            guard store.trip != nil else { ui.page = nil; return }
+            switch u.lastPathComponent {
+            case "expense": ui.page = .expense(nil, scan: false)
+            case "receipt": ui.page = .expense(nil, scan: true)
+            case "plan": ui.page = nil; ui.tab = .plan; ui.segment = .plan; if case .during(let d)? = store.trip?.phase(at: store.now) { ui.day = d }
+            default: ui.page = nil; ui.tab = .now
+            }
+            return
+        }
+        if u.scheme == "daleko", u.host() == "list" { ui.page = .parcel(u.absoluteString); return }
+        if u.scheme == "daleko" { ui.page = .compare(u.absoluteString); return }
+        let ok = u.startAccessingSecurityScopedResource()
+        defer { if ok { u.stopAccessingSecurityScopedResource() } }
+        if u.pathExtension == Backup.ext { if let c = BackupPage.local(u) { store.incomingBackup = c; ui.page = nil; Task { @MainActor in try? await Task.sleep(for: .milliseconds(500)); ui.page = .backup } } else { store.toast = Toast(text: L("Файл не открылся."), undo: false) }; return }
+        if let d = try? Data(contentsOf: u), d.count < 100_000, case let s = String(decoding: d, as: UTF8.self), Parcel(text: s) != nil { ui.page = .parcel(s); return }
+        if let d = try? Data(contentsOf: u), let t = try? JSONDecoder().decode(Trip.self, from: d) { store.incoming = t; ui.page = .incoming } else if u.isFileURL { store.toast = Toast(text: L("Файл поездки не открылся"), undo: false) }
     }
 
     private func screen(adding: Bool, toast: Toast?) -> some View {
