@@ -670,7 +670,7 @@ let f = app.textFields["https://"].firstMatch; XCTAssertTrue(f.waitForExistence(
         sleep(2); snap(app, "draftKeys")
         let save = app.buttons["Сохранить"].firstMatch, keys = app.keyboards.firstMatch
         let low = min(save.exists ? save.frame.minY : 9999, keys.exists ? keys.frame.minY : 9999), box = note
-        XCTAssertLessThan(box.frame.maxY, low - 30, "поле впритык к клавиатуре")
+        XCTAssertLessThan(box.frame.maxY, low - 30, "поле впритык к клавиатуре"); XCTAssertLessThan(save.frame.maxY, keys.frame.minY + 2, "кнопка под клавиатурой")
         let way = app.buttons["Добавить заметку"].firstMatch
         XCTAssertTrue(way.isHittable, "кнопки под полем закрыты"); way.tap()
         XCTAssertTrue(app.staticTexts["Новая заметка"].waitForExistence(timeout: 8)); sleep(1)

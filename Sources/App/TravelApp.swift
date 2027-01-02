@@ -20,6 +20,7 @@ struct TravelApp: App {
         // Здесь, а не на экране: система может разбудить приложение на границе без единого окна.
         Whereabouts.shared.moved = { s.tick(); s.crossed($0) }
         Whereabouts.shared.watch()
+        _ = Keys.shared
     }
 
     var body: some Scene {
