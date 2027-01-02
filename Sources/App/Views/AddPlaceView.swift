@@ -365,7 +365,8 @@ enum PlaceSearch {
         let topic = LocalWord.topic(q), enough = topic == nil ? 1 : 6
         var r: [Place] = [], failure: Error?, answered = false
         // Видов мест, которых Apple не различает, на открытой карте больше: её спрашиваем сразу.
-        async let open: [Place] = topic.map { only($0.id) == nil } == true ? OpenPlaces.around(topic!, near: c, km: 15) : []
+        let early = topic.flatMap { only($0.id) == nil ? $0 : nil }
+        async let open = early == nil ? [] : OpenPlaces.around(early!, near: c, km: 15)
         do { r = try await smart(q, near: c, tell: tell); answered = true } catch { failure = error }
         if Task.isCancelled { return [] }
         if !r.isEmpty { step(r) }

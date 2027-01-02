@@ -21,74 +21,7 @@ struct RootView: View {
         @Bindable var ui = ui
         // Всё читаем прямо здесь. Внутри GeometryReader система теряла обновления: панель «Добавить» вставала в угол, а шапка помнила старое число дней.
         let adding = ui.plus, toast = store.toast
-            let full = room.high - 56
-            let heights: [Detent: CGFloat] = [.low: 186, .mid: room.high * (store.trip != nil && ui.tab == .now ? 0.63 : 0.56), .full: full]
-            return ZStack(alignment: .bottom) {
-                Color.clear.onGeometryChange(for: Room.self) { Room(high: $0.size.height, top: $0.safeAreaInsets.top, low: $0.safeAreaInsets.bottom) } action: { if $0.high > 200 { room = $0 } }
-                // Google отдаёт список только странице в открытом окне: она работает под картой.
-                if let r = Importing.shared.reader { Color.clear.overlay { GoogleWeb(reader: r).frame(width: 390, height: 640) }.allowsHitTesting(false).accessibilityHidden(true) }
-                MapLayer(bottom: ui.detent == .low ? 200 : room.high * 0.6)
-                if ui.tab == .world { GlobeScreen(trip: store.trip, bottom: heights[ui.detent == .full ? .mid : ui.detent] ?? 300).transition(.opacity) }
-                LinearGradient(colors: [(ui.night ? Color(hex: 0x101012) : .white).opacity(0.75), .clear], startPoint: .top, endPoint: .bottom)
-                    .frame(height: room.top + 26).frame(maxHeight: .infinity, alignment: .top)
-                    .ignoresSafeArea().allowsHitTesting(false)
-                if store.trip != nil, ui.tab != .feed {
-                    TopBar().environment(\.colorScheme, ui.night ? .dark : .light).frame(maxHeight: .infinity, alignment: .top)
-                }
-                Group {
-                    if let trip = store.trip, ui.tab == .feed {
-                        FeedView(trip: trip).transition(.opacity)
-                        NavBar(low: room.low > 0)
-                    } else if let trip = store.trip {
-                        BottomSheet(detent: $ui.detent, heights: heights, low: room.low, fade: true) {
-                            SheetHeader(trip: trip)
-                        } pinned: {
-                            if ui.tab == .plan, ui.segment == .plan { DayBar(trip: trip).font(.subheadline).foregroundStyle(DS.ink).padding(.horizontal, 16).padding(.bottom, 10) }
-                        } content: {
-                            switch ui.tab {
-                            case .now: NowView(trip: trip)
-                            case .plan:
-                                switch ui.segment {
-                                case .plan: PlanView(trip: trip)
-                                case .diary: DiaryView(trip: trip)
-                                case .money: MoneyView(trip: trip)
-                                }
-                            case .places: PlacesView(trip: trip)
-                            case .feed: EmptyView()
-                            case .world: WorldView()
-                            }
-                        }
-                        .transition(.move(edge: .bottom))
-                        NavBar(low: room.low > 0)
-                    } else {
-                        BottomSheet(detent: $ui.detent, heights: heights, low: room.low) {
-                            if ui.tab == .world { WorldHeader() } else { HStack(spacing: 12) {
-                                Plate(icon: "airplane.departure", hex: 0x0E8A66, size: 44)
-                                VStack(alignment: .leading, spacing: 1) {
-                                    Text(L("Куда едем?")).font(.title2.bold()).tracking(-0.5)
-                                    Text(L("Найди город и выбери даты")).font(.footnote).foregroundStyle(DS.mut)
-                                }
-                            } }
-                        } content: {
-                            if ui.tab == .world {
-                                Button { withAnimation(DS.move) { ui.tab = .now } } label: { Label(L("Новая поездка"), systemImage: "plus") }.buttonStyle(Pill(look: .dark, wide: true)).padding(.bottom, 12)
-                                WorldView()
-                            } else {
-                                VStack(alignment: .leading, spacing: 12) {
-                                    NewTripForm()
-                                    Button { withAnimation(DS.move) { ui.tab = .world } } label: { Label(L("Мой мир"), systemImage: "globe.europe.africa.fill") }.buttonStyle(Pill(wide: true))
-                                }
-                            }
-                        }
-                    }
-                    ImportPill().frame(maxHeight: .infinity, alignment: .top)
-                }
-                .environment(\.colorScheme, prefs.dark ? .dark : .light)
-            }
-            .overlay { PlusPanel(open: adding).environment(\.colorScheme, prefs.dark ? .dark : .light) }
-            .overlay { Color.clear.overlay(alignment: .bottom) { if let toast { ToastView(toast: toast) } }.environment(\.colorScheme, prefs.dark ? .dark : .light).allowsHitTesting(toast != nil) }
-            .animation(calm ? nil : DS.move, value: toast)
-            .toggleStyle(Switch())
+        return screen(adding: adding, toast: toast)
         .ignoresSafeArea(.keyboard)
         .preferredColorScheme(ui.night ? .dark : .light)
         .sheet(isPresented: Binding(get: { ui.page != nil }, set: { if !$0 { ui.page = nil } })) { SheetPages() }
@@ -147,6 +80,82 @@ struct RootView: View {
         .onChange(of: store.trip?.days.count) { if let t = store.trip { ui.day = min(ui.day, t.days.count - 1) } }
         .onChange(of: ui.page) { if ui.page != .docs { vault.lock() } }
         .sensoryFeedback(.selection, trigger: ui.tab)
+    }
+
+    private func screen(adding: Bool, toast: Toast?) -> some View {
+        stage
+            .overlay { PlusPanel(open: adding).environment(\.colorScheme, prefs.dark ? .dark : .light) }
+            .overlay { Color.clear.overlay(alignment: .bottom) { if let toast { ToastView(toast: toast) } }.environment(\.colorScheme, prefs.dark ? .dark : .light).allowsHitTesting(toast != nil) }
+            .animation(calm ? nil : DS.move, value: toast)
+            .toggleStyle(Switch())
+    }
+    /// Карта и всё, что на ней лежит.
+    private var stage: some View {
+        @Bindable var ui = ui
+        let full = room.high - 56
+        let heights: [Detent: CGFloat] = [.low: 186, .mid: room.high * (store.trip != nil && ui.tab == .now ? 0.63 : 0.56), .full: full]
+        return ZStack(alignment: .bottom) {
+            Color.clear.onGeometryChange(for: Room.self) { Room(high: $0.size.height, top: $0.safeAreaInsets.top, low: $0.safeAreaInsets.bottom) } action: { if $0.high > 200 { room = $0 } }
+            // Google отдаёт список только странице в открытом окне: она работает под картой.
+            if let r = Importing.shared.reader { Color.clear.overlay { GoogleWeb(reader: r).frame(width: 390, height: 640) }.allowsHitTesting(false).accessibilityHidden(true) }
+            MapLayer(bottom: ui.detent == .low ? 200 : room.high * 0.6)
+            if ui.tab == .world { GlobeScreen(trip: store.trip, bottom: heights[ui.detent == .full ? .mid : ui.detent] ?? 300).transition(.opacity) }
+            LinearGradient(colors: [(ui.night ? Color(hex: 0x101012) : .white).opacity(0.75), .clear], startPoint: .top, endPoint: .bottom)
+                .frame(height: room.top + 26).frame(maxHeight: .infinity, alignment: .top)
+                .ignoresSafeArea().allowsHitTesting(false)
+            if store.trip != nil, ui.tab != .feed {
+                TopBar().environment(\.colorScheme, ui.night ? .dark : .light).frame(maxHeight: .infinity, alignment: .top)
+            }
+            Group {
+                if let trip = store.trip, ui.tab == .feed {
+                    FeedView(trip: trip).transition(.opacity)
+                    NavBar(low: room.low > 0)
+                } else if let trip = store.trip {
+                    BottomSheet(detent: $ui.detent, heights: heights, low: room.low, fade: true) {
+                        SheetHeader(trip: trip)
+                    } pinned: {
+                        if ui.tab == .plan, ui.segment == .plan { DayBar(trip: trip).font(.subheadline).foregroundStyle(DS.ink).padding(.horizontal, 16).padding(.bottom, 10) }
+                    } content: {
+                        switch ui.tab {
+                        case .now: NowView(trip: trip)
+                        case .plan:
+                            switch ui.segment {
+                            case .plan: PlanView(trip: trip)
+                            case .diary: DiaryView(trip: trip)
+                            case .money: MoneyView(trip: trip)
+                            }
+                        case .places: PlacesView(trip: trip)
+                        case .feed: EmptyView()
+                        case .world: WorldView()
+                        }
+                    }
+                    .transition(.move(edge: .bottom))
+                    NavBar(low: room.low > 0)
+                } else {
+                    BottomSheet(detent: $ui.detent, heights: heights, low: room.low) {
+                        if ui.tab == .world { WorldHeader() } else { HStack(spacing: 12) {
+                            Plate(icon: "airplane.departure", hex: 0x0E8A66, size: 44)
+                            VStack(alignment: .leading, spacing: 1) {
+                                Text(L("Куда едем?")).font(.title2.bold()).tracking(-0.5)
+                                Text(L("Найди город и выбери даты")).font(.footnote).foregroundStyle(DS.mut)
+                            }
+                        } }
+                    } content: {
+                        if ui.tab == .world {
+                            Button { withAnimation(DS.move) { ui.tab = .now } } label: { Label(L("Новая поездка"), systemImage: "plus") }.buttonStyle(Pill(look: .dark, wide: true)).padding(.bottom, 12)
+                            WorldView()
+                        } else {
+                            VStack(alignment: .leading, spacing: 12) {
+                                NewTripForm()
+                                Button { withAnimation(DS.move) { ui.tab = .world } } label: { Label(L("Мой мир"), systemImage: "globe.europe.africa.fill") }.buttonStyle(Pill(wide: true))
+                            }
+                        }
+                    }
+                }
+                ImportPill().frame(maxHeight: .infinity, alignment: .top)
+            }
+            .environment(\.colorScheme, prefs.dark ? .dark : .light)
+        }
     }
 
     /// Телефон в новой стране: страница со штампом открывается сама, но один раз и не поверх дела.
