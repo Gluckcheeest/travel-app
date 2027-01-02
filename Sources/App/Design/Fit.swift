@@ -214,6 +214,11 @@ extension Page {
         switch self {
         case .tool(let t): "tool-" + t.rawValue
         case .kit(let k): "kit-" + k.rawValue
+        // У готового есть «Удалить», у нового нет: это две разные высоты.
+        case .memo(.some, _, _): "memo+"
+        case .entry(.some): "entry+"
+        case .expense(.some, _): "expense+"
+        case .hotel(.some): "hotel+"
         default: String("\(self)".prefix { $0 != "(" })
         }
     }

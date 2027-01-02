@@ -663,20 +663,20 @@ let f = app.textFields["https://"].firstMatch; XCTAssertTrue(f.waitForExistence(
     /// Несохранённая заметка места видна над клавиатурой и не пропадает, пока ходишь в соседний раздел.
     func testDraftsStay() {
         let app = launch("place")
-        let note = app.descendants(matching: .any).matching(NSPredicate(format: "placeholderValue BEGINSWITH 'Код двери' OR value BEGINSWITH 'Код двери' OR label BEGINSWITH 'Код двери'")).firstMatch
+        let note = app.descendants(matching: .any).matching(identifier: "placeNote").firstMatch
         XCTAssertTrue(app.buttons["Маршрут"].firstMatch.waitForExistence(timeout: 25)); sleep(2)
-        for _ in 0..<8 where !(note.exists && note.isHittable) { app.swipeUp(velocity: .slow) }
-        XCTAssertTrue(note.isHittable, "до заметки не докрутить"); note.tap(); note.typeText("door 4512")
+        for _ in 0..<14 where !(note.exists && note.isHittable && note.frame.maxY < app.frame.height - 60) { app.swipeUp(velocity: .slow) }
+        snap(app, "draftNote"); XCTAssertTrue(note.isHittable, "до заметки не докрутить"); note.tap(); note.typeText("door 4512")
         sleep(2); snap(app, "draftKeys")
         let save = app.buttons["Сохранить"].firstMatch, keys = app.keyboards.firstMatch
-        let low = min(save.exists ? save.frame.minY : 9999, keys.exists ? keys.frame.minY : 9999), box = app.descendants(matching: .any).matching(NSPredicate(format: "value CONTAINS 'door 4512'")).firstMatch
+        let low = min(save.exists ? save.frame.minY : 9999, keys.exists ? keys.frame.minY : 9999), box = note
         XCTAssertLessThan(box.frame.maxY, low - 30, "поле впритык к клавиатуре")
         let way = app.buttons["Добавить заметку"].firstMatch
         XCTAssertTrue(way.isHittable, "кнопки под полем закрыты"); way.tap()
         XCTAssertTrue(app.staticTexts["Новая заметка"].waitForExistence(timeout: 8)); sleep(1)
         let t = app.textFields["Заголовок"].firstMatch; t.tap(); t.typeText("Ticket"); sleep(1); snap(app, "draftMemo")
         app.buttons["Назад"].tap(); sleep(2); snap(app, "draftBack")
-        XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "value CONTAINS 'door 4512'")).firstMatch.exists, "заметка места стёрлась")
+        XCTAssertTrue((note.value as? String)?.contains("door 4512") == true, "заметка места стёрлась")
         app.buttons["Добавить заметку"].firstMatch.tap(); XCTAssertTrue(app.staticTexts["Новая заметка"].waitForExistence(timeout: 8)); sleep(1); snap(app, "draftAgain")
         XCTAssertEqual(app.textFields["Заголовок"].firstMatch.value as? String, "Ticket", "новая заметка стёрлась")
         app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'К чему заметка'")).firstMatch.tap(); sleep(2); snap(app, "memoOwner")

@@ -190,7 +190,7 @@ struct PlaceView: View {
     private func notes(_ trip: Trip) -> some View {
         let lists = Set(trip.places.compactMap(\.list)).union([L("Не забыть"), L("Если успеем"), L("На вечер")]).sorted(), own = trip.memos(place: placeID)
         return VStack(alignment: .leading, spacing: 12) {
-            TextField(L("Код двери, что заказать, где вход"), text: bind(\.note), axis: .vertical).lineLimit(2...8).padding(.horizontal, 3).padding(.top, 3)
+            TextField(L("Код двери, что заказать, где вход"), text: bind(\.note), axis: .vertical).accessibilityIdentifier("placeNote").lineLimit(2...8).padding(.horizontal, 3).padding(.top, 3)
             ForEach(own) { m in Button { ui.page = .memo(m.id, day: nil, place: nil) } label: { Row(icon: "note.text", title: m.title.isEmpty ? String(m.text.prefix(60)) : m.title, sub: m.items.isEmpty ? nil : L("Вложений: \(m.items.count)"), hex: 0xC76A00) { Image(systemName: "chevron.right").font(.caption2.bold()).foregroundStyle(DS.mut) } }.buttonStyle(Press()) }
             HStack(spacing: 8) {
                 Button { ui.page = .memo(nil, day: nil, place: placeID) } label: { pill(L("Фото, PDF, ссылка"), "paperclip") }.buttonStyle(Press()).accessibilityLabel(L("Добавить заметку"))
